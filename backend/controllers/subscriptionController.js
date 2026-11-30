@@ -229,7 +229,7 @@ exports.cancelSubscription = async (req, res) => {
                     await psychologist.update({
                         status: 'inactive',
                         planExpiresAt: new Date(),
-                        cancelAtPeriodEnd: true,
+                        cancelAtPeriodEnd: false,
                         canceledAt: new Date(),
                         subscriptionId: null
                     });
@@ -358,15 +358,32 @@ exports.reactivateSubscription = async (req, res) => {
         }
 
         const psychologist = await db.Psychologist.findByPk(req.psychologist.id);
-
-        const subId = psychologist.subscriptionId;
-
-        if (!subId) {
-             return res.status(400).json({ error: 'Nenhuma assinatura encontrada para reativar.' });
+        if (!psychologist) {
+            return res.status(404).json({ error: 'Psicólogo não encontrado.' });
         }
 
-        if (psychologist.status !== 'active' || !psychologist.planExpiresAt || new Date(psychologist.planExpiresAt) <= new Date()) {
-             return res.status(400).json({ error: 'Assinatura anterior expirou. Por favor, assine novamente.' });
+        const subId = psychologist.subscriptionId;
+        const now = new Date();
+        const isExpiredOrInactive = !subId
+            || psychologist.status !== 'active'
+            || !psychologist.planExpiresAt
+            || new Date(psychologist.planExpiresAt) <= now;
+
+        if (isExpiredOrInactive) {
+            const healPayload = {};
+            if (psychologist.cancelAtPeriodEnd) healPayload.cancelAtPeriodEnd = false;
+            if (subId && (!psychologist.planExpiresAt || new Date(psychologist.planExpiresAt) <= now || psychologist.status !== 'active')) {
+                healPayload.subscriptionId = null;
+            }
+            if (Object.keys(healPayload).length > 0) {
+                await psychologist.update(healPayload).catch(() => {});
+            }
+            return res.status(400).json({
+                error: !subId && psychologist.status === 'active'
+                    ? 'Nenhuma assinatura encontrada para reativar.'
+                    : 'Assinatura anterior expirou. Por favor, realize uma nova assinatura.',
+                code: 'SUBSCRIPTION_EXPIRED'
+            });
         }
 
         if (!String(subId).startsWith('sub_')) {
@@ -405,9 +422,12 @@ exports.reactivateSubscription = async (req, res) => {
         const responseText = await response.text();
         const data = responseText ? JSON.parse(responseText) : {};
 
-        // Se der erro (ex: assinatura já deletada), forçamos o usuário a assinar de novo
+        // Se der erro (ex: assinatura já deletada), orienta a iniciar nova contratação preservando dias pagos
         if (response.status !== 200 || data.errors || data.deleted) {
-            return res.status(400).json({ error: 'Não foi possível reativar automaticamente. Por favor, assine novamente.' });
+            return res.status(400).json({
+                error: 'Sua assinatura já foi encerrada no gateway. Conclua uma nova assinatura abaixo sem perder seus dias já pagos.',
+                code: 'SUBSCRIPTION_REQUIRES_NEW_CHECKOUT'
+            });
         }
 
         // Reativa notificações do cliente no Asaas caso tenham sido desativadas no cancelamento

@@ -2,7 +2,7 @@
 
 const jwt = require('jsonwebtoken');
 const db = require('../models');
-const pricingLaunch = require('../utils/pricingLaunch');
+const PaymentStateService = require('../services/paymentStateService');
 
 /**
  * Middleware para proteger rotas. Verifica se o token JWT é válido.
@@ -80,25 +80,12 @@ const protect = async (req, res, next) => {
             } else if (userType === 'psychologist') {
                 user = await db.Psychologist.findByPk(decoded.id, { attributes: { exclude: ['senha'] } });
                 if (user) {
-                    // BLOQUEIO EM TEMPO REAL: Inativa ou migra para Comunidade conforme data de lancamento
-                    const isVip = user.is_exempt === true || String(user.is_exempt).toLowerCase() === 'true' || user.is_exempt === 1;
-                    if (user.status === 'active' && !isVip && user.plano !== 'Comunidade') {
-                        const validade = user.planExpiresAt ? new Date(user.planExpiresAt) : null;
-                        if (!validade || validade <= new Date()) {
-                            if (pricingLaunch.isNewPricingActive()) {
-                                console.log(`[AUTH] ⏰ Assinatura expirada. Migrando para o Plano Comunidade: ${user.email}`);
-                                await user.update({ plano: 'Comunidade', planExpiresAt: null });
-                                user.plano = 'Comunidade';
-                                user.planExpiresAt = null;
-                            } else {
-                                console.log(`[AUTH] ⏰ Assinatura expirada. Inativando perfil em tempo real: ${user.email}`);
-                                await user.update({ status: 'inactive' });
-                                user.status = 'inactive';
-                            }
-                        }
+                    const expired = await PaymentStateService.expirePsychologistIfNeeded(user);
+                    if (expired) {
+                        console.log(`[AUTH] ⏰ Assinatura expirada reconciliada em tempo real: ${user.email} (${user.status}/${user.plano})`);
                     }
+                    req.psychologist = user;
                 }
-                if (user) req.psychologist = user;
             } else if (userType === 'admin') {
                 // 1. Tenta buscar na tabela nova de Psicólogos (novo padrão unificado)
                 user = await db.Psychologist.findByPk(decoded.id, { attributes: { exclude: ['senha'] } });

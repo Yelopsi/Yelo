@@ -100,10 +100,12 @@ exports.updateVipStatus = async (req, res) => {
             updatePayload.planExpiresAt = new Date('2099-12-31T23:59:59.000Z');
             updatePayload.subscriptionId = null;
             updatePayload.stripeSubscriptionId = null;
+            updatePayload.cancelAtPeriodEnd = false;
         } else {
             newExemptStatus = false;
             newPlan = null;
             message = 'Isenção removida com sucesso.';
+            updatePayload.cancelAtPeriodEnd = false;
             
             if (!psychologist.subscriptionId) {
                 updatePayload.status = 'inactive';

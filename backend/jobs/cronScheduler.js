@@ -246,6 +246,18 @@ async function runIntegrityAudit() {
             await db.sequelize.query(`UPDATE "Psychologists" SET "is_exempt" = false, status = 'inactive' WHERE "is_exempt" = true AND ("plano" IS NULL OR "plano" = '');`);
         }
 
+        // 2B. Higieniza flag transitória cancelAtPeriodEnd em contas já encerradas/inativas ou VIPs
+        await db.sequelize.query(`
+            UPDATE "Psychologists"
+            SET "cancelAtPeriodEnd" = false
+            WHERE "cancelAtPeriodEnd" = true
+              AND (
+                "status" IN ('inactive', 'vencido')
+                OR "is_exempt" = true
+                OR ("plano" = 'Comunidade' AND "subscriptionId" IS NULL)
+              );
+        `);
+
         // 3. Busca psicólogos pagos/em trial com plano vencido (exclui quem já está no Plano Comunidade gratuito)
         const expiredPsis = await db.Psychologist.findAll({
             where: {
@@ -370,16 +382,17 @@ async function runIntegrityAudit() {
                     });
                 } else {
                     console.log(`❌ [CRON AUDIT] Bloqueando psicólogo ID ${psi.id} (${psi.nome}). Motivo: ${reason}`);
-                    await psi.update({
-                        status: 'inactive',
-                        cancelAtPeriodEnd: true,
-                        canceledAt: psi.canceledAt || new Date()
-                    });
                     if (psi.subscriptionId) {
                         await PaymentStateService.cancelAndPurgeSubscription(psi.subscriptionId, {
                             psychologistId: psi.id
                         }).catch(() => {});
                     }
+                    await psi.update({
+                        status: 'inactive',
+                        subscriptionId: null,
+                        cancelAtPeriodEnd: false,
+                        canceledAt: psi.canceledAt || new Date()
+                    });
                 }
             }
         }
@@ -422,6 +435,7 @@ async function runIntegrityAudit() {
                 const subRes = await fetch(`${ASAAS_API_URL}/subscriptions/${psi.subscriptionId}`, {
                     headers: { 'access_token': process.env.ASAAS_API_KEY }
                 });
+                let subClosedInAsaas = false;
                 if (subRes.ok) {
                     const subData = await subRes.json();
                     if (subData && !subData.deleted) {
@@ -430,7 +444,27 @@ async function runIntegrityAudit() {
                             psychologistId: psi.id,
                             customerId: subData.customer
                         });
+                        subClosedInAsaas = true;
+                    } else if (subData && (subData.deleted || subData.status === 'INACTIVE')) {
+                        await db.Subscription.update({ status: 'INACTIVE' }, { where: { id: psi.subscriptionId } }).catch(() => {});
+                        subClosedInAsaas = true;
                     }
+                } else if (subRes.status === 404) {
+                    await db.Subscription.update({ status: 'INACTIVE' }, { where: { id: psi.subscriptionId } }).catch(() => {});
+                    subClosedInAsaas = true;
+                }
+
+                const isExpiredOrInactive = psi.status !== 'active'
+                    || (psi.cancelAtPeriodEnd && (!psi.planExpiresAt || new Date(psi.planExpiresAt) <= auditNow));
+                if (subClosedInAsaas && isExpiredOrInactive) {
+                    const cleanPayload = {
+                        subscriptionId: null,
+                        cancelAtPeriodEnd: false
+                    };
+                    if (psi.cancelAtPeriodEnd && !psi.canceledAt) {
+                        cleanPayload.canceledAt = auditNow;
+                    }
+                    await psi.update(cleanPayload).catch(() => {});
                 }
             } catch (err) {
                 console.error(`[CRON AUDIT] Erro na checagem de assinatura inativa ${psi.subscriptionId}:`, err.message);

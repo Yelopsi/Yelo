@@ -1541,12 +1541,32 @@
                             lancarConfetes();
                             setTimeout(() => window.location.reload(), 1500);
                         } else {
-                            if (res.status === 400 || res.status === 404 || (d.error && (d.error.includes('encontrada') || d.error.includes('disponível')))) {
-                                showToast('Assinatura anterior expirou. Por favor, realize uma nova assinatura.', 'info');
+                            const errMsg = String(d.error || '');
+                            const isCheckoutFallback = d.code === 'SUBSCRIPTION_REQUIRES_NEW_CHECKOUT';
+                            const isExpiredFallback = d.code === 'SUBSCRIPTION_EXPIRED'
+                                || res.status === 400
+                                || res.status === 404
+                                || errMsg.includes('encontrada')
+                                || errMsg.includes('disponível')
+                                || errMsg.includes('expirou');
+
+                            if (isCheckoutFallback || isExpiredFallback) {
                                 modalReativacao.style.display = 'none';
+                                if (!isCheckoutFallback) {
+                                    const statusBadge = document.querySelector('#card-resumo-assinatura .status-badge');
+                                    if (statusBadge) {
+                                        statusBadge.innerHTML = '<span style="width: 8px; height: 8px; background: #ef4444; border-radius: 50%;"></span> Inativo / Pendente';
+                                        statusBadge.style.backgroundColor = '#FEF2F2';
+                                        statusBadge.style.color = '#991B1B';
+                                        statusBadge.style.borderColor = '#FECACA';
+                                    }
+                                    const btnAlterar = document.getElementById('btn-alterar-pagamento');
+                                    if (btnAlterar) btnAlterar.style.display = 'none';
+                                }
                                 btnEssencial.textContent = cycleFallback;
                                 btnEssencial.style.background = '#1B4332';
                                 btnEssencial.style.backgroundColor = '#1B4332';
+                                btnEssencial.style.borderColor = '#1B4332';
                                 btnEssencial.disabled = false;
                                 btnEssencial.onclick = (evt) => {
                                     evt.preventDefault();
@@ -1554,6 +1574,15 @@
                                         window.iniciarPagamento('ESSENTIAL', btnEssencial, null, mountedNewPricing ? selectedCycle : 'MONTHLY');
                                     }
                                 };
+                                showToast(
+                                    isCheckoutFallback
+                                        ? (errMsg || 'Conclua uma nova assinatura para continuar sem perder seus dias já pagos.')
+                                        : 'Assinatura anterior expirou. Escolha a forma de pagamento para ativar novamente.',
+                                    'info'
+                                );
+                                if (isCheckoutFallback && window.iniciarPagamento) {
+                                    window.iniciarPagamento('ESSENTIAL', btnEssencial, null, mountedNewPricing ? selectedCycle : 'MONTHLY');
+                                }
                             } else {
                                 showToast(d.error || 'Não foi possível reativar. Tente novamente.', 'error');
                                 setTimeout(() => window.location.reload(), 2000);
@@ -1568,10 +1597,23 @@
         };
     }
 
-    function applyPreJanUserState(user) {
+    function getSubscriptionLifecycleFlags(user) {
         const hoje = new Date();
-        const hasSubscription = user.stripeSubscriptionId || user.subscriptionId;
-        let planExpiresAt = user.planExpiresAt ? new Date(user.planExpiresAt) : null;
+        const hasSubscription = Boolean(user && (user.stripeSubscriptionId || user.subscriptionId));
+        const statusLower = String(user && user.status ? user.status : '').toLowerCase();
+        const expDate = user && user.planExpiresAt ? new Date(user.planExpiresAt) : null;
+        const isExpiredDate = Boolean(expDate && !Number.isNaN(expDate.getTime()) && expDate <= hoje);
+        const rawCancel = Boolean(user && (user.cancelAtPeriodEnd || user.cancel_at_period_end));
+        const isInactiveOrExpired = ['inactive', 'vencido', 'canceled'].includes(statusLower) || !statusLower || (rawCancel && isExpiredDate);
+        const hasActiveScheduledCancel = Boolean(rawCancel && !isInactiveOrExpired && statusLower === 'active' && hasSubscription && !isExpiredDate);
+        return { hoje, hasSubscription, statusLower, expDate, isExpiredDate, isInactiveOrExpired, hasActiveScheduledCancel };
+    }
+
+    function applyPreJanUserState(user) {
+        const flags = getSubscriptionLifecycleFlags(user);
+        const hoje = flags.hoje;
+        const hasSubscription = flags.hasSubscription;
+        let planExpiresAt = flags.expDate;
 
         if (!planExpiresAt && !hasSubscription && !user.is_exempt && user.plano !== 'Comunidade') {
             planExpiresAt = new Date(user.createdAt || hoje);
@@ -1609,10 +1651,22 @@
 
         if (user.plano) {
             const areaCancel = document.getElementById('area-cancelamento');
+            const btnAlterar = document.getElementById('btn-alterar-pagamento');
+            if (btnAlterar && (flags.isInactiveOrExpired || flags.hasActiveScheduledCancel || user.cancelAtPeriodEnd)) {
+                btnAlterar.style.display = 'none';
+            }
             if (areaCancel) {
-                if (user.cancelAtPeriodEnd) {
+                const statusBadge = document.querySelector('#card-resumo-assinatura .status-badge');
+                if (flags.isInactiveOrExpired) {
                     areaCancel.style.display = 'none';
-                    const statusBadge = document.querySelector('.status-badge');
+                    if (statusBadge) {
+                        statusBadge.innerHTML = '<span style="width: 8px; height: 8px; background: #EF4444; border-radius: 50%;"></span> Inativo / Pendente';
+                        statusBadge.style.backgroundColor = '#FEF2F2';
+                        statusBadge.style.color = '#991B1B';
+                        statusBadge.style.borderColor = '#FECACA';
+                    }
+                } else if (flags.hasActiveScheduledCancel) {
+                    areaCancel.style.display = 'none';
                     if (statusBadge) {
                         statusBadge.innerHTML = '<span style="width: 8px; height: 8px; background: #F59E0B; border-radius: 50%;"></span> Cancelamento Agendado';
                         statusBadge.style.backgroundColor = '#FFFBEB';
@@ -1634,10 +1688,15 @@
             if (user.plano === 'ESSENTIAL') {
                 const btnEssencial = document.querySelector('#card-plano-essencial .btn-mudar-plano');
                 if (btnEssencial) {
-                    if (user.cancelAtPeriodEnd) {
+                    if (flags.hasActiveScheduledCancel) {
                         bindReactivationButton(btnEssencial, 'Assinar Agora 🚀');
-                    } else if (!hasSubscription || ['inactive', 'vencido', 'canceled'].includes(String(user.status || '').toLowerCase())) {
-                        btnEssencial.textContent = hasSubscription ? 'Reativar Assinatura' : 'Assinar';
+                    } else if (!hasSubscription || flags.isInactiveOrExpired) {
+                        btnEssencial.textContent = 'Assinar Agora 🚀';
+                        btnEssencial.style.background = 'linear-gradient(135deg, #1B4332 0%, #2D6A4F 100%)';
+                        btnEssencial.style.backgroundColor = '#1B4332';
+                        btnEssencial.style.borderColor = '#1B4332';
+                        btnEssencial.style.color = '#fff';
+                        btnEssencial.style.cursor = 'pointer';
                         btnEssencial.disabled = false;
                         btnEssencial.onclick = (evt) => {
                             evt.preventDefault();
@@ -1732,11 +1791,24 @@
         }
 
         if (user.plano) {
+            const janFlags = getSubscriptionLifecycleFlags(user);
             const areaCancel = document.getElementById('area-cancelamento');
+            const btnAlterar = document.getElementById('btn-alterar-pagamento');
+            if (btnAlterar && (janFlags.isInactiveOrExpired || janFlags.hasActiveScheduledCancel || user.cancelAtPeriodEnd)) {
+                btnAlterar.style.display = 'none';
+            }
             if (areaCancel && user.plano !== 'Comunidade') {
-                if (user.cancelAtPeriodEnd) {
+                const statusBadge = document.querySelector('#card-resumo-assinatura .status-badge');
+                if (janFlags.isInactiveOrExpired) {
                     areaCancel.style.display = 'none';
-                    const statusBadge = document.querySelector('.status-badge');
+                    if (statusBadge) {
+                        statusBadge.innerHTML = '<span style="width: 7px; height: 7px; background: #EF4444; border-radius: 50%;"></span> Inativo / Pendente';
+                        statusBadge.style.backgroundColor = '#FEF2F2';
+                        statusBadge.style.color = '#991B1B';
+                        statusBadge.style.borderColor = '#FECACA';
+                    }
+                } else if (janFlags.hasActiveScheduledCancel) {
+                    areaCancel.style.display = 'none';
                     if (statusBadge) {
                         statusBadge.innerHTML = '<span style="width: 7px; height: 7px; background: #F59E0B; border-radius: 50%;"></span> Cancelamento Agendado';
                         statusBadge.style.backgroundColor = '#FFFBEB';
@@ -1753,7 +1825,7 @@
                 if (promoBadge) promoBadge.remove();
             }
 
-            if (user.plano === 'ESSENTIAL' && user.status === 'active') {
+            if (user.plano === 'ESSENTIAL' && !janFlags.isInactiveOrExpired && janFlags.statusLower === 'active') {
                 const cardEssencial = document.getElementById('card-plano-essencial');
                 const cardComunidade = document.getElementById('card-plano-comunidade');
                 if (cardEssencial) cardEssencial.classList.add('active-highlight');
@@ -1761,10 +1833,10 @@
 
                 const btnEssencial = document.querySelector('#card-plano-essencial .btn-mudar-plano');
                 if (btnEssencial) {
-                    if (user.cancelAtPeriodEnd) {
+                    if (janFlags.hasActiveScheduledCancel) {
                         bindReactivationButton(btnEssencial, CYCLE_CONFIG[selectedCycle].cta);
-                    } else if (!hasSubscription || ['inactive', 'vencido', 'canceled'].includes(String(user.status || '').toLowerCase())) {
-                        btnEssencial.textContent = hasSubscription ? 'Reativar Assinatura' : CYCLE_CONFIG[selectedCycle].cta;
+                    } else if (!hasSubscription) {
+                        btnEssencial.textContent = CYCLE_CONFIG[selectedCycle].cta;
                         btnEssencial.disabled = false;
                         btnEssencial.onclick = (evt) => {
                             evt.preventDefault();
@@ -1779,9 +1851,19 @@
                         btnEssencial.style.cursor = 'default';
                     }
                 }
-            } else if (user.plano === 'ESSENTIAL' && user.status === 'inactive') {
+            } else if (user.plano === 'ESSENTIAL' && (janFlags.isInactiveOrExpired || janFlags.statusLower === 'inactive')) {
                 const btnEssencial = document.querySelector('#card-plano-essencial .btn-mudar-plano');
-                if (btnEssencial) btnEssencial.textContent = 'Reativar Assinatura';
+                if (btnEssencial) {
+                    btnEssencial.textContent = CYCLE_CONFIG[selectedCycle].cta;
+                    btnEssencial.disabled = false;
+                    btnEssencial.style.background = 'linear-gradient(135deg, #1B4332 0%, #2D6A4F 100%)';
+                    btnEssencial.style.color = '#ffffff';
+                    btnEssencial.style.cursor = 'pointer';
+                    btnEssencial.onclick = (evt) => {
+                        evt.preventDefault();
+                        if (window.iniciarPagamento) window.iniciarPagamento('ESSENTIAL', btnEssencial, null, selectedCycle);
+                    };
+                }
             } else if (user.plano === 'Comunidade') {
                 const cardEssencial = document.getElementById('card-plano-essencial');
                 const cardComunidade = document.getElementById('card-plano-comunidade');
@@ -1827,6 +1909,8 @@
 
         const areaCancel = document.getElementById('area-cancelamento');
         if (areaCancel) areaCancel.style.setProperty('display', 'none', 'important');
+        const btnAlterar = document.getElementById('btn-alterar-pagamento');
+        if (btnAlterar) btnAlterar.style.setProperty('display', 'none', 'important');
 
         const resumo = document.getElementById('card-resumo-assinatura');
         if (resumo) {
@@ -1859,13 +1943,18 @@
     }
 
     function showToast(message, type = 'success') {
-        const container = document.getElementById('toast-container');
-        if (!container) return alert(message);
+        let container = document.getElementById('toast-container');
+        if (!container) {
+            container = document.createElement('div');
+            container.id = 'toast-container';
+            document.body.appendChild(container);
+        }
 
         const toast = document.createElement('div');
         toast.className = `toast toast-${type}`;
-        const icon = type === 'success' ? '✅' : '❌';
-        toast.innerHTML = `<span>${icon}</span> <span>${message}</span>`;
+        toast.style.cssText = 'background:#0f172a;color:#fff;padding:12px 16px;border-radius:12px;box-shadow:0 10px 25px rgba(15,23,42,0.25);font-size:0.9rem;font-weight:600;display:flex;align-items:center;gap:8px;opacity:0;transform:translateX(20px);transition:all 0.25s ease;pointer-events:auto;max-width:360px;';
+        const icon = type === 'success' ? '✅' : (type === 'info' ? 'ℹ️' : '❌');
+        toast.innerHTML = `<span>${icon}</span> <span>${String(message || '').replace(/[<>&"]/g, '')}</span>`;
         container.appendChild(toast);
 
         requestAnimationFrame(() => {
@@ -1876,7 +1965,7 @@
         setTimeout(() => {
             toast.style.opacity = '0';
             setTimeout(() => toast.remove(), 300);
-        }, 3000);
+        }, 4000);
     }
 
     function lancarConfetes() {

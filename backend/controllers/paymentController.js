@@ -1019,6 +1019,12 @@ exports.updateSubscriptionMethod = async (req, res) => {
         if (!localPsychologist || !localPsychologist.subscriptionId) {
             return res.status(404).json({ error: 'Assinatura não encontrada para atualização.' });
         }
+        if (localPsychologist.status !== 'active' || localPsychologist.cancelAtPeriodEnd || localPsychologist.is_exempt) {
+            return res.status(400).json({
+                error: 'Sua assinatura não está ativa para alterar a forma de pagamento. Por favor, realize uma nova assinatura.',
+                code: 'SUBSCRIPTION_INACTIVE'
+            });
+        }
 
         const subId = localPsychologist.subscriptionId;
         if (!String(subId).startsWith('sub_')) {

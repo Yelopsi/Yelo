@@ -2,8 +2,58 @@ const db = require('../models');
 const emailService = require('./emailService');
 const gamificationService = require('./gamificationService');
 const promoCouponService = require('./promoCouponService');
+const pricingLaunch = require('../utils/pricingLaunch');
 
 class PaymentStateService {
+    /**
+     * Reconcilia expiração de assinatura/trial no carregamento autenticado
+     * e limpa flags transitórias (cancelAtPeriodEnd e subscriptionId órfão)
+     * para evitar estado zumbi após o encerramento do ciclo.
+     */
+    static async expirePsychologistIfNeeded(user, now = new Date()) {
+        if (!user) return false;
+        const isVip = user.is_exempt === true || String(user.is_exempt).toLowerCase() === 'true' || user.is_exempt === 1;
+
+        // Cura estado legado/zumbi: VIP ou conta já inativa não pode manter cancelAtPeriodEnd=true
+        if (user.cancelAtPeriodEnd && (isVip || user.status === 'inactive' || user.status === 'vencido')) {
+            const healPayload = { cancelAtPeriodEnd: false };
+            if (!isVip && (user.status === 'inactive' || user.status === 'vencido')) {
+                const exp = user.planExpiresAt ? new Date(user.planExpiresAt) : null;
+                if (user.subscriptionId && (!exp || Number.isNaN(exp.getTime()) || exp <= now)) {
+                    healPayload.subscriptionId = null;
+                }
+            }
+            await user.update(healPayload).catch(() => {});
+            Object.assign(user, healPayload);
+        }
+
+        if (user.status !== 'active' || isVip || user.plano === 'Comunidade') return false;
+
+        const validade = user.planExpiresAt ? new Date(user.planExpiresAt) : null;
+        if (validade && !Number.isNaN(validade.getTime()) && validade > now) return false;
+
+        const isNewPricing = pricingLaunch.isNewPricingActive(now);
+        const updatePayload = isNewPricing
+            ? {
+                plano: 'Comunidade',
+                planExpiresAt: null,
+                subscriptionId: null,
+                cancelAtPeriodEnd: false
+            }
+            : {
+                status: 'inactive',
+                cancelAtPeriodEnd: false,
+                ...(user.cancelAtPeriodEnd ? { subscriptionId: null } : {})
+            };
+
+        if (user.cancelAtPeriodEnd && !user.canceledAt) {
+            updatePayload.canceledAt = now;
+        }
+
+        await user.update(updatePayload).catch(() => {});
+        Object.assign(user, updatePayload);
+        return true;
+    }
     /**
      * Processa um evento assíncrono do Asaas e projeta as mudanças no estado financeiro
      */
@@ -1157,7 +1207,10 @@ class PaymentStateService {
                 // Se o dinheiro foi devolvido, removemos o acesso imediatamente
                 await lockedPsi.update({
                     status: 'inactive',
-                    planExpiresAt: now
+                    planExpiresAt: now,
+                    cancelAtPeriodEnd: false,
+                    subscriptionId: null,
+                    canceledAt: lockedPsi.canceledAt || now
                 }, { transaction: t });
                 const failRefId = payment.subscription || payment.installment || payment.id;
                 if (failRefId) {
@@ -1166,9 +1219,14 @@ class PaymentStateService {
             } else {
                 // Para OVERDUE, DELETED, REFUSED, só inativamos se não tiver plano válido vigente
                 if (!hasValidPlan) {
-                    await lockedPsi.update({
-                        status: 'inactive'
-                    }, { transaction: t });
+                    const failPayload = {
+                        status: 'inactive',
+                        cancelAtPeriodEnd: false
+                    };
+                    if (lockedPsi.cancelAtPeriodEnd || eventType === 'PAYMENT_DELETED') {
+                        failPayload.subscriptionId = null;
+                    }
+                    await lockedPsi.update(failPayload, { transaction: t });
                     if (payment.subscription && ['PAYMENT_DELETED', 'PAYMENT_OVERDUE'].includes(eventType)) {
                         await db.Subscription.update({ status: 'INACTIVE' }, { where: { id: payment.subscription }, transaction: t }).catch(() => {});
                     }

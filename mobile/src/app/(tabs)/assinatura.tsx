@@ -163,6 +163,9 @@ export default function AssinaturaScreen() {
     !isExempt && !isComunidade && psiData?.status === 'active' && hasSubscription && !isInTrial && !isExpired;
   const showLegacyBanner = isNewPricing && isActivePaidSubscriber && psiData?.isLegacySubscriber !== false;
   const isActive = (psiData?.status === 'active' || isExempt) && (!isExpired || isExempt);
+  const hasActiveScheduledCancel = Boolean(
+    isCancelAtPeriodEnd && isActive && !isExpired && hasSubscription && !isExempt && !isComunidade
+  );
 
   return (
     <View className="flex-1 bg-[#f9fafb]">
@@ -302,7 +305,7 @@ export default function AssinaturaScreen() {
                       Gratuito
                     </Text>
                   </View>
-                ) : isCancelAtPeriodEnd ? (
+                ) : hasActiveScheduledCancel ? (
                   <View
                     style={{
                       flexDirection: 'row',
@@ -617,7 +620,7 @@ export default function AssinaturaScreen() {
             </View>
           )}
 
-          {hasSubscription && isCancelAtPeriodEnd && !isExempt && !isComunidade && (
+          {hasActiveScheduledCancel && (
             <TouchableOpacity
               onPress={() => setActiveModal('REACTIVATE_CONFIRM')}
               activeOpacity={0.85}

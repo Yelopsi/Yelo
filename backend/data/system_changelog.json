@@ -1,5 +1,39 @@
 [
   {
+    "id": "change-git-a5a350c1",
+    "date": "2026-11-28T17:53:12.000Z",
+    "commit": "a5a350c1",
+    "author": "Anderson",
+    "title": "Novo: Mensalizar MRR efetivo para promos multi-mes e detalhar historico Asaas (finance,mobile)",
+    "category": "Billing & Asaas",
+    "badgeColor": "#10b981",
+    "status": "Em Produção",
+    "summary": "mensalizar MRR efetivo para promos multi-mes e detalhar historico Asaas",
+    "description": "Commit registrado no repositório: \"feat(finance,mobile): mensalizar MRR efetivo para promos multi-mes e detalhar historico Asaas\". Arquivos modificados: admin/admin_crm_analytics.js, backend/.data/system_changelog.json, backend/controllers/adminDashboardController.js, backend/controllers/adminExpenseController.js, backend/controllers/adminGrowthController.js (+7 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #a5a350c1"
+    },
+    "after": {
+      "nova_versao": "mensalizar MRR efetivo para promos multi-mes e detalhar historico Asaas"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "admin/admin_crm_analytics.js",
+      "backend/.data/system_changelog.json",
+      "backend/controllers/adminDashboardController.js",
+      "backend/controllers/adminExpenseController.js",
+      "backend/controllers/adminGrowthController.js",
+      "backend/data/system_changelog.json",
+      "backend/services/cashFlowService.js",
+      "backend/services/metricsService.js",
+      "backend/utils/subscriptionRevenue.js",
+      "mobile/src/app/(admin)/crm-modulo/receita.tsx",
+      "security/reports/gate_report.json",
+      "security/tests/subscription_revenue.test.js"
+    ]
+  },
+  {
     "id": "change-git-8fbd3f5c",
     "date": "2026-11-28T17:23:22.000Z",
     "commit": "8fbd3f5c",

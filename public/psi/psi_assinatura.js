@@ -98,6 +98,7 @@
         if (btnCloseX && modalPagamento) {
             btnCloseX.addEventListener('click', function(e) {
                 e.preventDefault();
+                window.isUpdatePaymentMethodMode = false;
                 modalPagamento.style.setProperty('display', 'none', 'important');
             });
         }
@@ -131,6 +132,7 @@
     }
 
     window.iniciarPagamento = async function(planType, btnElement, cupomForce = null, billingCycle = 'SEMIANNUAL') {
+        window.isUpdatePaymentMethodMode = false;
         const psychologistData = window.getPsychologistData();
         const isNewPricing = isNewPricingEnabled(psychologistData);
         currentPlanAttempt = planType;
@@ -699,6 +701,19 @@
         }
     }
 
+    function resolveSubscriptionStateFlags(psiData) {
+        const hoje = new Date();
+        const statusLower = String(psiData && psiData.status ? psiData.status : '').toLowerCase();
+        const hasSubscription = Boolean(psiData && (psiData.stripeSubscriptionId || psiData.subscriptionId));
+        const expRaw = psiData && (psiData.planExpiresAt || psiData.subscription_expires_at);
+        const expDate = expRaw ? new Date(expRaw) : null;
+        const isExpiredDate = Boolean(expDate && !Number.isNaN(expDate.getTime()) && expDate <= hoje);
+        const rawCancelFlag = Boolean(psiData && (psiData.cancelAtPeriodEnd || psiData.cancel_at_period_end || psiData.cancelado_localmente));
+        const isInactiveOrExpired = ['inactive', 'vencido', 'canceled'].includes(statusLower) || !statusLower || (rawCancelFlag && isExpiredDate);
+        const isActiveScheduledCancel = Boolean(rawCancelFlag && !isInactiveOrExpired && statusLower === 'active' && hasSubscription && !isExpiredDate);
+        return { hoje, statusLower, hasSubscription, expDate, isExpiredDate, rawCancelFlag, isInactiveOrExpired, isActiveScheduledCancel };
+    }
+
     window.inicializarAssinatura = function() {
         const psychologistData = window.getPsychologistData();
         const cardResumo = document.getElementById('card-resumo-assinatura');
@@ -707,15 +722,15 @@
         setupBlackFridayBanner();
         
         const temPlano = psychologistData && psychologistData.plano;
-        const hasSubscription = psychologistData && (psychologistData.stripeSubscriptionId || psychologistData.subscriptionId);
+        const subFlags = resolveSubscriptionStateFlags(psychologistData);
+        const hasSubscription = subFlags.hasSubscription;
         const isNewPricing = isNewPricingEnabled(psychologistData);
         const essentialFallback = (isNewPricing && !(psychologistData && psychologistData.isLegacySubscriber)) ? 'R$ 159,00' : 'R$ 99,00';
         const precos = { 'essential': essentialFallback, 'clinical': 'R$ 159,00', 'reference': 'R$ 259,00', 'essencial': essentialFallback, 'clínico': 'R$ 149,00', 'sol': 'R$ 199,00' };
 
         if (temPlano && cardResumo) {
             cardResumo.style.display = 'flex';
-            cardResumo.style.display = 'flex';
-            const isCancelado = psychologistData.cancelAtPeriodEnd || psychologistData.cancel_at_period_end || psychologistData.status === 'canceled' || psychologistData.status === 'inactive';
+            const isCancelado = subFlags.isInactiveOrExpired || subFlags.isActiveScheduledCancel;
             if (areaCancelamento) areaCancelamento.style.display = (isCancelado || !hasSubscription) ? 'none' : 'block';
 
             const mapNomes = { 'ESSENTIAL': 'Essencial', 'CLINICAL': 'Clínico', 'REFERENCE': 'Referência' };
@@ -752,10 +767,10 @@
             const dataFormatada = dataDisplay.toLocaleDateString('pt-BR');
 
             if (isCancelado) {
-                if (elData) elData.textContent = psychologistData.status === 'inactive' ? `Inativo desde: ${dataFormatada}` : `Acesso até: ${dataFormatada}`;
-                if (elBadge) elBadge.innerHTML = psychologistData.status === 'inactive' 
+                if (elData) elData.textContent = subFlags.isInactiveOrExpired ? `Inativo desde: ${dataFormatada}` : `Acesso até: ${dataFormatada}`;
+                if (elBadge) elBadge.innerHTML = subFlags.isInactiveOrExpired
                     ? `<span style="width: 8px; height: 8px; background: #ef4444; border-radius: 50%;"></span> Inativo / Pendente`
-                    : `<span style="width: 8px; height: 8px; background: #FFC107; border-radius: 50%;"></span> Cancelado`;
+                    : `<span style="width: 8px; height: 8px; background: #F59E0B; border-radius: 50%;"></span> Cancelamento Agendado`;
             } else {
                 const subIdStr = psychologistData.subscriptionId ? String(psychologistData.subscriptionId) : '';
                 const hasAutoRenew = subIdStr.startsWith('sub_') || Boolean(psychologistData.isAutoRenewInstallment) || subIdStr.startsWith('trial_tok_') || !psychologistData.isInstallmentPlan;
@@ -782,18 +797,19 @@
 
             const planoUsuario = temPlano ? psychologistData.plano.toUpperCase() : '';
             const isCurrent = planoUsuario === planoAlvo.toUpperCase();
-            const isCancelado = psychologistData.cancel_at_period_end || psychologistData.status === 'canceled' || psychologistData.cancelado_localmente || psychologistData.status === 'inactive';
+            const isCancelado = subFlags.isInactiveOrExpired || subFlags.isActiveScheduledCancel;
 
             if(isCurrent) {
                 const novoSelo = document.createElement('div'); novoSelo.className = 'selo-plano-atual'; novoSelo.textContent = 'Seu Plano Atual'; novoSelo.style.cssText = "background:#1B4332; color:#fff; padding:5px 10px; border-radius:4px; margin-bottom:10px; font-size:0.8rem; display:inline-block; font-weight:bold;";
                 card.insertBefore(novoSelo, card.firstChild); card.classList.add('plano-card--ativo');
                 if (isCancelado) { 
-                    btn.textContent = psychologistData.status === 'inactive' ? "Assinar Novamente" : "Reativar Assinatura"; 
+                    const mustPayNew = subFlags.isInactiveOrExpired || !hasSubscription;
+                    btn.textContent = mustPayNew ? "Assinar Novamente" : "Reativar Assinatura"; 
                     btn.disabled = false; 
                     btn.classList.add('btn-reativar'); 
                     btn.onclick = (e) => { 
                         e.preventDefault(); 
-                        if (psychologistData.status === 'inactive') { window.iniciarPagamento(planoAlvo, btn); } 
+                        if (mustPayNew) { window.iniciarPagamento(planoAlvo, btn); } 
                         else { reativarAssinatura(btn); }
                     }; 
                 } 
@@ -843,11 +859,20 @@
         const subId = psychologistData && psychologistData.subscriptionId ? String(psychologistData.subscriptionId) : '';
         const isRecurringSub = subId.startsWith('sub_');
         const isCardUpdatableSub = isRecurringSub || Boolean(psychologistData && psychologistData.isAutoRenewInstallment) || subId.startsWith('trial_tok_');
+        const subFlags = resolveSubscriptionStateFlags(psychologistData);
+        const canManageActiveMethod = Boolean(
+            subFlags.statusLower === 'active'
+            && !(psychologistData && psychologistData.is_exempt)
+            && String(psychologistData && psychologistData.plano || '') !== 'Comunidade'
+            && !subFlags.isInactiveOrExpired
+            && !subFlags.isActiveScheduledCancel
+            && !(psychologistData && (psychologistData.cancelAtPeriodEnd || psychologistData.cancel_at_period_end))
+        );
 
-        // 1. Configura botão de Alterar Forma de Pagamento (recorrente mensal, parcelado auto-renovável ou trial cartão)
+        // 1. Configura botão de Alterar Forma de Pagamento apenas para assinaturas ativas sem cancelamento agendado
         const btnAlterar = document.getElementById('btn-alterar-pagamento');
         if (btnAlterar) {
-            if (isCardUpdatableSub) {
+            if (canManageActiveMethod && isCardUpdatableSub) {
                 btnAlterar.style.display = '';
                 btnAlterar.textContent = (psychologistData && (psychologistData.isInstallmentPlan || subId.startsWith('trial_tok_')))
                     ? 'Atualizar Cartão'
@@ -862,7 +887,7 @@
             }
         }
 
-        if (!isRecurringSub) return;
+        if (!isRecurringSub || !canManageActiveMethod) return;
 
         // 2. Busca Fatura PIX Aberta
         try {
