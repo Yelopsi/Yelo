@@ -67,6 +67,15 @@
             <h1>Mapa do Site</h1>
 
             <div class="mapa-section">
+                <h2>Especialidades e Abordagens</h2>
+                <ul class="mapa-lista">
+                    <% (typeof specialtyPages !== 'undefined' ? specialtyPages : []).forEach(function(esp) { %>
+                        <li><a href="/<%= esp.slug %>"><%= esp.navLabel %></a></li>
+                    <% }); %>
+                </ul>
+            </div>
+
+            <div class="mapa-section">
                 <h2>Páginas Institucionais</h2>
                 <ul class="mapa-lista">
                     <li><a href="/">Início</a></li>

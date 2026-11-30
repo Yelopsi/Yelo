@@ -84,8 +84,8 @@ async function executeMatchSingleFlight(safePreferences, matchHash, patient, isP
     const matchPromise = (async () => {
         const matchResult = await matchService.calculateMatches(safePreferences);
 
-        // Garante que os valores financeiros sejam enviados ao frontend
-        if (matchResult && matchResult.results) {
+        // Garante que os valores financeiros sejam enviados ao frontend e enriquece avaliações públicas
+        if (matchResult && matchResult.results && matchResult.results.length > 0) {
             for (let psi of matchResult.results) {
                 if (psi.valor_sessao_numero === undefined || psi.tipo_cobranca === undefined) {
                     const dbPsi = await db.Psychologist.findByPk(psi.id, { attributes: ['valor_sessao_numero', 'valor_mensal_numero', 'tipo_cobranca'] });
@@ -95,6 +95,45 @@ async function executeMatchSingleFlight(safePreferences, matchHash, patient, isP
                         psi.tipo_cobranca = dbPsi.tipo_cobranca;
                     }
                 }
+            }
+
+            try {
+                const psiIds = matchResult.results.map(p => p.id).filter(Boolean);
+                const reviewStatsMap = {};
+                if (psiIds.length > 0 && db.sequelize && typeof db.sequelize.query === 'function') {
+                    const revRows = await db.sequelize.query(
+                        `SELECT "psychologistId", COUNT(*)::int AS cnt, AVG(rating)::float AS avg_rating FROM "Reviews" WHERE "psychologistId" IN (:ids) GROUP BY "psychologistId"`,
+                        { replacements: { ids: psiIds }, type: db.sequelize.QueryTypes.SELECT }
+                    );
+                    for (const row of (revRows || [])) {
+                        reviewStatsMap[row.psychologistId] = {
+                            cnt: Number(row.cnt || 0),
+                            avg: Number(row.avg_rating || 0)
+                        };
+                    }
+                }
+
+                for (const psi of matchResult.results) {
+                    const dbStats = reviewStatsMap[psi.id] || { cnt: 0, avg: 0 };
+                    let gData = psi.google_reviews_data;
+                    if (typeof gData === 'string') {
+                        try { gData = JSON.parse(gData); } catch (e) { gData = null; }
+                    }
+                    const hasGoogle = gData && gData.success && !gData.is_simulated && gData.is_live === true && Array.isArray(gData.reviews) && gData.reviews.length > 0;
+                    const gCnt = hasGoogle ? Number(gData.user_ratings_total || gData.reviews.length || 0) : 0;
+                    const gRating = hasGoogle ? Number(gData.rating || 5) : 0;
+
+                    const totalCnt = dbStats.cnt + gCnt;
+                    let avgFinal = 0;
+                    if (totalCnt > 0) {
+                        const scoreSum = (dbStats.avg * dbStats.cnt) + (gRating * gCnt);
+                        avgFinal = Number((scoreSum / totalCnt).toFixed(1));
+                    }
+                    psi.reviewCount = totalCnt;
+                    psi.averageRating = avgFinal > 0 ? avgFinal.toFixed(1) : null;
+                }
+            } catch (revErr) {
+                console.warn('Aviso ao enriquecer avaliações no match:', revErr.message);
             }
         }
 

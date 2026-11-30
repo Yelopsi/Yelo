@@ -143,6 +143,110 @@ export default function RootLayout() {
           }}
         />
         <Stack.Screen
+          name="psicologo-ansiedade"
+          options={{
+            animation: 'default',
+            gestureEnabled: true,
+            fullScreenGestureEnabled: true,
+          }}
+        />
+        <Stack.Screen
+          name="terapia-de-casal"
+          options={{
+            animation: 'default',
+            gestureEnabled: true,
+            fullScreenGestureEnabled: true,
+          }}
+        />
+        <Stack.Screen
+          name="psicologo-depressao"
+          options={{
+            animation: 'default',
+            gestureEnabled: true,
+            fullScreenGestureEnabled: true,
+          }}
+        />
+        <Stack.Screen
+          name="terapia-autoestima"
+          options={{
+            animation: 'default',
+            gestureEnabled: true,
+            fullScreenGestureEnabled: true,
+          }}
+        />
+        <Stack.Screen
+          name="psicologo-estresse-burnout"
+          options={{
+            animation: 'default',
+            gestureEnabled: true,
+            fullScreenGestureEnabled: true,
+          }}
+        />
+        <Stack.Screen
+          name="psicanalise-online"
+          options={{
+            animation: 'default',
+            gestureEnabled: true,
+            fullScreenGestureEnabled: true,
+          }}
+        />
+        <Stack.Screen
+          name="psicologo-tcc-online"
+          options={{
+            animation: 'default',
+            gestureEnabled: true,
+            fullScreenGestureEnabled: true,
+          }}
+        />
+        <Stack.Screen
+          name="psicologo-lgbtqiapn-online"
+          options={{
+            animation: 'default',
+            gestureEnabled: true,
+            fullScreenGestureEnabled: true,
+          }}
+        />
+        <Stack.Screen
+          name="terapia-feminista-online"
+          options={{
+            animation: 'default',
+            gestureEnabled: true,
+            fullScreenGestureEnabled: true,
+          }}
+        />
+        <Stack.Screen
+          name="psicologo-antirracista"
+          options={{
+            animation: 'default',
+            gestureEnabled: true,
+            fullScreenGestureEnabled: true,
+          }}
+        />
+        <Stack.Screen
+          name="psicologo-neurodiversidade-tdah-autismo"
+          options={{
+            animation: 'default',
+            gestureEnabled: true,
+            fullScreenGestureEnabled: true,
+          }}
+        />
+        <Stack.Screen
+          name="terapia-para-traumas"
+          options={{
+            animation: 'default',
+            gestureEnabled: true,
+            fullScreenGestureEnabled: true,
+          }}
+        />
+        <Stack.Screen
+          name="terapia-para-luto"
+          options={{
+            animation: 'default',
+            gestureEnabled: true,
+            fullScreenGestureEnabled: true,
+          }}
+        />
+        <Stack.Screen
           name="[slug]"
           options={{
             animation: 'default',

@@ -7,6 +7,7 @@ import PublicHeader from '../components/PublicHeader';
 import Footer from '../components/Footer';
 import PublicBottomNav from '../components/PublicBottomNav';
 import { Feather } from '@expo/vector-icons';
+import { SPECIALTY_PAGES } from '../config/specialtyPages';
 
 export default function MapaSite() {
   const router = useRouter();
@@ -16,6 +17,13 @@ export default function MapaSite() {
   };
 
   const secoes = [
+    {
+      titulo: 'Especialidades e Abordagens',
+      links: SPECIALTY_PAGES.map((esp) => ({
+        label: esp.navLabel,
+        route: `/${esp.slug}`
+      }))
+    },
     {
       titulo: 'Páginas Institucionais',
       links: [

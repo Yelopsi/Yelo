@@ -17,6 +17,37 @@ import PublicBottomNav from '../components/PublicBottomNav';
 import PublicHeader from '../components/PublicHeader';
 import api from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
+import { resolvePhotoUrl } from '../utils/imageUrl';
+
+function decodeBioEscapes(raw?: string | null): string {
+  if (!raw) return '';
+  return String(raw)
+    .replace(/&(?:amp;)?_x([0-9a-fA-F]{4})_/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, num) => String.fromCharCode(parseInt(num, 10)))
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function toStringList(raw: any): string[] {
+  if (!raw) return [];
+  if (Array.isArray(raw)) {
+    return raw.map((item) => String(item || '').trim()).filter(Boolean);
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return [];
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) return parsed.map((i) => String(i || '').trim()).filter(Boolean);
+      } catch (e) {}
+    }
+    return trimmed.split(',').map((item) => item.trim()).filter(Boolean);
+  }
+  return [];
+}
 
 export default function ResultadosScreen() {
   const { answers } = useLocalSearchParams();
@@ -132,36 +163,11 @@ export default function ResultadosScreen() {
     }
   };
 
-  const formatPrice = (val: any) => {
-    if (!val) return 'A combinar';
-    let num = typeof val === 'number' ? val : parseFloat(String(val).replace(/[R$\s]/gi, '').replace(',', '.'));
-    if (!num || isNaN(num) || num <= 0) return 'A combinar';
-    return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-  };
-
   // Mapeia o score original (0 a 100) para a faixa perceptiva (85% a 99%) igual ao site web
   const calculateDisplayScore = (score: any, matchScore: any) => {
     const raw = parseFloat(score ?? matchScore ?? 80);
     if (isNaN(raw)) return '94.5';
     return (85 + (raw * 0.14)).toFixed(1);
-  };
-
-  const getReasonText = (profile: any) => {
-    let reasons = profile.matchReasons;
-    if (Array.isArray(reasons) && reasons.length > 0) {
-      return reasons[0];
-    }
-    if (typeof reasons === 'string' && reasons.trim() !== '') {
-      return reasons;
-    }
-    let tags = profile.tags;
-    if (Array.isArray(tags) && tags.length > 0) {
-      return tags[0];
-    }
-    if (typeof tags === 'string' && tags.trim() !== '') {
-      return tags.split(',')[0].trim();
-    }
-    return 'Perfil altamente compatível com suas prioridades e estilo de condução.';
   };
 
   const formatModalityInfo = (rawModalidade: any) => {
@@ -266,132 +272,161 @@ export default function ResultadosScreen() {
                 const scoreText = calculateDisplayScore(profile.score, profile.matchScore);
                 const isFav = !!favorites[profile.id];
                 const isMensal = profile.tipo_cobranca === 'mensal';
-                const rawPrice = isMensal 
-                  ? (profile.valor_mensal_numero || profile.valor_sessao_numero) 
+                const rawPrice = isMensal
+                  ? (profile.valor_mensal_numero || profile.valor_sessao_numero)
                   : (profile.valor_sessao_numero || profile.valor_mensal_numero);
-                const priceFormatted = formatPrice(rawPrice);
-                const reason = getReasonText(profile);
+                const priceNum = Number(rawPrice);
+                const priceLabel = Number.isFinite(priceNum) && priceNum > 0
+                  ? `R$ ${Math.round(priceNum)} / ${isMensal ? 'mês' : 'sessão'}`
+                  : 'Valor a combinar';
                 const modalityInfo = formatModalityInfo(profile.modalidade);
+                const approaches = toStringList(profile.abordagens_tecnicas);
+                const primaryApproach = approaches[0] || 'Psicologia Clínica';
+                const topics = toStringList(profile.temas_atuacao).slice(0, 3);
+                const bioText = decodeBioEscapes(profile.bio);
+                const reviewCount = Number(profile.reviewCount || 0);
+                const avgRating = profile.averageRating
+                  ? Number(profile.averageRating).toFixed(1)
+                  : null;
 
                 return (
-                  <TouchableOpacity 
-                    key={profile.id} 
+                  <TouchableOpacity
+                    key={profile.id}
                     activeOpacity={0.95}
                     onPress={() => router.push(`/${profile.slug}` as any)}
-                    className="bg-white rounded-[24px] mb-[24px] border border-black/5 overflow-hidden"
+                    className="bg-white rounded-[20px] mb-[22px] border border-[#e5e7eb] p-[20px]"
                     style={{
-                      shadowColor: "#000",
+                      shadowColor: '#1B4332',
                       shadowOffset: { width: 0, height: 8 },
-                      shadowOpacity: 0.08,
-                      shadowRadius: 25,
-                      elevation: 4
+                      shadowOpacity: 0.07,
+                      shadowRadius: 22,
+                      elevation: 3
                     }}
                   >
-                    {/* Header: Imagem & Badges */}
-                    <View className="w-full h-[260px] bg-[#f8f9fa] relative overflow-hidden">
-                      <Image 
-                        source={{ uri: profile.fotoUrl || 'https://placehold.co/400x500/1B4332/FFF?text=Foto' }} 
-                        className="w-full h-full"
-                        resizeMode="cover"
-                      />
-                      
-                      {/* Match Badge */}
-                      <View className="absolute top-[16px] left-[16px] bg-[#1B4332]/95 px-[14px] py-[7px] rounded-[30px] z-10 shadow-sm">
-                        <Text className="text-[#FFEE8C] font-bold text-[13px] font-sans tracking-wide">
+                    {/* Badge Row: % Compatível + Favorito */}
+                    <View className="flex-row items-center justify-between mb-3.5">
+                      <View className="bg-[#1B4332] px-[12px] py-[5px] rounded-full">
+                        <Text className="text-[#FFEE8C] font-bold text-[12px] font-sans tracking-wide">
                           {scoreText}% Compatível
                         </Text>
                       </View>
-
-                      {/* Heart Button */}
-                      <TouchableOpacity 
-                        onPress={() => toggleFavorite(profile.id)}
-                        className="absolute top-[16px] right-[16px] w-[38px] h-[38px] bg-white/90 rounded-full items-center justify-center z-10"
-                        style={{ shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.15, shadowRadius: 8 }}
+                      <TouchableOpacity
+                        onPress={(e) => {
+                          e.stopPropagation?.();
+                          toggleFavorite(profile.id);
+                        }}
+                        className="w-[36px] h-[36px] bg-[#f9fafb] border border-[#e5e7eb] rounded-full items-center justify-center"
                       >
-                        <Feather 
-                          name="heart" 
-                          size={18} 
-                          color={isFav ? "#E63946" : "#666"} 
+                        <Feather
+                          name="heart"
+                          size={17}
+                          color={isFav ? '#E63946' : '#6b7280'}
                         />
                       </TouchableOpacity>
                     </View>
 
-                    {/* Card Body */}
-                    <View className="p-[22px]">
-                      <Text className="font-title text-[#1B4332] text-[24px] leading-[28px] mb-1">
-                        {profile.nome}
-                      </Text>
-                      <Text className={`font-sans font-medium text-[#777] text-[13px] ${modalityInfo ? 'mb-[10px]' : 'mb-[16px]'}`}>
-                        CRP {profile.crp}
-                      </Text>
-
-                      {modalityInfo ? (
-                        <View className="self-start flex-row items-center gap-1.5 bg-[#f8fafc] border border-[#e2e8f0] px-[10px] py-[5px] rounded-full mb-[16px]">
-                          <Feather name={modalityInfo.icon} size={13} color="#15803d" />
-                          <Text className="font-sans font-semibold text-[#1B4332] text-[12px]">
-                            {modalityInfo.label}
-                          </Text>
-                        </View>
-                      ) : null}
-
-                      {/* Motivo de Recomendação (Caixa Verde Claro) */}
-                      {reason ? (
-                        <View className="bg-[#E8F5E9] border border-[#C8E6C9] p-[12px] rounded-[12px] mb-[16px]">
-                          <Text className="font-sans font-bold text-[#1B4332] text-[11px] uppercase tracking-wider mb-1">
-                            Por que recomendamos
-                          </Text>
-                          <Text className="font-sans text-[#1B4332] text-[13px] leading-5" numberOfLines={3}>
-                            {reason}
-                          </Text>
-                        </View>
-                      ) : null}
-
-                      {/* Bio resumida */}
-                      {profile.bio ? (
-                        <Text className="font-sans text-[#555] text-[14px] leading-5 mb-[20px]" numberOfLines={3}>
-                          {profile.bio}
+                    {/* Top: Avatar circular + Nome + CRP verificado */}
+                    <View className="flex-row items-center gap-3.5 mb-3">
+                      <Image
+                        source={{ uri: resolvePhotoUrl(profile.fotoUrl) }}
+                        className="w-[66px] h-[66px] rounded-full border-2 border-[#E6F4F1]"
+                        resizeMode="cover"
+                      />
+                      <View className="flex-1">
+                        <Text className="font-title text-[#1B4332] text-[19px] leading-[23px] mb-1">
+                          {profile.nome}
                         </Text>
-                      ) : null}
+                        <View className="self-start bg-[#ecfdf5] border border-[#bbf7d0] rounded-full px-2.5 py-0.5">
+                          <Text className="font-sans text-[#166534] text-[11.5px] font-bold">
+                            ✓ CRP {profile.crp}
+                          </Text>
+                        </View>
+                      </View>
+                    </View>
 
-                      {/* Footer: Preço & Ações (Ver Perfil + Chamar no WhatsApp) */}
-                      <View className="pt-[16px] border-t border-[#f0f0f0]">
-                        <View className="flex-row justify-between items-center mb-3.5">
-                          <View>
-                            <Text className="font-sans font-bold text-[#888] text-[11px] uppercase tracking-wide mb-0.5">
-                              Por {isMensal ? 'mês' : 'sessão'}
-                            </Text>
-                            <Text className="font-title text-[#1B4332] text-[22px]">
-                              {priceFormatted}
+                    {/* Meta: Avaliação + Modalidade */}
+                    {(reviewCount > 0 && avgRating) || modalityInfo ? (
+                      <View className="flex-row flex-wrap items-center gap-2 pb-3 mb-3 border-b border-[#f3f4f6]">
+                        {reviewCount > 0 && avgRating ? (
+                          <Text className="font-sans text-[#92400e] text-[13px] font-bold">
+                            ★ {avgRating} ({reviewCount} {reviewCount === 1 ? 'avaliação' : 'avaliações'})
+                          </Text>
+                        ) : null}
+                        {reviewCount > 0 && avgRating && modalityInfo ? (
+                          <Text className="font-sans text-[#9ca3af] text-[13px]">•</Text>
+                        ) : null}
+                        {modalityInfo ? (
+                          <View className="flex-row items-center gap-1.5">
+                            <Feather name={modalityInfo.icon} size={13} color="#15803d" />
+                            <Text className="font-sans text-[#4b5563] text-[13px] font-medium">
+                              {modalityInfo.label.replace(/^Atende\s+/i, '')}
                             </Text>
                           </View>
+                        ) : null}
+                      </View>
+                    ) : null}
 
-                          <TouchableOpacity 
-                            onPress={() => router.push(`/${profile.slug}` as any)}
-                            className="bg-[#f0fdf4] border border-[#bbf7d0] px-[18px] py-[9px] rounded-[50px]"
-                          >
-                            <Text className="font-sans font-extrabold text-[#1B4332] text-[13px] uppercase tracking-wide">
-                              Ver Perfil
-                            </Text>
-                          </TouchableOpacity>
+                    {/* Tags: Abordagem + até 3 Temas */}
+                    <View className="flex-row flex-wrap gap-1.5 mb-3">
+                      <View className="bg-[#E6F4F1] rounded-full px-2.5 py-1">
+                        <Text className="font-sans text-[#1B4332] text-[11.5px] font-bold">
+                          {primaryApproach}
+                        </Text>
+                      </View>
+                      {topics.map((topic) => (
+                        <View key={topic} className="bg-[#f3f4f6] rounded-full px-2.5 py-1">
+                          <Text className="font-sans text-[#4b5563] text-[11.5px] font-medium">
+                            {topic}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+
+                    {/* Bio resumida */}
+                    {bioText ? (
+                      <Text className="font-sans text-[#4b5563] text-[13.5px] leading-[20px] mb-4" numberOfLines={3}>
+                        {bioText}
+                      </Text>
+                    ) : null}
+
+                    {/* Footer: Preço + Ver perfil lado a lado, e WhatsApp largura total */}
+                    <View className="pt-3 border-t border-[#f3f4f6] gap-3">
+                      <View className="flex-row items-center justify-between gap-3">
+                        <View className="flex-1 min-w-0">
+                          <Text className="font-sans text-[#1B4332] text-[15px] font-bold" numberOfLines={1}>
+                            {priceLabel}
+                          </Text>
+                          <Text className="font-sans text-[#6b7280] text-[11.5px]" numberOfLines={1}>
+                            Combinado direto no WhatsApp
+                          </Text>
                         </View>
 
                         <TouchableOpacity
-                          activeOpacity={0.85}
-                          disabled={openingWhatsAppId === profile.id}
-                          onPress={() => handleWhatsAppClick(profile)}
-                          className="w-full bg-[#1B4332] py-[13px] px-[20px] rounded-[50px] flex-row items-center justify-center gap-2"
-                          style={{ shadowColor: '#1B4332', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.25, shadowRadius: 10 }}
+                          onPress={() => router.push(`/${profile.slug}` as any)}
+                          className="bg-[#f0fdf4] border border-[#bbf7d0] px-[15px] py-[8px] rounded-full shrink-0"
                         >
-                          {openingWhatsAppId === profile.id ? (
-                            <ActivityIndicator size="small" color="#ffffff" />
-                          ) : (
-                            <FontAwesome name="whatsapp" size={18} color="#ffffff" />
-                          )}
-                          <Text className="font-sans font-extrabold text-white text-[15px] tracking-wide">
-                            {openingWhatsAppId === profile.id ? 'Abrindo WhatsApp...' : 'Chamar no WhatsApp'}
+                          <Text className="font-sans font-bold text-[#1B4332] text-[13px]">
+                            Ver perfil →
                           </Text>
                         </TouchableOpacity>
                       </View>
+
+                      <TouchableOpacity
+                        activeOpacity={0.85}
+                        disabled={openingWhatsAppId === profile.id}
+                        onPress={() => handleWhatsAppClick(profile)}
+                        className="w-full bg-[#1B4332] py-[13px] px-[20px] rounded-[50px] flex-row items-center justify-center gap-2"
+                        style={{ shadowColor: '#1B4332', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.25, shadowRadius: 10 }}
+                      >
+                        {openingWhatsAppId === profile.id ? (
+                          <ActivityIndicator size="small" color="#ffffff" />
+                        ) : (
+                          <FontAwesome name="whatsapp" size={18} color="#ffffff" />
+                        )}
+                        <Text className="font-sans font-extrabold text-white text-[15px] tracking-wide">
+                          {openingWhatsAppId === profile.id ? 'Abrindo WhatsApp...' : 'Chamar no WhatsApp'}
+                        </Text>
+                      </TouchableOpacity>
                     </View>
                   </TouchableOpacity>
                 );

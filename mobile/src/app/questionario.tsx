@@ -12,7 +12,7 @@ import {
   PanResponder
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import YeloScrollView from '../components/YeloScrollView';
 import api from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
@@ -25,14 +25,75 @@ import {
 const { width } = Dimensions.get('window');
 
 export default function QuestionarioScreen() {
+  const { tema: paramTema, foco: paramFoco, abordagem: paramAbordagem, caracteristica: paramCaracteristica } = useLocalSearchParams<{
+    tema?: string;
+    foco?: string;
+    abordagem?: string;
+    caracteristica?: string;
+  }>();
   const auth = useAuth();
   const rawUserType = String(auth?.user?.type || '').toLowerCase();
   const respondentType = (rawUserType === 'psychologist' || rawUserType === 'psi')
     ? 'psychologist_logged'
     : (rawUserType === 'admin' || auth?.user?.isAdmin ? 'admin_logged' : 'patient');
 
+  const resolveInitialTema = (temaRaw?: string, focoRaw?: string) => {
+    const t = String(temaRaw || '').trim().toLowerCase();
+    const f = String(focoRaw || '').trim().toLowerCase();
+    if (!t) return undefined;
+    const temaMap: Record<string, string> = {
+      ansiedade: 'Ansiedade, Estresse ou Tristeza',
+      depressao: 'Ansiedade, Estresse ou Tristeza',
+      estresse: f === 'carreira' ? 'Carreira e Trabalho' : 'Ansiedade, Estresse ou Tristeza',
+      carreira: 'Carreira e Trabalho',
+      relacionamentos: 'Amor, Relacionamentos e Sexualidade',
+      casal: 'Amor, Relacionamentos e Sexualidade',
+      autoestima: 'Autoconhecimento e Autoestima',
+      autoconhecimento: 'Autoconhecimento e Autoestima',
+      luto: 'Luto ou Traumas',
+      traumas: 'Luto ou Traumas'
+    };
+    return temaMap[t] || temaRaw;
+  };
+
+  const resolveAbordagemOption = (abRaw?: string, selectedTema?: string) => {
+    const ab = String(abRaw || '').trim().toLowerCase();
+    if (!ab) return undefined;
+    const cfg = getAbordagemConfig(selectedTema);
+    const match = cfg.options.find((opt) => {
+      const joined = opt.value.join(',').toLowerCase();
+      return (ab === 'psicanalise' && joined.includes('psicanálise')) || (ab === 'tcc' && joined.includes('tcc'));
+    });
+    return match ? match.value : undefined;
+  };
+
+  const resolveCaracteristicaOption = (caracRaw?: string, focoRaw?: string) => {
+    const c = String(caracRaw || '').trim().toLowerCase();
+    const f = String(focoRaw || '').trim().toLowerCase();
+    if (!c) return undefined;
+    if (c === 'lgbtqiapn') {
+      return [f === 'comunidade' ? 'Faz parte da comunidade LGBTQIAPN+' : 'LGBTQIAPN+ Friendly 🏳️‍🌈'];
+    }
+    if (c === 'feminista') return ['Perspectiva Feminista'];
+    if (c === 'antirracista') return ['Pessoa não-branca ou prática antirracista'];
+    if (c === 'neurodiversidade' || c === 'tdah' || c === 'autismo') {
+      return ['Especialista em Neurodiversidade (TDAH, Autismo)'];
+    }
+    return undefined;
+  };
+
+  const initialTema = resolveInitialTema(paramTema, paramFoco);
+  const initialAbordagem = resolveAbordagemOption(paramAbordagem, initialTema);
+  const initialCaracteristica = resolveCaracteristicaOption(paramCaracteristica, paramFoco);
+
   const [currentStep, setCurrentStep] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, any>>({});
+  const [answers, setAnswers] = useState<Record<string, any>>(() => {
+    const initial: Record<string, any> = {};
+    if (initialTema) initial.temas = initialTema;
+    if (initialAbordagem) initial.abordagem_ideal = initialAbordagem;
+    if (initialCaracteristica) initial.caracteristicas_prof = initialCaracteristica;
+    return initial;
+  });
   const [showError, setShowError] = useState(false);
 
   const slideAnim = useRef(new Animated.Value(0)).current;
@@ -83,7 +144,11 @@ export default function QuestionarioScreen() {
   const handleSelectChoice = (choice: string) => {
     setShowError(false);
     if (currentQuestion.type === 'choice') {
-      const updatedAnswers = { ...answers, [currentQuestion.id]: choice };
+      const updatedAnswers: Record<string, any> = { ...answers, [currentQuestion.id]: choice };
+      if (currentQuestion.id === 'temas' && paramAbordagem) {
+        const syncedAbordagem = resolveAbordagemOption(paramAbordagem, choice);
+        if (syncedAbordagem) updatedAnswers.abordagem_ideal = syncedAbordagem;
+      }
       setAnswers(updatedAnswers);
       
       // Avanço automático com micro-delay para feedback tátil/visual

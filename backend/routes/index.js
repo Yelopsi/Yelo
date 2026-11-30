@@ -25,10 +25,16 @@ const extraRoutes = require('./extraRoutes');
 const viewRoutes = require('./viewRoutes');
 const cmoRoutes = require('./cmoRoutes');
 const dreRoutes = require('./dreRoutes');
+const { SPECIALTY_PAGES } = require('../data/specialtyPages');
 
 const { authLimiter, expensiveLimiter, webhookLimiter } = require('../middlewares/rateLimiter');
 
 module.exports = (app) => {
+    app.use((req, res, next) => {
+        res.locals.specialtyPages = SPECIALTY_PAGES;
+        next();
+    });
+
     app.use('/api/auth', authLimiter, authRoutes);
     app.use('/api/newsletter', newsletterRoutes); 
     app.use('/api/tracking', trackingRoutes);

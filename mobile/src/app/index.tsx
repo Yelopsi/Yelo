@@ -11,6 +11,7 @@ import PublicBottomNav from '../components/PublicBottomNav';
 import PublicHeader from '../components/PublicHeader';
 import MouseScrollIndicator from '../components/MouseScrollIndicator';
 import api from '../services/api';
+import { SPECIALTY_PAGES } from '../config/specialtyPages';
 
 const { width } = Dimensions.get('window');
 
@@ -649,6 +650,35 @@ export default function Index() {
               <Text className="font-sans italic text-[13px] text-[#666] mt-2">
                 leva menos de 1 minuto
               </Text>
+            </View>
+          </View>
+
+          {/* ============================================================ */}
+          {/* 6B. LINKS DE ESPECIALIDADES E ABORDAGENS (ONDA 1 SEO/MATCH)  */}
+          {/* ============================================================ */}
+          <View style={{ backgroundColor: '#fdfaf6', borderTopWidth: 1, borderTopColor: '#ede7db', paddingVertical: 38, paddingHorizontal: 20 }}>
+            <View className="max-w-[680px] w-full self-center">
+              <Text className="font-title text-[#1B4332] text-[22px] text-center mb-2">
+                Atendimento por especialidade e abordagem
+              </Text>
+              <Text className="font-sans text-[#4b5563] text-[14px] text-center leading-[21px] mb-5">
+                Comece o Match Inteligente direto pela área que faz mais sentido para o seu momento.
+              </Text>
+              <View className="flex-row flex-wrap justify-center gap-2.5">
+                {SPECIALTY_PAGES.map((esp) => (
+                  <TouchableOpacity
+                    key={esp.slug}
+                    activeOpacity={0.85}
+                    onPress={() => router.push(`/${esp.slug}` as any)}
+                    className="bg-white border border-[#dce6e0] rounded-full px-4 py-2.5 flex-row items-center gap-2"
+                  >
+                    <Text className="font-sans text-[#1B4332] text-[13px] font-semibold">
+                      {esp.navLabel}
+                    </Text>
+                    <Text className="font-sans text-[#1B4332]/65 text-[13px] font-bold">→</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
             </View>
           </View>
 

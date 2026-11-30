@@ -24,7 +24,12 @@ document.addEventListener('DOMContentLoaded', () => {
             .replace(/<\/(p|div|li|h[1-6]|tr)>/gi, ' ')
             .replace(/<[^>]+>/g, ' ');
 
-        // 2. Decodifica entidades HTML com segurança via textarea temporária
+        // 2. Decodifica entidades HTML (inclusive hex estilo &_x002D_) com segurança via textarea temporária
+        const decodeHexEscapes = (s) => s.replace(/&_x([0-9a-fA-F]{2,6})_/g, (_, hex) => {
+            const code = parseInt(hex, 16);
+            return Number.isFinite(code) ? String.fromCharCode(code) : '';
+        });
+        text = decodeHexEscapes(text);
         try {
             const temp = document.createElement('textarea');
             temp.innerHTML = text;
@@ -32,6 +37,7 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (e) {
             text = text.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
         }
+        text = decodeHexEscapes(text);
 
         // 3. Normaliza espaços múltiplos e caracteres invisíveis
         text = text.replace(/&nbsp;/gi, ' ').replace(/\s+/g, ' ').trim();
@@ -95,44 +101,37 @@ document.addEventListener('DOMContentLoaded', () => {
         both: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>'
     };
 
-    function createCard(profile) {
-        console.log("Card Data:", profile);
-        // NOVA LÓGICA: Usa os motivos gerados pela IA ou faz fallback para as antigas tags
-        let reasonsHtml = '';
-        let matchReasons = profile.matchReasons || [];
-        if (typeof matchReasons === 'string') matchReasons = [matchReasons];
-        
-        let tags = profile.tags || [];
-        if (typeof tags === 'string') tags = tags.split(',').map(t => t.trim());
-        
-        const displayReasons = (matchReasons.length > 0) ? matchReasons.slice(0, 1) : tags.slice(0, 1);
-
-        if (displayReasons && displayReasons.length > 0) {
-            reasonsHtml = `
-                <div class="match-reasons-box" style="background-color: #E8F5E9; padding: 12px; border-radius: 8px; margin-bottom: 15px;">
-                    <span style="display: block; font-size: 0.75rem; font-weight: 700; color: var(--verde-escuro); text-transform: uppercase; margin-bottom: 6px; letter-spacing: 0.5px;">Por que recomendamos</span>
-                    <p id="reason-text-${profile.id}" style="margin: 0; color: var(--verde-escuro); font-size: 0.85rem; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;"></p>
-                </div>
-            `;
+    function parseListField(rawVal) {
+        if (Array.isArray(rawVal)) return rawVal.map(v => String(v || '').trim()).filter(Boolean);
+        if (typeof rawVal === 'string' && rawVal.trim() !== '') {
+            const trimmed = rawVal.trim();
+            if (trimmed.startsWith('[')) {
+                try {
+                    const parsed = JSON.parse(trimmed);
+                    if (Array.isArray(parsed)) return parsed.map(v => String(v || '').trim()).filter(Boolean);
+                } catch (e) {}
+            }
+            return trimmed.split(',').map(v => v.trim()).filter(Boolean);
         }
+        return [];
+    }
 
+    function createCard(profile) {
         let precoHtml = '';
         const isMensal = profile.tipo_cobranca === 'mensal';
-        
-        // Pega o valor (faz fallback entre os campos pois o form salva no valor_sessao_numero por padrão)
-        const rawValue = isMensal 
-            ? (profile.valor_mensal_numero || profile.valor_sessao_numero) 
+
+        const rawValue = isMensal
+            ? (profile.valor_mensal_numero || profile.valor_sessao_numero)
             : (profile.valor_sessao_numero || profile.valor_mensal_numero);
 
-        // Limpa formatações (R$, espaços, vírgulas e pontos) para converter em float seguro
         const parsePrice = (val) => {
             if (!val) return 0;
             if (typeof val === 'number') return val;
             let str = String(val).replace(/[R$\s]/gi, '');
             if (str.includes(',') && str.includes('.')) {
-                str = str.replace(/\./g, '').replace(',', '.'); // ex: "1.500,00" -> "1500.00"
+                str = str.replace(/\./g, '').replace(',', '.');
             } else if (str.includes(',')) {
-                str = str.replace(',', '.'); // ex: "150,00" -> "150.00"
+                str = str.replace(',', '.');
             }
             return parseFloat(str) || 0;
         };
@@ -140,18 +139,16 @@ document.addEventListener('DOMContentLoaded', () => {
         const priceNum = parsePrice(rawValue);
 
         if (priceNum > 0) {
-            const priceFormatted = priceNum.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-            precoHtml = `<span>Por ${isMensal ? 'mês' : 'sessão'}</span><strong>${priceFormatted}</strong>`;
+            const priceFormatted = priceNum.toLocaleString('pt-BR', { minimumFractionDigits: priceNum % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 });
+            precoHtml = `R$ ${priceFormatted} / ${isMensal ? 'mês' : 'sessão'}<small>Combinado direto no WhatsApp</small>`;
         } else {
-            precoHtml = `<span>Por ${isMensal ? 'mês' : 'sessão'}</span><strong style="font-size: 1.1rem;">A combinar</strong>`;
+            precoHtml = `Valor a combinar<small>Combinado direto no WhatsApp</small>`;
         }
-        
-        // Lógica de Favorito (Verifica localStorage se não tiver info do backend)
+
         let isFav = profile.isFavorited;
         const token = localStorage.getItem('Yelo_token');
-        
+
         if (!token) {
-            // Se não está logado, verifica a lista temporária
             const tempFavs = JSON.parse(localStorage.getItem('temp_favorites') || '[]');
             if (tempFavs.includes(String(profile.id))) isFav = true;
         }
@@ -159,48 +156,50 @@ document.addEventListener('DOMContentLoaded', () => {
         const heartClass = isFav ? 'heart-icon favorited' : 'heart-icon';
         const heartSymbol = isFav ? '♥' : '♡';
 
-        // Mapeia o score original (0 a 100) para a faixa (85 a 99) para manter a percepção de alta compatibilidade
         const displayScore = (85 + (parseFloat(profile.score) * 0.14)).toFixed(1);
 
-        // Lógica de validação do link da foto (só aceita HTTP/HTTPS, previne javascript:alert)
         const isSafeFoto = (profile.fotoUrl && (profile.fotoUrl.startsWith('http://') || profile.fotoUrl.startsWith('https://')));
-        const placeholderFoto = 'https://placehold.co/400x500/1B4332/FFF?text=Foto';
+        const placeholderFoto = 'https://placehold.co/200x200/1B4332/FFF?text=Psi';
 
-        // Retorna o HTML estrutural com IDs estáticos e vazios. 
-        // Nenhum dado do usuário controlado é interpolado diretamente aqui.
         return `
-            <div class="match-card" id="card-${profile.id}" style="animation-delay: ${profile.animationDelay}s; cursor: pointer;">
-                <div class="match-badge">${displayScore}% Compatível</div>
-                <div class="${heartClass}" data-id="${profile.id}" title="Favoritar">${heartSymbol}</div>
-                
-                <div class="match-header-wrapper">
-                    <img id="img-${profile.id}" src="${isSafeFoto ? profile.fotoUrl : placeholderFoto}" class="match-header-img" onerror="this.src='${placeholderFoto}'">
+            <article class="match-card lp-psi-card" id="card-${profile.id}" style="animation-delay: ${profile.animationDelay}s; cursor: pointer;">
+                <div class="lp-card-badge-row">
+                    <span class="match-compat-pill">${displayScore}% Compatível</span>
+                    <button type="button" class="${heartClass}" data-id="${profile.id}" title="Favoritar" aria-label="Favoritar">${heartSymbol}</button>
                 </div>
-                
-                <div class="match-body">
-                    <h3 id="nome-${profile.id}" class="match-name"></h3>
-                    <span id="crp-${profile.id}" class="match-crp"></span>
-                    <div id="modalidade-${profile.id}" class="match-modality" style="display: none;">
+
+                <div class="lp-psi-top">
+                    <img id="img-${profile.id}" src="${isSafeFoto ? profile.fotoUrl : placeholderFoto}" class="lp-psi-photo" onerror="this.src='${placeholderFoto}'" loading="lazy">
+                    <div class="lp-psi-id">
+                        <h3 id="nome-${profile.id}"></h3>
+                        <span id="crp-${profile.id}" class="lp-psi-crp"></span>
+                    </div>
+                </div>
+
+                <div class="lp-psi-meta" id="meta-${profile.id}" style="display: none;">
+                    <span id="rating-${profile.id}" class="lp-psi-rating" style="display: none;"></span>
+                    <span id="meta-sep-${profile.id}" style="display: none;" aria-hidden="true">•</span>
+                    <span id="modalidade-${profile.id}" class="lp-psi-modality" style="display: none;">
                         <span id="modalidade-icon-${profile.id}" class="match-modality-icon" aria-hidden="true"></span>
                         <span id="modalidade-text-${profile.id}"></span>
-                    </div>
-                    
-                    ${reasonsHtml}
-                    
-                    <div id="bio-text-${profile.id}" class="match-bio"></div>
-                    
-                    <div class="match-footer">
-                        <div class="match-footer-top">
-                            <div class="match-price">${precoHtml}</div>
-                            <a id="link-${profile.id}" class="btn-profile" target="_blank">Ver Perfil</a>
-                        </div>
-                        <button type="button" id="zap-${profile.id}" class="btn-whatsapp-match" data-id="${profile.id}">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
-                            <span>Chamar no WhatsApp</span>
-                        </button>
-                    </div>
+                    </span>
                 </div>
-            </div>
+
+                <div id="tags-${profile.id}" class="lp-psi-tags" style="display: none;"></div>
+
+                <p id="bio-text-${profile.id}" class="lp-psi-bio"></p>
+
+                <div class="lp-psi-foot">
+                    <div class="lp-psi-foot-top">
+                        <div class="lp-psi-price">${precoHtml}</div>
+                        <a id="link-${profile.id}" class="lp-psi-btn" target="_blank">Ver perfil →</a>
+                    </div>
+                    <button type="button" id="zap-${profile.id}" class="btn-whatsapp-match" data-id="${profile.id}">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+                        <span>Chamar no WhatsApp</span>
+                    </button>
+                </div>
+            </article>
         `;
     }
 
@@ -432,11 +431,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 id: p.id,
                 nome: p.nome,
                 crp: p.crp,
-                fotoUrl: p.fotoUrl || "https://placehold.co/400",
+                fotoUrl: p.fotoUrl || "https://placehold.co/200x200/1B4332/FFF?text=Psi",
                 tipo_cobranca: p.tipo_cobranca || 'sessao',
                 valor_sessao_numero: p.valor_sessao_numero,
                 valor_mensal_numero: p.valor_mensal_numero,
                 modalidade: p.modalidade,
+                abordagens_tecnicas: p.abordagens_tecnicas,
+                temas_atuacao: p.temas_atuacao,
+                reviewCount: Number(p.reviewCount || 0),
+                averageRating: p.averageRating || null,
                 bio: p.bio || "Sem biografia.",
                 miniBio: p.miniBio,
                 slug: p.slug,
@@ -466,23 +469,74 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (nomeEl) nomeEl.textContent = profile.nome || 'Não informado';
 
                 const crpEl = document.getElementById(`crp-${profile.id}`);
-                if (crpEl) crpEl.textContent = `CRP ${profile.crp || 'Não informado'}`;
+                if (crpEl) crpEl.textContent = `✓ CRP ${profile.crp || 'Ativo'}`;
 
+                const metaEl = document.getElementById(`meta-${profile.id}`);
+                const ratingEl = document.getElementById(`rating-${profile.id}`);
+                const metaSepEl = document.getElementById(`meta-sep-${profile.id}`);
                 const modalityInfo = formatModalityInfo(profile.modalidade);
                 const modalidadeEl = document.getElementById(`modalidade-${profile.id}`);
                 const modalidadeIconEl = document.getElementById(`modalidade-icon-${profile.id}`);
                 const modalidadeTextEl = document.getElementById(`modalidade-text-${profile.id}`);
+
+                let hasMeta = false;
+                let hasRating = false;
+                if (ratingEl && profile.reviewCount > 0 && profile.averageRating) {
+                    const starEl = document.createElement('span');
+                    starEl.className = 'star';
+                    starEl.textContent = '★';
+                    ratingEl.textContent = '';
+                    ratingEl.appendChild(starEl);
+                    ratingEl.appendChild(document.createTextNode(` ${profile.averageRating} (${profile.reviewCount} ${profile.reviewCount === 1 ? 'avaliação' : 'avaliações'})`));
+                    ratingEl.style.display = 'inline-flex';
+                    hasMeta = true;
+                    hasRating = true;
+                }
+
                 if (modalidadeEl && modalidadeTextEl && modalityInfo) {
                     if (modalidadeIconEl) modalidadeIconEl.innerHTML = MODALITY_ICONS[modalityInfo.type] || '';
-                    modalidadeTextEl.textContent = modalityInfo.label;
+                    const shortLabel = modalityInfo.label.replace(/^Atende\s+/i, '');
+                    modalidadeTextEl.textContent = shortLabel;
                     modalidadeEl.style.display = 'inline-flex';
-                } else if (crpEl) {
-                    crpEl.style.marginBottom = '20px';
+                    if (metaSepEl && hasRating) metaSepEl.style.display = 'inline';
+                    hasMeta = true;
+                }
+
+                if (metaEl && hasMeta) {
+                    metaEl.style.display = 'flex';
+                }
+
+                // Abordagem + até 3 temas (DOM API segura)
+                const tagsEl = document.getElementById(`tags-${profile.id}`);
+                if (tagsEl) {
+                    const approaches = parseListField(profile.abordagens_tecnicas);
+                    const topics = parseListField(profile.temas_atuacao);
+                    tagsEl.textContent = '';
+
+                    if (approaches.length > 0) {
+                        const appSpan = document.createElement('span');
+                        appSpan.className = 'lp-tag-approach';
+                        appSpan.textContent = approaches[0];
+                        tagsEl.appendChild(appSpan);
+                    }
+
+                    topics.slice(0, 3).forEach(t => {
+                        const topicSpan = document.createElement('span');
+                        topicSpan.className = 'lp-tag-topic';
+                        topicSpan.textContent = t;
+                        tagsEl.appendChild(topicSpan);
+                    });
+
+                    if (tagsEl.children.length > 0) {
+                        tagsEl.style.display = 'flex';
+                    }
                 }
 
                 // Injeção de atributos segura via setAttribute e validação de base
                 const imgEl = document.getElementById(`img-${profile.id}`);
-                if (imgEl && profile.nome) imgEl.setAttribute('alt', profile.nome);
+                if (imgEl && profile.nome) {
+                    imgEl.setAttribute('alt', `Psicólogo(a) ${profile.nome}${profile.crp ? ' - CRP ' + profile.crp : ''}`);
+                }
 
                 const cardEl = document.getElementById(`card-${profile.id}`);
                 if (cardEl && profile.slug) cardEl.setAttribute('data-slug', profile.slug);
@@ -493,30 +547,13 @@ document.addEventListener('DOMContentLoaded', () => {
                     linkEl.setAttribute('href', `/${profile.slug}?ref=match`);
                 }
 
-                // Campos dinâmicos do LLM e Bio
-                const reasonEl = document.getElementById(`reason-text-${profile.id}`);
-                if (reasonEl) {
-                    let matchReasons = profile.matchReasons || [];
-                    if (typeof matchReasons === 'string') matchReasons = [matchReasons];
-                    let tags = profile.tags || [];
-                    if (typeof tags === 'string') tags = tags.split(',').map(t => t.trim());
-                    
-                    const displayReasons = (matchReasons.length > 0) ? matchReasons.slice(0, 1) : tags.slice(0, 1);
-                    if (displayReasons && displayReasons.length > 0) {
-                        const cleanReason = cleanCardText(displayReasons[0], 80);
-                        if (cleanReason) {
-                            reasonEl.textContent = cleanReason.charAt(0).toUpperCase() + cleanReason.slice(1);
-                        }
-                    }
-                }
-
                 const bioEl = document.getElementById(`bio-text-${profile.id}`);
                 if (bioEl) {
-                    const cleanMini = cleanCardText(profile.miniBio, 160);
-                    const cleanFull = cleanCardText(profile.bio, 220);
+                    const cleanMini = cleanCardText(profile.miniBio, 165);
+                    const cleanFull = cleanCardText(profile.bio, 180);
                     const finalBio = cleanMini || cleanFull;
                     if (finalBio) {
-                        bioEl.textContent = `"${finalBio}"`;
+                        bioEl.textContent = finalBio;
                         bioEl.style.display = '-webkit-box';
                     } else {
                         bioEl.textContent = '';
@@ -554,7 +591,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const card = e.target.closest('.match-card');
                 if (card && !e.target.closest('.heart-icon') && !e.target.closest('.btn-whatsapp-match')) {
                     const slug = card.dataset.slug;
-                    if (!e.target.closest('.btn-profile') && slug) {
+                    if (!e.target.closest('.lp-psi-btn') && !e.target.closest('.btn-profile') && slug) {
                         window.open(`/${slug}?ref=match`, '_blank');
                     }
                 }

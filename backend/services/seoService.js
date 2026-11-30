@@ -40,12 +40,13 @@ exports.generateSEO = async (postContent, postTitle) => {
 
         // Constrói o comando (prompt)
         const prompt = `
-Você é um especialista em SEO para a área da saúde mental e psicologia clínica.
+Você é um especialista em SEO e CTR para a área da saúde mental e psicologia clínica no Google Brasil.
 Sua tarefa é analisar o artigo escrito por um psicólogo e retornar um JSON estrito contendo:
-1. "seo_title": Um título altamente magnético e otimizado para o Google (máximo 60 caracteres).
-   - Deve traduzir o tema do artigo para a dor, dúvida ou intenção de busca exata que uma pessoa em sofrimento digita no Google (ex: "Como Lidar com Crises de Ansiedade?", "Sinais de Relacionamento Tóxico", "Quando Fazer Terapia?").
-   - Não inclua no final "| Yelo" ou "- Blog", pois o sistema já adiciona isso automaticamente.
-2. "meta_description": Um texto persuasivo de até 155 caracteres focado na dor do paciente e na intenção de clique na busca do Google.
+1. "seo_title": Um título altamente magnético e otimizado para cliques no Google (OBRIGATÓRIO: entre 42 e 54 caracteres, NUNCA ultrapasse 55 caracteres para não cortar no resultado de busca).
+   - Coloque a palavra-chave exata que a pessoa digita no Google LOGO NO INÍCIO do título, seguida de um gancho claro de solução/benefício (ex: "Fadiga Emocional ou Preguiça? 6 Sinais de Alerta", "Pedir Desculpas por Tudo: O Que Significa e Como Lidar", "Quando Fazer Terapia? Sinais Claros de Que É a Hora").
+   - Evite finais genéricos e passivos como "Entenda a causa", "Entenda o motivo" ou "Confira". Prefira ganchos concretos e humanos.
+   - Não inclua "| Yelo" ou "- Blog", pois o sistema adiciona automaticamente quando cabe em 60 caracteres.
+2. "meta_description": Um texto persuasivo entre 130 e 155 caracteres focado na dor do paciente e na promessa da resposta prática para maximizar CTR.
 3. "tags": Um array com 5 palavras-chave de cauda longa (long-tail keywords) mais relevantes para ranquear o artigo no Google.
 
 Título Original do Psicólogo: ${postTitle}
@@ -67,9 +68,13 @@ ${truncatedContent}
         }
 
         const parsedResponse = JSON.parse(jsonMatch[0]);
+        const cleanTitle = (parsedResponse.seo_title || postTitle || '')
+            .replace(/\s*\|\s*(Blog\s+)?Yelo(\s+Comunidade)?$/i, '')
+            .replace(/\s*-\s*Blog\s*$/i, '')
+            .trim();
         
         return {
-            seo_title: parsedResponse.seo_title || postTitle,
+            seo_title: cleanTitle || postTitle,
             meta_description: parsedResponse.meta_description || '',
             tags: parsedResponse.tags || []
         };
@@ -431,13 +436,16 @@ exports.generatePatientQuestionSEO = async (questionContent) => {
         });
 
         const prompt = `
-Você é um especialista em SEO e saúde mental.
+Você é um especialista em SEO, CTR e saúde mental no Google Brasil.
 Um paciente enviou a seguinte dúvida para nossa comunidade:
 "${safeContent}"
 
 Sua tarefa é extrair e otimizar essa dúvida criando:
-1. "title": Um título claro, empático e com alta intenção de busca no Google, formatado como pergunta (máximo 60 caracteres).
-2. "meta_description": Uma meta descrição atrativa (máximo 155 caracteres) focada na dor relatada para gerar cliques no Google.
+1. "title": Um título claro, empático e com alta intenção de busca no Google, formatado como pergunta ou resposta direta (OBRIGATÓRIO: entre 40 e 52 caracteres, NUNCA passe de 52 caracteres).
+   - Comece com os termos exatos que alguém pesquisa (ex: "Ciúmes de amigo é normal? Por que acontece", "Tristeza no aniversário: por que acontece?", "Medo de falar em público: como superar?").
+   - Evite encher com "Entenda a psicologia" ou "Entenda o motivo".
+   - NUNCA inclua "| Yelo", "Yelo" ou "- Comunidade" no final do título, pois o sistema já adiciona automaticamente quando cabe.
+2. "meta_description": Uma meta descrição atrativa (entre 130 e 155 caracteres) focada na dor relatada e na resposta de psicólogos verificados para gerar cliques no Google.
 
 Retorne um JSON estrito com as chaves "title" e "meta_description".
 `;
@@ -445,7 +453,11 @@ Retorne um JSON estrito com as chaves "title" e "meta_description".
         let rawText = result.response.text();
         const jsonMatch = rawText.match(/\{[\s\S]*\}/);
         if (!jsonMatch) throw new Error("JSON inválido");
-        return JSON.parse(jsonMatch[0]);
+        const parsed = JSON.parse(jsonMatch[0]);
+        if (parsed && parsed.title) {
+            parsed.title = parsed.title.replace(/\s*\|\s*(Blog\s+)?Yelo(\s+Comunidade)?$/i, '').trim();
+        }
+        return parsed;
     } catch (error) {
         // Não loga o 'questionContent' que gerou o erro no console de produção.
         console.error("❌ [SEO Service - Privacy Filter] Falha na geração do SEO. Gerando fallback seguro.");

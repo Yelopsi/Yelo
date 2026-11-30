@@ -11,7 +11,8 @@
       const descSnippet = (post.meta_description && post.meta_description.trim() ? post.meta_description.trim() : cleanFallbackDesc).replace(/[\r\n]+/g, ' '); 
       const currentUrl = `https://www.yelopsi.com.br/blog/post/${post.slug || post.id}`;
       const autorNome = post.autor ? post.autor.nome : 'Equipe Yelo';
-      const seoTitle = (post.seo_title && post.seo_title.trim()) ? post.seo_title.trim() : post.titulo;
+      const rawSeoTitle = (post.seo_title && post.seo_title.trim()) ? post.seo_title.trim() : post.titulo;
+      const seoTitle = (rawSeoTitle || '').replace(/\s*\|\s*(Blog\s+)?Yelo$/i, '').trim();
       const rawImageUrl = post.imagem_url || 'https://www.yelopsi.com.br/assets/images/icon-512x512.png';
       let imageUrl = rawImageUrl;
       let schemaImageUrl = rawImageUrl;
@@ -46,7 +47,8 @@
         "dateModified": new Date(post.updatedAt || post.updated_at || post.createdAt || post.created_at).toISOString()
       };
     %>
-    <title><%= seoTitle.length > 52 ? seoTitle : seoTitle + ' | Blog Yelo' %></title>
+    <% const bPageTitle = seoTitle.length <= 48 ? seoTitle + ' | Blog Yelo' : (seoTitle.length <= 53 ? seoTitle + ' | Yelo' : seoTitle); %>
+    <title><%= bPageTitle %></title>
     
     <!-- PROTEÇÃO CONTRA CONTEÚDO DUPLICADO -->
     <link rel="canonical" href="<%= currentUrl %>">

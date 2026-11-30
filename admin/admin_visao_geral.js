@@ -157,8 +157,8 @@ window.initializePage = function() {
         });
 
         updateScheduledAlert({
-            targetIso: '2026-11-30T00:00:00-03:00',
-            shortDate: '30/11',
+            targetIso: '2026-12-14T00:00:00-03:00',
+            shortDate: '14/12',
             cardId: 'card-alert-seo-review',
             daysId: 'seo-review-days',
             titleId: 'seo-review-title',
@@ -167,10 +167,10 @@ window.initializePage = function() {
             defaultAccent: '#15803d',
             defaultBorder: '#16a34a',
             defaultBg: '#f0fdf4',
-            tomorrowAction: 'Preparar revisão no GSC',
-            dueAction: 'Revisar GSC & Blog agora',
-            todayHtml: '<strong>🚨 Hoje completa 14 dias dos ajustes de SEO!</strong> Puxe o Search Console, cheque indexação das perguntas e otimize títulos de menor CTR.',
-            overdueHtml: (daysAgo) => `<strong>⚠️ Revisão de SEO Pendente (${daysAgo} dia${daysAgo > 1 ? 's' : ''} atrás):</strong> Prazo de 14 dias pós-sitemap encerrou em 30/11.`
+            tomorrowAction: 'Preparar revisão SEO e LPs no GSC',
+            dueAction: 'Revisar GSC & Ondas 1+2 agora',
+            todayHtml: '<strong>🚨 Hoje completa 14 dias do novo ciclo SEO!</strong> Puxe o Search Console, confira indexação das 13 LPs (Ondas 1+2), CTR do Blog/Perguntas e avalie se já abrimos a Onda 3.',
+            overdueHtml: (daysAgo) => `<strong>⚠️ Revisão de SEO Pendente (${daysAgo} dia${daysAgo > 1 ? 's' : ''} atrás):</strong> Prazo de 14 dias das Ondas 1+2 encerrou em 14/12.`
         });
 
         updateScheduledAlert({

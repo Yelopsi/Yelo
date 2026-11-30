@@ -1,7 +1,14 @@
 const db = require('../models');
 const seoService = require('../services/seoService');
 
+let isRunning = false;
+
 exports.run = async () => {
+    if (isRunning) {
+        console.log("⏳ [SEO BATCH] Execução já em andamento, ignorando chamada duplicada.");
+        return;
+    }
+    isRunning = true;
     try {
         console.log("🚀 [SEO BATCH] Iniciando varredura de posts sem SEO gerado...");
         
@@ -16,13 +23,16 @@ exports.run = async () => {
         const { Op } = require('sequelize');
         const posts = await db.Post.findAll({
             where: {
-                tags: {
-                    [Op.or]: [
-                        null,
-                        '',
-                        '[]'
-                    ]
-                }
+                status: 'published',
+                [Op.or]: [
+                    { seo_title: null },
+                    { seo_title: '' },
+                    { meta_description: null },
+                    { meta_description: '' },
+                    { tags: null },
+                    { tags: '' },
+                    { tags: '[]' }
+                ]
             }
         });
 
@@ -38,12 +48,21 @@ exports.run = async () => {
             console.log(`🤖 [SEO BATCH] Gerando SEO para o post ID ${post.id}: "${post.titulo}"...`);
             try {
                 const seoData = await seoService.generateSEO(post.conteudo, post.titulo);
-                if (seoData && seoData.tags && seoData.tags.length > 0) {
-                    await post.update({
-                        meta_description: seoData.meta_description,
-                        tags: JSON.stringify(seoData.tags)
-                    });
-                    console.log(`✅ [SEO BATCH] SEO salvo com sucesso para o post ID ${post.id}.`);
+                const updates = {};
+                if ((!post.seo_title || !post.seo_title.trim()) && seoData && seoData.seo_title && seoData.seo_title.trim()) {
+                    updates.seo_title = seoData.seo_title.trim().substring(0, 60);
+                }
+                if ((!post.meta_description || !post.meta_description.trim()) && seoData && seoData.meta_description && seoData.meta_description.trim()) {
+                    updates.meta_description = seoData.meta_description.trim().substring(0, 160);
+                }
+                let currentTagsEmpty = !post.tags || post.tags === '' || post.tags === '[]';
+                if (currentTagsEmpty && seoData && Array.isArray(seoData.tags) && seoData.tags.length > 0) {
+                    updates.tags = JSON.stringify(seoData.tags);
+                }
+
+                if (Object.keys(updates).length > 0) {
+                    await post.update(updates);
+                    console.log(`✅ [SEO BATCH] SEO salvo com sucesso para o post ID ${post.id}:`, Object.keys(updates).join(', '));
                 } else {
                     console.warn(`⚠️ [SEO BATCH] Fallback retornado vazio para o post ID ${post.id}. Conteúdo muito curto?`);
                 }
@@ -58,5 +77,7 @@ exports.run = async () => {
         console.log("🎉 [SEO BATCH] Varredura e atualização de SEO concluída com sucesso!");
     } catch (error) {
         console.error("❌ [SEO BATCH] Erro crítico na execução do batch:", error);
+    } finally {
+        isRunning = false;
     }
 };

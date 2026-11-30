@@ -2,14 +2,14 @@
 <html lang="pt-br">
 <head>
     <!-- Título: O que é + Benefício Principal -->
-    <title>Yelo | Terapia Online e Presencial com Psicólogos Verificados</title>
+    <title>Terapia Online e Presencial com Psicólogos CRP | Yelo</title>
     
     <!-- Descrição: Resumo para o Google (até 160 caracteres) -->
-    <meta name="description" content="Encontre o psicólogo ideal para você. Conectamos pacientes a profissionais qualificados para terapia online ou presencial. Comece sua jornada hoje.">
+    <meta name="description" content="Encontre seu psicólogo online ou presencial pelo CRP em menos de 1 minuto. Match inteligente, 100% sigiloso e valores combinados direto com o profissional.">
     <link rel="canonical" href="https://www.yelopsi.com.br/" />
 
     <!-- Open Graph: Como aparece no WhatsApp/Facebook -->
-    <meta property="og:title" content="Yelo | Encontre seu Psicólogo Ideal">
+    <meta property="og:title" content="Yelo | Terapia Online e Presencial com Psicólogos Verificados">
     <meta property="og:description" content="Terapia acessível e de qualidade. Conecte-se com profissionais verificados agora mesmo.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://www.yelopsi.com.br/">
@@ -688,8 +688,9 @@
                     ];
                     const fraseAleatoria = frases[Math.floor(Math.random() * frases.length)];
                 %>
-                <h1 style="font-weight: 800;">Você merece <%= fraseAleatoria %></h1>
-                <p>Terapia online ou presencial com psicólogos verificados. <br> Encontrar a pessoa certa para te acompanhar é o primeiro passo.</p>
+                <p style="font-size: 0.95rem; letter-spacing: 1.2px; text-transform: uppercase; color: #FFEE8C; font-weight: 700; margin-bottom: 12px;">✨ Você merece <%= fraseAleatoria %></p>
+                <h1 style="font-weight: 800;">Terapia Online e Presencial com Psicólogos Verificados</h1>
+                <p>Encontrar o psicólogo certo pelo CRP não precisa ser difícil. <br> Match gratuito, sigiloso e em menos de 1 minuto.</p>
                 
                 <div style="display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 20px; position: relative; z-index: 2;">
                     <div style="display: flex; margin-right: -5px;">
@@ -971,6 +972,23 @@
                 </div>
             </div>
 
+        </section>
+
+        <section class="yelo-especialidades-links" aria-label="Atendimento por especialidade e abordagem">
+            <div class="container">
+                <div class="yelo-esp-head">
+                    <h2>Atendimento por especialidade e abordagem</h2>
+                    <p>Comece o Match Inteligente direto pela área que faz mais sentido para o seu momento.</p>
+                </div>
+                <div class="yelo-esp-grid">
+                    <% (typeof specialtyPages !== 'undefined' ? specialtyPages : []).forEach(function(esp) { %>
+                        <a href="/<%= esp.slug %>" class="yelo-esp-chip">
+                            <span><%= esp.navLabel %></span>
+                            <span class="yelo-esp-arrow" aria-hidden="true">→</span>
+                        </a>
+                    <% }); %>
+                </div>
+            </div>
         </section>
 
         <section class="aviso-crise hidden">

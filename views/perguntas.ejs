@@ -175,12 +175,61 @@
             </div>
 
             <h2 class="titulo-secao" style="margin-top: 80px;">Últimas perguntas respondidas</h2>
-            <div id="qa-container"></div>
+            <div id="qa-container">
+                <% if (typeof ssrQuestions !== 'undefined' && ssrQuestions && ssrQuestions.length > 0) { %>
+                    <% ssrQuestions.forEach(function(q) { %>
+                        <% const qUrl = '/perguntas/' + (q.slug || q.id); %>
+                        <% const latestAns = (q.answers && q.answers.length > 0) ? q.answers[0] : null; %>
+                        <article class="qa-card qna-conversation-thread">
+                            <div class="qa-bubble qa-bubble-question">
+                                <h2 class="data-question-title"><a href="<%= qUrl %>" style="color: inherit; text-decoration: none;"><%= q.title || 'Dúvida da Comunidade' %></a></h2>
+                                <p class="data-question-content"><%= q.content && q.content.length > 200 ? q.content.substring(0, 200) + '...' : (q.content || '') %></p>
+                            </div>
+                            <div class="qa-card-answers-container">
+                                <% if (latestAns) { %>
+                                    <div class="qa-bubble qa-bubble-answer">
+                                        <% if (latestAns.psychologist) { %>
+                                            <div class="answer-psy-header">
+                                                <img class="data-psy-photo" src="<%= latestAns.psychologist.fotoUrl || 'https://placehold.co/60x60/1B4332/FFEE8C?text=Psi' %>" alt="Foto">
+                                                <div class="psy-info-mob" style="flex-grow: 1; line-height: 1.2;">
+                                                    <h4 class="data-psy-name" style="margin: 0; font-size: 0.95rem; color: #1B4332;"><%= latestAns.psychologist.nome %></h4>
+                                                    <span class="data-psy-crp" style="font-size: 0.75rem; color: #555;">CRP: <%= latestAns.psychologist.crp %></span>
+                                                </div>
+                                                <% if (latestAns.psychologist.slug) { %>
+                                                    <a href="/<%= latestAns.psychologist.slug %>" class="btn-ver-perfil">Ver perfil</a>
+                                                <% } %>
+                                            </div>
+                                        <% } %>
+                                        <div class="answer-text-content">
+                                            <p class="data-answer-content" style="margin: 0;"><%= latestAns.content && latestAns.content.length > 250 ? latestAns.content.substring(0, 250) + '...' : (latestAns.content || '') %></p>
+                                        </div>
+                                    </div>
+                                <% } else { %>
+                                    <div class="status-aguardando"><span style="margin-right:5px">⏳</span> Aguardando resposta de um profissional...</div>
+                                <% } %>
+                            </div>
+                        </article>
+                    <% }); %>
+                <% } %>
+            </div>
             
             <!-- Botão Ver Mais (Paginação) -->
             <div id="load-more-container" style="text-align: center; margin-top: 30px; display: none;">
                 <button id="btn-load-more" class="btn btn-outline" style="border-color: var(--verde-escuro); color: var(--verde-escuro); min-width: 200px;">Ver mais perguntas</button>
             </div>
+
+            <% if (typeof archiveQuestions !== 'undefined' && archiveQuestions && archiveQuestions.length > 0) { %>
+                <details style="margin-top: 40px; background: #fdfaf6; border: 1px solid #e6e2da; border-radius: 14px; padding: 16px 20px;">
+                    <summary style="cursor: pointer; font-weight: 700; color: #1B4332; font-size: 0.98rem;">
+                        Índice completo de dúvidas respondidas (<%= archiveQuestions.length %>)
+                    </summary>
+                    <ul style="list-style: none; padding: 14px 0 0 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px 18px; font-size: 0.9rem;">
+                        <% archiveQuestions.forEach(function(item) { %>
+                            <li><a href="/perguntas/<%= item.slug %>" style="color: #1B4332; text-decoration: none; line-height: 1.4; display: inline-block;"><%= item.title || 'Dúvida respondida' %></a></li>
+                        <% }); %>
+                    </ul>
+                </details>
+            <% } %>
 
 
         </div>

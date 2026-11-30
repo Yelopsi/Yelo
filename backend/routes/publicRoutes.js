@@ -5,6 +5,7 @@ const { Op } = require('sequelize');
 const gamificationService = require('../services/gamificationService');
 const whatsappClickController = require('../controllers/whatsappClickController');
 const whatsappController = require('../controllers/whatsappController');
+const specialtyController = require('../controllers/specialtyController');
 const { emailSpamLimiter, clickLimiter } = require('../middlewares/rateLimiters');
 const { resolveActor } = require('../utils/actorClassifier');
 const pricingLaunch = require('../utils/pricingLaunch');
@@ -209,6 +210,8 @@ router.get('/pricing-status', (req, res) => {
         newPricingLaunchDate: pricingLaunch.getNewPricingLaunchDate().toISOString()
     });
 });
+
+router.get('/specialty/:slug', specialtyController.getSpecialtyPageJson);
 
 router.post('/missed-lead', async (req, res) => {
     try {

@@ -20,7 +20,7 @@ exports.createQuestion = async (req, res) => {
 
         const seoData = await seoService.generatePatientQuestionSEO(conteudo);
         if (seoData && seoData.title) {
-            title = seoData.title;
+            title = seoData.title.replace(/\s*\|\s*Yelo(\s+Comunidade)?$/i, '').trim();
             metaDescription = seoData.meta_description || null;
         }
 
@@ -102,7 +102,9 @@ exports.createQuestion = async (req, res) => {
 // 2. Listar perguntas para o público
 exports.getPublicQuestions = async (req, res) => {
     try {
+        const { Op } = require('sequelize');
         const questions = await db.Question.findAll({
+            where: { status: { [Op.in]: ['approved', 'answered'] } },
             include: [
                 {
                     model: db.Answer,
@@ -118,7 +120,7 @@ exports.getPublicQuestions = async (req, res) => {
                 }
             ],
             order: [['createdAt', 'DESC']],
-            limit: 20
+            limit: 50
         });
 
         const agora = new Date();
@@ -164,14 +166,36 @@ exports.getQuestionBySlug = async (req, res) => {
 
         // 1. Busca o ID da pergunta usando SQL puro para evitar erro de modelo desatualizado no Sequelize
         const rawResults = await db.sequelize.query(
-            `SELECT id, title, slug, meta_description FROM "${qTable}" WHERE "slug" = :slug OR "id"::text = :slug LIMIT 1`,
+            `SELECT id, status, title, slug, meta_description FROM "${qTable}" WHERE "slug" = :slug OR "id"::text = :slug LIMIT 1`,
             { replacements: { slug }, type: db.sequelize.QueryTypes.SELECT }
         );
+
+        // Redireciona antigos IDs duplicados mesclados para a pergunta principal
+        const mergedQuestionRedirects = { 105: 106, 107: 108, 121: 122 };
+        if (rawResults && rawResults.length > 0 && rawResults[0].status === 'rejected') {
+            const targetId = mergedQuestionRedirects[rawResults[0].id];
+            if (targetId) {
+                const targetRow = await db.sequelize.query(
+                    `SELECT slug FROM "${qTable}" WHERE id = :targetId AND status IN ('approved', 'answered') LIMIT 1`,
+                    { replacements: { targetId }, type: db.sequelize.QueryTypes.SELECT }
+                );
+                if (targetRow && targetRow.length > 0 && targetRow[0].slug) {
+                    return res.redirect(301, `/perguntas/${targetRow[0].slug}`);
+                }
+            }
+            res.status(404);
+            return res.render('404', { url: req.originalUrl });
+        }
 
         // Se não encontrar o slug, renderiza a página de erro 404
         if (!rawResults || rawResults.length === 0) {
             res.status(404);
             return res.render('404', { url: req.originalUrl });
+        }
+
+        // Redirect 301 para a URL canônica com slug caso acessado via ID numérico
+        if (/^\d+$/.test(slug) && rawResults[0].slug) {
+            return res.redirect(301, `/perguntas/${rawResults[0].slug}`);
         }
 
         // 2. Com o ID em mãos, usamos o ORM para buscar a pergunta e todas as associações com segurança
@@ -282,20 +306,27 @@ exports.generateSitemap = async (req, res) => {
             } catch(e2) { console.error("Erro ao buscar posts para o sitemap:", e2.message); }
         }
 
-        const frontendUrl = process.env.FRONTEND_URL || 'https://www.yelopsi.com.br';
+        const frontendUrl = (process.env.FRONTEND_URL || 'https://www.yelopsi.com.br').replace(/\/+$/, '');
 
         let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
         xml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
 
-        // Páginas estáticas principais e ferramentas gratuitas
+        const { SPECIALTY_PAGES } = require('../data/specialtyPages');
+
+        // Páginas estáticas principais, LPs de especialidades e ferramentas gratuitas
         const staticPages = [
-            '', '/comunidade', '/ajuda', '/ajuda-mulher', '/contato', '/questionario',
+            '/',
+            ...SPECIALTY_PAGES.map((page) => `/${page.slug}`),
+            '/comunidade', '/ajuda', '/ajuda-mulher', '/contato', '/questionario',
             '/blog', '/sobre', '/sobre_psis', '/faq', '/profissionais',
             '/ferramentas', '/gerador-bio', '/calculadora-psi', '/sos-ansiedade',
             '/teste-terapia', '/roda-da-vida', '/mapa-do-site', '/termos', '/privacidade'
         ];
+        const specialtySet = new Set(SPECIALTY_PAGES.map((p) => `/${p.slug}`));
         staticPages.forEach(page => {
-            xml += `  <url>\n    <loc>${frontendUrl}${page}</loc>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>\n`;
+            const loc = page === '/' ? `${frontendUrl}/` : `${frontendUrl}${page}`;
+            const priority = page === '/' ? '1.0' : (specialtySet.has(page) ? '0.9' : '0.8');
+            xml += `  <url>\n    <loc>${loc}</loc>\n    <changefreq>weekly</changefreq>\n    <priority>${priority}</priority>\n  </url>\n`;
         });
 
         // Páginas dinâmicas das perguntas

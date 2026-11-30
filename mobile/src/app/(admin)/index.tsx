@@ -733,9 +733,9 @@ export default function AdminVisaoGeralScreen() {
             );
           })()}
 
-          {/* Alerta Programado: Revisão SEO & GSC (30/11) */}
+          {/* Alerta Programado: Revisão SEO, GSC & LPs Ondas 1+2 (14/12) */}
           {(() => {
-            const target = new Date('2026-11-30T00:00:00-03:00');
+            const target = new Date('2026-12-14T00:00:00-03:00');
             const diffDays = Math.ceil((target.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
             const isDue = diffDays <= 0;
             const isTomorrow = diffDays === 1;
@@ -752,20 +752,20 @@ export default function AdminVisaoGeralScreen() {
                   {isDue ? (
                     <Text className="font-sans text-[#1e293b] text-[13px]">
                       <Text className="font-bold text-[#dc2626]">
-                        {diffDays === 0 ? '🚨 Hoje completa 14 dias dos ajustes de SEO!' : `⚠️ Revisão de SEO Pendente (${Math.abs(diffDays)}d atrás):`}
+                        {diffDays === 0 ? '🚨 Hoje completa 14 dias do novo ciclo SEO!' : `⚠️ Revisão de SEO Pendente (${Math.abs(diffDays)}d atrás):`}
                       </Text>{' '}
-                      Puxe o Search Console, cheque indexação das perguntas e otimize títulos de menor CTR.
+                      Puxe o Search Console, confira indexação das 13 LPs (Ondas 1+2), CTR de Blog/Perguntas e avalie abrir a Onda 3.
                     </Text>
                   ) : (
                     <Text className="font-sans text-[#1e293b] text-[13px]">
-                      <Text className="font-bold text-[#14532d]">Revisão SEO & GSC:</Text> Avaliar indexação e otimizar títulos em{' '}
+                      <Text className="font-bold text-[#14532d]">Revisão SEO, GSC & Onda 3:</Text> Avaliar indexação das 13 LPs (Ondas 1+2) em{' '}
                       <Text className="font-bold" style={{ color: accentColor }}>
-                        {isTomorrow ? 'Amanhã (30/11)!' : `Faltam ${diffDays} dias (30/11)`}
+                        {isTomorrow ? 'Amanhã (14/12)!' : `Faltam ${diffDays} dias (14/12)`}
                       </Text>.
                     </Text>
                   )}
                   <Text className="font-sans font-bold text-[11px] mt-0.5" style={{ color: accentColor }}>
-                    {isDue ? 'Revisar GSC & Blog agora →' : isTomorrow ? 'Preparar revisão no GSC →' : 'Acompanhar SEO no CMO →'}
+                    {isDue ? 'Revisar GSC & Ondas 1+2 agora →' : isTomorrow ? 'Preparar revisão SEO no GSC →' : 'Acompanhar SEO no CMO →'}
                   </Text>
                 </View>
                 <Feather name="chevron-right" size={16} color={accentColor} />

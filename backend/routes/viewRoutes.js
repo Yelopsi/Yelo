@@ -187,10 +187,66 @@ router.get('/comunidade', async (req, res) => {
         const qCount = await db.Question.count();
         const aCount = await db.Answer.count();
         const psiCount = await db.Answer.count({ distinct: true, col: 'psychologist_id' });
-        res.render('perguntas', { stats: { perguntas: qCount || 53, respostas: aCount || 218, psis: psiCount || 15 } });
+
+        // SSR SEO: busca as 5 perguntas iniciais para evitar CLS + índice completo com links rastreáveis
+        const qTable = db.Question.tableName;
+        const agora = new Date();
+        let ssrQuestions = [];
+        let archiveQuestions = [];
+
+        try {
+            const rawInitial = await db.Question.findAll({
+                where: { status: { [Op.in]: ['approved', 'answered'] } },
+                include: [{
+                    model: db.Answer,
+                    as: 'answers',
+                    required: false,
+                    include: [{
+                        model: db.Psychologist,
+                        as: 'psychologist',
+                        attributes: ['nome', 'fotoUrl', 'crp', 'slug', 'status', 'planExpiresAt', 'is_exempt']
+                    }]
+                }],
+                order: [['createdAt', 'DESC']],
+                limit: 5
+            });
+
+            ssrQuestions = rawInitial.map(q => {
+                const qData = q.toJSON ? q.toJSON() : { ...q };
+                if (qData.answers) {
+                    qData.answers.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+                    qData.answers = qData.answers.map(ans => {
+                        if (ans.psychologist) {
+                            const isVip = ans.psychologist.is_exempt === true || String(ans.psychologist.is_exempt).toLowerCase() === 'true' || ans.psychologist.is_exempt === 1;
+                            const isActive = ans.psychologist.status === 'active' && (isVip || (ans.psychologist.planExpiresAt && new Date(ans.psychologist.planExpiresAt) > agora));
+                            if (!isActive) ans.psychologist.slug = null;
+                        }
+                        return ans;
+                    });
+                }
+                return qData;
+            });
+
+            archiveQuestions = await db.sequelize.query(
+                `SELECT id, title, slug FROM "${qTable}" WHERE slug IS NOT NULL AND status IN ('approved', 'answered') ORDER BY id DESC`,
+                { type: db.sequelize.QueryTypes.SELECT }
+            );
+        } catch (ssrErr) {
+            console.error("Erro ao carregar SSR de /comunidade:", ssrErr.message);
+        }
+
+        res.render('perguntas', {
+            stats: { perguntas: qCount || 53, respostas: aCount || 218, psis: psiCount || 15 },
+            ssrQuestions,
+            archiveQuestions
+        });
     } catch (e) {
         console.error("Erro ao buscar estatísticas da comunidade:", e);
-        res.render('perguntas', { stats: { perguntas: 53, respostas: 218, psis: 15 } });
+        res.render('perguntas', {
+            stats: { perguntas: 53, respostas: 218, psis: 15 },
+            ssrQuestions: [],
+            archiveQuestions: []
+        });
     }
 });
 
@@ -346,6 +402,22 @@ router.get('/mapa-do-site', async (req, res) => {
 // --- LANDING PAGE GOOGLE ADS ---
 router.get('/terapia-online', async (req, res) => {
     res.redirect(301, '/');
+});
+
+// --- LANDING PAGES MATCH-FIRST DE ESPECIALIDADES E ABORDAGENS (ONDA 1) ---
+const specialtyController = require('../controllers/specialtyController');
+const { SPECIALTY_PAGES } = require('../data/specialtyPages');
+
+SPECIALTY_PAGES.forEach((page) => {
+    router.get(`/${page.slug}`, specialtyController.renderSpecialtyPage(page.slug));
+});
+
+router.get('/terapia-relacionamentos', (req, res) => {
+    res.redirect(301, '/terapia-de-casal');
+});
+
+router.get('/preview-psicologo-ansiedade', (req, res) => {
+    res.redirect(301, '/psicologo-ansiedade');
 });
 
 // --- LOGOUT ---

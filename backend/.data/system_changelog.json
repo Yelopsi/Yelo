@@ -1,5 +1,41 @@
 [
   {
+    "id": "change-git-a0fb8a12",
+    "date": "2026-11-30T20:44:22.000Z",
+    "commit": "a0fb8a12",
+    "author": "Anderson",
+    "title": "Correção: Clear cancelAtPeriodEnd and orphan subscriptionId on expiration and VIP (subscriptions,mobile)",
+    "category": "Billing & Asaas",
+    "badgeColor": "#10b981",
+    "status": "Em Produção",
+    "summary": "clear cancelAtPeriodEnd and orphan subscriptionId on expiration and VIP",
+    "description": "Commit registrado no repositório: \"fix(subscriptions,mobile): clear cancelAtPeriodEnd and orphan subscriptionId on expiration and VIP\". Arquivos modificados: backend/.data/system_changelog.json, backend/controllers/adminUsersController.js, backend/controllers/paymentController.js, backend/controllers/subscriptionController.js, backend/data/system_changelog.json (+9 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #a0fb8a12"
+    },
+    "after": {
+      "nova_versao": "clear cancelAtPeriodEnd and orphan subscriptionId on expiration and VIP"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/controllers/adminUsersController.js",
+      "backend/controllers/paymentController.js",
+      "backend/controllers/subscriptionController.js",
+      "backend/data/system_changelog.json",
+      "backend/jobs/cronScheduler.js",
+      "backend/middlewares/authMiddleware.js",
+      "backend/routes/psychologistRoutes.js",
+      "backend/services/paymentStateService.js",
+      "mobile/src/app/(tabs)/assinatura.tsx",
+      "public/psi/psi_assinatura.html",
+      "public/psi/psi_assinatura.js",
+      "security/reports/gate_report.json",
+      "security/tests/subscription_reactivation_lifecycle.test.js"
+    ]
+  },
+  {
     "id": "change-git-a5a350c1",
     "date": "2026-11-28T17:53:12.000Z",
     "commit": "a5a350c1",

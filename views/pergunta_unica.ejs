@@ -3,21 +3,22 @@
 <head>
     <!-- SEO INJETADO NO SERVIDOR (VIA IA) -->
     <% 
-      const cleanQTitle = question.title || 'Dúvida Psicológica';
+      const cleanQTitle = (question.title || 'Dúvida Psicológica').replace(/\s*\|\s*Yelo(\s+Comunidade)?$/i, '').trim();
       const rawQText = question.content ? question.content.replace(/<[^>]*>?/gm, ' ').replace(/\s+/g, ' ').trim() : '';
       const fallbackQDesc = rawQText
         ? (rawQText.length > 152 ? rawQText.substring(0, 152).replace(/\s+\S*$/, '') + '...' : rawQText)
         : 'Confira as respostas dos nossos psicólogos verificados para esta dúvida na comunidade Yelo.';
       const metaDesc = (question.meta_description && question.meta_description.trim()) ? question.meta_description.trim() : fallbackQDesc;
-      const currentUrl = `https://www.yelopsi.com.br/perguntas/${question.slug}`;
+      const currentUrl = `https://www.yelopsi.com.br/perguntas/${question.slug || question.id}`;
+      const qPageTitle = cleanQTitle.length <= 42 ? cleanQTitle + ' | Yelo Comunidade' : (cleanQTitle.length <= 53 ? cleanQTitle + ' | Yelo' : cleanQTitle);
     %>
-    <title><%= cleanQTitle.length > 48 ? cleanQTitle + ' | Yelo' : cleanQTitle + ' | Yelo Comunidade' %></title>
+    <title><%= qPageTitle %></title>
     <meta name="description" content="<%= metaDesc %>">
     <link rel="canonical" href="<%= currentUrl %>" />
 
     <!-- OPEN GRAPH (WhatsApp, Redes Sociais, Google Discover) -->
     <meta property="og:type" content="article">
-    <meta property="og:title" content="<%= question.title || 'Dúvida Psicológica' %> | Yelo">
+    <meta property="og:title" content="<%= cleanQTitle %> | Yelo">
     <meta property="og:description" content="<%= metaDesc %>">
     <meta property="og:url" content="<%= currentUrl %>">
     <meta property="og:site_name" content="Yelo">

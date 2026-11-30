@@ -51,7 +51,7 @@ export default function AdminRoadmapReavaliacoesScreen() {
     fetchMarcos();
   }, []);
 
-  const seoCountdown = formatCountdown('2026-11-30T00:00:00-03:00');
+  const seoCountdown = formatCountdown('2026-12-14T00:00:00-03:00');
   const trafficCountdown = formatCountdown('2026-12-08T00:00:00-03:00');
 
   return (
@@ -86,8 +86,8 @@ export default function AdminRoadmapReavaliacoesScreen() {
 
         <View className="flex-row gap-2 flex-wrap">
           <View className="bg-white/15 border border-white/25 rounded-xl px-3 py-1.5">
-            <Text className="font-sans text-white/70 text-[9.5px] uppercase font-bold">SEO &amp; GSC</Text>
-            <Text className="font-sans text-[#FFEE8C] text-[12px] font-bold">30/11 · {seoCountdown}</Text>
+            <Text className="font-sans text-white/70 text-[9.5px] uppercase font-bold">SEO &amp; LPs</Text>
+            <Text className="font-sans text-[#FFEE8C] text-[12px] font-bold">14/12 · {seoCountdown}</Text>
           </View>
           <View className="bg-white/15 border border-white/25 rounded-xl px-3 py-1.5">
             <Text className="font-sans text-white/70 text-[9.5px] uppercase font-bold">Tráfego &amp; V6.1</Text>
@@ -119,7 +119,7 @@ export default function AdminRoadmapReavaliacoesScreen() {
           </View>
         </View>
 
-        {/* 30/11 SEO */}
+        {/* 14/12 SEO & Onda 1 */}
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={() => router.push('/(admin)/crm-modulo/cmo-metrics')}
@@ -127,7 +127,7 @@ export default function AdminRoadmapReavaliacoesScreen() {
         >
           <View className="flex-row items-center justify-between mb-1.5">
             <View className="bg-[#dcfce7] px-2.5 py-1 rounded-full">
-              <Text className="font-sans font-bold text-[#166534] text-[11px]">30/11 · {seoCountdown}</Text>
+              <Text className="font-sans font-bold text-[#166534] text-[11px]">14/12 · {seoCountdown}</Text>
             </View>
             <View className="flex-row items-center gap-1 bg-white border border-[#bbf7d0] px-2.5 py-1 rounded-full">
               <Text className="font-sans font-bold text-[#1B4332] text-[11px]">Ver no CMO</Text>
@@ -135,10 +135,10 @@ export default function AdminRoadmapReavaliacoesScreen() {
             </View>
           </View>
           <Text className="font-sans font-bold text-[#0f172a] text-[14px] mb-0.5">
-            Revisão SEO &amp; GSC
+            Revisão SEO, GSC &amp; LPs Ondas 1+2
           </Text>
           <Text className="font-sans text-[#475569] text-[12.5px] leading-[18px]">
-            Conferir indexação de Perguntas/Blog no Search Console e otimizar títulos com menor CTR.
+            Conferir indexação e CTR das 13 LPs Match-First (Ondas 1+2), Perguntas e Blog no GSC e avaliar critérios para abrir a Onda 3.
           </Text>
         </TouchableOpacity>
 
@@ -331,6 +331,11 @@ export default function AdminRoadmapReavaliacoesScreen() {
             tag: 'CRM',
             title: 'Reativação da base histórica sem assinatura',
             desc: 'Convidar cadastros antigos com CPF para o Comunidade grátis e teste 7d do Essencial.',
+          },
+          {
+            tag: 'SEO • Onda 3',
+            title: 'LPs de Abordagens Menores, Sexualidade & Cidades',
+            desc: 'Liberar quando cada abordagem/tema (Humanista, Jungiana, Análise do Comportamento, Gestalt, ACT, Sistêmica, Sexualidade) atingir >= 8-10 psis ativos e cidades presenciais (SP, Curitiba, BH) atingirem >= 6-8 psis.',
           },
         ].map((item, idx) => (
           <View

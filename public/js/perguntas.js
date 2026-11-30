@@ -53,7 +53,7 @@ function initPerguntas() {
             
             updateListDisplay();
         } catch (error) {
-            if(container) container.innerHTML = `<p style="text-align:center; color:#777;">Ainda não há perguntas. Seja o primeiro!</p>`;
+            if(container && !container.children.length) container.innerHTML = `<p style="text-align:center; color:#777;">Ainda não há perguntas. Seja o primeiro!</p>`;
         }
     }
 
@@ -95,7 +95,18 @@ function initPerguntas() {
         list.forEach(q => {
             const clone = templateCard.content.cloneNode(true);
             
-            clone.querySelector('.data-question-title').textContent = q.title || 'Dúvida da Comunidade';
+            const titleEl = clone.querySelector('.data-question-title');
+            titleEl.textContent = '';
+            const titleText = q.title || 'Dúvida da Comunidade';
+            if (q.slug || q.id) {
+                const titleLink = document.createElement('a');
+                titleLink.href = `/perguntas/${q.slug || q.id}`;
+                titleLink.textContent = titleText;
+                titleLink.style.cssText = 'color: inherit; text-decoration: none;';
+                titleEl.appendChild(titleLink);
+            } else {
+                titleEl.textContent = titleText;
+            }
             
             const contentEl = clone.querySelector('.data-question-content');
 

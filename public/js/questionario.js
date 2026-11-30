@@ -314,13 +314,99 @@ document.addEventListener('DOMContentLoaded', () => {
         if (isValid) {
             collectAnswer();
 
-            if (currentQuestion.id === 'temas') { updateAbordagemIdealSlide(); }
+            if (currentQuestion.id === 'temas') {
+                updateAbordagemIdealSlide();
+                applyAbordagemPrefillFromUrl();
+            }
 
             const actionButton = currentSlideEl.querySelector('.cta-button');
             const action = actionButton ? actionButton.dataset.action : null;
 
             // Sempre avança para o próximo slide. Se o próximo for o final, showNextSlide aciona finalize()
             goToSlide(currentStep + 1);
+        }
+    }
+
+    const lpSearchParams = new URLSearchParams(window.location.search);
+
+    function applyAbordagemPrefillFromUrl() {
+        const abRaw = (lpSearchParams.get('abordagem') || '').trim().toLowerCase();
+        if (!abRaw) return;
+        const slideAb = document.getElementById('slide-abordagem_ideal');
+        if (!slideAb) return;
+        slideAb.querySelectorAll('.choice-button').forEach((btn) => {
+            const val = (btn.dataset.value || '').toLowerCase();
+            if ((abRaw === 'psicanalise' && val.includes('psicanálise')) || (abRaw === 'tcc' && val.includes('tcc'))) {
+                btn.classList.add('selected');
+                userAnswers['abordagem_ideal'] = btn.dataset.value;
+            }
+        });
+    }
+
+    function applyCaracteristicaPrefillFromUrl() {
+        const caracRaw = (lpSearchParams.get('caracteristica') || '').trim().toLowerCase();
+        const focoRaw = (lpSearchParams.get('foco') || '').trim().toLowerCase();
+        if (!caracRaw) return;
+
+        let targetLabel = lpSearchParams.get('caracteristica');
+        if (caracRaw === 'lgbtqiapn') {
+            targetLabel = focoRaw === 'comunidade'
+                ? 'Faz parte da comunidade LGBTQIAPN+'
+                : 'LGBTQIAPN+ Friendly 🏳️‍🌈';
+        } else if (caracRaw === 'feminista') {
+            targetLabel = 'Perspectiva Feminista';
+        } else if (caracRaw === 'antirracista') {
+            targetLabel = 'Pessoa não-branca ou prática antirracista';
+        } else if (caracRaw === 'neurodiversidade' || caracRaw === 'tdah' || caracRaw === 'autismo') {
+            targetLabel = 'Especialista em Neurodiversidade (TDAH, Autismo)';
+        }
+
+        const slideCarac = document.getElementById('slide-caracteristicas_prof');
+        if (!slideCarac || !targetLabel) return;
+        const selectedList = [];
+        slideCarac.querySelectorAll('.choice-button').forEach((btn) => {
+            if (btn.dataset.value === targetLabel) {
+                btn.classList.add('selected');
+                selectedList.push(btn.dataset.value);
+            }
+        });
+        if (selectedList.length > 0) {
+            userAnswers['caracteristicas_prof'] = selectedList;
+        }
+    }
+
+    function applyTemaPrefillFromUrl() {
+        const temaRaw = (lpSearchParams.get('tema') || '').trim().toLowerCase();
+        const focoRaw = (lpSearchParams.get('foco') || '').trim().toLowerCase();
+        applyCaracteristicaPrefillFromUrl();
+        if (!temaRaw) {
+            applyAbordagemPrefillFromUrl();
+            return;
+        }
+
+        const temaMap = {
+            ansiedade: 'Ansiedade, Estresse ou Tristeza',
+            depressao: 'Ansiedade, Estresse ou Tristeza',
+            estresse: focoRaw === 'carreira' ? 'Carreira e Trabalho' : 'Ansiedade, Estresse ou Tristeza',
+            carreira: 'Carreira e Trabalho',
+            relacionamentos: 'Amor, Relacionamentos e Sexualidade',
+            casal: 'Amor, Relacionamentos e Sexualidade',
+            autoestima: 'Autoconhecimento e Autoestima',
+            autoconhecimento: 'Autoconhecimento e Autoestima',
+            luto: 'Luto ou Traumas',
+            traumas: 'Luto ou Traumas'
+        };
+        const targetTema = temaMap[temaRaw] || lpSearchParams.get('tema');
+        const slideTemas = document.getElementById('slide-temas');
+        if (slideTemas && targetTema) {
+            slideTemas.querySelectorAll('.choice-button').forEach((btn) => {
+                if (btn.dataset.value === targetTema || (btn.dataset.value || '').toLowerCase().includes(temaRaw)) {
+                    btn.classList.add('selected');
+                    userAnswers['temas'] = btn.dataset.value;
+                }
+            });
+            updateAbordagemIdealSlide();
+            applyAbordagemPrefillFromUrl();
         }
     }
 
@@ -331,6 +417,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const isFirstStep = i === firstInteractiveIndex;
                 return window.QuestionarioUI ? window.QuestionarioUI.createSlideHTML(q, i, isFirstStep) : '';
             }).join('');
+            applyTemaPrefillFromUrl();
         } catch (error) {
             slidesContainer.innerHTML = "<p style='color:red; text-align:center; padding: 40px;'>Ocorreu um erro ao carregar o questionário. Tente recarregar a página.</p>";
             return;
@@ -400,7 +487,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     target.classList.add('selected');
                     collectAnswer();
                     
-                    if (currentQuestion.id === 'temas') { updateAbordagemIdealSlide(); }
+                    if (currentQuestion.id === 'temas') {
+                        updateAbordagemIdealSlide();
+                        applyAbordagemPrefillFromUrl();
+                    }
 
                     let proximoPasso = currentStep + 1;
 
