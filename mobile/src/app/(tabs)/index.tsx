@@ -371,18 +371,29 @@ export default function HomeScreen() {
       return;
     }
 
-    if (step.url === 'psi_forum.html') {
+    const rawUrl = String(step.url || '').trim().split('?')[0].replace(/\/+$/, '').toLowerCase();
+    const cleanUrl = rawUrl.replace(/^\/psi\//, '');
+
+    if (cleanUrl === 'psi_forum.html' || cleanUrl === 'forum') {
       router.navigate('/forum');
-    } else if (step.url === 'psi_blog.html') {
+    } else if (cleanUrl === 'psi_blog.html' || cleanUrl === 'blog') {
       router.navigate('/blog');
-    } else if (step.url === 'psi_meu_perfil.html') {
+    } else if (cleanUrl === 'psi_meu_perfil.html' || cleanUrl === 'meu-perfil' || cleanUrl === 'meu_perfil') {
       router.navigate('/meu_perfil');
-    } else if (step.url === 'psi_financeiro.html') {
+    } else if (cleanUrl === 'psi_financeiro.html' || cleanUrl === 'financeiro') {
       router.navigate('/financeiro');
-    } else if (step.url === 'psi_assinatura.html') {
+    } else if (cleanUrl === 'psi_assinatura.html' || cleanUrl === 'assinatura') {
       router.navigate('/assinatura');
-    } else if (step.url === 'psi_comunidade.html') {
+    } else if (cleanUrl === 'psi_comunidade.html' || cleanUrl === 'comunidade') {
       router.navigate('/comunidade');
+    } else if (cleanUrl === 'psi_analytics.html' || cleanUrl === 'analytics') {
+      router.navigate('/analytics');
+    } else if (cleanUrl === 'psi_pacientes.html' || cleanUrl === 'pacientes') {
+      router.navigate('/pacientes');
+    } else if (cleanUrl === 'psi_jornada.html' || cleanUrl === 'jornada') {
+      router.navigate('/jornada');
+    } else if (cleanUrl === 'psi_avisos.html' || cleanUrl === 'avisos') {
+      router.navigate('/avisos');
     }
   };
 

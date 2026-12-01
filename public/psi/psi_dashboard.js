@@ -650,10 +650,45 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
+    const PSI_ROUTE_ALIASES = {
+        '/psi/meu-perfil': 'psi_meu_perfil.html',
+        'meu-perfil': 'psi_meu_perfil.html',
+        '/psi/comunidade': 'psi_comunidade.html',
+        'comunidade': 'psi_comunidade.html',
+        '/psi/forum': 'psi_forum.html',
+        'forum': 'psi_forum.html',
+        '/psi/blog': 'psi_blog.html',
+        'blog': 'psi_blog.html',
+        '/psi/financeiro': 'psi_financeiro.html',
+        'financeiro': 'psi_financeiro.html',
+        '/psi/assinatura': 'psi_assinatura.html',
+        'assinatura': 'psi_assinatura.html',
+        '/psi/analytics': 'psi_analytics.html',
+        'analytics': 'psi_analytics.html',
+        '/psi/pacientes': 'psi_pacientes.html',
+        'pacientes': 'psi_pacientes.html',
+        '/psi/avisos': 'psi_avisos.html',
+        'avisos': 'psi_avisos.html',
+        '/psi/jornada': 'psi_jornada.html',
+        'jornada': 'psi_jornada.html',
+        '/psi/visao-geral': 'psi_visao_geral.html',
+        'visao-geral': 'psi_visao_geral.html'
+    };
+
+    function normalizePsiPageUrl(rawUrl) {
+        if (!rawUrl || typeof rawUrl !== 'string') return rawUrl;
+        const [rawPath, query] = rawUrl.trim().split('?');
+        const cleanKey = rawPath.replace(/\/+$/, '').toLowerCase();
+        const mapped = PSI_ROUTE_ALIASES[cleanKey]
+            || (/^\/psi\/[a-z0-9_]+\.html$/i.test(rawPath) ? rawPath.replace(/^\/psi\//i, '') : rawPath);
+        return query ? `${mapped}?${query}` : mapped;
+    }
+
     let currentPageUrl = 'psi_visao_geral.html';
 
     window.loadPage = function (url) {
         if (!url) return;
+        url = normalizePsiPageUrl(url);
 
         window.appHistory = window.appHistory || [];
         window.appForwardHistory = window.appForwardHistory || [];

@@ -972,6 +972,60 @@ exports.savePlatformReview = async (req, res) => {
     } catch (error) { res.status(500).json({ error: 'Erro interno ao salvar avaliação.' }); }
 };
 
+function normalizeInsightTargetUrl(rawUrl, fallbackUrl = 'psi_meu_perfil.html') {
+    if (!rawUrl || typeof rawUrl !== 'string') return fallbackUrl;
+    const clean = rawUrl.trim().split('?')[0].replace(/\/+$/, '').toLowerCase();
+    const aliasMap = {
+        '/psi/meu-perfil': 'psi_meu_perfil.html',
+        'meu-perfil': 'psi_meu_perfil.html',
+        '/psi/psi_meu_perfil.html': 'psi_meu_perfil.html',
+        'psi_meu_perfil.html': 'psi_meu_perfil.html',
+        '/psi/comunidade': 'psi_comunidade.html',
+        'comunidade': 'psi_comunidade.html',
+        '/psi/psi_comunidade.html': 'psi_comunidade.html',
+        'psi_comunidade.html': 'psi_comunidade.html',
+        '/psi/forum': 'psi_forum.html',
+        'forum': 'psi_forum.html',
+        '/psi/psi_forum.html': 'psi_forum.html',
+        'psi_forum.html': 'psi_forum.html',
+        '/psi/blog': 'psi_blog.html',
+        'blog': 'psi_blog.html',
+        '/psi/psi_blog.html': 'psi_blog.html',
+        'psi_blog.html': 'psi_blog.html',
+        '/psi/financeiro': 'psi_financeiro.html',
+        'financeiro': 'psi_financeiro.html',
+        '/psi/psi_financeiro.html': 'psi_financeiro.html',
+        'psi_financeiro.html': 'psi_financeiro.html',
+        '/psi/assinatura': 'psi_assinatura.html',
+        'assinatura': 'psi_assinatura.html',
+        '/psi/psi_assinatura.html': 'psi_assinatura.html',
+        'psi_assinatura.html': 'psi_assinatura.html',
+        '/psi/analytics': 'psi_analytics.html',
+        'analytics': 'psi_analytics.html',
+        '/psi/psi_analytics.html': 'psi_analytics.html',
+        'psi_analytics.html': 'psi_analytics.html'
+    };
+    if (aliasMap[clean]) return aliasMap[clean];
+    if (/^[a-z0-9_]+\.html$/i.test(clean)) return clean;
+    if (/^\/psi\/[a-z0-9_]+\.html$/i.test(clean)) return clean.replace(/^\/psi\//, '');
+    return fallbackUrl;
+}
+
+function normalizeInsightsPayload(tips) {
+    if (!tips || typeof tips !== 'object') return tips;
+    return {
+        ...tips,
+        marketingTip: tips.marketingTip ? {
+            ...tips.marketingTip,
+            url: normalizeInsightTargetUrl(tips.marketingTip.url, 'psi_meu_perfil.html')
+        } : tips.marketingTip,
+        contentIdea: tips.contentIdea ? {
+            ...tips.contentIdea,
+            url: normalizeInsightTargetUrl(tips.contentIdea.url, 'psi_comunidade.html')
+        } : tips.contentIdea
+    };
+}
+
 exports.getAiInsights = async (req, res) => {
     try {
         const psychologistId = req.psychologist?.id || req.userDecoded?.id || req.user?.id;
@@ -1002,7 +1056,7 @@ exports.getAiInsights = async (req, res) => {
             const diasPassados = (Date.now() - cacheData.timestamp) / (1000 * 60 * 60 * 24);
             if (diasPassados < 3 && cacheData.tips) {
                 console.log("💡 [Growth Coach Backend] Dicas carregadas do cache do banco de dados.");
-                return res.status(200).json(cacheData.tips);
+                return res.status(200).json(normalizeInsightsPayload(cacheData.tips));
             }
         }
 
@@ -1014,18 +1068,20 @@ exports.getAiInsights = async (req, res) => {
             marketingTip: {
                 title: "Deixe seu perfil reluzente",
                 impact: "Garantir que as informações como valores, fotos e atuação estejam bem preenchidos atrai as pessoas certas nas buscas da plataforma.",
-                url: "/psi/meu-perfil"
+                url: "psi_meu_perfil.html"
             },
             contentIdea: {
                 title: "Construa sua autoridade online",
                 impact: "Muitos pacientes fecham sessão após lerem dúvidas respondidas de forma acolhedora e empática pelos especialistas na comunidade.",
-                url: "/psi/comunidade"
+                url: "psi_comunidade.html"
             }
         };
         
         if (!insights || !insights.marketingTip || !insights.contentIdea) {
             console.log("⚠️ [Growth Coach] Google Gemini falhou, devolvendo dicas de Fallback seguras.");
             insights = fallbackInsights;
+        } else {
+            insights = normalizeInsightsPayload(insights);
         }
 
         // Atualiza cache mesmo se for fallback (previne ficar chamando API que está fora do ar toda hora)
