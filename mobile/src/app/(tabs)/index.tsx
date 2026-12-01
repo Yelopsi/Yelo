@@ -198,9 +198,11 @@ export default function HomeScreen() {
     stats?.lastInteractions?.blog ? new Date(stats.lastInteractions.blog) : null,
     stats?.lastInteractions?.forum ? new Date(stats.lastInteractions.forum) : null,
     stats?.lastInteractions?.comment ? new Date(stats.lastInteractions.comment) : null,
-  ].filter(Boolean) as Date[];
+    stats?.lastInteractions?.answer ? new Date(stats.lastInteractions.answer) : null,
+    stats?.lastInteractions?.vote ? new Date(stats.lastInteractions.vote) : null,
+  ].filter((d): d is Date => d !== null && !isNaN(d.getTime()));
   const lastInteraction = lastInteractionDates.length > 0 ? new Date(Math.max(...lastInteractionDates.map(d => d.getTime()))) : null;
-  const diffDays = lastInteraction ? Math.floor((Date.now() - lastInteraction.getTime()) / (1000 * 60 * 60 * 24)) : null;
+  const diffDays = lastInteraction ? Math.max(0, Math.floor((Date.now() - lastInteraction.getTime()) / (1000 * 60 * 60 * 24))) : null;
   const showReminder = totalInteractions === 0 || (diffDays !== null && diffDays >= 7);
   const reminderContext = totalInteractions === 0 ? 'ainda não interagiu' : `não interage há ${diffDays} dias`;
 
@@ -209,7 +211,7 @@ export default function HomeScreen() {
   const hasBio = !!(psiData.bio && psiData.bio.length > 150);
   const hasCpf = !!(psiData.cpf && psiData.cpf.replace(/\D/g, '').length >= 11);
   const hasSpecialties = !!(psiData.temas_atuacao && psiData.temas_atuacao.length > 0);
-  const hasForumActivity = (stats?.forumActivityCount || 0) > 0;
+  const hasForumActivity = ((stats?.forumActivityCount || 0) + (stats?.answerCount || 0)) > 0;
   const hasArticle = (stats?.blogPostCount || 0) > 0;
 
   const phase1Steps = [
@@ -240,25 +242,39 @@ export default function HomeScreen() {
   } else {
     isAdvancedPhase = true;
     headerTitle = '🔄 Fase 3: Manutenção de Autoridade';
+    const BLOG_MAINTENANCE_WINDOW_DAYS = 30;
+    const FORUM_MAINTENANCE_WINDOW_DAYS = 7;
 
-    const dateBlog = stats?.lastInteractions?.blog;
-    const dateForum = stats?.lastInteractions?.forum;
-    const dateComment = stats?.lastInteractions?.comment;
-    const dateAnswer = stats?.lastInteractions?.answer;
+    const getValidDate = (value?: string | null): Date | null => {
+      if (!value) return null;
+      const d = new Date(value);
+      return isNaN(d.getTime()) ? null : d;
+    };
+    const calcDaysAgo = (dateObj: Date | null): number | null =>
+      dateObj ? Math.max(0, Math.floor((Date.now() - dateObj.getTime()) / (1000 * 60 * 60 * 24))) : null;
 
-    const diasSemArtigo = dateBlog ? Math.floor((Date.now() - new Date(dateBlog).getTime()) / (1000 * 60 * 60 * 24)) : (stats?.diasDesdeUltimoArtigo !== undefined ? stats.diasDesdeUltimoArtigo : 999);
-
+    const lastBlogDate = getValidDate(stats?.lastInteractions?.blog);
     const interacoesForum = [
-      dateForum ? new Date(dateForum) : null,
-      dateComment ? new Date(dateComment) : null,
-      dateAnswer ? new Date(dateAnswer) : null
-    ].filter(d => d !== null && !isNaN(d.getTime())) as Date[];
+      getValidDate(stats?.lastInteractions?.forum),
+      getValidDate(stats?.lastInteractions?.comment),
+      getValidDate(stats?.lastInteractions?.answer),
+      getValidDate(stats?.lastInteractions?.vote),
+    ].filter((d): d is Date => d !== null);
 
     const lastForumDate = interacoesForum.length > 0 ? new Date(Math.max(...interacoesForum.map(d => d.getTime()))) : null;
-    const diasSemForum = lastForumDate ? Math.floor((Date.now() - lastForumDate.getTime()) / (1000 * 60 * 60 * 24)) : (stats?.diasDesdeUltimaInteracao !== undefined ? stats.diasDesdeUltimaInteracao : 999);
 
-    const hasRecentArticle = diasSemArtigo <= 7;
-    const hasRecentForum = diasSemForum <= 7;
+    let diasSemArtigo = calcDaysAgo(lastBlogDate);
+    if (!Number.isFinite(diasSemArtigo) && typeof stats?.diasDesdeUltimoArtigo === 'number' && Number.isFinite(stats.diasDesdeUltimoArtigo)) {
+      diasSemArtigo = stats.diasDesdeUltimoArtigo;
+    }
+
+    let diasSemForum = calcDaysAgo(lastForumDate);
+    if (!Number.isFinite(diasSemForum) && typeof stats?.diasDesdeUltimaInteracao === 'number' && Number.isFinite(stats.diasDesdeUltimaInteracao)) {
+      diasSemForum = stats.diasDesdeUltimaInteracao;
+    }
+
+    const hasRecentArticle = diasSemArtigo !== null && Number.isFinite(diasSemArtigo) && diasSemArtigo <= BLOG_MAINTENANCE_WINDOW_DAYS;
+    const hasRecentForum = diasSemForum !== null && Number.isFinite(diasSemForum) && diasSemForum <= FORUM_MAINTENANCE_WINDOW_DAYS;
 
     const aiMarketingTip = aiTips?.marketingTip;
     const aiContentIdea = aiTips?.contentIdea;
@@ -267,7 +283,7 @@ export default function HomeScreen() {
     const isForumIdea = aiContentIdea && aiContentIdea.url && aiContentIdea.url.includes('forum');
     const forumPendingTitle = isForumIdea ? aiContentIdea.title : 'Já deu uma passada no fórum essa semana?';
     stepsToRender.push({
-      title: hasRecentForum ? 'Você marcou presença na comunidade recentemente!' : forumPendingTitle,
+      title: hasRecentForum ? 'Você marcou presença no fórum essa semana!' : forumPendingTitle,
       impact: hasRecentForum ? 'Em dia!' : 'Comunidade',
       completed: hasRecentForum,
       url: 'psi_forum.html',
@@ -277,7 +293,7 @@ export default function HomeScreen() {
     const isBlogIdea = aiContentIdea && aiContentIdea.url && aiContentIdea.url.includes('blog');
     const blogPendingTitle = isBlogIdea ? aiContentIdea.title : 'Alguma ideia em mente? Que tal fazer um post no blog';
     stepsToRender.push({
-      title: hasRecentArticle ? 'Seu último artigo está fresquinho!' : blogPendingTitle,
+      title: hasRecentArticle ? 'Seu último post no blog está em dia!' : blogPendingTitle,
       impact: hasRecentArticle ? 'Em dia!' : 'Autoridade',
       completed: hasRecentArticle,
       url: 'psi_blog.html',

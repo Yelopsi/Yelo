@@ -579,12 +579,15 @@ Retorne estritamente o JSON definido pelo schema. Use tom amigável.`;
         });
 
         const diasDePerfil = psychologistData.createdAt ? Math.floor((Date.now() - new Date(psychologistData.createdAt).getTime()) / (1000 * 60 * 60 * 24)) : 30;
+        const diasSemInteragir = (typeof stats.diasDesdeUltimaInteracao === 'number' && Number.isFinite(stats.diasDesdeUltimaInteracao))
+            ? stats.diasDesdeUltimaInteracao
+            : 10;
 
         const prompt = `DADOS DO PSICÓLOGO:
 Especialidades: ${safeTemas}
 Valor da Sessão: ${psychologistData.valor_sessao_numero || 'Não informado'}
 XP Atual: ${psychologistData.xp || 0}
-Dias sem interagir: ${stats.diasDesdeUltimaInteracao !== undefined ? stats.diasDesdeUltimaInteracao : 10}
+Dias sem interagir: ${diasSemInteragir}
 Dias desde a criação do perfil: ${diasDePerfil}
 
 MÉTRICAS DO FUNIL (Últimos 30 dias):

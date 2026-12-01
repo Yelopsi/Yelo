@@ -194,6 +194,18 @@ module.exports = (sequelize, DataTypes) => {
       type: DataTypes.DATE,
       allowNull: true
     },
+    msg_conversion_failure_sent_at: {
+      type: DataTypes.DATE,
+      allowNull: true
+    },
+    msg_low_performance_trial_sent_at: {
+      type: DataTypes.DATE,
+      allowNull: true
+    },
+    msg_low_performance_paid_sent_at: {
+      type: DataTypes.DATE,
+      allowNull: true
+    },
     plano: {
       type: DataTypes.STRING,
       allowNull: true,

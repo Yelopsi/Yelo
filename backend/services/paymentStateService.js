@@ -1052,14 +1052,24 @@ class PaymentStateService {
                 updatePayload.profileActivatedAt = new Date();
             }
 
+            const confirmedAtRaw = payment.clientPaymentDate || payment.confirmedDate || payment.paymentDate || new Date();
+            const confirmedAtDate = new Date(confirmedAtRaw);
+
             if (!lockedPsi.firstPaidAt) {
                 // Se é o primeiro pagamento confirmado, registramos a data
-                let paymentDate = new Date();
-                if (payment.clientPaymentDate) paymentDate = new Date(payment.clientPaymentDate);
-                else if (payment.confirmedDate) paymentDate = new Date(payment.confirmedDate);
-                else if (payment.paymentDate) paymentDate = new Date(payment.paymentDate);
-                
-                updatePayload.firstPaidAt = paymentDate;
+                updatePayload.firstPaidAt = confirmedAtDate;
+            }
+
+            // Se o profissional havia encerrado a assinatura antes e voltou a assinar/pagar agora,
+            // liberamos o flag de churn pago para permitir um novo contato apenas se houver novo encerramento futuro.
+            const hasResubscribedAfterChurn = !isSubsequentInstallment && Boolean(
+                wasExpiredOrReturning ||
+                isNewSubscription ||
+                (lockedPsi.msg_paid_churn_sent_at && confirmedAtDate > new Date(lockedPsi.msg_paid_churn_sent_at))
+            );
+            if (hasResubscribedAfterChurn) {
+                updatePayload.msg_paid_churn_sent_at = null;
+                updatePayload.msg_churn_followup_sent_at = null;
             }
 
             await lockedPsi.update(updatePayload, { transaction: t });

@@ -39,20 +39,42 @@ export default function AdminCmoMetricsScreen() {
       'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
     ];
     const now = new Date();
+    const toLocalYmd = (dt: Date) =>
+      `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    const todayYmd = toLocalYmd(now);
+    const d7Start = new Date(now);
+    d7Start.setDate(d7Start.getDate() - 6);
+    const d30Start = new Date(now);
+    d30Start.setDate(d30Start.getDate() - 29);
+
     const list: MonthOption[] = [];
     let y = now.getFullYear();
     let m = now.getMonth();
 
     for (let i = 0; i < 12; i++) {
       const start = `${y}-${String(m + 1).padStart(2, '0')}-01`;
-      const endDay = new Date(y, m + 1, 0).getDate();
+      const endDay = i === 0 ? now.getDate() : new Date(y, m + 1, 0).getDate();
       const end = `${y}-${String(m + 1).padStart(2, '0')}-${String(endDay).padStart(2, '0')}`;
       list.push({
-        label: `${months[m]} ${y}`,
+        label: i === 0 ? `${months[m]} ${y} (até dia ${endDay})` : `${months[m]} ${y}`,
         shortLabel: `${months[m].slice(0, 3)}/${String(y).slice(2)}`,
         start,
         end,
       });
+      if (i === 0) {
+        list.push({
+          label: 'Últimos 7 dias (incl. ontem)',
+          shortLabel: 'Últ. 7d',
+          start: toLocalYmd(d7Start),
+          end: todayYmd,
+        });
+        list.push({
+          label: 'Últimos 30 dias',
+          shortLabel: 'Últ. 30d',
+          start: toLocalYmd(d30Start),
+          end: todayYmd,
+        });
+      }
       m--;
       if (m < 0) {
         m = 11;
@@ -63,6 +85,7 @@ export default function AdminCmoMetricsScreen() {
   }, []);
 
   const [selectedMonthIndex, setSelectedMonthIndex] = useState(0);
+  const [expandedCampaigns, setExpandedCampaigns] = useState<Record<string, boolean>>({});
 
   // Simulator Inputs
   const [reinvestRate, setReinvestRate] = useState<number>(100);
@@ -77,11 +100,12 @@ export default function AdminCmoMetricsScreen() {
 
   const selectedPeriod = monthOptions[selectedMonthIndex] || monthOptions[0];
 
-  const fetchData = async () => {
+  const fetchData = async (forceRefresh = false) => {
     try {
       const { start, end } = selectedPeriod;
+      const refreshQuery = forceRefresh ? '&refresh=true' : '';
       const [dashRes, trafficRes] = await Promise.all([
-        api.get(`/api/cmo/dashboard?dateStart=${start}&dateEnd=${end}`),
+        api.get(`/api/cmo/dashboard?dateStart=${start}&dateEnd=${end}${refreshQuery}`),
         api.get(`/api/cmo/traffic?dateStart=${start}&dateEnd=${end}`).catch(() => ({ data: null })),
       ]);
 
@@ -107,7 +131,7 @@ export default function AdminCmoMetricsScreen() {
 
   const onRefresh = useCallback(() => {
     setIsRefreshing(true);
-    fetchData();
+    fetchData(true);
   }, [selectedMonthIndex]);
 
   // Formatter helpers
@@ -483,16 +507,52 @@ export default function AdminCmoMetricsScreen() {
   const efficiency = dashboardData?.efficiency || {};
   const prevEfficiency = dashboardData?.prevEfficiency || {};
 
-  // Meta Campaign single details
-  const metaCampaign = dashboardData?.campaigns?.meta?.find(
-    (c: any) => (c.campaign_id || c.id) === '120251213168140531'
-  ) || {};
-  const prevMetaCampaign = dashboardData?.prevCampaigns?.meta?.find(
-    (c: any) => (c.campaign_id || c.id) === '120251213168140531'
-  ) || {};
+  const aggregateCampaignGroup = (
+    list: any[],
+    summaryFallback: any = null,
+    opts: { excludeB2C?: boolean; excludeB2B?: boolean } = {}
+  ) => {
+    const valid = Array.isArray(list)
+      ? list.filter((c: any) => c && c.id !== 'ERRO' && c.id !== 'ERRO_API' && c.id !== 'ERRO_CONFIG')
+      : [];
+    const hasSpecific = valid.some((c: any) => {
+      const name = String(c.campaign_name || '');
+      return (!opts.excludeB2C || !/\[\s*b2c\s*\]/i.test(name)) && (!opts.excludeB2B || !/\[\s*b2b\s*\]/i.test(name));
+    });
+    const filtered = hasSpecific
+      ? valid.filter((c: any) => {
+          const name = String(c.campaign_name || '');
+          if (opts.excludeB2C && /\[\s*b2c\s*\]/i.test(name)) return false;
+          if (opts.excludeB2B && /\[\s*b2b\s*\]/i.test(name)) return false;
+          return true;
+        })
+      : valid;
 
-  const metaSpend = Number(ads.meta?.spend || 0);
-  const prevMetaSpend = Number(prevAds.meta?.spend || 0);
+    const fallbackSpend = typeof summaryFallback?.spend === 'number' ? summaryFallback.spend : 0;
+    if (filtered.length === 0) {
+      return {
+        campaigns: [] as any[],
+        spend: fallbackSpend,
+        impressions: Number(summaryFallback?.impressions || 0),
+        clicks: Number(summaryFallback?.clicks || 0),
+        conversions: Number(summaryFallback?.conversions || 0),
+      };
+    }
+    return {
+      campaigns: filtered,
+      spend: filtered.reduce((sum: number, c: any) => sum + (Number(c.spend) || 0), 0) || fallbackSpend,
+      impressions: filtered.reduce((sum: number, c: any) => sum + (Number(c.impressions) || 0), 0),
+      clicks: filtered.reduce((sum: number, c: any) => sum + (Number(c.clicks) || 0), 0),
+      conversions: filtered.reduce((sum: number, c: any) => sum + (Number(c.conversions) || 0), 0),
+    };
+  };
+
+  // Meta Campaigns (aggregated across all valid B2B campaigns)
+  const metaAgg = aggregateCampaignGroup(dashboardData?.campaigns?.meta, ads.meta, { excludeB2C: true });
+  const prevMetaAgg = aggregateCampaignGroup(dashboardData?.prevCampaigns?.meta, prevAds.meta, { excludeB2C: true });
+
+  const metaSpend = Number(ads.meta?.spend || metaAgg.spend || 0);
+  const prevMetaSpend = Number(prevAds.meta?.spend || prevMetaAgg.spend || 0);
   const metaTrials = Number(b2b.trials || 0);
   const prevMetaTrials = Number(prevPlatform.b2b?.trials || 0);
   const metaPagantes = Number(b2b.active || 0);
@@ -500,27 +560,23 @@ export default function AdminCmoMetricsScreen() {
   const metaCac = Number(ads.meta?.cac || 0);
   const prevMetaCac = Number(prevAds.meta?.cac || 0);
 
-  const metaImpressions = Number(metaCampaign.impressions || 0);
-  const prevMetaImpressions = Number(prevMetaCampaign.impressions || 0);
-  const metaClicks = Number(metaCampaign.clicks || 0);
-  const prevMetaClicks = Number(prevMetaCampaign.clicks || 0);
-  const metaConversions = Number(metaCampaign.conversions || 0);
-  const prevMetaConversions = Number(prevMetaCampaign.conversions || 0);
+  const metaImpressions = metaAgg.impressions;
+  const prevMetaImpressions = prevMetaAgg.impressions;
+  const metaClicks = metaAgg.clicks;
+  const prevMetaClicks = prevMetaAgg.clicks;
+  const metaConversions = metaAgg.conversions;
+  const prevMetaConversions = prevMetaAgg.conversions;
   const metaCpc = metaClicks > 0 ? metaSpend / metaClicks : 0;
   const prevMetaCpc = prevMetaClicks > 0 ? prevMetaSpend / prevMetaClicks : 0;
   const metaCpa = metaConversions > 0 ? metaSpend / metaConversions : 0;
   const prevMetaCpa = prevMetaConversions > 0 ? prevMetaSpend / prevMetaConversions : 0;
 
-  // Google Campaign single details
-  const googleCampaign = dashboardData?.campaigns?.google?.find(
-    (c: any) => c.campaign_name === 'Yelo MVP - Busca SP'
-  ) || {};
-  const prevGoogleCampaign = dashboardData?.prevCampaigns?.google?.find(
-    (c: any) => c.campaign_name === 'Yelo MVP - Busca SP'
-  ) || {};
+  // Google Campaigns (aggregated across all valid B2C campaigns)
+  const googleAgg = aggregateCampaignGroup(dashboardData?.campaigns?.google, ads.google, { excludeB2B: true });
+  const prevGoogleAgg = aggregateCampaignGroup(dashboardData?.prevCampaigns?.google, prevAds.google, { excludeB2B: true });
 
-  const googleSpend = Number(ads.google?.spend || 0);
-  const prevGoogleSpend = Number(prevAds.google?.spend || 0);
+  const googleSpend = typeof ads.google?.spend === 'number' ? Number(ads.google.spend) : googleAgg.spend;
+  const prevGoogleSpend = typeof prevAds.google?.spend === 'number' ? Number(prevAds.google.spend) : prevGoogleAgg.spend;
   const googleClicks = Number(b2c.wpp_clicks || 0);
   const prevGoogleClicks = Number(prevPlatform.b2c?.wpp_clicks || 0);
   const googleDeals = Number(b2c.total_deals || 0);
@@ -528,16 +584,153 @@ export default function AdminCmoMetricsScreen() {
   const googleCpl = Number(ads.google?.cpl?.value ?? ads.google?.cpl ?? 0);
   const prevGoogleCpl = Number(prevAds.google?.cpl?.value ?? prevAds.google?.cpl ?? 0);
 
-  const googleImpressions = Number(googleCampaign.impressions || 0);
-  const prevGoogleImpressions = Number(prevGoogleCampaign.impressions || 0);
-  const googleAdClicks = Number(googleCampaign.clicks || 0);
-  const prevGoogleAdClicks = Number(prevGoogleCampaign.clicks || 0);
-  const googleConversions = Number(googleCampaign.conversions || 0);
-  const prevGoogleConversions = Number(prevGoogleCampaign.conversions || 0);
+  const googleImpressions = googleAgg.impressions;
+  const prevGoogleImpressions = prevGoogleAgg.impressions;
+  const googleAdClicks = googleAgg.clicks;
+  const prevGoogleAdClicks = prevGoogleAgg.clicks;
+  const googleConversions = googleAgg.conversions;
+  const prevGoogleConversions = prevGoogleAgg.conversions;
   const googleCpc = googleAdClicks > 0 ? googleSpend / googleAdClicks : 0;
   const prevGoogleCpc = prevGoogleAdClicks > 0 ? prevGoogleSpend / prevGoogleAdClicks : 0;
   const googleCpa = googleConversions > 0 ? googleSpend / googleConversions : 0;
   const prevGoogleCpa = prevGoogleConversions > 0 ? prevGoogleSpend / prevGoogleConversions : 0;
+
+  const renderCampaignBreakdownCard = (
+    prefixKey: string,
+    title: string,
+    campaignsList: any[],
+    adsList: any[],
+    apiStatus: any = null
+  ) => {
+    if (apiStatus && apiStatus.available === false) {
+      return (
+        <View style={{ backgroundColor: '#fef2f2', borderRadius: 14, borderWidth: 1, borderColor: '#fecaca', padding: 12, marginBottom: 18 }}>
+          <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 12, color: '#991b1b' }}>
+            ⚠️ API não retornou campanhas
+          </Text>
+          <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 11, color: '#991b1b', marginTop: 2 }}>
+            {String(apiStatus.errorCode || 'Verifique credenciais e período.')}
+          </Text>
+        </View>
+      );
+    }
+
+    const list = Array.isArray(campaignsList) ? campaignsList : [];
+    const adsArr = Array.isArray(adsList) ? adsList : [];
+    if (list.length === 0) {
+      return (
+        <View style={{ backgroundColor: '#f8fafc', borderRadius: 14, borderWidth: 1, borderColor: '#cbd5e1', padding: 12, marginBottom: 18 }}>
+          <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 11.5, color: '#64748b', lineHeight: 16 }}>
+            Nenhuma campanha retornada pela API neste período. Para ver campanhas de ontem no dia 1º, selecione "Últimos 7 dias" ou puxe para atualizar.
+          </Text>
+        </View>
+      );
+    }
+
+    return (
+      <View style={{ backgroundColor: '#f8fafc', borderRadius: 16, borderWidth: 1, borderColor: '#e2e8f0', padding: 12, marginBottom: 20 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+          <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 11, color: '#334155', textTransform: 'uppercase' }}>
+            {title} ({list.length})
+          </Text>
+          {adsArr.length > 0 ? (
+            <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 10.5, color: '#64748b' }}>
+              {adsArr.length} anúncio(s)
+            </Text>
+          ) : null}
+        </View>
+        <View style={{ gap: 8 }}>
+          {list.map((c: any, idx: number) => {
+            const cId = String(c.campaign_id || c.id || '');
+            const cKey = `${prefixKey}-${cId || idx}`;
+            const rawStatus = c?.isManual
+              ? 'MANUAL'
+              : String(c?.effective_status || c?.status || '').toUpperCase();
+            const statusLabel = rawStatus === 'MANUAL'
+              ? 'Manual'
+              : rawStatus === 'ENABLED' || rawStatus === 'ACTIVE'
+                ? 'Ativa'
+                : rawStatus === 'PAUSED'
+                  ? 'Pausada'
+                  : rawStatus || null;
+            const statusBg = statusLabel === 'Ativa' ? '#dcfce7' : statusLabel === 'Manual' ? '#fef3c7' : '#f1f5f9';
+            const statusColor = statusLabel === 'Ativa' ? '#166534' : statusLabel === 'Manual' ? '#92400e' : '#475569';
+            const campAds = adsArr.filter((ad: any) =>
+              (cId && String(ad.campaign_id || '') === cId) ||
+              (!cId && String(ad.campaign_name || '') === String(c.campaign_name || ''))
+            );
+            const isExpanded = Boolean(expandedCampaigns[cKey]);
+
+            return (
+              <View key={cKey} style={{ backgroundColor: '#ffffff', borderRadius: 12, borderWidth: 1, borderColor: '#e2e8f0', padding: 10 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                  <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 12.5, color: '#0f172a', flex: 1 }} numberOfLines={2}>
+                    {c.campaign_name || 'Campanha'}
+                  </Text>
+                  {statusLabel ? (
+                    <View style={{ backgroundColor: statusBg, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 }}>
+                      <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 10, color: statusColor }}>{statusLabel}</Text>
+                    </View>
+                  ) : null}
+                </View>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+                  <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 11, color: '#334155' }}>
+                    Gasto: <Text style={{ fontFamily: 'Inter_700Bold' }}>{formatBRL(Number(c.spend) || 0)}</Text>
+                  </Text>
+                  <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 11, color: '#334155' }}>
+                    Impr: <Text style={{ fontFamily: 'Inter_700Bold' }}>{formatNumber(Number(c.impressions) || 0)}</Text>
+                  </Text>
+                  <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 11, color: '#334155' }}>
+                    Cliques: <Text style={{ fontFamily: 'Inter_700Bold' }}>{formatNumber(Number(c.clicks) || 0)}</Text>
+                  </Text>
+                  <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 11, color: '#10b981' }}>
+                    Conv: <Text style={{ fontFamily: 'Inter_700Bold' }}>{formatNumber(Number(c.conversions) || 0)}</Text>
+                  </Text>
+                  {Number(c.daily_budget) > 0 ? (
+                    <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 11, color: '#64748b' }}>
+                      Orçam./dia: {formatBRL(Number(c.daily_budget))}
+                    </Text>
+                  ) : null}
+                </View>
+
+                {campAds.length > 0 ? (
+                  <View style={{ marginTop: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: '#f1f5f9' }}>
+                    <TouchableOpacity
+                      onPress={() => setExpandedCampaigns((prev) => ({ ...prev, [cKey]: !prev[cKey] }))}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 11, color: '#2563eb' }}>
+                        {isExpanded ? '▾ Ocultar' : '▸ Ver'} {campAds.length} {campAds.length === 1 ? 'anúncio' : 'anúncios'} da API
+                      </Text>
+                    </TouchableOpacity>
+                    {isExpanded ? (
+                      <View style={{ gap: 6, marginTop: 6 }}>
+                        {campAds.map((ad: any, adIdx: number) => (
+                          <View key={`${cKey}-ad-${ad.id || adIdx}`} style={{ backgroundColor: '#f8fafc', borderRadius: 8, padding: 8, borderWidth: 1, borderColor: '#e2e8f0' }}>
+                            <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 11, color: '#1e293b' }}>
+                              {ad.ad_name || 'Anúncio'}
+                            </Text>
+                            {ad.ad_group_name ? (
+                              <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 10, color: '#64748b', marginTop: 1 }}>
+                                Grupo: {ad.ad_group_name}
+                              </Text>
+                            ) : null}
+                            <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 10, color: '#334155', marginTop: 3 }}>
+                              Gasto {formatBRL(Number(ad.spend) || 0)} • Impr {formatNumber(Number(ad.impressions) || 0)} • Cliques {formatNumber(Number(ad.clicks) || 0)} • Conv {formatNumber(Number(ad.conversions) || 0)}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    ) : null}
+                  </View>
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
+      </View>
+    );
+  };
 
   // B2C Efficiency
   const globalEffort = Number(efficiency.globalEffort || 0);
@@ -687,7 +880,7 @@ export default function AdminCmoMetricsScreen() {
             </View>
 
             <TouchableOpacity
-              onPress={fetchData}
+              onPress={() => fetchData(true)}
               style={{
                 backgroundColor: '#FFEE8C',
                 paddingHorizontal: 12,
@@ -1543,6 +1736,7 @@ export default function AdminCmoMetricsScreen() {
             <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 10, color: '#94a3b8', marginTop: 2 }}>Anterior: {formatBRL(prevMetaCpa)}</Text>
           </View>
         </View>
+        {renderCampaignBreakdownCard('meta', 'Campanhas Meta Ads no período', metaAgg.campaigns, dashboardData?.adBreakdown?.meta)}
 
         {/* ========================================================= */}
         {/* DESEMPENHO B2C (GOOGLE ADS / PACIENTES)                   */}
@@ -1652,6 +1846,7 @@ export default function AdminCmoMetricsScreen() {
             <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 10, color: '#94a3b8', marginTop: 2 }}>Anterior: {formatBRL(prevGoogleCpa)}</Text>
           </View>
         </View>
+        {renderCampaignBreakdownCard('google', 'Campanhas Google Ads no período', googleAgg.campaigns, dashboardData?.adBreakdown?.google, dashboardData?.googleAdsStatus)}
 
         {/* ========================================================= */}
         {/* EFICIÊNCIA COMERCIAL B2C (CONVERSÃO DE PACIENTES)         */}

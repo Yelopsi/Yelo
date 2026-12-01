@@ -137,7 +137,7 @@ class GoogleAdsService {
         }
     }
 
-    async getCampaignInsights(dateStart, dateEnd) {
+    async getCampaignInsights(dateStart, dateEnd, options = {}) {
         if (!this.isConfigured()) {
             const err = new Error('GOOGLE_ADS_CONFIGURATION_MISSING');
             err.code = 'GOOGLE_ADS_CONFIGURATION_MISSING';
@@ -145,6 +145,9 @@ class GoogleAdsService {
         }
 
         try {
+            if (options?.forceRefresh) {
+                this.cache.clear();
+            }
             const cacheKey = `googleCampaignInsights_${dateStart}_${dateEnd}`;
             const cached = this._getCache(cacheKey);
             if (cached) return cached;
@@ -156,25 +159,69 @@ class GoogleAdsService {
                 throw err;
             }
 
-            const query = `
-                SELECT campaign.id, campaign.name, campaign_budget.amount_micros, metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions 
+            const metricsQuery = `
+                SELECT campaign.id, campaign.name, campaign.status, campaign_budget.amount_micros, metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions 
                 FROM campaign 
-                WHERE segments.date >= '${dateStart}' AND segments.date <= '${dateEnd}'
+                WHERE campaign.status != 'REMOVED'
+                  AND segments.date >= '${dateStart}' AND segments.date <= '${dateEnd}'
                 ORDER BY metrics.cost_micros DESC
             `;
+            // Sem segments.date, traz também campanhas ativas/pausadas recém-criadas que ainda estão com 0 impressões na janela
+            const inventoryQuery = `
+                SELECT campaign.id, campaign.name, campaign.status, campaign_budget.amount_micros
+                FROM campaign
+                WHERE campaign.status IN ('ENABLED', 'PAUSED')
+            `;
 
-            const result = await this.queryGoogleAds(query, accessToken);
-            if (!result.results) return [];
+            const [metricsResult, inventoryResult] = await Promise.all([
+                this.queryGoogleAds(metricsQuery, accessToken),
+                this.queryGoogleAds(inventoryQuery, accessToken).catch(() => ({ results: [] }))
+            ]);
 
-            const resultMapped = result.results.map(row => ({
-                id: row.campaign.id,
-                campaign_name: row.campaign.name,
-                spend: Number(row.metrics?.costMicros || 0) / 1000000,
-                daily_budget: Number(row.campaignBudget?.amountMicros || 0) / 1000000,
-                impressions: parseInt(row.metrics?.impressions, 10) || 0,
-                clicks: parseInt(row.metrics?.clicks, 10) || 0,
-                conversions: parseFloat(row.metrics?.conversions) || 0
-            }));
+            const campaignMap = new Map();
+            for (const row of (metricsResult.results || [])) {
+                const id = String(row.campaign?.id || '');
+                if (!id) continue;
+                campaignMap.set(id, {
+                    id,
+                    campaign_name: row.campaign?.name || '',
+                    status: row.campaign?.status || null,
+                    spend: Number(row.metrics?.costMicros || 0) / 1000000,
+                    daily_budget: Number(row.campaignBudget?.amountMicros || 0) / 1000000,
+                    impressions: parseInt(row.metrics?.impressions, 10) || 0,
+                    clicks: parseInt(row.metrics?.clicks, 10) || 0,
+                    conversions: parseFloat(row.metrics?.conversions) || 0
+                });
+            }
+
+            for (const row of (inventoryResult.results || [])) {
+                const id = String(row.campaign?.id || '');
+                if (!id) continue;
+                if (!campaignMap.has(id)) {
+                    campaignMap.set(id, {
+                        id,
+                        campaign_name: row.campaign?.name || '',
+                        status: row.campaign?.status || null,
+                        spend: 0,
+                        daily_budget: Number(row.campaignBudget?.amountMicros || 0) / 1000000,
+                        impressions: 0,
+                        clicks: 0,
+                        conversions: 0
+                    });
+                } else {
+                    const existing = campaignMap.get(id);
+                    if (!existing.status && row.campaign?.status) existing.status = row.campaign.status;
+                    if (!existing.daily_budget && row.campaignBudget?.amountMicros) {
+                        existing.daily_budget = Number(row.campaignBudget.amountMicros) / 1000000;
+                    }
+                }
+            }
+
+            const resultMapped = Array.from(campaignMap.values()).sort((a, b) => {
+                if (b.spend !== a.spend) return b.spend - a.spend;
+                if ((a.status === 'ENABLED') !== (b.status === 'ENABLED')) return a.status === 'ENABLED' ? -1 : 1;
+                return String(a.campaign_name || '').localeCompare(String(b.campaign_name || ''));
+            });
             this._setCache(cacheKey, resultMapped);
             return resultMapped;
         } catch (error) {
@@ -194,6 +241,91 @@ class GoogleAdsService {
             const err = new Error(`[ERRO GOOGLE] ${cleanMsg}`);
             err.code = 'GOOGLE_ADS_API_ERROR';
             throw err;
+        }
+    }
+
+    async getAdInsights(dateStart, dateEnd, options = {}) {
+        if (!this.isConfigured()) return [];
+        try {
+            if (options?.forceRefresh) {
+                this.cache.clear();
+            }
+            const cacheKey = `googleAdInsights_${dateStart}_${dateEnd}`;
+            const cached = this._getCache(cacheKey);
+            if (cached) return cached;
+
+            const accessToken = await this.getAccessToken();
+            if (!accessToken) return [];
+
+            const metricsQuery = `
+                SELECT campaign.id, campaign.name, campaign.status,
+                       ad_group.id, ad_group.name,
+                       ad_group_ad.ad.id, ad_group_ad.ad.name, ad_group_ad.ad.type,
+                       ad_group_ad.ad.final_urls, ad_group_ad.status,
+                       metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions
+                FROM ad_group_ad
+                WHERE campaign.status != 'REMOVED'
+                  AND ad_group.status != 'REMOVED'
+                  AND ad_group_ad.status != 'REMOVED'
+                  AND segments.date >= '${dateStart}' AND segments.date <= '${dateEnd}'
+                ORDER BY metrics.cost_micros DESC
+            `;
+            const inventoryQuery = `
+                SELECT campaign.id, campaign.name, campaign.status,
+                       ad_group.id, ad_group.name,
+                       ad_group_ad.ad.id, ad_group_ad.ad.name, ad_group_ad.ad.type,
+                       ad_group_ad.ad.final_urls, ad_group_ad.status
+                FROM ad_group_ad
+                WHERE campaign.status IN ('ENABLED', 'PAUSED')
+                  AND ad_group.status IN ('ENABLED', 'PAUSED')
+                  AND ad_group_ad.status IN ('ENABLED', 'PAUSED')
+            `;
+
+            const [metricsRes, inventoryRes] = await Promise.all([
+                this.queryGoogleAds(metricsQuery, accessToken).catch(() => ({ results: [] })),
+                this.queryGoogleAds(inventoryQuery, accessToken).catch(() => ({ results: [] }))
+            ]);
+
+            const adMap = new Map();
+            const buildKey = (row) => `${row.campaign?.id || ''}:${row.adGroup?.id || ''}:${row.adGroupAd?.ad?.id || ''}`;
+            const buildEntry = (row, withMetrics) => ({
+                id: String(row.adGroupAd?.ad?.id || ''),
+                campaign_id: String(row.campaign?.id || ''),
+                campaign_name: row.campaign?.name || '',
+                campaign_status: row.campaign?.status || null,
+                ad_group_id: String(row.adGroup?.id || ''),
+                ad_group_name: row.adGroup?.name || '',
+                ad_name: row.adGroupAd?.ad?.name || row.adGroup?.name || `Anúncio #${row.adGroupAd?.ad?.id || ''}`,
+                type: row.adGroupAd?.ad?.type || null,
+                status: row.adGroupAd?.status || null,
+                final_urls: Array.isArray(row.adGroupAd?.ad?.finalUrls) ? row.adGroupAd.ad.finalUrls : [],
+                spend: withMetrics ? Number(row.metrics?.costMicros || 0) / 1000000 : 0,
+                impressions: withMetrics ? (parseInt(row.metrics?.impressions, 10) || 0) : 0,
+                clicks: withMetrics ? (parseInt(row.metrics?.clicks, 10) || 0) : 0,
+                conversions: withMetrics ? (parseFloat(row.metrics?.conversions) || 0) : 0
+            });
+
+            for (const row of (metricsRes.results || [])) {
+                const key = buildKey(row);
+                if (row.adGroupAd?.ad?.id) adMap.set(key, buildEntry(row, true));
+            }
+            for (const row of (inventoryRes.results || [])) {
+                const key = buildKey(row);
+                if (row.adGroupAd?.ad?.id && !adMap.has(key)) {
+                    adMap.set(key, buildEntry(row, false));
+                }
+            }
+
+            const result = Array.from(adMap.values()).sort((a, b) => {
+                if (b.spend !== a.spend) return b.spend - a.spend;
+                if ((a.status === 'ENABLED') !== (b.status === 'ENABLED')) return a.status === 'ENABLED' ? -1 : 1;
+                return String(a.campaign_name || '').localeCompare(String(b.campaign_name || ''));
+            });
+            this._setCache(cacheKey, result);
+            return result;
+        } catch (err) {
+            console.error('[GoogleAdsService] Falha ao buscar anúncios (ad_group_ad):', err.message);
+            return [];
         }
     }
 

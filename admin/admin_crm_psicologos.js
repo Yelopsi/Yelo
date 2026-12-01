@@ -406,11 +406,24 @@ window.initializePage = function () {
                 const aiKpiEl = document.getElementById('kpi-ai-psis');
                 if (aiKpiEl) aiKpiEl.textContent = data.count || 0;
 
-                psisDataCache = data.psychologists || [];
-                renderTable(psisDataCache);
+                psisDataCache = (data.psychologists || []).map(p => ({
+                    ...p,
+                    actionType: 'low_performance',
+                    reason: p.reason || (p.performanceSegment === 'trial'
+                        ? `Trial (7d): ${p.matches_14d ?? 0} match(es), ${p.views_14d ?? 0} visita(s), ${p.clicks_14d ?? 0} clique(s)`
+                        : `Assinatura ativa: ${p.matches_14d ?? 0} match(es), ${p.views_14d ?? 0} visita(s), ${p.clicks_14d ?? 0} clique(s)`),
+                    metrics: {
+                        ...(p.metrics || {}),
+                        performanceSegment: p.performanceSegment || 'paid',
+                        matches_14d: p.matches_14d ?? 0,
+                        views_14d: p.views_14d ?? 0,
+                        clicks_14d: p.clicks_14d ?? 0
+                    }
+                }));
+                renderPendingActionsTable(psisDataCache);
 
                 const infoEl = document.getElementById('pagination-info');
-                if (infoEl) infoEl.textContent = `Mostrando ${psisDataCache.length} psicólogos para análise (Média: ${Math.round(data.platformAvgCtr * 100)}% conversão | ${Math.round(data.platformAvgMatches)} aparições)`;
+                if (infoEl) infoEl.textContent = `Mostrando ${psisDataCache.length} psicólogos (Trial 7d e Assinantes Ativos) para sugestão de melhorias (Média: ${Math.round(data.platformAvgCtr * 100)}% conversão | ${Math.round(data.platformAvgMatches)} aparições)`;
                 return;
             } catch (error) {
                 console.error(error);
@@ -631,7 +644,12 @@ window.initializePage = function () {
             else if (item.actionType === 'paid_churn') actionBadge = '<span class="status status-cancelada" style="background:#ffe4e6; color:#be123c;">Churn Pago</span>';
             else if (item.actionType === 'billing_feedback') actionBadge = '<span class="status" style="background:#e0e7ff; color:#4338ca;">Feedback/Cobrança</span>';
             else if (item.actionType === 'expiring_trial') actionBadge = '<span class="status" style="background:#fef08a; color:#b45309;">Trial Expirando</span>';
-            else if (item.actionType === 'low_performance') actionBadge = '<span class="status" style="background:#f3e8ff; color:#7c3aed;">Análise (IA)</span>';
+            else if (item.actionType === 'low_performance') {
+                const seg = item.performanceSegment || item.metrics?.performanceSegment || 'paid';
+                actionBadge = seg === 'trial'
+                    ? '<span class="status" style="background:#fef3c7; color:#7c3aed; border: 1px solid #d8b4fe;">Baixa Perf. (Trial 7d)</span>'
+                    : '<span class="status" style="background:#f3e8ff; color:#7c3aed;">Baixa Perf. (Ativo)</span>';
+            }
             else if (item.actionType === 'conversion_failure') actionBadge = '<span class="status" style="background:#fee2e2; color:#b91c1c;">Falha Conversão</span>';
             else if (item.actionType === 'negotiation') actionBadge = '<span class="status" style="background:#ffedd5; color:#c2410c;">Em Negociação</span>';
             else if (item.actionType === 'copilot_followup') {
@@ -666,7 +684,7 @@ window.initializePage = function () {
                 btnPrimaryClass = 'btn-tabela btn-tabela-analysis';
                 btnPrimaryIcon = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>';
             } else if (item.actionType === 'low_performance') {
-                btnPrimaryLabel = 'Diagnóstico (IA)';
+                btnPrimaryLabel = 'Sugerir Ajustes (IA)';
                 btnPrimaryClass = 'btn-tabela btn-tabela-lowperf';
                 btnPrimaryIcon = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>';
             } else if (item.actionType === 'expiring_trial') {
@@ -769,6 +787,9 @@ window.initializePage = function () {
             item = { id, nome: name, telefone: null, actionType, followUpId: followUpId || undefined };
         }
         const itemMetrics = { ...(item.metrics || {}) };
+        if (item.performanceSegment && !itemMetrics.performanceSegment) {
+            itemMetrics.performanceSegment = item.performanceSegment;
+        }
         if (item.followUpId || followUpId) {
             itemMetrics.followUpId = item.followUpId || followUpId;
         }
@@ -797,10 +818,16 @@ window.initializePage = function () {
 
     async function performDismiss(id, actionType, followUpId = '') {
         try {
+            const actionKey = followUpId ? `${id}_${actionType}_${followUpId}` : `${id}_${actionType}`;
+            const cachedItem = window.__pendingActionsMap?.get(actionKey)
+                || (window.__pendingActionsList || []).find(a => String(a.id) === String(id) && a.actionType === actionType);
             const payload = {
                 actionType,
                 messageContent: 'Ação ignorada/descartada pelo Admin.'
             };
+            if (cachedItem?.performanceSegment || cachedItem?.metrics?.performanceSegment) {
+                payload.performanceSegment = cachedItem.performanceSegment || cachedItem.metrics.performanceSegment;
+            }
             if (followUpId) {
                 payload.followUpId = followUpId;
                 payload.dismissed = true;
@@ -816,8 +843,8 @@ window.initializePage = function () {
             if (res.ok) {
                 if (window.showToast) window.showToast('Ação descartada com sucesso!', 'success');
                 const statusInput = document.getElementById('crm-status-psi');
-                if (statusInput && statusInput.value === 'pending_actions') {
-                    setTimeout(() => fetchAndRenderPsis(window.currentCrmPage || 1), 500);
+                if (statusInput && (statusInput.value === 'pending_actions' || statusInput.value === 'low_performance' || statusInput.value.startsWith('pending_'))) {
+                    setTimeout(() => fetchAndRenderPsis(window.currentCrmPage || 1), 300);
                 }
             } else {
                 if (window.showToast) window.showToast('Erro ao descartar ação', 'error');
@@ -1218,6 +1245,9 @@ window.initializePage = function () {
                     actionType,
                     messageContent: msg
                 };
+                if (metrics.performanceSegment) {
+                    actionPayload.performanceSegment = metrics.performanceSegment;
+                }
                 if (metrics.followUpId) {
                     actionPayload.followUpId = metrics.followUpId;
                 }
@@ -1240,7 +1270,7 @@ window.initializePage = function () {
                             window.showToast('Ação registrada com sucesso!', 'success');
                         }
                         const statusInput = document.getElementById('crm-status-psi');
-                        if (statusInput && statusInput.value === 'pending_actions') {
+                        if (statusInput && (statusInput.value === 'pending_actions' || statusInput.value === 'low_performance' || statusInput.value.startsWith('pending_'))) {
                             setTimeout(() => fetchAndRenderPsis(window.currentCrmPage || 1), 300);
                         }
                     }

@@ -149,40 +149,102 @@ async function buildPeerOpportunityStats(psychologist) {
     );
 }
 
+function computeDaysSinceDate(dateValue, nowMs = Date.now()) {
+    if (!dateValue) return null;
+    const timestamp = new Date(dateValue).getTime();
+    if (!Number.isFinite(timestamp)) return null;
+    return Math.max(0, Math.floor((nowMs - timestamp) / (1000 * 60 * 60 * 24)));
+}
+
+function pickLatestIsoDate(...dates) {
+    let latestMs = -Infinity;
+    for (const value of dates) {
+        if (!value) continue;
+        const ms = new Date(value).getTime();
+        if (Number.isFinite(ms) && ms > latestMs) {
+            latestMs = ms;
+        }
+    }
+    return Number.isFinite(latestMs) && latestMs > -Infinity ? new Date(latestMs).toISOString() : null;
+}
+
 async function fetchCommunityActivitySummary(psychologistId) {
+    const safeSelectOne = async (sql, fallbackRow = {}) => {
+        try {
+            const rows = await db.sequelize.query(sql, {
+                replacements: { psiId: psychologistId },
+                type: db.sequelize.QueryTypes.SELECT
+            });
+            return rows?.[0] || fallbackRow;
+        } catch (err) {
+            console.error('Erro ao consultar métrica de comunidade:', err.message);
+            return fallbackRow;
+        }
+    };
+
     const [
-        blogPostCountResult,
-        forumPostCountResult,
-        forumCommentCountResult,
-        answerCountResult,
-        lastPostRes,
-        lastForumRes,
-        lastCommentRes
+        blogRes,
+        forumPostRes,
+        forumCommentRes,
+        answerRes,
+        forumVoteRes,
+        forumCommentVoteRes
     ] = await Promise.all([
-        db.sequelize.query(`SELECT COUNT(*) as count FROM posts WHERE psychologist_id = :psiId`, { replacements: { psiId: psychologistId }, type: db.sequelize.QueryTypes.SELECT }).catch(() => db.sequelize.query(`SELECT COUNT(*) as count FROM posts WHERE "psychologistId" = :psiId`, { replacements: { psiId: psychologistId }, type: db.sequelize.QueryTypes.SELECT })).catch(() => [{ count: 0 }]),
-        db.sequelize.query(`SELECT COUNT(*) as count FROM "ForumPosts" WHERE "PsychologistId" = :psiId`, { replacements: { psiId: psychologistId }, type: db.sequelize.QueryTypes.SELECT }).catch(() => db.sequelize.query(`SELECT COUNT(*) as count FROM "ForumPosts" WHERE "psychologistId" = :psiId`, { replacements: { psiId: psychologistId }, type: db.sequelize.QueryTypes.SELECT })).catch(() => [{ count: 0 }]),
-        db.sequelize.query(`SELECT COUNT(*) as count FROM "ForumComments" WHERE "PsychologistId" = :psiId`, { replacements: { psiId: psychologistId }, type: db.sequelize.QueryTypes.SELECT }).catch(() => db.sequelize.query(`SELECT COUNT(*) as count FROM "ForumComments" WHERE "psychologistId" = :psiId`, { replacements: { psiId: psychologistId }, type: db.sequelize.QueryTypes.SELECT })).catch(() => [{ count: 0 }]),
-        db.sequelize.query(`SELECT COUNT(*) as count FROM "answers" WHERE "psychologistId" = :psiId`, { replacements: { psiId: psychologistId }, type: db.sequelize.QueryTypes.SELECT }).catch(() => db.sequelize.query(`SELECT COUNT(*) as count FROM "answers" WHERE "PsychologistId" = :psiId`, { replacements: { psiId: psychologistId }, type: db.sequelize.QueryTypes.SELECT })).catch(() => [{ count: 0 }]),
-        db.sequelize.query(`SELECT MAX(COALESCE(created_at, "createdAt")) as last_date FROM posts WHERE psychologist_id = :psiId OR "psychologistId" = :psiId`, { replacements: { psiId: psychologistId }, type: db.sequelize.QueryTypes.SELECT }).catch(() => []),
-        db.sequelize.query(`SELECT MAX("createdAt") as last_date FROM "ForumPosts" WHERE "PsychologistId" = :psiId OR "psychologistId" = :psiId`, { replacements: { psiId: psychologistId }, type: db.sequelize.QueryTypes.SELECT }).catch(() => []),
-        db.sequelize.query(`SELECT MAX("createdAt") as last_date FROM "ForumComments" WHERE "PsychologistId" = :psiId OR "psychologistId" = :psiId`, { replacements: { psiId: psychologistId }, type: db.sequelize.QueryTypes.SELECT }).catch(() => [])
+        safeSelectOne(
+            `SELECT COUNT(*) AS count, COALESCE(SUM(curtidas), 0) AS likes, MAX(GREATEST(created_at, COALESCE(updated_at, created_at))) AS last_date FROM posts WHERE psychologist_id = :psiId`,
+            { count: 0, likes: 0, last_date: null }
+        ),
+        safeSelectOne(
+            `SELECT COUNT(*) AS count, MAX("createdAt") FILTER (WHERE status IS NULL OR status NOT IN ('hidden_by_admin', 'hidden', 'deleted')) AS last_date FROM "ForumPosts" WHERE "PsychologistId" = :psiId`,
+            { count: 0, last_date: null }
+        ),
+        safeSelectOne(
+            `SELECT COUNT(*) AS count, MAX("createdAt") FILTER (WHERE status IS NULL OR status NOT IN ('hidden_by_admin', 'hidden', 'deleted')) AS last_date FROM "ForumComments" WHERE "PsychologistId" = :psiId`,
+            { count: 0, last_date: null }
+        ),
+        safeSelectOne(
+            `SELECT COUNT(*) AS count, MAX("createdAt") AS last_date FROM "answers" WHERE "psychologistId" = :psiId`,
+            { count: 0, last_date: null }
+        ),
+        safeSelectOne(
+            `SELECT MAX("createdAt") AS last_date FROM "ForumVotes" WHERE "PsychologistId" = :psiId`,
+            { last_date: null }
+        ),
+        safeSelectOne(
+            `SELECT MAX("createdAt") AS last_date FROM "ForumCommentVotes" WHERE "PsychologistId" = :psiId`,
+            { last_date: null }
+        )
     ]);
 
-    const blogPostCount = parseInt(blogPostCountResult[0]?.count || 0, 10);
-    const forumPostCount = parseInt(forumPostCountResult[0]?.count || 0, 10);
-    const forumCommentCount = parseInt(forumCommentCountResult[0]?.count || 0, 10);
-    const answerCount = parseInt(answerCountResult[0]?.count || 0, 10);
+    const blogPostCount = parseInt(blogRes.count || 0, 10);
+    const blogLikes = parseInt(blogRes.likes || 0, 10);
+    const forumPostCount = parseInt(forumPostRes.count || 0, 10);
+    const forumCommentCount = parseInt(forumCommentRes.count || 0, 10);
+    const answerCount = parseInt(answerRes.count || 0, 10);
+
+    const lastBlogDate = blogRes.last_date ? new Date(blogRes.last_date).toISOString() : null;
+    const lastForumDate = forumPostRes.last_date ? new Date(forumPostRes.last_date).toISOString() : null;
+    const lastCommentDate = forumCommentRes.last_date ? new Date(forumCommentRes.last_date).toISOString() : null;
+    const lastAnswerDate = answerRes.last_date ? new Date(answerRes.last_date).toISOString() : null;
+    const lastVoteDate = pickLatestIsoDate(forumVoteRes.last_date, forumCommentVoteRes.last_date);
+    const lastCommunityInteraction = pickLatestIsoDate(lastForumDate, lastCommentDate, lastAnswerDate, lastVoteDate);
+    const nowMs = Date.now();
 
     return {
         blogPostCount,
+        blogLikes,
         forumPostCount,
         forumCommentCount,
         answerCount,
         forumActivityCount: forumPostCount + forumCommentCount,
+        diasDesdeUltimoArtigo: computeDaysSinceDate(lastBlogDate, nowMs),
+        diasDesdeUltimaInteracao: computeDaysSinceDate(lastCommunityInteraction, nowMs),
         lastInteractions: {
-            blog: lastPostRes?.[0]?.last_date || null,
-            forum: lastForumRes?.[0]?.last_date || null,
-            comment: lastCommentRes?.[0]?.last_date || null
+            blog: lastBlogDate,
+            forum: lastForumDate,
+            comment: lastCommentDate,
+            answer: lastAnswerDate,
+            vote: lastVoteDate
         }
     };
 }
@@ -342,6 +404,8 @@ exports.getStats = async (req, res) => {
                 whatsappMatch: null,
                 whatsappDirect: null,
                 contatosConvertidos: null,
+                diasDesdeUltimoArtigo: community.diasDesdeUltimoArtigo,
+                diasDesdeUltimaInteracao: community.diasDesdeUltimaInteracao,
                 lastInteractions: community.lastInteractions,
                 gamificationProgress: {
                     blogPostCount: community.blogPostCount,
@@ -381,27 +445,22 @@ exports.getStats = async (req, res) => {
 
         const [
             clicksResult, appearancesResult, favoritesResult,
-            xpHistoryResult, blogPostCountResult, forumPostCountResult,
-            forumCommentCountResult, answerCountResult, matchesResult, blogLikesResult,
+            xpHistoryResult, community, matchesResult,
             topDemands
         ] = await Promise.all([
             db.sequelize.query(`SELECT COUNT(*) as total, COUNT(*) FILTER (WHERE source = 'match' OR source = 'profile_click_funnel') as match_clicks, COUNT(*) FILTER (WHERE source = 'direct_view' OR source IS NULL) as direct_clicks, COUNT(*) FILTER (WHERE "createdAt" >= (NOW() AT TIME ZONE 'America/Sao_Paulo')::date) as today, COUNT(*) FILTER (WHERE "createdAt" >= NOW() - INTERVAL '7 days') as last_7d FROM "WhatsAppClickLogs" WHERE "psychologistId" = :psiId ${dateCondition}`, { replacements, type: db.sequelize.QueryTypes.SELECT }).catch(() => db.sequelize.query(`SELECT COUNT(*) as total, COUNT(*) FILTER (WHERE source = 'match' OR source = 'profile_click_funnel') as match_clicks, COUNT(*) FILTER (WHERE source = 'direct_view' OR source IS NULL) as direct_clicks, COUNT(*) FILTER (WHERE "createdAt" >= (NOW() AT TIME ZONE 'America/Sao_Paulo')::date) as today, COUNT(*) FILTER (WHERE "createdAt" >= NOW() - INTERVAL '7 days') as last_7d FROM "WhatsAppClickLogs" WHERE "PsychologistId" = :psiId ${dateCondition}`, { replacements, type: db.sequelize.QueryTypes.SELECT })).catch(err => [{ total: 0, match_clicks: 0, direct_clicks: 0, today: 0, last_7d: 0 }]),
             db.sequelize.query(`SELECT COUNT(*) as total, COUNT(*) FILTER (WHERE source = 'match' OR source = 'profile_click_funnel') as match_views, COUNT(*) FILTER (WHERE source = 'direct_view' OR source IS NULL) as direct_views, COUNT(*) FILTER (WHERE "createdAt" >= (NOW() AT TIME ZONE 'America/Sao_Paulo')::date) as today, COUNT(*) FILTER (WHERE "createdAt" >= NOW() - INTERVAL '7 days') as last_7d FROM "ProfileAppearanceLogs" WHERE "psychologistId" = :psiId ${dateCondition}`, { replacements, type: db.sequelize.QueryTypes.SELECT }).catch(() => db.sequelize.query(`SELECT COUNT(*) as total, COUNT(*) FILTER (WHERE source = 'match' OR source = 'profile_click_funnel') as match_views, COUNT(*) FILTER (WHERE source = 'direct_view' OR source IS NULL) as direct_views, COUNT(*) FILTER (WHERE "createdAt" >= (NOW() AT TIME ZONE 'America/Sao_Paulo')::date) as today, COUNT(*) FILTER (WHERE "createdAt" >= NOW() - INTERVAL '7 days') as last_7d FROM "ProfileAppearanceLogs" WHERE "PsychologistId" = :psiId ${dateCondition}`, { replacements, type: db.sequelize.QueryTypes.SELECT })).catch(err => [{ total: 0, match_views: 0, direct_views: 0, today: 0, last_7d: 0 }]),
             db.sequelize.query(`SELECT COUNT(*) as count FROM "PatientFavorites" WHERE "PsychologistId" = :psiId`, { replacements, type: db.sequelize.QueryTypes.SELECT }).catch(() => db.sequelize.query(`SELECT COUNT(*) as count FROM "PatientFavorites" WHERE "psychologistId" = :psiId`, { replacements, type: db.sequelize.QueryTypes.SELECT })).catch(err => [{ count: 0 }]),
             db.sequelize.query(`SELECT TO_CHAR("createdAt", 'YYYY-MM-DD') as date, SUM("points") as points FROM "GamificationLogs" WHERE "psychologistId" = :psiId ${dateCondition} GROUP BY TO_CHAR("createdAt", 'YYYY-MM-DD') ORDER BY date ASC`, { replacements, type: db.sequelize.QueryTypes.SELECT }).catch(() => db.sequelize.query(`SELECT TO_CHAR("createdAt", 'YYYY-MM-DD') as date, SUM("points") as points FROM "GamificationLogs" WHERE "PsychologistId" = :psiId ${dateCondition} GROUP BY TO_CHAR("createdAt", 'YYYY-MM-DD') ORDER BY date ASC`, { replacements, type: db.sequelize.QueryTypes.SELECT })).catch(err => []),
-            db.sequelize.query(`SELECT COUNT(*) as count FROM posts WHERE psychologist_id = :psiId`, { replacements: { psiId: psychologistId }, type: db.sequelize.QueryTypes.SELECT }).catch(() => db.sequelize.query(`SELECT COUNT(*) as count FROM posts WHERE "psychologistId" = :psiId`, { replacements: { psiId: psychologistId }, type: db.sequelize.QueryTypes.SELECT })).catch(() => [{ count: 0 }]),
-            db.sequelize.query(`SELECT COUNT(*) as count FROM "ForumPosts" WHERE "PsychologistId" = :psiId`, { replacements: { psiId: psychologistId }, type: db.sequelize.QueryTypes.SELECT }).catch(() => db.sequelize.query(`SELECT COUNT(*) as count FROM "ForumPosts" WHERE "psychologistId" = :psiId`, { replacements: { psiId: psychologistId }, type: db.sequelize.QueryTypes.SELECT })).catch(() => [{ count: 0 }]),
-            db.sequelize.query(`SELECT COUNT(*) as count FROM "ForumComments" WHERE "PsychologistId" = :psiId`, { replacements: { psiId: psychologistId }, type: db.sequelize.QueryTypes.SELECT }).catch(() => db.sequelize.query(`SELECT COUNT(*) as count FROM "ForumComments" WHERE "psychologistId" = :psiId`, { replacements: { psiId: psychologistId }, type: db.sequelize.QueryTypes.SELECT })).catch(() => [{ count: 0 }]),
-            db.sequelize.query(`SELECT COUNT(*) as count FROM "answers" WHERE "psychologistId" = :psiId`, { replacements: { psiId: psychologistId }, type: db.sequelize.QueryTypes.SELECT }).catch(() => db.sequelize.query(`SELECT COUNT(*) as count FROM "answers" WHERE "PsychologistId" = :psiId`, { replacements: { psiId: psychologistId }, type: db.sequelize.QueryTypes.SELECT })).catch(() => [{ count: 0 }]),
+            fetchCommunityActivitySummary(psychologistId),
             db.sequelize.query(`SELECT COUNT(*) as total, COUNT(*) FILTER (WHERE "createdAt" >= (NOW() AT TIME ZONE 'America/Sao_Paulo')::date) as today, COUNT(*) FILTER (WHERE "createdAt" >= NOW() - INTERVAL '7 days') as last_7d FROM "MatchEvents" WHERE "psychologistId" = :psiId ${dateCondition}`, { replacements, type: db.sequelize.QueryTypes.SELECT }).catch(() => db.sequelize.query(`SELECT COUNT(*) as total, COUNT(*) FILTER (WHERE "createdAt" >= (NOW() AT TIME ZONE 'America/Sao_Paulo')::date) as today, COUNT(*) FILTER (WHERE "createdAt" >= NOW() - INTERVAL '7 days') as last_7d FROM "MatchEvents" WHERE "PsychologistId" = :psiId ${dateCondition}`, { replacements, type: db.sequelize.QueryTypes.SELECT })).catch(err => [{ total: 0, today: 0, last_7d: 0 }]),
-            db.sequelize.query(`SELECT SUM(curtidas) as sum FROM "posts" WHERE "psychologist_id" = :psiId`, { replacements, type: db.sequelize.QueryTypes.SELECT }).catch(() => db.sequelize.query(`SELECT SUM(curtidas) as sum FROM "posts" WHERE "psychologistId" = :psiId`, { replacements, type: db.sequelize.QueryTypes.SELECT })).catch(() => [{ sum: 0 }]),
             getTopDemandsData(dateCondition, psiTemas)
         ]);
 
-        const blogPostCount = parseInt(blogPostCountResult[0]?.count || 0, 10);
-        const forumPostCount = parseInt(forumPostCountResult[0]?.count || 0, 10);
-        const forumCommentCount = parseInt(forumCommentCountResult[0]?.count || 0, 10);
-        const answerCount = parseInt(answerCountResult[0]?.count || 0, 10);
+        const blogPostCount = community.blogPostCount;
+        const forumPostCount = community.forumPostCount;
+        const forumCommentCount = community.forumCommentCount;
+        const answerCount = community.answerCount;
 
         let whatsappClicks = parseInt(clicksResult[0]?.total || clicksResult[0]?.count || 0, 10);
         
@@ -426,7 +485,7 @@ exports.getStats = async (req, res) => {
         const matchImpressions7d = parseInt(matchesResult[0]?.last_7d || 0, 10);
         
         const favoritesCount = parseInt(favoritesResult[0]?.count || 0, 10);
-        const blogLikes = parseInt(blogLikesResult[0]?.sum || 0, 10);
+        const blogLikes = community.blogLikes;
 
         const safeCalc = (numerator, denominator) => (!denominator || denominator <= 0) ? 0 : parseFloat(((numerator / denominator) * 100).toFixed(1));
 
@@ -465,7 +524,7 @@ exports.getStats = async (req, res) => {
             platformStrength = pStrength || {};
         } catch(e) {}
         
-        const myPostCount = (blogPostCountResult && blogPostCountResult[0]?.count) ? parseInt(blogPostCountResult[0].count, 10) : 0;
+        const myPostCount = community.blogPostCount;
         const normalize = (value, avg, max) => Math.min(10, Math.max(0, (value / (avg * 1.5 || max)) * 10));
 
         const myScores = [
@@ -495,17 +554,14 @@ exports.getStats = async (req, res) => {
         }
         const betterThanPercentage = Math.round(percentage);
 
-        let lastPostDate = null, lastForumDate = null, lastCommentDate = null;
-        try { const [postRes] = await db.sequelize.query(`SELECT MAX(COALESCE(created_at, "createdAt")) as last_date FROM posts WHERE psychologist_id = :psiId OR "psychologistId" = :psiId`, { replacements: { psiId: psychologistId }, type: db.sequelize.QueryTypes.SELECT }); lastPostDate = postRes?.last_date; } catch(e) {}
-        try { const [forumRes] = await db.sequelize.query(`SELECT MAX("createdAt") as last_date FROM "ForumPosts" WHERE "PsychologistId" = :psiId OR "psychologistId" = :psiId`, { replacements: { psiId: psychologistId }, type: db.sequelize.QueryTypes.SELECT }); lastForumDate = forumRes?.last_date; } catch(e) {}
-        try { const [commentRes] = await db.sequelize.query(`SELECT MAX("createdAt") as last_date FROM "ForumComments" WHERE "PsychologistId" = :psiId OR "psychologistId" = :psiId`, { replacements: { psiId: psychologistId }, type: db.sequelize.QueryTypes.SELECT }); lastCommentDate = commentRes?.last_date; } catch(e) {}
-
         res.json({
             whatsappClicks, profileViews, matchImpressions, favoritesCount, funnelRates, topDemands, betterThanPercentage, xpHistory: xpHistoryResult,
             todayStats: { whatsappClicks: whatsappClicksToday, profileViews: profileViewsToday, matchImpressions: matchImpressionsToday },
             last7DaysStats: { whatsappClicks: whatsappClicks7d, profileViews: profileViews7d, matchImpressions: matchImpressions7d },
             profileViewsMatch, profileViewsDirect, whatsappMatch, whatsappDirect,
-            lastInteractions: { blog: lastPostDate, forum: lastForumDate, comment: lastCommentDate },
+            diasDesdeUltimoArtigo: community.diasDesdeUltimoArtigo,
+            diasDesdeUltimaInteracao: community.diasDesdeUltimaInteracao,
+            lastInteractions: community.lastInteractions,
             gamificationProgress: { blogPostCount, forumActivityCount: forumPostCount + forumCommentCount, answerCount, semeador: blogPostCount, vozAtiva: forumPostCount + forumCommentCount, conselheiro: answerCount },
             blogPostCount, forumActivityCount: forumPostCount + forumCommentCount, answerCount, blogLikes, forumPosts: forumPostCount, forumComments: forumCommentCount,
             reviewCount

@@ -65,68 +65,201 @@ class MetaAdsService {
     /**
      * Retorna gastos segmentados por campanha.
      */
-    async getCampaignInsights(dateStart, dateEnd) {
+    async getCampaignInsights(dateStart, dateEnd, options = {}) {
         try {
             if (this.accessToken === 'MOCK_META_TOKEN') {
                 return this.mockCampaignInsights();
             }
 
+            if (options?.forceRefresh) {
+                this.cache.clear();
+            }
             const cacheKey = `campaignInsights_${dateStart}_${dateEnd}`;
             const cached = this._getCache(cacheKey);
             if (cached) return cached;
 
-            const response = await axios.get(`${this.graphApiUrl}/act_${this.adAccountId}/insights`, {
-                params: {
-                    access_token: this.accessToken,
-                    level: 'campaign',
-                    time_range: JSON.stringify({ since: dateStart, until: dateEnd }),
-                    fields: 'campaign_name,campaign_id,spend,impressions,clicks,cpc,actions'
-                }
-            });
+            const [insightsRes, inventoryRes] = await Promise.all([
+                axios.get(`${this.graphApiUrl}/act_${this.adAccountId}/insights`, {
+                    params: {
+                        access_token: this.accessToken,
+                        level: 'campaign',
+                        time_range: JSON.stringify({ since: dateStart, until: dateEnd }),
+                        fields: 'campaign_name,campaign_id,spend,impressions,clicks,cpc,actions'
+                    }
+                }),
+                axios.get(`${this.graphApiUrl}/act_${this.adAccountId}/campaigns`, {
+                    params: {
+                        access_token: this.accessToken,
+                        fields: 'id,name,status,effective_status,daily_budget',
+                        effective_status: JSON.stringify(['ACTIVE', 'PAUSED', 'IN_PROCESS', 'WITH_ISSUES'])
+                    }
+                }).catch(() => ({ data: { data: [] } }))
+            ]);
 
-            const result = (response.data.data || []).map(c => {
+            const inventoryById = new Map();
+            for (const c of (inventoryRes.data?.data || [])) {
+                inventoryById.set(String(c.id), c);
+            }
+
+            const campaignMap = new Map();
+            for (const c of (insightsRes.data?.data || [])) {
                 let conversions = 0;
                 if (c.actions) {
-                    // Soma as ações de conversão relevantes (leads e cadastros)
-                    const conversionActions = c.actions.filter(a => 
-                        a.action_type === 'lead' || 
-                        a.action_type === 'complete_registration' || 
+                    const conversionActions = c.actions.filter(a =>
+                        a.action_type === 'lead' ||
+                        a.action_type === 'complete_registration' ||
                         a.action_type === 'contact' ||
                         a.action_type === 'purchase'
                     );
-                    conversions = conversionActions.reduce((sum, a) => sum + parseInt(a.value || 0), 0);
+                    conversions = conversionActions.reduce((sum, a) => sum + parseInt(a.value || 0, 10), 0);
                 }
-                return {
+                const metaInfo = inventoryById.get(String(c.campaign_id)) || {};
+                campaignMap.set(String(c.campaign_id), {
                     ...c,
+                    status: metaInfo.effective_status || metaInfo.status || null,
+                    daily_budget: metaInfo.daily_budget ? parseInt(metaInfo.daily_budget, 10) / 100 : 0,
                     spend: parseFloat(c.spend) || 0,
                     impressions: parseInt(c.impressions, 10) || 0,
                     clicks: parseInt(c.clicks, 10) || 0,
                     cpc: parseFloat(c.cpc) || 0,
                     conversions
-                };
-            });
+                });
+            }
+
+            for (const c of (inventoryRes.data?.data || [])) {
+                const cid = String(c.id);
+                if (!campaignMap.has(cid)) {
+                    campaignMap.set(cid, {
+                        campaign_id: cid,
+                        campaign_name: c.name || '',
+                        status: c.effective_status || c.status || null,
+                        daily_budget: c.daily_budget ? parseInt(c.daily_budget, 10) / 100 : 0,
+                        spend: 0,
+                        impressions: 0,
+                        clicks: 0,
+                        cpc: 0,
+                        conversions: 0
+                    });
+                }
+            }
+
+            const result = Array.from(campaignMap.values()).sort((a, b) => (b.spend || 0) - (a.spend || 0));
             this._setCache(cacheKey, result);
             return result;
         } catch (error) {
             const errorMsg = error.response?.data?.error?.message || error.message;
             console.error('[MetaAdsService] Erro ao buscar campanhas:', errorMsg);
-            return [{ id: 'ERRO', campaign_name: `[ERRO META] ${errorMsg.substring(0,100)}`, spend: 0 }];
+            return [{ id: 'ERRO', campaign_name: `[ERRO META] ${errorMsg.substring(0, 100)}`, spend: 0 }];
         }
     }
 
-    async getCampaignBudgets() {
+    async getAdInsights(dateStart, dateEnd, options = {}) {
+        try {
+            if (this.accessToken === 'MOCK_META_TOKEN') {
+                return [];
+            }
+            if (options?.forceRefresh) {
+                this.cache.clear();
+            }
+            const cacheKey = `adInsights_${dateStart}_${dateEnd}`;
+            const cached = this._getCache(cacheKey);
+            if (cached) return cached;
+
+            const [insightsRes, adsRes] = await Promise.all([
+                axios.get(`${this.graphApiUrl}/act_${this.adAccountId}/insights`, {
+                    params: {
+                        access_token: this.accessToken,
+                        level: 'ad',
+                        time_range: JSON.stringify({ since: dateStart, until: dateEnd }),
+                        fields: 'campaign_id,campaign_name,adset_id,adset_name,ad_id,ad_name,spend,impressions,clicks,actions'
+                    }
+                }).catch(() => ({ data: { data: [] } })),
+                axios.get(`${this.graphApiUrl}/act_${this.adAccountId}/ads`, {
+                    params: {
+                        access_token: this.accessToken,
+                        fields: 'id,name,campaign_id,adset_id,effective_status',
+                        effective_status: JSON.stringify(['ACTIVE', 'PAUSED', 'PENDING_REVIEW', 'IN_PROCESS'])
+                    }
+                }).catch(() => ({ data: { data: [] } }))
+            ]);
+
+            const adInfoMap = new Map();
+            for (const ad of (adsRes.data?.data || [])) {
+                adInfoMap.set(String(ad.id), ad);
+            }
+
+            const adMap = new Map();
+            for (const row of (insightsRes.data?.data || [])) {
+                let conversions = 0;
+                if (row.actions) {
+                    const convActions = row.actions.filter(a =>
+                        a.action_type === 'lead' ||
+                        a.action_type === 'complete_registration' ||
+                        a.action_type === 'contact' ||
+                        a.action_type === 'purchase'
+                    );
+                    conversions = convActions.reduce((sum, a) => sum + parseInt(a.value || 0, 10), 0);
+                }
+                const info = adInfoMap.get(String(row.ad_id)) || {};
+                adMap.set(String(row.ad_id), {
+                    id: String(row.ad_id || ''),
+                    campaign_id: String(row.campaign_id || ''),
+                    campaign_name: row.campaign_name || '',
+                    ad_group_id: String(row.adset_id || ''),
+                    ad_group_name: row.adset_name || '',
+                    ad_name: row.ad_name || info.name || '',
+                    status: info.effective_status || null,
+                    spend: parseFloat(row.spend) || 0,
+                    impressions: parseInt(row.impressions, 10) || 0,
+                    clicks: parseInt(row.clicks, 10) || 0,
+                    conversions
+                });
+            }
+
+            for (const ad of (adsRes.data?.data || [])) {
+                const adId = String(ad.id);
+                if (!adMap.has(adId)) {
+                    adMap.set(adId, {
+                        id: adId,
+                        campaign_id: String(ad.campaign_id || ''),
+                        campaign_name: '',
+                        ad_group_id: String(ad.adset_id || ''),
+                        ad_group_name: '',
+                        ad_name: ad.name || '',
+                        status: ad.effective_status || null,
+                        spend: 0,
+                        impressions: 0,
+                        clicks: 0,
+                        conversions: 0
+                    });
+                }
+            }
+
+            const result = Array.from(adMap.values()).sort((a, b) => (b.spend || 0) - (a.spend || 0));
+            this._setCache(cacheKey, result);
+            return result;
+        } catch (error) {
+            console.error('[MetaAdsService] Falha ao buscar anúncios (level=ad):', error.message);
+            return [];
+        }
+    }
+
+    async getCampaignBudgets(options = {}) {
         try {
             if (this.accessToken === 'MOCK_META_TOKEN') {
                 return [{ campaign_id: '120251213168140531', daily_budget: 35.00 }];
             }
 
+            if (options?.forceRefresh) {
+                this.cache.delete('campaignBudgets');
+            }
             const cacheKey = `campaignBudgets`;
             const cached = this._getCache(cacheKey);
             if (cached) return cached;
 
             const [campRes, adsetRes] = await Promise.all([
                 axios.get(`${this.graphApiUrl}/act_${this.adAccountId}/campaigns`, {
-                    params: { access_token: this.accessToken, fields: 'id,daily_budget' }
+                    params: { access_token: this.accessToken, fields: 'id,name,daily_budget,status,effective_status' }
                 }),
                 axios.get(`${this.graphApiUrl}/act_${this.adAccountId}/adsets`, {
                     params: { access_token: this.accessToken, fields: 'campaign_id,daily_budget,status', effective_status: "['ACTIVE']" }
@@ -144,7 +277,12 @@ class MetaAdsService {
                     const cAdsets = adsets.filter(a => a.campaign_id === c.id && a.daily_budget);
                     daily_budget = cAdsets.reduce((sum, a) => sum + (parseInt(a.daily_budget) / 100), 0);
                 }
-                return { campaign_id: c.id, daily_budget };
+                return {
+                    campaign_id: c.id,
+                    campaign_name: c.name || '',
+                    status: c.effective_status || c.status || null,
+                    daily_budget
+                };
             });
             this._setCache(cacheKey, result);
             return result;

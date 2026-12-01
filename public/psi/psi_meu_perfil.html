@@ -181,6 +181,10 @@
         .insight-card.quality-card { height: auto !important; max-height: none !important; }
         .quality-checklist { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)) !important; max-height: none !important; overflow: visible !important; }
     }
+    #bio-editor-container .ql-editor:not(.ql-blank)::before {
+        display: none !important;
+        content: none !important;
+    }
 </style>
 
 <div id="profile-page-wrapper">

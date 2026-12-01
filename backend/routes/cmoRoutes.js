@@ -66,22 +66,76 @@ router.get('/dashboard', protect, admin, async (req, res) => {
             isPartialPeriod
         } = resolveCmoPeriodWindows(req.query.dateStart, req.query.dateEnd);
 
-        // 2. Fetch de Ads Services (Atual, Anterior e Histórico via Campanhas Alvo)
-        const getTargetSpend = (campaigns, targetNameOrId, isGoogle) => {
-            if (isGoogle) {
-                if (!campaigns || !campaigns.available || !campaigns.data) return 'MISSING_INPUT';
-                const target = campaigns.data.find(c => c.campaign_name === targetNameOrId);
-                return target ? (target.spend || 0) : 0;
-            } else {
-                if (!campaigns || campaigns.length === 0 || campaigns[0].id === 'ERRO_API' || campaigns[0].id === 'ERRO' || campaigns[0].id === 'ERRO_CONFIG') return 0;
-                const target = campaigns.find(c => (c.campaign_id || c.id) === targetNameOrId);
-                return target ? (target.spend || 0) : 0;
+        const forceRefresh = req.query.refresh === 'true' || req.query.refresh === '1';
+        if (forceRefresh) {
+            if (googleAdsService.cache?.clear) googleAdsService.cache.clear();
+            if (metaAdsService.cache?.clear) metaAdsService.cache.clear();
+        }
+
+        // 2. Fetch de Ads Services (Atual, Anterior e Histórico agregando todas as campanhas ativas/reportadas)
+        const aggregateMetaCampaignMetrics = (campaigns, budgets = []) => {
+            if (!Array.isArray(campaigns) || campaigns.length === 0) {
+                return { spend: 0, configuredDailyBudget: 0, impressions: 0, clicks: 0, conversions: 0, campaignCount: 0, activeCampaignCount: 0 };
             }
+            const validCampaigns = campaigns.filter(c =>
+                c && c.id !== 'ERRO_API' && c.id !== 'ERRO' && c.id !== 'ERRO_CONFIG'
+            );
+            const hasExplicitB2B = validCampaigns.some(c => !/\[\s*b2c\s*\]/i.test(String(c.campaign_name || '')));
+            const targetCampaigns = hasExplicitB2B
+                ? validCampaigns.filter(c => !/\[\s*b2c\s*\]/i.test(String(c.campaign_name || '')))
+                : validCampaigns;
+
+            const spend = targetCampaigns.reduce((sum, c) => sum + (Number(c.spend) || 0), 0);
+            const impressions = targetCampaigns.reduce((sum, c) => sum + (Number(c.impressions) || 0), 0);
+            const clicks = targetCampaigns.reduce((sum, c) => sum + (Number(c.clicks) || 0), 0);
+            const conversions = targetCampaigns.reduce((sum, c) => sum + (Number(c.conversions) || 0), 0);
+
+            const targetIds = new Set(targetCampaigns.map(c => String(c.campaign_id || c.id || '')));
+            const validBudgets = Array.isArray(budgets) ? budgets.filter(b => {
+                if (targetIds.size > 0 && b.campaign_id && !targetIds.has(String(b.campaign_id))) return false;
+                if (b.status && String(b.status).toUpperCase() !== 'ACTIVE') return false;
+                return true;
+            }) : [];
+            const configuredDailyBudget = validBudgets.length > 0
+                ? validBudgets.reduce((sum, b) => sum + (Number(b.daily_budget) || 0), 0)
+                : targetCampaigns
+                    .filter(c => !c.status || String(c.status).toUpperCase() === 'ACTIVE')
+                    .reduce((sum, c) => sum + (Number(c.daily_budget) || 0), 0);
+
+            const activeCampaignCount = targetCampaigns.filter(c => !c.status || String(c.status).toUpperCase() === 'ACTIVE').length;
+            return { spend, configuredDailyBudget, impressions, clicks, conversions, campaignCount: targetCampaigns.length, activeCampaignCount };
         };
 
-        const fetchGoogleAds = async (dStart, dEnd) => {
+        const aggregateGoogleCampaignMetrics = (campaignsRes) => {
+            if (!campaignsRes || !campaignsRes.available || !Array.isArray(campaignsRes.data)) {
+                return { spend: 'MISSING_INPUT', configuredDailyBudget: 0, impressions: 0, clicks: 0, conversions: 0, campaignCount: 0, activeCampaignCount: 0 };
+            }
+            const validCampaigns = campaignsRes.data.filter(c => c && !/\[\s*b2b\s*\]/i.test(String(c.campaign_name || '')));
+            const spend = validCampaigns.reduce((sum, c) => sum + (Number(c.spend) || 0), 0);
+            const impressions = validCampaigns.reduce((sum, c) => sum + (Number(c.impressions) || 0), 0);
+            const clicks = validCampaigns.reduce((sum, c) => sum + (Number(c.clicks) || 0), 0);
+            const conversions = validCampaigns.reduce((sum, c) => sum + (Number(c.conversions) || 0), 0);
+
+            const hasStatusField = validCampaigns.some(c => Boolean(c.status));
+            const enabledCampaigns = hasStatusField
+                ? validCampaigns.filter(c => String(c.status).toUpperCase() === 'ENABLED')
+                : validCampaigns;
+            const configuredDailyBudget = enabledCampaigns.reduce((sum, c) => sum + (Number(c.daily_budget) || 0), 0);
+
+            return {
+                spend,
+                configuredDailyBudget,
+                impressions,
+                clicks,
+                conversions,
+                campaignCount: validCampaigns.length,
+                activeCampaignCount: enabledCampaigns.length
+            };
+        };
+
+        const fetchGoogleAds = async (dStart, dEnd, options = {}) => {
             try {
-                const data = await googleAdsService.getCampaignInsights(dStart, dEnd);
+                const data = await googleAdsService.getCampaignInsights(dStart, dEnd, options);
                 return { available: true, data };
             } catch (err) {
                 try {
@@ -95,12 +149,12 @@ router.get('/dashboard', protect, admin, async (req, res) => {
                     });
                     if (manualRecords && manualRecords.length > 0) {
                         const totalSpend = manualRecords.reduce((acc, r) => acc + (parseFloat(r.spend) || 0), 0);
-                        const totalClicks = manualRecords.reduce((acc, r) => acc + (parseInt(r.clicks) || 0), 0);
-                        const totalConversions = manualRecords.reduce((acc, r) => acc + (parseInt(r.conversions) || 0), 0);
+                        const totalClicks = manualRecords.reduce((acc, r) => acc + (parseInt(r.clicks, 10) || 0), 0);
+                        const totalConversions = manualRecords.reduce((acc, r) => acc + (parseInt(r.conversions, 10) || 0), 0);
                         return {
                             available: true,
                             data: [{
-                                campaign_name: 'Yelo MVP - Busca SP',
+                                campaign_name: 'Google Ads (Registro Manual)',
                                 spend: totalSpend,
                                 clicks: totalClicks,
                                 conversions: totalConversions,
@@ -113,38 +167,41 @@ router.get('/dashboard', protect, admin, async (req, res) => {
             }
         };
 
-        const [metaCampaigns, googleCampaigns, prevMetaCampaigns, prevGoogleCampaigns, histMetaCampaigns, histGoogleCampaigns, metaBudgets] = await Promise.all([
-            metaAdsService.getCampaignInsights(dateStart, dateEnd),
-            fetchGoogleAds(dateStart, dateEnd),
+        const [
+            metaCampaigns, googleCampaigns,
+            prevMetaCampaigns, prevGoogleCampaigns,
+            histMetaCampaigns, histGoogleCampaigns,
+            metaBudgets,
+            googleAdBreakdown, metaAdBreakdown
+        ] = await Promise.all([
+            metaAdsService.getCampaignInsights(dateStart, dateEnd, { forceRefresh }),
+            fetchGoogleAds(dateStart, dateEnd, { forceRefresh }),
             metaAdsService.getCampaignInsights(prevDateStart, prevDateEnd),
             fetchGoogleAds(prevDateStart, prevDateEnd),
             metaAdsService.getCampaignInsights('2026-05-01', dateEnd),
             fetchGoogleAds('2026-05-01', dateEnd),
-            metaAdsService.getCampaignBudgets()
+            metaAdsService.getCampaignBudgets({ forceRefresh }),
+            googleAdsService.getAdInsights(dateStart, dateEnd, { forceRefresh }).catch(() => []),
+            metaAdsService.getAdInsights(dateStart, dateEnd, { forceRefresh }).catch(() => [])
         ]);
 
-        const metaSpend = { spend: getTargetSpend(metaCampaigns, '120251213168140531', false) };
-        const prevMetaSpend = { spend: getTargetSpend(prevMetaCampaigns, '120251213168140531', false) };
-        const metaSpendHistorical = { spend: getTargetSpend(histMetaCampaigns, '120251213168140531', false) };
-        
-        const metaTargetBudgetObj = metaBudgets.find(c => c.campaign_id === '120251213168140531');
-        metaSpend.configuredDailyBudget = metaTargetBudgetObj ? metaTargetBudgetObj.daily_budget : 0;
+        const metaSpend = aggregateMetaCampaignMetrics(metaCampaigns, metaBudgets);
+        const prevMetaSpend = aggregateMetaCampaignMetrics(prevMetaCampaigns, metaBudgets);
+        const metaSpendHistorical = aggregateMetaCampaignMetrics(histMetaCampaigns, metaBudgets);
 
-        const googleSpendAmount = getTargetSpend(googleCampaigns, 'Yelo MVP - Busca SP', true);
+        const googleSpend = aggregateGoogleCampaignMetrics(googleCampaigns);
+        const googleSpendAmount = googleSpend.spend;
         const actualGoogleSpend = googleSpendAmount;
-        const googleSpend = { spend: actualGoogleSpend };
-        
-        const googleTargetCamp = (googleCampaigns.available && googleCampaigns.data) ? googleCampaigns.data.find(c => c.campaign_name === 'Yelo MVP - Busca SP') : null;
-        googleSpend.configuredDailyBudget = googleTargetCamp ? (googleTargetCamp.daily_budget || 0) : 0;
-        
-        const prevGoogleSpendAmount = getTargetSpend(prevGoogleCampaigns, 'Yelo MVP - Busca SP', true);
+
+        const prevGoogleSpendObj = aggregateGoogleCampaignMetrics(prevGoogleCampaigns);
+        const prevGoogleSpendAmount = prevGoogleSpendObj.spend;
         const actualPrevGoogleSpend = prevGoogleSpendAmount;
 
-        let actualGoogleSpendHistorical = getTargetSpend(histGoogleCampaigns, 'Yelo MVP - Busca SP', true);
-        
+        const histGoogleSpendObj = aggregateGoogleCampaignMetrics(histGoogleCampaigns);
+        const actualGoogleSpendHistorical = histGoogleSpendObj.spend;
 
-        const totalSpend = metaSpend.spend + actualGoogleSpend;
-        const totalPrevSpend = prevMetaSpend.spend + actualPrevGoogleSpend;
+        const totalSpend = (Number(metaSpend.spend) || 0) + (typeof actualGoogleSpend === 'number' ? actualGoogleSpend : 0);
+        const totalPrevSpend = (Number(prevMetaSpend.spend) || 0) + (typeof actualPrevGoogleSpend === 'number' ? actualPrevGoogleSpend : 0);
 
         // 3. Atribuição B2B (Meta Ads -> Psicólogos)
         // Funil B2B completo:
@@ -1099,10 +1156,10 @@ router.get('/dashboard', protect, admin, async (req, res) => {
             ]);
 
             const isMetaApiError90 = metaCampaigns90 && metaCampaigns90.length > 0 && (metaCampaigns90[0].id === 'ERRO' || metaCampaigns90[0].id === 'ERRO_API');
-            const metaSpend90 = getTargetSpend(metaCampaigns90, '120251213168140531', false);
-            
-            // Correção: Gasto Google REAL de 30 dias lido via API
-            const googleSpendBaseline = getTargetSpend(googleCampaignsBaseline, 'Yelo MVP - Busca SP', true);
+            const metaSpend90 = aggregateMetaCampaignMetrics(metaCampaigns90, metaBudgets).spend;
+
+            // Correção: Gasto Google REAL de 30 dias lido via API (somando todas as campanhas)
+            const googleSpendBaseline = aggregateGoogleCampaignMetrics(googleCampaignsBaseline).spend;
 
 
             const [metaMetrics90Res] = await sequelize.query(b2bQuery, {
@@ -1356,13 +1413,14 @@ router.get('/dashboard', protect, admin, async (req, res) => {
             },
             campaigns: { meta: metaCampaigns, google: googleCampaigns.data || [] },
             prevCampaigns: { meta: prevMetaCampaigns, google: prevGoogleCampaigns.data || [] },
+            adBreakdown: { meta: metaAdBreakdown, google: googleAdBreakdown },
             prevPlatform: {
                 b2b: { active: prevMetaPagantes, trials: prevMetaTrials, meta_churn_rate: prevMetaChurnRate, global_churn_rate: prevGlobalChurnRate },
                 b2c: { wpp_clicks: prevGoogleWppClicks, total_wpp_clicks: prevTotalWppClicks, total_deals: prevGoogleDeals }
             },
             prevAds: {
-                meta: { spend: prevMetaSpend.spend, cac: prevMetaCac },
-                google: { spend: actualPrevGoogleSpend, cpl: prevGoogleCpl }
+                meta: { ...prevMetaSpend, spend: prevMetaSpend.spend, cac: prevMetaCac },
+                google: { ...prevGoogleSpendObj, spend: actualPrevGoogleSpend, cpl: prevGoogleCpl }
             },
             
             historical: {

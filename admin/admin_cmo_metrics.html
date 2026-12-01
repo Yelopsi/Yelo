@@ -44,7 +44,7 @@
                     </div>
                     <span id="cmo-period-comparison-badge" style="font-size: 0.68rem; color: rgba(255,255,255,0.78); font-weight: 600; letter-spacing: 0.2px; padding-right: 5px;">Filtra Gastos, Funil Ads &amp; Transparência</span>
                 </div>
-                <button onclick="loadCMOMetrics()" style="background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); padding: 8px 15px; border-radius: 8px; font-weight: 600; color: white; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: background 0.2s;">
+                <button onclick="loadCMOMetrics(true)" style="background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); padding: 8px 15px; border-radius: 8px; font-weight: 600; color: white; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: background 0.2s;">
                     <svg width="14" height="14" fill="currentColor" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8 3a5 5 0 1 0 4.546 2.914.5.5 0 0 1 .908-.417A6 6 0 1 1 8 2v1z"/><path d="M8 4.466V.534a.25.25 0 0 1 .41-.192l2.36 1.966c.12.1.12.284 0 .384L8.41 4.658A.25.25 0 0 1 8 4.466z"/></svg>
                     Atualizar
                 </button>
@@ -537,6 +537,7 @@
             <h4 id="cmo-meta-cpa-metric" style="font-size: 1.8rem; color: #1e293b; margin: 0; font-weight: 800;">R$ 0,00</h4>
         </div>
     </div>
+    <div id="cmo-meta-campaigns-breakdown" style="margin-bottom: 30px;"></div>
 
     <!-- HIGH-LEVEL KPIs B2C (GOOGLE) -->
     <h3 class="crm-section-title" style="margin-bottom: 15px; display:flex; align-items:center; gap:10px;">
@@ -581,6 +582,7 @@
             <h4 id="cmo-google-cpa-metric" style="font-size: 1.8rem; color: #1e293b; margin: 0; font-weight: 800;">R$ 0,00</h4>
         </div>
     </div>
+    <div id="cmo-google-campaigns-breakdown" style="margin-bottom: 40px;"></div>
 
     <!-- NOVA SEÇÃO: EFICIÊNCIA COMERCIAL B2C -->
     <div style="margin-bottom: 15px;">
@@ -707,4 +709,4 @@
 </div>
 
 <script src="/config.js"></script>
-<script src="admin_cmo_metrics.js"></script>
+<script src="admin_cmo_metrics.js?v=2.0"></script>

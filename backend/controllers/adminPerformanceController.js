@@ -22,74 +22,124 @@ async function getStandardMetrics(psiId, psi) {
 
 exports.getLowPerformanceData = async () => {
     const Op = db.Sequelize.Op;
-    const sevenDaysAgo = new Date();
-    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+    const now = new Date();
+    const fortyEightHoursAgo = new Date(now.getTime() - 48 * 60 * 60 * 1000);
+    const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
 
-    // Fetch active psychologists created more than 7 days ago (pagantes ou isentos ainda ativos)
+    // Avalia dois públicos elegíveis para melhoria de performance:
+    // 1. Profissionais no período de teste (7 dias) ativos há pelo menos 48h
+    // 2. Assinantes ativos / VIPs cadastrados há mais de 7 dias
     const activePsis = await db.Psychologist.findAll({
-        where: { 
-            status: 'active', 
+        where: {
+            status: 'active',
             deletedAt: null,
-            createdAt: { [Op.lt]: sevenDaysAgo },
-            [Op.or]: [{ subscriptionId: { [Op.ne]: null } }, { subscription_payments_count: { [Op.gt]: 0 } }],
+            plano: { [Op.or]: [{ [Op.ne]: 'Comunidade' }, { [Op.is]: null }] },
             [Op.and]: [
                 {
                     [Op.or]: [
                         { is_exempt: true },
-                        { planExpiresAt: { [Op.gt]: new Date() } }
+                        { planExpiresAt: { [Op.gt]: now } }
+                    ]
+                },
+                {
+                    [Op.or]: [
+                        // Assinante ativo ou VIP (7+ dias)
+                        {
+                            createdAt: { [Op.lt]: sevenDaysAgo },
+                            [Op.or]: [
+                                { is_exempt: true },
+                                { subscriptionId: { [Op.ne]: null } },
+                                { subscription_payments_count: { [Op.gt]: 0 } }
+                            ]
+                        },
+                        // Trial de 7 dias em andamento (48h+ de vida antes de expirar)
+                        {
+                            is_exempt: { [Op.or]: [null, false] },
+                            subscriptionId: null,
+                            [Op.or]: [{ subscription_payments_count: null }, { subscription_payments_count: 0 }],
+                            planExpiresAt: { [Op.gt]: now },
+                            [Op.or]: [
+                                { profileActivatedAt: { [Op.lte]: fortyEightHoursAgo } },
+                                { profileActivatedAt: null, createdAt: { [Op.lte]: fortyEightHoursAgo } }
+                            ]
+                        }
                     ]
                 }
             ]
         },
-        attributes: ['id', 'nome', 'telefone', 'fotoUrl', 'slug', 'status', 'is_exempt', 'planExpiresAt', 'plano', 'createdAt', 'aiOptimizationHistory']
+        attributes: [
+            'id', 'nome', 'telefone', 'fotoUrl', 'slug', 'status', 'is_exempt',
+            'planExpiresAt', 'subscriptionId', 'subscription_payments_count', 'plano',
+            'createdAt', 'profileActivatedAt', 'aiOptimizationHistory',
+            'msg_low_performance_trial_sent_at', 'msg_low_performance_paid_sent_at'
+        ]
     });
 
-    // Fetch matches grouped by psychologist in the last 7 days
+    // Janela de 14 dias (cobre integralmente o trial de 7d e a janela recente dos ativos)
     const [matches] = await db.sequelize.query(`
         SELECT "psychologistId" as "id", COUNT(*) as count 
         FROM "MatchEvents" 
-        WHERE "createdAt" >= NOW() - INTERVAL '7 days' AND "psychologistId" IS NOT NULL
+        WHERE "createdAt" >= NOW() - INTERVAL '14 days' AND "psychologistId" IS NOT NULL
         GROUP BY "psychologistId"
     `).catch(() => [[], null]);
 
-    // Fetch clicks grouped by psychologist in the last 7 days
     const [clicks] = await db.sequelize.query(`
         SELECT "psychologistId" as "id", COUNT(*) as count 
         FROM "WhatsAppClickLogs" 
-        WHERE "createdAt" >= NOW() - INTERVAL '7 days' AND "psychologistId" IS NOT NULL
+        WHERE "createdAt" >= NOW() - INTERVAL '14 days' AND "psychologistId" IS NOT NULL
         GROUP BY "psychologistId"
     `).catch(() => [[], null]);
 
-    // Fetch profile views grouped by psychologist in the last 7 days
     const [views] = await db.sequelize.query(`
         SELECT "psychologistId" as "id", COUNT(*) as count 
         FROM "ProfileAppearanceLogs" 
-        WHERE "createdAt" >= NOW() - INTERVAL '7 days' AND "psychologistId" IS NOT NULL
+        WHERE "createdAt" >= NOW() - INTERVAL '14 days' AND "psychologistId" IS NOT NULL
         GROUP BY "psychologistId"
     `).catch(() => [[], null]);
 
     const matchMap = {};
-    matches.forEach(m => matchMap[m.id] = parseInt(m.count, 10));
+    matches.forEach(m => { matchMap[m.id] = parseInt(m.count, 10); });
 
     const clickMap = {};
-    clicks.forEach(c => clickMap[c.id] = parseInt(c.count, 10));
-    
-    const viewMap = {};
-    views.forEach(v => viewMap[v.id] = parseInt(v.count, 10));
+    clicks.forEach(c => { clickMap[c.id] = parseInt(c.count, 10); });
 
-    let totalMatches = 0;
-    let totalClicks = 0;
-    
+    const viewMap = {};
+    views.forEach(v => { viewMap[v.id] = parseInt(v.count, 10); });
+
+    let benchmarkMatchesSum = 0;
+    let benchmarkClicksSum = 0;
+    let benchmarkCount = 0;
+
     const statsArray = activePsis.map(psi => {
+        const isPaidOrExempt = Boolean(
+            psi.is_exempt ||
+            psi.subscriptionId ||
+            (psi.subscription_payments_count || 0) > 0
+        );
+        const performanceSegment = isPaidOrExempt ? 'paid' : 'trial';
         const psiMatches = matchMap[psi.id] || 0;
         const psiClicks = clickMap[psi.id] || 0;
         const psiViews = viewMap[psi.id] || 0;
-        
-        totalMatches += psiMatches;
-        totalClicks += psiClicks;
+
+        if (isPaidOrExempt) {
+            benchmarkMatchesSum += psiMatches;
+            benchmarkClicksSum += psiClicks;
+            benchmarkCount += 1;
+        }
+
+        const startAnchor = psi.profileActivatedAt || psi.createdAt;
+        const trialDaysElapsed = startAnchor
+            ? Math.max(1, Math.floor((now.getTime() - new Date(startAnchor).getTime()) / (24 * 60 * 60 * 1000)))
+            : null;
+        const trialDaysLeft = psi.planExpiresAt
+            ? Math.max(0, Math.ceil((new Date(psi.planExpiresAt).getTime() - now.getTime()) / (24 * 60 * 60 * 1000)))
+            : null;
 
         return {
             ...psi.toJSON(),
+            performanceSegment,
+            trialDaysElapsed,
+            trialDaysLeft,
             matches_14d: psiMatches,
             clicks_14d: psiClicks,
             views_14d: psiViews,
@@ -97,30 +147,53 @@ exports.getLowPerformanceData = async () => {
         };
     });
 
-    const avgMatches = activePsis.length > 0 ? totalMatches / activePsis.length : 0;
-    const avgCtr = totalMatches > 0 ? totalClicks / totalMatches : 0;
+    const fallbackTotalMatches = statsArray.reduce((sum, p) => sum + p.matches_14d, 0);
+    const fallbackTotalClicks = statsArray.reduce((sum, p) => sum + p.clicks_14d, 0);
+    const avgMatches = benchmarkCount > 0
+        ? (benchmarkMatchesSum / benchmarkCount)
+        : (statsArray.length > 0 ? fallbackTotalMatches / statsArray.length : 0);
+    const baseTotalMatches = benchmarkCount > 0 ? benchmarkMatchesSum : fallbackTotalMatches;
+    const baseTotalClicks = benchmarkCount > 0 ? benchmarkClicksSum : fallbackTotalClicks;
+    const avgCtr = baseTotalMatches > 0 ? baseTotalClicks / baseTotalMatches : 0;
 
-    // "Malha fina":
-    // 1. Gargalo de Conversão: Matches acima da média, mas CTR menor que 50% da média global
-    // 2. Gargalo de Visibilidade: Matches menor que 30% da média global
-    // 3. Zero cliques mas com base razoável de matches (>=10)
-    const nowTime = new Date();
     const lowPerformance = statsArray.filter(psi => {
-        // Ignora se o perfil já foi contatado pela IA alguma vez (limite de 1 vez por psicólogo)
-        if (psi.aiOptimizationHistory && Array.isArray(psi.aiOptimizationHistory)) {
-            const alreadySent = psi.aiOptimizationHistory.some(entry => entry.action === 'whatsapp_ai_diagnosis' || entry.sentAt);
-            if (alreadySent) return false; // Nunca mais reavalia este psicólogo para baixa performance
+        const history = Array.isArray(psi.aiOptimizationHistory) ? psi.aiOptimizationHistory : [];
+        if (psi.performanceSegment === 'trial') {
+            if (psi.msg_low_performance_trial_sent_at) return false;
+            const sentTrialInHistory = history.some(entry =>
+                entry && (entry.action === 'low_performance_trial' || entry.action === 'low_performance')
+            );
+            if (sentTrialInHistory) return false;
+        } else {
+            if (psi.msg_low_performance_paid_sent_at) return false;
+            const sentPaidInHistory = history.some(entry =>
+                entry && (entry.action === 'low_performance_paid' || entry.action === 'low_performance' || entry.action === 'whatsapp_ai_diagnosis')
+            );
+            if (sentPaidInHistory) return false;
         }
 
-        const hasHighMatchesLowCtr = psi.matches_14d >= avgMatches && psi.ctr < (avgCtr * 0.5);
-        const hasLowMatches = psi.matches_14d < (avgMatches * 0.3) && avgMatches > 10;
-        const isZeroClicks = psi.matches_14d >= 10 && psi.clicks_14d === 0;
+        const isZeroMatches = psi.matches_14d === 0;
+        const isVeryLowMatches = psi.matches_14d <= 2 || (avgMatches > 10 && psi.matches_14d < (avgMatches * 0.3));
+        const isZeroPublicClicks = psi.matches_14d >= 3 && (psi.views_14d === 0 || psi.clicks_14d === 0);
+        const isLowViewsClicks = psi.views_14d >= 5 && psi.clicks_14d === 0;
+        const hasHighMatchesLowCtr = avgCtr > 0 && psi.matches_14d >= avgMatches && psi.ctr < (avgCtr * 0.5);
 
-        if (hasHighMatchesLowCtr || hasLowMatches || isZeroClicks) {
-            psi.low_performance_reason = hasHighMatchesLowCtr ? 'high_matches_low_ctr' : (hasLowMatches ? 'low_matches' : 'zero_clicks');
-            return true;
+        if (!(isZeroMatches || isVeryLowMatches || isZeroPublicClicks || isLowViewsClicks || hasHighMatchesLowCtr)) {
+            return false;
         }
-        return false;
+
+        let reasonCode = 'high_matches_low_ctr';
+        if (isZeroMatches) reasonCode = 'zero_matches';
+        else if (isVeryLowMatches) reasonCode = 'low_matches';
+        else if (psi.views_14d === 0) reasonCode = 'zero_views';
+        else if (psi.clicks_14d === 0) reasonCode = 'zero_clicks';
+
+        psi.low_performance_reason = reasonCode;
+        const prefix = psi.performanceSegment === 'trial'
+            ? `Trial (${psi.trialDaysElapsed || '?'}d/7d)`
+            : 'Assinatura ativa (14d)';
+        psi.reason = `${prefix}: ${psi.matches_14d} match(es), ${psi.views_14d} visita(s) e ${psi.clicks_14d} clique(s) no WPP`;
+        return true;
     });
 
     return {
@@ -199,14 +272,26 @@ exports.generateAiDiagnosis = async (req, res) => {
             history = psi.aiOptimizationHistory || [];
         }
 
+        const isTrialSegment = Boolean(
+            psi &&
+            !psi.is_exempt &&
+            !psi.subscriptionId &&
+            !(psi.subscription_payments_count > 0)
+        );
+        const segmentContextLabel = isTrialSegment
+            ? 'PERÍODO DE TESTE GRATUITO (7 DIAS) — identificar gargalos e sugerir ajustes AGORA antes do fim do trial para destravar resultados.'
+            : 'ASSINATURA ATIVA — maximizar aparições, cliques na página pública e retornos da assinatura.';
+
         const prompt = `
 Atue como Anderson, gerente de Customer Success da plataforma de saúde mental Yelo. 
 Você vai redigir uma mensagem de WhatsApp para o psicólogo(a) ${psi.nome.split(' ')[0]}, oferecendo uma consultoria rápida baseada nos dados de desempenho dele na plataforma.
+Momento atual do profissional: ${segmentContextLabel}
 Aja em tom amigável, direto, profissional e de parceria. Sem introduções longas.
 
 [DADOS DO DESEMPENHO NA PLATAFORMA]
+- Momento na Yelo: ${isTrialSegment ? 'Período de Teste (7 dias)' : 'Assinatura Ativa'}
 - Aparições nos resultados de matches: ${matchesCount}
-- Visitas no Perfil: ${viewsCount}
+- Visitas na página pública (cliques para abrir o perfil): ${viewsCount}
 - Cliques no WhatsApp: ${clicksCount}
 
 [DADOS DO PERFIL]
@@ -258,11 +343,17 @@ Retorne SOMENTE um JSON com a seguinte estrutura (não use blocos markdown de c�
 }
 `;
 
+        const fallbackLowPerfCopy = isTrialSegment
+            ? `Olá, ${psi.nome.split(' ')[0]}! Tudo bem? 🌿\n\nEstive acompanhando os seus primeiros dias no período de teste gratuito da Yelo e notei que o seu perfil ainda está com pouca tração (*${matchesCount} aparições em matches*, *${viewsCount} visitas* na página pública e *${clicksCount} cliques* no WhatsApp).\n\nComo o algoritmo calibra seu alcance durante esses 7 dias de teste, vale fazermos 2 ajustes rápidos hoje para destravar seus resultados antes do término do período gratuito:\n\n*1. Bio focada na dor do paciente:* deixe as 2 primeiras linhas diretas sobre quem você ajuda e como funciona o seu acolhimento (evitando abrir com formação acadêmica), pois esse trecho aparece direto nos cards de busca.\n*2. Foto e valor competitivos:* garanta uma foto iluminada e confira se o valor da sessão e os temas de atuação estão alinhados ao que os pacientes mais buscam.\n\nSe quiser revisar sua bio comigo agora, é só me responder por aqui! Estamos juntos. 🌿`
+            : `Olá, ${psi.nome.split(' ')[0]}! Tudo bem? 🌿\n\nEstive acompanhando as métricas da sua assinatura ativa nesta semana (*${matchesCount} aparições em matches*, *${viewsCount} visitas* na página pública e *${clicksCount} cliques* no WhatsApp) e vejo uma oportunidade clara de destravarmos mais contatos para a sua clínica.\n\nRecomendo focar em três pontos rápidos no seu painel:\n1. Ajustar as 2 primeiras linhas da sua Bio em *Ajustes > Meu Perfil* para falar diretamente das dores que você atende;\n2. Solicitar 2 avaliações de pacientes antigos via *Evolução > Solicitar Avaliações* (ou conectar o Google Meu Negócio) para elevar a confiança na página pública;\n3. Responder a uma dúvida recente no Fórum/Comunidade para ganhar destaque orgânico.\n\nSe quiser que eu olhe o seu perfil junto com você, me chama aqui! 🌿`;
+
         if (psiId === 99999 || !process.env.GEMINI_API_KEY) {
             console.warn("⚠️ MOCK: Utilizando texto gerado localmente para o Diagnóstico IA.");
             const mockResponse = {
-                diagnosis: "Baixa taxa de cliques no WhatsApp (0) e há feedbacks pendentes de pacientes que entraram em contato antes. A bio está muito curta e precisa de avaliação social.",
-                whatsappCopy: `Olá, ${psi.nome.split(' ')[0]}! Tudo bem? Fiz uma análise detalhada da sua performance e decidi te trazer alguns pontos super estratégicos para te ajudar a destravar mais pacientes.\n\nA plataforma entregou uma excelente visibilidade para o seu perfil nos últimos dias: você teve *${matchesCount} aparições nos resultados de matches* e *${viewsCount} pacientes visitaram a sua página*. No entanto, não registramos *nenhum clique* recente no seu WhatsApp.\n\nIsso mostra um gargalo na sua página, mas super simples de corrigir! Recomendo focarmos em duas ações:\n\n1. *Acesse o "Manual de Conversão":* Vi que você já tem cliques antigos, mas a nossa plataforma tem um manual focado em como não perder pacientes que chegam no WhatsApp. Ele fica lá no seu Hub de Evolução!\n\n2. *Construa Prova Social:* Peça avaliações no seu perfil usando o seu link (https://www.yelopsi.com.br/${psi.slug}?review=true). A opinião de outras pessoas é o maior gatilho para destravar o agendamento de quem está em dúvida.\n\n⚠️ Ah, um ponto importante: notei que você tem contatos recentes e ainda há *${unansweredLogs.length} paciente(s)* sem status de fechamento informado. Para que nosso algoritmo continue impulsionando seu perfil nas buscas, por favor nos atualize sobre o status desses atendimentos através deste link rápido (não precisa nem fazer login na plataforma): ${magicLink}\n\nQualquer dúvida sobre como aplicar tudo isso, é só me chamar. Estamos juntos! 🌿`
+                diagnosis: isTrialSegment
+                    ? "Baixos resultados no período de teste (7 dias); necessita ajustes de bio, foto e posicionamento antes de expirar."
+                    : "Baixos cliques/matches na assinatura ativa e necessidade de otimização da página pública e prova social.",
+                whatsappCopy: fallbackLowPerfCopy
             };
             return res.status(200).json({ 
                 diagnosis: mockResponse.diagnosis,
@@ -272,31 +363,43 @@ Retorne SOMENTE um JSON com a seguinte estrutura (não use blocos markdown de c�
         }
 
         const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-        const model = genAI.getGenerativeModel({ 
-            model: "gemini-3.5-flash-lite",
-            generationConfig: { 
-                responseMimeType: "application/json",
-                temperature: 0.3,
-                maxOutputTokens: 400
-            }
-        });
+        const CANDIDATE_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
+        let aiData = null;
 
-        let aiData;
-        try {
-            const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout de IA (3.5s)')), 3500));
-            const result = await Promise.race([
-                model.generateContent({
-                    contents: [{ role: 'user', parts: [{ text: prompt }] }]
-                }),
-                timeoutPromise
-            ]);
-            const responseText = result.response.text();
-            aiData = JSON.parse(responseText);
-        } catch (genErr) {
-            console.warn('⚠️ [generateAiDiagnosis] Falha ou timeout no Gemini:', genErr.message);
+        for (const modelName of CANDIDATE_MODELS) {
+            try {
+                const model = genAI.getGenerativeModel({
+                    model: modelName,
+                    generationConfig: {
+                        responseMimeType: "application/json",
+                        temperature: 0.3,
+                        maxOutputTokens: 500
+                    }
+                });
+                const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout de IA (7s)')), 7000));
+                const result = await Promise.race([
+                    model.generateContent({
+                        contents: [{ role: 'user', parts: [{ text: prompt }] }]
+                    }),
+                    timeoutPromise
+                ]);
+                const responseText = result.response.text();
+                const parsed = JSON.parse(responseText);
+                if (parsed && parsed.whatsappCopy) {
+                    aiData = parsed;
+                    break;
+                }
+            } catch (genErr) {
+                console.warn(`⚠️ [generateAiDiagnosis] Falha no modelo ${modelName}:`, genErr.message);
+            }
+        }
+
+        if (!aiData) {
             aiData = {
-                diagnosis: "Perfil necessita de enriquecimento na bio e conquista de primeiras avaliações para elevar conversão.",
-                whatsappCopy: `Olá, ${psi.nome.split(' ')[0]}! Tudo bem? Aqui é o Anderson da Yelo. 🌿\n\nEstive acompanhando as métricas do seu perfil nesta semana e vejo uma oportunidade excelente para aumentarmos os seus contatos no WhatsApp.\n\nPara atrair mais pacientes de forma prática, recomendo:\n1. Adicionar temas de dores reais na sua bio (como ansiedade e estresse);\n2. Solicitar 2 avaliações de pacientes de confiança acessando *Ajustes > Meu Perfil > Copiar Link* (ou conectando suas avaliações do Google Meu Negócio nessa mesma página);\n3. Responder a uma dúvida recente de paciente no nosso Fórum.\n\nEstamos juntos nessa parceria! Se precisar de uma ajuda com a apresentação do seu perfil, conte comigo.`
+                diagnosis: isTrialSegment
+                    ? "Baixo volume no período de teste (7 dias); ajustes de atração recomendados antes do fim do trial."
+                    : "Perfil ativo precisa de enriquecimento na bio e prova social para elevar matches e cliques.",
+                whatsappCopy: fallbackLowPerfCopy
             };
         }
         aiData.whatsappCopy = formatForWhatsApp(aiData.whatsappCopy);

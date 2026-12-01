@@ -413,7 +413,20 @@ export default function AdminCRMPsicologosScreen() {
         setTotalPages(1);
       } else if (activeFilter === 'low_performance') {
         const res = await api.get('/api/admin/psychologists/low-performance');
-        let data: any[] = res.data?.psychologists || [];
+        let data: any[] = (res.data?.psychologists || []).map((p: any) => ({
+          ...p,
+          actionType: 'low_performance',
+          reason: p.reason || (p.performanceSegment === 'trial'
+            ? `Trial (7d): ${p.matches_14d ?? 0} match(es), ${p.views_14d ?? 0} visita(s), ${p.clicks_14d ?? 0} clique(s)`
+            : `Assinatura ativa: ${p.matches_14d ?? 0} match(es), ${p.views_14d ?? 0} visita(s), ${p.clicks_14d ?? 0} clique(s)`),
+          metrics: {
+            ...(p.metrics || {}),
+            performanceSegment: p.performanceSegment || 'paid',
+            matches_14d: p.matches_14d ?? 0,
+            views_14d: p.views_14d ?? 0,
+            clicks_14d: p.clicks_14d ?? 0,
+          },
+        }));
         if (searchTerm.trim()) {
           const term = searchTerm.toLowerCase();
           data = data.filter(
@@ -423,7 +436,7 @@ export default function AdminCRMPsicologosScreen() {
               (a.telefone && a.telefone.includes(term))
           );
         }
-        setPsychologists(data);
+        setPendingActions(data);
         setTotalPages(1);
         setCurrentPage(1);
         setTotalItems(data.length);
@@ -807,7 +820,10 @@ export default function AdminCRMPsicologosScreen() {
           const matchesCount = item.matches_14d ?? item.matches_30d ?? item.profile_appearances ?? 0;
           const viewsCount = item.views_14d ?? item.views_30d ?? 0;
           const clicksCount = item.clicks_14d ?? item.clicks_30d ?? item.whatsapp_clicks ?? 0;
-          msg = `Olá, ${firstName}! Tudo bem? Fiz uma análise detalhada da sua performance nos últimos dias e trouxe alguns pontos para potencializarmos seus resultados: você teve *${matchesCount} aparições* em resultados de matches, *${viewsCount} visitas* no perfil e *${clicksCount} cliques* no WhatsApp.\n\nEstive acompanhando as métricas do seu perfil nesta semana e vejo uma oportunidade excelente para aumentarmos os seus contatos no WhatsApp.\n\nPara atrair mais pacientes de forma prática, recomendo:\n1. Adicionar temas de dores reais na sua bio (como ansiedade e estresse) em *Ajustes > Meu Perfil*;\n2. Solicitar 2 avaliações de pacientes antigos via *Evolução > Solicitar Avaliações*;\n3. Responder a uma dúvida recente de paciente no nosso Fórum.\n\nEsses pequenos ajustes costumam destravar a agenda de muitos profissionais por aqui. Qualquer dúvida sobre como aplicar isso, é só me chamar. Estamos juntos nessa jornada para encher a sua clínica! 🌿`;
+          const isTrialSeg = (item.performanceSegment || metrics.performanceSegment) === 'trial';
+          msg = isTrialSeg
+            ? `Olá, ${firstName}! Tudo bem? 🌿\n\nEstive acompanhando os seus primeiros dias no período de teste gratuito da Yelo e notei que o seu perfil ainda está com pouca tração (*${matchesCount} aparições em matches*, *${viewsCount} visitas* na página pública e *${clicksCount} cliques* no WhatsApp).\n\nComo o algoritmo calibra seu alcance durante esses 7 dias de teste, vale fazermos 2 ajustes rápidos hoje para destravar seus resultados antes do término do período gratuito:\n\n*1. Bio focada na dor do paciente:* deixe as 2 primeiras linhas diretas sobre quem você ajuda e como funciona o seu acolhimento (evitando abrir com formação acadêmica).\n*2. Foto e valor competitivos:* garanta uma foto iluminada e confira se o valor da sessão e os temas de atuação estão alinhados ao que os pacientes mais buscam.\n\nSe quiser revisar sua bio comigo agora, é só me chamar aqui! 🌿`
+            : `Olá, ${firstName}! Tudo bem? Fiz uma análise detalhada da sua assinatura ativa e trouxe alguns pontos para potencializarmos seus resultados: você teve *${matchesCount} aparições* em resultados de matches, *${viewsCount} visitas* na página pública e *${clicksCount} cliques* no WhatsApp.\n\nPara atrair mais pacientes na prática, recomendo:\n1. Ajustar as 2 primeiras linhas da bio para falar diretamente das dores reais dos pacientes em *Ajustes > Meu Perfil*;\n2. Solicitar 2 avaliações de pacientes antigos via *Evolução > Solicitar Avaliações*;\n3. Responder a uma dúvida recente no nosso Fórum.\n\nQualquer dúvida sobre como aplicar isso, é só me chamar! 🌿`;
         }
       } else if (actionType === 'conversion_failure') {
         try {
@@ -878,6 +894,9 @@ export default function AdminCRMPsicologosScreen() {
         actionType,
         messageContent: formattedMsg,
       };
+      if (item.performanceSegment || metrics.performanceSegment) {
+        actionPayload.performanceSegment = item.performanceSegment || metrics.performanceSegment;
+      }
       if (item.followUpId || metrics.followUpId) {
         actionPayload.followUpId = item.followUpId || metrics.followUpId;
       }
@@ -893,7 +912,7 @@ export default function AdminCRMPsicologosScreen() {
               `Check-in registrado! Uma nova avaliação de desempenho foi agendada automaticamente para ${nextDateBr}.`
             );
           }
-          if (activeFilter.includes('pending')) {
+          if (activeFilter.includes('pending') || activeFilter === 'low_performance') {
             fetchData(currentPage);
           }
         })
@@ -916,10 +935,16 @@ export default function AdminCRMPsicologosScreen() {
         'Deseja ignorar esta ação e removê-la da lista (nenhuma mensagem será enviada)?',
       onConfirm: async () => {
         try {
+          const currentItem = pendingActions.find(
+            (a) => String(a.id) === String(id) && a.actionType === actionType
+          );
           const payload: any = {
             actionType,
             messageContent: 'Ação ignorada/descartada pelo Admin.',
           };
+          if (currentItem?.performanceSegment || currentItem?.metrics?.performanceSegment) {
+            payload.performanceSegment = currentItem.performanceSegment || currentItem.metrics.performanceSegment;
+          }
           if (followUpId) {
             payload.followUpId = followUpId;
             payload.dismissed = true;
@@ -1073,6 +1098,7 @@ export default function AdminCRMPsicologosScreen() {
     'pending_paid_churn',
     'pending_expiring_trial',
     'pending_incomplete',
+    'low_performance',
   ].includes(activeFilter);
 
   // Formatação de MRR
@@ -2030,12 +2056,13 @@ export default function AdminCRMPsicologosScreen() {
                   badgeColor = '#15803d';
                   badgeText = 'Análise Pronta';
                 } else if (item.actionType === 'low_performance') {
-                  btnLabel = 'Diagnóstico (IA)';
-                  btnGradient = ['#1B4332', '#2D6A4F'];
+                  const isTrialSeg = (item.performanceSegment || item.metrics?.performanceSegment) === 'trial';
+                  btnLabel = 'Sugerir Ajustes (IA)';
+                  btnGradient = isTrialSeg ? ['#7c3aed', '#6d28d9'] : ['#1B4332', '#2D6A4F'];
                   btnIcon = 'cpu';
-                  badgeBg = '#f3e8ff';
+                  badgeBg = isTrialSeg ? '#fef3c7' : '#f3e8ff';
                   badgeColor = '#7c3aed';
-                  badgeText = 'Análise (IA)';
+                  badgeText = isTrialSeg ? 'Baixa Perf. (Trial 7d)' : 'Baixa Perf. (Ativo)';
                 } else if (item.actionType === 'expiring_trial') {
                   btnLabel = 'Converter Plano (IA)';
                   btnGradient = ['#d97706', '#b45309'];

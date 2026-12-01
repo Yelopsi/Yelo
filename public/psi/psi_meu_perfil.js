@@ -8,6 +8,39 @@
     let documentMaskInstance = null;
     let quillBio = null;
 
+    function syncQuillBlankState() {
+        if (!quillBio || !quillBio.root) return;
+        const plainText = typeof quillBio.getText === 'function'
+            ? quillBio.getText().replace(/\s+/g, '').trim()
+            : quillBio.root.textContent.replace(/\s+/g, '').trim();
+        const hasEmbed = /<(img|video|iframe|hr)\b/i.test(quillBio.root.innerHTML || '');
+        quillBio.root.classList.toggle('ql-blank', plainText.length === 0 && !hasEmbed);
+    }
+
+    function setQuillBioContent(htmlContent) {
+        if (!quillBio) return;
+        const rawHtml = typeof htmlContent === 'string' ? htmlContent.trim() : '';
+        const isEmptyHtml = rawHtml === '' || rawHtml === '<p><br></p>' || rawHtml === '<p></p>';
+        const wasEnabled = typeof quillBio.isEnabled === 'function'
+            ? quillBio.isEnabled()
+            : !quillBio.container?.classList.contains('ql-disabled');
+
+        quillBio.enable(true);
+        if (!isEmptyHtml && quillBio.clipboard && typeof quillBio.clipboard.dangerouslyPasteHTML === 'function') {
+            quillBio.setText('', 'silent');
+            quillBio.clipboard.dangerouslyPasteHTML(0, rawHtml, 'silent');
+        } else if (typeof quillBio.setText === 'function') {
+            quillBio.setText('', 'silent');
+        } else {
+            quillBio.root.innerHTML = isEmptyHtml ? '<p><br></p>' : rawHtml;
+        }
+        syncQuillBlankState();
+        if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(syncQuillBlankState);
+        }
+        quillBio.enable(Boolean(wasEnabled));
+    }
+
     // --- HELPERS ---
     function showToast(message, type = 'success') {
         let container = document.getElementById('pill-notification-container');
@@ -365,8 +398,8 @@
                     el.value = data[id] || '';
                     if (el.maskRef) el.maskRef.updateValue();
                 }
-                if (id === 'bio' && quillBio && data.bio) {
-                    quillBio.root.innerHTML = data.bio;
+                if (id === 'bio' && quillBio) {
+                    setQuillBioContent(data[id] || '');
                 }
             });
 
@@ -957,8 +990,12 @@
         // Verificamos se o elemento #bio-editor é o mesmo DOM node de antes; caso contrário, recriamos.
         const bioEditorEl = document.getElementById('bio-editor');
         if (bioEditorEl && typeof Quill !== 'undefined') {
-            const isNewNode = !quillBio || quillBio.root !== bioEditorEl;
+            const isNewNode = !quillBio || quillBio.container !== bioEditorEl;
             if (isNewNode) {
+                const containerParent = bioEditorEl.parentElement;
+                if (containerParent) {
+                    containerParent.querySelectorAll('.ql-toolbar').forEach((tb) => tb.remove());
+                }
                 quillBio = new Quill('#bio-editor', {
                     theme: 'snow',
                     placeholder: 'Escreva um texto acolhedor contando sua experiência, abordagem e como você pode ajudar o paciente...',
@@ -974,6 +1011,7 @@
                 // Sincroniza Quill → textarea hidden
                 const bioTextarea = document.getElementById('bio');
                 quillBio.on('text-change', function() {
+                    syncQuillBlankState();
                     const html = quillBio.root.innerHTML;
                     if (bioTextarea) {
                         bioTextarea.value = html === '<p><br></p>' ? '' : html;
@@ -991,10 +1029,10 @@
             }
 
             // Popula o conteúdo da bio assim que o Quill estiver pronto
-            if (psychologistData && psychologistData.bio) {
-                quillBio.root.innerHTML = psychologistData.bio;
+            if (psychologistData) {
+                setQuillBioContent(psychologistData.bio || '');
                 const bioTextarea = document.getElementById('bio');
-                if (bioTextarea) bioTextarea.value = psychologistData.bio;
+                if (bioTextarea) bioTextarea.value = psychologistData.bio || '';
             }
         }
 
@@ -1440,7 +1478,7 @@
 
                 if (data.optimizedBio) {
                     bioTextarea.value = data.optimizedBio;
-                    if (quillBio) quillBio.root.innerHTML = data.optimizedBio;
+                    setQuillBioContent(data.optimizedBio);
                     bioTextarea.dispatchEvent(new Event('input', { bubbles: true }));
                     showToast('Biografia otimizada com sucesso!', 'success');
                 }

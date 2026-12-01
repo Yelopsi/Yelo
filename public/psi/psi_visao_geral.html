@@ -231,8 +231,9 @@
                     stats.lastInteractions?.blog ? new Date(stats.lastInteractions.blog) : null,
                     stats.lastInteractions?.forum ? new Date(stats.lastInteractions.forum) : null,
                     stats.lastInteractions?.comment ? new Date(stats.lastInteractions.comment) : null,
-                    stats.lastInteractions?.answer ? new Date(stats.lastInteractions.answer) : null
-                ].filter(d => d !== null);
+                    stats.lastInteractions?.answer ? new Date(stats.lastInteractions.answer) : null,
+                    stats.lastInteractions?.vote ? new Date(stats.lastInteractions.vote) : null
+                ].filter(d => d !== null && !isNaN(d.getTime()));
 
                 let lastInteractionDate = null;
                 if (dates.length > 0) {

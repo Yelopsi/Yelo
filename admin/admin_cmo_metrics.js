@@ -2,7 +2,7 @@ if (typeof window.cmoWeeklyChartInstance === 'undefined') {
     window.cmoWeeklyChartInstance = null;
 }
 
-async function loadCMOMetrics() {
+async function loadCMOMetrics(forceRefresh = false) {
     const token = localStorage.getItem('Yelo_token');
     if (!token) {
         window.location.href = '/login';
@@ -23,7 +23,7 @@ async function loadCMOMetrics() {
 
 
 
-    const btn = document.querySelector('button[onclick="loadCMOMetrics()"]');
+    const btn = document.querySelector('button[onclick*="loadCMOMetrics"]');
     const originalBtnHTML = btn ? btn.innerHTML : '';
     if (btn) {
         btn.disabled = true;
@@ -38,7 +38,8 @@ async function loadCMOMetrics() {
     }
 
     try {
-        const response = await fetch(`/api/cmo/dashboard?dateStart=${dateStart}&dateEnd=${dateEnd}`, {
+        const refreshQuery = forceRefresh ? '&refresh=true' : '';
+        const response = await fetch(`/api/cmo/dashboard?dateStart=${dateStart}&dateEnd=${dateEnd}${refreshQuery}`, {
             credentials: 'include',
             headers: {
                 'Authorization': `Bearer ${token}`
@@ -367,60 +368,213 @@ function renderCMOMetrics(data) {
     }
 
 
-    // 4. Preencher cards individuais de campanhas Meta (Detalhada)
-    if (data.campaigns?.meta && data.campaigns.meta.length > 0) {
-        const targetId = '120251213168140531';
-        const c = data.campaigns.meta.find(camp => (camp.campaign_id || camp.id) === targetId);
-        const prevC = data.prevCampaigns?.meta?.find(camp => (camp.campaign_id || camp.id) === targetId) || {};
-        if (c) {
-            const spend = Number(c.spend) || 0;
-            const impressions = Number(c.impressions) || 0;
-            const clicks = Number(c.clicks) || 0;
-            const conversions = Number(c.conversions) || 0;
-            const cpc = clicks > 0 ? (spend / clicks) : 0;
-            const costPerConv = conversions > 0 ? (spend / conversions) : 0;
+    const escapeCmoHtml = (str) => String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 
-            const prevSpend = Number(prevC.spend) || 0;
-            const prevImpressions = Number(prevC.impressions) || 0;
-            const prevClicks = Number(prevC.clicks) || 0;
-            const prevConversions = Number(prevC.conversions) || 0;
-            const prevCpc = prevClicks > 0 ? (prevSpend / prevClicks) : 0;
-            const prevCostPerConv = prevConversions > 0 ? (prevSpend / prevConversions) : 0;
+    const aggregateCampaignGroup = (list, summaryFallback = null, { excludeB2C = false, excludeB2B = false } = {}) => {
+        const valid = Array.isArray(list)
+            ? list.filter(c => c && c.id !== 'ERRO' && c.id !== 'ERRO_API' && c.id !== 'ERRO_CONFIG')
+            : [];
+        const hasSpecific = valid.some(c => {
+            const name = String(c.campaign_name || '');
+            return (!excludeB2C || !/\[\s*b2c\s*\]/i.test(name)) && (!excludeB2B || !/\[\s*b2b\s*\]/i.test(name));
+        });
+        const filtered = hasSpecific
+            ? valid.filter(c => {
+                const name = String(c.campaign_name || '');
+                if (excludeB2C && /\[\s*b2c\s*\]/i.test(name)) return false;
+                if (excludeB2B && /\[\s*b2b\s*\]/i.test(name)) return false;
+                return true;
+            })
+            : valid;
 
-            setKpiValueAndTrend('cmo-meta-impressions-metric', impressions, prevImpressions, false, 'number', prevPeriodHint);
-            setKpiValueAndTrend('cmo-meta-clicks-metric', clicks, prevClicks, false, 'number', prevPeriodHint);
-            setKpiValueAndTrend('cmo-meta-conversions-metric', conversions, prevConversions, false, 'number', prevPeriodHint);
-            setKpiValueAndTrend('cmo-meta-cpc-metric', cpc, prevCpc, true, 'currency', prevPeriodHint);
-            setKpiValueAndTrend('cmo-meta-cpa-metric', costPerConv, prevCostPerConv, true, 'currency', prevPeriodHint);
+        const fallbackSpend = typeof summaryFallback?.spend === 'number' ? summaryFallback.spend : 0;
+        if (filtered.length === 0) {
+            return {
+                campaigns: [],
+                spend: fallbackSpend,
+                impressions: Number(summaryFallback?.impressions) || 0,
+                clicks: Number(summaryFallback?.clicks) || 0,
+                conversions: Number(summaryFallback?.conversions) || 0
+            };
         }
-    }
+        return {
+            campaigns: filtered,
+            spend: filtered.reduce((acc, c) => acc + (Number(c.spend) || 0), 0) || fallbackSpend,
+            impressions: filtered.reduce((acc, c) => acc + (Number(c.impressions) || 0), 0),
+            clicks: filtered.reduce((acc, c) => acc + (Number(c.clicks) || 0), 0),
+            conversions: filtered.reduce((acc, c) => acc + (Number(c.conversions) || 0), 0)
+        };
+    };
 
-    // 5. Preencher cards individuais de campanhas Google
-    if (data.campaigns?.google && data.campaigns.google.length > 0) {
-        const c = data.campaigns.google.find(camp => camp.campaign_name === 'Yelo MVP - Busca SP');
-        const prevC = data.prevCampaigns?.google?.find(camp => camp.campaign_name === 'Yelo MVP - Busca SP') || {};
-        if (c) {
-            const spend = Number(c.spend) || 0;
-            const impressions = Number(c.impressions) || 0;
-            const clicks = Number(c.clicks) || 0;
-            const conversions = Number(c.conversions) || 0;
-            const cpc = clicks > 0 ? (spend / clicks) : 0;
-            const costPerConv = conversions > 0 ? (spend / conversions) : 0;
-
-            const prevSpend = Number(prevC.spend) || 0;
-            const prevImpressions = Number(prevC.impressions) || 0;
-            const prevClicks = Number(prevC.clicks) || 0;
-            const prevConversions = Number(prevC.conversions) || 0;
-            const prevCpc = prevClicks > 0 ? (prevSpend / prevClicks) : 0;
-            const prevCostPerConv = prevConversions > 0 ? (prevSpend / prevConversions) : 0;
-
-            setKpiValueAndTrend('cmo-google-impressions-metric', impressions, prevImpressions, false, 'number', prevPeriodHint);
-            setKpiValueAndTrend('cmo-google-clicks-metric', clicks, prevClicks, false, 'number', prevPeriodHint);
-            setKpiValueAndTrend('cmo-google-conversions-metric', conversions, prevConversions, false, 'number', prevPeriodHint);
-            setKpiValueAndTrend('cmo-google-cpc-metric', cpc, prevCpc, true, 'currency', prevPeriodHint);
-            setKpiValueAndTrend('cmo-google-cpa-metric', costPerConv, prevCostPerConv, true, 'currency', prevPeriodHint);
+    const getStatusBadge = (camp) => {
+        if (camp?.isManual) {
+            return '<span style="font-size:0.7rem;font-weight:700;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;">Manual</span>';
         }
-    }
+        const raw = String(camp?.effective_status || camp?.status || '').toUpperCase();
+        if (raw === 'ENABLED' || raw === 'ACTIVE') {
+            return '<span style="font-size:0.7rem;font-weight:700;padding:2px 8px;border-radius:999px;background:#dcfce7;color:#166534;">Ativa</span>';
+        }
+        if (raw === 'PAUSED') {
+            return '<span style="font-size:0.7rem;font-weight:700;padding:2px 8px;border-radius:999px;background:#f1f5f9;color:#475569;">Pausada</span>';
+        }
+        if (raw) {
+            return `<span style="font-size:0.7rem;font-weight:700;padding:2px 8px;border-radius:999px;background:#eff6ff;color:#1d4ed8;">${escapeCmoHtml(raw)}</span>`;
+        }
+        return '';
+    };
+
+    const renderCampaignBreakdownSection = (containerId, title, campaigns, adsList, apiStatus = null) => {
+        const container = document.getElementById(containerId);
+        if (!container) return;
+
+        if (apiStatus && apiStatus.available === false) {
+            container.innerHTML = `
+                <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:12px 16px;color:#991b1b;font-size:0.85rem;">
+                    <strong>⚠️ API não retornou campanhas:</strong> ${escapeCmoHtml(apiStatus.errorCode || 'Verifique credenciais e período selecionado.')}
+                </div>
+            `;
+            return;
+        }
+
+        const errorItem = Array.isArray(campaigns)
+            ? campaigns.find(c => c && (c.id === 'ERRO' || c.id === 'ERRO_API' || c.id === 'ERRO_CONFIG'))
+            : null;
+        if (errorItem) {
+            container.innerHTML = `
+                <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:12px 16px;color:#991b1b;font-size:0.85rem;">
+                    <strong>⚠️ ${escapeCmoHtml(errorItem.campaign_name || 'Erro ao consultar campanhas na API')}</strong>
+                </div>
+            `;
+            return;
+        }
+
+        const list = Array.isArray(campaigns) ? campaigns : [];
+        const adsArr = Array.isArray(adsList) ? adsList : [];
+        if (list.length === 0 && adsArr.length === 0) {
+            container.innerHTML = `
+                <div style="background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;padding:14px 16px;color:#64748b;font-size:0.85rem;">
+                    Nenhuma campanha retornada pela API no período selecionado. Se você criou anúncios ontem e hoje é dia 1º, selecione <strong>"Últimos 7 dias (incl. ontem)"</strong> ou clique em <strong>Atualizar</strong>.
+                </div>
+            `;
+            return;
+        }
+
+        const cardsHtml = list.map((c) => {
+            const cId = String(c.campaign_id || c.id || '');
+            const cName = c.campaign_name || 'Campanha sem nome';
+            const spend = Number(c.spend) || 0;
+            const impr = Number(c.impressions) || 0;
+            const clks = Number(c.clicks) || 0;
+            const conv = Number(c.conversions) || 0;
+            const budget = Number(c.daily_budget) || 0;
+            const cpc = clks > 0 ? spend / clks : 0;
+            const cpa = conv > 0 ? spend / conv : 0;
+
+            const campAds = adsArr.filter(ad =>
+                (cId && String(ad.campaign_id || '') === cId) ||
+                (!cId && String(ad.campaign_name || '') === String(cName))
+            );
+            const adsHtml = campAds.length > 0 ? `
+                <details style="margin-top:10px;border-top:1px solid #f1f5f9;padding-top:8px;">
+                    <summary style="cursor:pointer;font-size:0.78rem;font-weight:700;color:#475569;user-select:none;">
+                        Ver ${campAds.length} ${campAds.length === 1 ? 'anúncio' : 'anúncios'} trazidos pela API
+                    </summary>
+                    <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px;">
+                        ${campAds.map(ad => `
+                            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;font-size:0.78rem;">
+                                <div style="min-width:180px;flex:1;">
+                                    <div style="font-weight:700;color:#1e293b;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                        <span>${escapeCmoHtml(ad.ad_name || 'Anúncio')}</span>
+                                        ${getStatusBadge(ad)}
+                                    </div>
+                                    ${ad.ad_group_name ? `<div style="color:#64748b;font-size:0.72rem;margin-top:2px;">Grupo/Conjunto: ${escapeCmoHtml(ad.ad_group_name)}</div>` : ''}
+                                    ${Array.isArray(ad.final_urls) && ad.final_urls[0] ? `<div style="color:#2563eb;font-size:0.71rem;word-break:break-all;margin-top:2px;">${escapeCmoHtml(ad.final_urls[0])}</div>` : ''}
+                                </div>
+                                <div style="display:flex;gap:12px;flex-wrap:wrap;color:#334155;font-weight:600;">
+                                    <span>Gasto: ${formatCurrency(ad.spend || 0)}</span>
+                                    <span>Impr: ${(Number(ad.impressions) || 0).toLocaleString('pt-BR')}</span>
+                                    <span>Cliques: ${(Number(ad.clicks) || 0).toLocaleString('pt-BR')}</span>
+                                    <span>Conv: ${(Number(ad.conversions) || 0).toLocaleString('pt-BR')}</span>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </details>
+            ` : '';
+
+            return `
+                <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;box-shadow:0 1px 2px rgba(0,0,0,0.03);">
+                    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                            <strong style="color:#0f172a;font-size:0.95rem;">${escapeCmoHtml(cName)}</strong>
+                            ${getStatusBadge(c)}
+                        </div>
+                        ${budget > 0 ? `<span style="font-size:0.78rem;color:#64748b;font-weight:600;">Orçamento/dia: <strong style="color:#0f172a;">${formatCurrency(budget)}</strong></span>` : ''}
+                    </div>
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;font-size:0.8rem;">
+                        <div><span style="color:#64748b;display:block;font-size:0.7rem;text-transform:uppercase;font-weight:700;">Gasto</span><strong style="color:#1e293b;">${formatCurrency(spend)}</strong></div>
+                        <div><span style="color:#64748b;display:block;font-size:0.7rem;text-transform:uppercase;font-weight:700;">Impressões</span><strong style="color:#1e293b;">${impr.toLocaleString('pt-BR')}</strong></div>
+                        <div><span style="color:#64748b;display:block;font-size:0.7rem;text-transform:uppercase;font-weight:700;">Cliques</span><strong style="color:#1e293b;">${clks.toLocaleString('pt-BR')}</strong></div>
+                        <div><span style="color:#64748b;display:block;font-size:0.7rem;text-transform:uppercase;font-weight:700;">Conversões</span><strong style="color:#10b981;">${conv.toLocaleString('pt-BR')}</strong></div>
+                        <div><span style="color:#64748b;display:block;font-size:0.7rem;text-transform:uppercase;font-weight:700;">CPC</span><strong style="color:#1e293b;">${formatCurrency(cpc)}</strong></div>
+                        <div><span style="color:#64748b;display:block;font-size:0.7rem;text-transform:uppercase;font-weight:700;">Custo/Conv.</span><strong style="color:#1e293b;">${formatCurrency(cpa)}</strong></div>
+                    </div>
+                    ${adsHtml}
+                </div>
+            `;
+        }).join('');
+
+        container.innerHTML = `
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:14px 16px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:6px;">
+                    <span style="font-size:0.8rem;font-weight:800;color:#334155;text-transform:uppercase;letter-spacing:0.3px;">
+                        ${escapeCmoHtml(title)} (${list.length})
+                    </span>
+                    <span style="font-size:0.75rem;color:#64748b;">
+                        ${adsArr.length > 0 ? `${adsArr.length} anúncio(s) ativo(s)/reportado(s)` : 'Totais agregados nos cards acima'}
+                    </span>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:10px;">
+                    ${cardsHtml}
+                </div>
+            </div>
+        `;
+    };
+
+    // 4. Preencher cards agregados de todas as campanhas Meta (B2B)
+    const metaCurr = aggregateCampaignGroup(data.campaigns?.meta, data.ads?.meta, { excludeB2C: true });
+    const metaPrev = aggregateCampaignGroup(data.prevCampaigns?.meta, data.prevAds?.meta, { excludeB2C: true });
+    const metaCpc = metaCurr.clicks > 0 ? (metaCurr.spend / metaCurr.clicks) : 0;
+    const metaCpa = metaCurr.conversions > 0 ? (metaCurr.spend / metaCurr.conversions) : 0;
+    const prevMetaCpc = metaPrev.clicks > 0 ? (metaPrev.spend / metaPrev.clicks) : 0;
+    const prevMetaCpa = metaPrev.conversions > 0 ? (metaPrev.spend / metaPrev.conversions) : 0;
+
+    setKpiValueAndTrend('cmo-meta-impressions-metric', metaCurr.impressions, metaPrev.impressions, false, 'number', prevPeriodHint);
+    setKpiValueAndTrend('cmo-meta-clicks-metric', metaCurr.clicks, metaPrev.clicks, false, 'number', prevPeriodHint);
+    setKpiValueAndTrend('cmo-meta-conversions-metric', metaCurr.conversions, metaPrev.conversions, false, 'number', prevPeriodHint);
+    setKpiValueAndTrend('cmo-meta-cpc-metric', metaCpc, prevMetaCpc, true, 'currency', prevPeriodHint);
+    setKpiValueAndTrend('cmo-meta-cpa-metric', metaCpa, prevMetaCpa, true, 'currency', prevPeriodHint);
+    renderCampaignBreakdownSection('cmo-meta-campaigns-breakdown', 'Campanhas Meta Ads no período', metaCurr.campaigns, data.adBreakdown?.meta);
+
+    // 5. Preencher cards agregados de todas as campanhas Google (B2C)
+    const googleCurr = aggregateCampaignGroup(data.campaigns?.google, data.ads?.google, { excludeB2B: true });
+    const googlePrev = aggregateCampaignGroup(data.prevCampaigns?.google, data.prevAds?.google, { excludeB2B: true });
+    const googleCpc = googleCurr.clicks > 0 ? (googleCurr.spend / googleCurr.clicks) : 0;
+    const googleCpa = googleCurr.conversions > 0 ? (googleCurr.spend / googleCurr.conversions) : 0;
+    const prevGoogleCpc = googlePrev.clicks > 0 ? (googlePrev.spend / googlePrev.clicks) : 0;
+    const prevGoogleCpa = googlePrev.conversions > 0 ? (googlePrev.spend / googlePrev.conversions) : 0;
+
+    setKpiValueAndTrend('cmo-google-impressions-metric', googleCurr.impressions, googlePrev.impressions, false, 'number', prevPeriodHint);
+    setKpiValueAndTrend('cmo-google-clicks-metric', googleCurr.clicks, googlePrev.clicks, false, 'number', prevPeriodHint);
+    setKpiValueAndTrend('cmo-google-conversions-metric', googleCurr.conversions, googlePrev.conversions, false, 'number', prevPeriodHint);
+    setKpiValueAndTrend('cmo-google-cpc-metric', googleCpc, prevGoogleCpc, true, 'currency', prevPeriodHint);
+    setKpiValueAndTrend('cmo-google-cpa-metric', googleCpa, prevGoogleCpa, true, 'currency', prevPeriodHint);
+    renderCampaignBreakdownSection('cmo-google-campaigns-breakdown', 'Campanhas Google Ads no período', googleCurr.campaigns, data.adBreakdown?.google, data.googleAdsStatus);
 
     if (typeof initGrowthSimulator === 'function') {
         initGrowthSimulator(data);
@@ -1471,6 +1625,13 @@ function initCMOMonthSelector() {
     const months = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 
     const now = new Date();
+    const toLocalYmd = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    const todayYmd = toLocalYmd(now);
+    const d7Start = new Date(now);
+    d7Start.setDate(d7Start.getDate() - 6);
+    const d30Start = new Date(now);
+    d30Start.setDate(d30Start.getDate() - 29);
+
     let currentYear = now.getFullYear();
     let currentMonth = now.getMonth();
 
@@ -1485,6 +1646,10 @@ function initCMOMonthSelector() {
         const label = i === 0 ? `${monthName} ${year} (até dia ${endDay})` : `${monthName} ${year}`;
 
         html += `<option value="${start}|${end}">${label}</option>`;
+        if (i === 0) {
+            html += `<option value="${toLocalYmd(d7Start)}|${todayYmd}">Últimos 7 dias (incl. ontem)</option>`;
+            html += `<option value="${toLocalYmd(d30Start)}|${todayYmd}">Últimos 30 dias</option>`;
+        }
 
         currentMonth--;
         if (currentMonth < 0) {

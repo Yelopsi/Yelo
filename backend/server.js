@@ -328,6 +328,9 @@ const startServer = async () => {
             console.log('🛠️ [DB FIX] Injetando coluna evaluationEmailSent na tabela Psychologists...');
             await db.sequelize.query('ALTER TABLE "Psychologists" ADD COLUMN IF NOT EXISTS "evaluationEmailSent" BOOLEAN DEFAULT false;');
             await db.sequelize.query('ALTER TABLE "Psychologists" ADD COLUMN IF NOT EXISTS "msg_paid_churn_sent_at" TIMESTAMP WITH TIME ZONE NULL;');
+            await db.sequelize.query('ALTER TABLE "Psychologists" ADD COLUMN IF NOT EXISTS "msg_conversion_failure_sent_at" TIMESTAMP WITH TIME ZONE NULL;');
+            await db.sequelize.query('ALTER TABLE "Psychologists" ADD COLUMN IF NOT EXISTS "msg_low_performance_trial_sent_at" TIMESTAMP WITH TIME ZONE NULL;');
+            await db.sequelize.query('ALTER TABLE "Psychologists" ADD COLUMN IF NOT EXISTS "msg_low_performance_paid_sent_at" TIMESTAMP WITH TIME ZONE NULL;');
             await db.sequelize.query('ALTER TABLE "Psychologists" ADD COLUMN IF NOT EXISTS "appReminderMinutesBefore" INTEGER DEFAULT 15;');
             await db.sequelize.query('ALTER TABLE "Psychologists" ADD COLUMN IF NOT EXISTS "notificationPreferences" JSONB DEFAULT \'{"new_blog_post":true,"new_forum_post":true,"post_comment":true,"comment_reply":true,"community_questions":true,"payments":true}\';');
 

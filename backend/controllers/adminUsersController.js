@@ -1158,6 +1158,7 @@ exports.getPendingActions = async (req, res) => {
                     where: {
                         id: { [Op.in]: conversionFailureIds },
                         deletedAt: null,
+                        msg_conversion_failure_sent_at: null,
                         telefone: { [Op.ne]: null, [Op.not]: '' },
                         status: 'active',
                         [Op.or]: [
@@ -1165,31 +1166,23 @@ exports.getPendingActions = async (req, res) => {
                             { planExpiresAt: { [Op.gt]: now } }
                         ]
                     },
-                    attributes: ['id', 'nome', 'telefone', 'aiOptimizationHistory']
+                    attributes: ['id', 'nome', 'telefone', 'aiOptimizationHistory', 'msg_conversion_failure_sent_at']
                 });
                 
                 cfCandidates.forEach(p => {
-                    const failInfo = failureDataMap[p.id];
-                    let alreadySentForTheseClicks = false;
-                    let totalPreviousSent = 0;
-                    if (p.aiOptimizationHistory && Array.isArray(p.aiOptimizationHistory)) {
-                        totalPreviousSent = p.aiOptimizationHistory.filter(h => h.action === 'conversion_failure').length;
-                        alreadySentForTheseClicks = p.aiOptimizationHistory.some(h => 
-                            h.action === 'conversion_failure' && new Date(h.sentAt) >= new Date(failInfo.latestFailureDate)
-                        );
-                    }
-                    
-                    if (!alreadySentForTheseClicks) {
+                    const hasSentConversionFailure = Boolean(p.msg_conversion_failure_sent_at) || (
+                        Array.isArray(p.aiOptimizationHistory) &&
+                        p.aiOptimizationHistory.some(h => h && h.action === 'conversion_failure')
+                    );
+
+                    if (!hasSentConversionFailure) {
                         const pObj = p.toJSON();
                         delete pObj.aiOptimizationHistory;
-                        const reasonText = totalPreviousSent > 0 
-                            ? `Não fechou 2 contatos seguidos (Reincidência: ${totalPreviousSent} já enviada(s))`
-                            : `Não fechou 2 contatos seguidos recentemente`;
                         pendingList.push({ 
                             ...pObj, 
                             actionType: 'conversion_failure', 
-                            reason: reasonText,
-                            metrics: { hasBeenSentBefore: totalPreviousSent > 0, totalPreviousSent }
+                            reason: 'Não fechou 2 contatos seguidos recentemente',
+                            metrics: { hasBeenSentBefore: false, totalPreviousSent: 0 }
                         });
                     }
                 });
@@ -1360,31 +1353,30 @@ exports.getPendingActions = async (req, res) => {
             });
         }
 
-        // 6. Consultor IA (Performance Baixa de perfis ativos)
+        // 6. Consultor IA (Performance Baixa no Trial de 7 dias e em Assinaturas Ativas)
         try {
             const perfController = require('./adminPerformanceController');
             if (perfController && perfController.getLowPerformanceData) {
                 const perfData = await perfController.getLowPerformanceData();
                 if (perfData && perfData.psychologists) {
                     perfData.psychologists.forEach(p => {
-                        // Omitir se não tiver WhatsApp
                         if (!p.telefone || String(p.telefone).trim() === '') return;
-                        
-                        // Omitir se não for ativo com plano válido
                         if (p.status !== 'active') return;
                         const pExpiresAt = p.planExpiresAt ? new Date(p.planExpiresAt) : null;
                         if (!p.is_exempt && (!pExpiresAt || pExpiresAt <= now)) return;
-                        
-                        // Omitir se já foi contatado pela IA alguma vez (limite de 1 vez por psicólogo)
-                        if (p.aiOptimizationHistory && Array.isArray(p.aiOptimizationHistory)) {
-                            const alreadySent = p.aiOptimizationHistory.some(entry => entry.action === 'whatsapp_ai_diagnosis' || entry.sentAt);
-                            if (alreadySent) return;
-                        }
 
                         pendingList.push({
                             ...p,
                             actionType: 'low_performance',
-                            reason: 'Consultor IA: Baixa performance de acessos/conversão'
+                            reason: p.reason || 'Baixa performance de matches ou cliques na página pública',
+                            metrics: {
+                                ...(p.metrics || {}),
+                                performanceSegment: p.performanceSegment || 'paid',
+                                matches_14d: p.matches_14d ?? 0,
+                                views_14d: p.views_14d ?? 0,
+                                clicks_14d: p.clicks_14d ?? 0,
+                                low_performance_reason: p.low_performance_reason || null
+                            }
                         });
                     });
                 }
@@ -1458,12 +1450,14 @@ exports.getPendingActions = async (req, res) => {
         }
 
         // 8. Recall de Pagantes / Churn Pago (Falhas no Asaas, cartão recusado, PIX expirado ou cancelamento recente)
+        // REGRA: Deve aparecer apenas UMA vez por encerramento (msg_paid_churn_sent_at IS NULL).
+        // Só volta a ficar elegível se o profissional assinar/pagar novamente (o webhook de pagamento limpa msg_paid_churn_sent_at) e deixar de assinar depois.
         const thirtyDaysAgoForPaidChurn = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-        const fifteenDaysAgoForRecall = new Date(now.getTime() - 15 * 24 * 60 * 60 * 1000);
 
         const paidChurnCandidates = await db.Psychologist.findAll({
             where: {
                 deletedAt: null,
+                msg_paid_churn_sent_at: null,
                 telefone: { [Op.ne]: null, [Op.not]: '' },
                 is_exempt: { [Op.or]: [null, false] },
                 [Op.or]: [
@@ -1491,16 +1485,10 @@ exports.getPendingActions = async (req, res) => {
                                    AND (MAX(p."paymentDate") + INTERVAL '30 days') <= '${now.toISOString()}'
                             )`)
                         ]
-                    },
-                    {
-                        [Op.or]: [
-                            { msg_paid_churn_sent_at: null },
-                            { msg_paid_churn_sent_at: { [Op.lte]: fifteenDaysAgoForRecall } }
-                        ]
                     }
                 ]
             },
-            attributes: ['id', 'nome', 'telefone', 'email', 'plano', 'status', 'planExpiresAt', 'canceledAt', 'cancelAtPeriodEnd', 'subscriptionId', 'firstPaidAt', 'subscription_payments_count', 'valor_sessao_numero', 'abordagens_tecnicas', 'whatsapp_clicks', 'profile_appearances', 'createdAt']
+            attributes: ['id', 'nome', 'telefone', 'email', 'plano', 'status', 'planExpiresAt', 'canceledAt', 'cancelAtPeriodEnd', 'subscriptionId', 'firstPaidAt', 'subscription_payments_count', 'valor_sessao_numero', 'abordagens_tecnicas', 'whatsapp_clicks', 'profile_appearances', 'createdAt', 'msg_paid_churn_sent_at']
         });
 
         if (paidChurnCandidates.length > 0) {
@@ -1668,7 +1656,22 @@ exports.markActionSent = async (req, res) => {
             }
         } else if (actionType === 'expiring_trial') {
             updateData.admin_billing_sent_at = now;
-        } else if (actionType === 'low_performance' || actionType === 'conversion_failure' || actionType === 'expired_pix_fomo') {
+        } else if (actionType === 'conversion_failure') {
+            updateData.msg_conversion_failure_sent_at = now;
+        } else if (actionType === 'low_performance') {
+            const isPaidOrExempt = req.body.performanceSegment
+                ? req.body.performanceSegment === 'paid'
+                : Boolean(
+                    psychologist.is_exempt ||
+                    psychologist.subscriptionId ||
+                    (psychologist.subscription_payments_count || 0) > 0
+                );
+            if (isPaidOrExempt) {
+                updateData.msg_low_performance_paid_sent_at = now;
+            } else {
+                updateData.msg_low_performance_trial_sent_at = now;
+            }
+        } else if (actionType === 'expired_pix_fomo') {
             // Logica unificada abaixo (apenas grava no histórico)
         } else if (actionType === 'negotiation') {
             if (db.WhatsAppClickLog) {
@@ -1691,9 +1694,12 @@ exports.markActionSent = async (req, res) => {
         const isDismissedAction = Boolean(dismissed) || /ação ignorada\/descartada/i.test(String(req.body.messageContent || ''));
         if (req.body.messageContent && !(actionType === 'copilot_followup' && isDismissedAction)) {
             let history = psychologist.aiOptimizationHistory ? [...psychologist.aiOptimizationHistory] : [];
+            const historyAction = actionType === 'low_performance'
+                ? (updateData.msg_low_performance_trial_sent_at ? 'low_performance_trial' : 'low_performance_paid')
+                : actionType;
             history.push({ 
                 sentAt: now, 
-                action: actionType, 
+                action: historyAction, 
                 contentSnippet: req.body.messageContent.substring(0, 1000) 
             });
             if (history.length > 5) history = history.slice(history.length - 5);
@@ -1722,7 +1728,10 @@ exports.resetCrm = async (req, res) => {
             msg_incomplete_profile_sent_at: null,
             msg_churn_followup_sent_at: null,
             admin_billing_sent_at: null,
-            msg_paid_churn_sent_at: null
+            msg_paid_churn_sent_at: null,
+            msg_conversion_failure_sent_at: null,
+            msg_low_performance_trial_sent_at: null,
+            msg_low_performance_paid_sent_at: null
         }, {
             where: {
                 [Op.or]: [
@@ -1730,7 +1739,10 @@ exports.resetCrm = async (req, res) => {
                     { msg_incomplete_profile_sent_at: { [Op.ne]: null } },
                     { msg_churn_followup_sent_at: { [Op.ne]: null } },
                     { admin_billing_sent_at: { [Op.ne]: null } },
-                    { msg_paid_churn_sent_at: { [Op.ne]: null } }
+                    { msg_paid_churn_sent_at: { [Op.ne]: null } },
+                    { msg_conversion_failure_sent_at: { [Op.ne]: null } },
+                    { msg_low_performance_trial_sent_at: { [Op.ne]: null } },
+                    { msg_low_performance_paid_sent_at: { [Op.ne]: null } }
                 ]
             }
         });
