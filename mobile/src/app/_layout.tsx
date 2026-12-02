@@ -65,7 +65,7 @@ export default function RootLayout() {
       <StatusBar style="dark" />
       <Stack screenOptions={APP_STACK_PUSH_OPTIONS}>
         {/* Abas principais da área pública (cross-fade limpo, barra fixa) */}
-        <Stack.Screen name="index" options={APP_ROOT_FADE_OPTIONS} />
+        <Stack.Screen name="index" options={{ ...APP_ROOT_FADE_OPTIONS, contentStyle: { backgroundColor: '#1B4332' } }} />
         <Stack.Screen name="perguntas" options={APP_ROOT_FADE_OPTIONS} />
         <Stack.Screen name="sobre_psis" options={APP_ROOT_FADE_OPTIONS} />
 

@@ -14,6 +14,7 @@ import { useRouter } from 'expo-router';
 import YeloScrollView from '../../components/YeloScrollView';
 import { useAuth } from '../../contexts/AuthContext';
 import api from '../../services/api';
+import { logoutToHome } from '../../utils/navigation';
 
 export default function AjustesHubScreen() {
   const router = useRouter();
@@ -36,7 +37,7 @@ export default function AjustesHubScreen() {
           text: "Sair", 
           style: "destructive", 
           onPress: async () => {
-            await signOut();
+            await logoutToHome(signOut, router);
           }
         }
       ]
@@ -73,7 +74,7 @@ export default function AjustesHubScreen() {
       setDeleteModalVisible(false);
       setDeletePassword('');
       Alert.alert("Conta excluída", "Sua conta foi removida com sucesso.");
-      await signOut();
+      await logoutToHome(signOut, router);
     } catch (e: any) {
       Alert.alert("Erro", e.response?.data?.error || "Não foi possível excluir sua conta.");
     } finally {

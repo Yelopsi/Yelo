@@ -5,6 +5,7 @@ import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../contexts/AuthContext';
 import { APP_TAB_BAR_TRANSITION } from '../../utils/transitions';
+import { clearExplicitLogoutFlag, isExplicitLogoutInProgress } from '../../utils/navigation';
 
 export default function PacienteLayout() {
   const insets = useSafeAreaInsets();
@@ -15,11 +16,16 @@ export default function PacienteLayout() {
   useEffect(() => {
     if (user) {
       hasRedirectedRef.current = false;
+      clearExplicitLogoutFlag();
       return;
     }
-    if (!loading && !user && !hasRedirectedRef.current) {
+    if (!loading && !user && !hasRedirectedRef.current && !isExplicitLogoutInProgress()) {
       hasRedirectedRef.current = true;
-      router.replace('/');
+      if (typeof router.dismissTo === 'function') {
+        router.dismissTo('/' as any);
+      } else {
+        router.replace('/');
+      }
     }
   }, [loading, user, router]);
 

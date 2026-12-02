@@ -425,7 +425,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const signOut = async () => {
     try {
-      await clearServerAuthCookie();
+      clearServerAuthCookie().catch(() => { });
       delete api.defaults.headers.common['Authorization'];
       await SecureStore.deleteItemAsync('Yelo_token');
       await SecureStore.deleteItemAsync('Yelo_user');

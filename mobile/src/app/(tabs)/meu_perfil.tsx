@@ -23,6 +23,7 @@ import { useRouter } from 'expo-router';
 import api, { getBaseUrl } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { resolvePhotoUrl } from '../../utils/imageUrl';
+import { logoutToHome } from '../../utils/navigation';
 import YeloScrollView from '../../components/YeloScrollView';
 import YeloToast from '../../components/YeloToast';
 
@@ -724,7 +725,7 @@ export default function MeuPerfilScreen() {
                 data: { senha: senhaExcluir, motivo: motivoExcluir },
               });
               Alert.alert('Conta Excluída', 'Sua conta foi removida da plataforma.');
-              await signOut();
+              await logoutToHome(signOut, router);
             } catch (e: any) {
               Alert.alert('Erro', e.response?.data?.error || 'Não foi possível excluir a conta.');
             } finally {

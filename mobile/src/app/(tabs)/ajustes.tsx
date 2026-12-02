@@ -7,6 +7,7 @@ import { useRouter, useNavigation } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import api from '../../services/api';
 import ProfileSwitcherModal from '../../components/ProfileSwitcherModal';
+import { logoutToHome } from '../../utils/navigation';
 import {
   checkBiometricsCapability,
   isBiometricsActive,
@@ -126,7 +127,7 @@ export default function AjustesScreen() {
           text: "Sair", 
           style: "destructive", 
           onPress: async () => {
-            await signOut();
+            await logoutToHome(signOut, router);
           }
         }
       ]

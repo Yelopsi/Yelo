@@ -20,6 +20,7 @@ import MobileHeader from '../../components/MobileHeader';
 import * as Notifications from 'expo-notifications';
 import { APP_TAB_BAR_TRANSITION } from '../../utils/transitions';
 import { syncSessionNotifications } from '../../services/sessionNotifications';
+import { clearExplicitLogoutFlag, isExplicitLogoutInProgress, logoutToHome } from '../../utils/navigation';
 
 const ICON_SIZE = 20;
 
@@ -106,11 +107,16 @@ export default function TabLayout() {
   useEffect(() => {
     if (user) {
       hasRedirectedRef.current = false;
+      clearExplicitLogoutFlag();
       return;
     }
-    if (!loading && !user && !hasRedirectedRef.current) {
+    if (!loading && !user && !hasRedirectedRef.current && !isExplicitLogoutInProgress()) {
       hasRedirectedRef.current = true;
-      router.replace('/');
+      if (typeof router.dismissTo === 'function') {
+        router.dismissTo('/' as any);
+      } else {
+        router.replace('/');
+      }
     }
   }, [loading, user, router]);
 
@@ -120,9 +126,9 @@ export default function TabLayout() {
     setShowLogoutModal(false);
     try {
       if (Platform.OS !== 'web') {
-        await new Promise((resolve) => setTimeout(resolve, 160));
+        await new Promise((resolve) => setTimeout(resolve, 180));
       }
-      await signOut();
+      await logoutToHome(signOut, router);
     } finally {
       setIsSigningOut(false);
     }

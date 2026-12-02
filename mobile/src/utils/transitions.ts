@@ -20,7 +20,6 @@ export const APP_STACK_PUSH_OPTIONS: StackScreenOptions = {
   headerShown: false,
   animation: 'ios_from_right',
   gestureEnabled: true,
-  animationTypeForReplace: 'push',
   contentStyle: { backgroundColor: '#ffffff' },
 };
 
@@ -31,8 +30,6 @@ export const APP_STACK_PUSH_OPTIONS: StackScreenOptions = {
 export const APP_ROOT_FADE_OPTIONS: StackScreenOptions = {
   headerShown: false,
   animation: 'fade',
-  animationDuration: 180,
-  animationTypeForReplace: 'push',
   gestureEnabled: false,
   contentStyle: { backgroundColor: '#ffffff' },
 };

@@ -4,6 +4,7 @@ import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import ProfileSwitcherModal from '../../components/ProfileSwitcherModal';
+import { logoutToHome } from '../../utils/navigation';
 
 export default function AdminAjustesHubScreen() {
   const router = useRouter();
@@ -20,7 +21,7 @@ export default function AdminAjustesHubScreen() {
           text: "Sair",
           style: "destructive",
           onPress: async () => {
-            await signOut();
+            await logoutToHome(signOut, router);
           },
         },
       ]

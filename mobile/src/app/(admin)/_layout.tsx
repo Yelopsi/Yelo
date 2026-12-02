@@ -9,6 +9,7 @@ import { resolvePhotoUrl } from '../../utils/imageUrl';
 import { StatusBar } from 'expo-status-bar';
 import ProfileSwitcherModal from '../../components/ProfileSwitcherModal';
 import { APP_TAB_BAR_TRANSITION } from '../../utils/transitions';
+import { clearExplicitLogoutFlag, isExplicitLogoutInProgress, logoutToHome } from '../../utils/navigation';
 
 export default function AdminLayout() {
   const insets = useSafeAreaInsets();
@@ -20,11 +21,16 @@ export default function AdminLayout() {
   useEffect(() => {
     if (user) {
       hasRedirectedRef.current = false;
+      clearExplicitLogoutFlag();
       return;
     }
-    if (!loading && !user && !hasRedirectedRef.current) {
+    if (!loading && !user && !hasRedirectedRef.current && !isExplicitLogoutInProgress()) {
       hasRedirectedRef.current = true;
-      router.replace('/');
+      if (typeof router.dismissTo === 'function') {
+        router.dismissTo('/' as any);
+      } else {
+        router.replace('/');
+      }
     }
   }, [loading, user, router]);
 
@@ -34,7 +40,7 @@ export default function AdminLayout() {
       "Tem certeza que deseja encerrar sua sessão?",
       [
         { text: "Cancelar", style: "cancel" },
-        { text: "Sair", style: "destructive", onPress: async () => { await signOut(); } }
+        { text: "Sair", style: "destructive", onPress: async () => { await logoutToHome(signOut, router); } }
       ]
     );
   };
