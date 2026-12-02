@@ -1461,6 +1461,9 @@ export default function ForumScreen() {
               onChangeText={setSearch}
               onSubmitEditing={handleSearchSubmit}
               returnKeyType="search"
+              autoCorrect={true}
+              spellCheck={true}
+              autoCapitalize="sentences"
               placeholderTextColor="#94a3b8"
               style={styles.searchInput}
             />
@@ -1859,6 +1862,9 @@ export default function ForumScreen() {
                   value={newTitle}
                   onChangeText={setNewTitle}
                   maxLength={150}
+                  autoCorrect={true}
+                  spellCheck={true}
+                  autoCapitalize="sentences"
                   style={styles.formInput}
                 />
                 <Text
@@ -1900,6 +1906,9 @@ export default function ForumScreen() {
                   numberOfLines={5}
                   placeholder="Descreva a demanda, contexto e o ponto em que você busca apoio técnico dos colegas..."
                   placeholderTextColor="#94a3b8"
+                  autoCorrect={true}
+                  spellCheck={true}
+                  autoCapitalize="sentences"
                   value={newContent}
                   onChangeText={setNewContent}
                   onFocus={() => {

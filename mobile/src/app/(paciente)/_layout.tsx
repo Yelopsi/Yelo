@@ -1,6 +1,6 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, Image } from 'react-native';
-import { Tabs, useRouter } from 'expo-router';
+import { View, Text, TouchableOpacity, Image, ActivityIndicator } from 'react-native';
+import { Tabs, Redirect, useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../contexts/AuthContext';
@@ -8,7 +8,19 @@ import { useAuth } from '../../contexts/AuthContext';
 export default function PacienteLayout() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <View className="flex-1 justify-center items-center bg-[#f9fafb]">
+        <ActivityIndicator size="large" color="#1B4332" />
+      </View>
+    );
+  }
+
+  if (!user) {
+    return <Redirect href="/" />;
+  }
 
   const HeaderLeft = () => (
     <View className="flex-row items-center ml-[20px] gap-2.5">

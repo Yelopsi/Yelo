@@ -237,6 +237,9 @@ export default function AdminBacklogAjustesScreen() {
             onChangeText={setSearchQuery}
             placeholder="Buscar por ajuste, tela ou descrição..."
             placeholderTextColor="#94a3b8"
+            autoCorrect={true}
+            spellCheck={true}
+            autoCapitalize="sentences"
             className="flex-1 font-sans text-[13.5px] text-[#1e293b]"
           />
           {searchQuery ? (
@@ -491,6 +494,9 @@ export default function AdminBacklogAjustesScreen() {
                   onChangeText={setNewTitle}
                   placeholder="Ex: Ajustar alinhamento do botão na tela de perfil"
                   placeholderTextColor="#94a3b8"
+                  autoCorrect={true}
+                  spellCheck={true}
+                  autoCapitalize="sentences"
                   className="bg-[#f8fafc] border border-[#cbd5e1] rounded-xl px-3.5 py-2.5 text-[#1e293b] font-sans text-[13.5px]"
                 />
               </View>
@@ -504,6 +510,9 @@ export default function AdminBacklogAjustesScreen() {
                   onChangeText={setNewPage}
                   placeholder="Ex: psi_dashboard.html ou meu_perfil.tsx"
                   placeholderTextColor="#94a3b8"
+                  autoCorrect={false}
+                  spellCheck={false}
+                  autoCapitalize="none"
                   className="bg-[#f8fafc] border border-[#cbd5e1] rounded-xl px-3.5 py-2.5 text-[#1e293b] font-sans text-[13.5px]"
                 />
               </View>
@@ -572,6 +581,9 @@ export default function AdminBacklogAjustesScreen() {
                   placeholderTextColor="#94a3b8"
                   multiline
                   numberOfLines={4}
+                  autoCorrect={true}
+                  spellCheck={true}
+                  autoCapitalize="sentences"
                   style={{ minHeight: 80, textAlignVertical: 'top' }}
                   className="bg-[#f8fafc] border border-[#cbd5e1] rounded-xl px-3.5 py-2.5 text-[#1e293b] font-sans text-[13.5px]"
                 />

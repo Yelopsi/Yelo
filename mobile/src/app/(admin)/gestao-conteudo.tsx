@@ -620,6 +620,9 @@ export default function GestaoConteudoScreen() {
               onChangeText={setSearchFilter}
               placeholder={`Filtrar ${activeTab === 'blog' ? 'artigos' : activeTab === 'forum' ? 'denúncias' : 'perguntas'}...`}
               placeholderTextColor="#94a3b8"
+              autoCorrect={true}
+              spellCheck={true}
+              autoCapitalize="sentences"
               style={{
                 flex: 1,
                 marginLeft: 8,

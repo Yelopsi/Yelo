@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, ScrollView, Dimensions, StyleSheet } from
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import Animated, { useAnimatedStyle, withTiming, FadeInRight, FadeInUp } from 'react-native-reanimated';
+import { goBackOrHome } from '../../utils/navigation';
 
 const { width } = Dimensions.get('window');
 
@@ -112,7 +113,7 @@ export default function TesteTerapia() {
     <SafeAreaView className="flex-1 bg-[#1B4332]">
       {/* Header */}
       <View className="flex-row justify-between items-center px-[20px] py-[20px] border-b border-white/10">
-        <TouchableOpacity onPress={() => router.back()}>
+        <TouchableOpacity onPress={() => goBackOrHome(router)}>
           <Text className="text-white/70 font-sans font-semibold text-[15px]">&larr; Voltar</Text>
         </TouchableOpacity>
       </View>

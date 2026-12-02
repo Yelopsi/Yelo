@@ -149,8 +149,9 @@ export default function FAQScreen() {
                   placeholderTextColor="#999"
                   value={search}
                   onChangeText={setSearch}
-                  autoCapitalize="none"
-                  autoCorrect={false}
+                  autoCapitalize="sentences"
+                  autoCorrect={true}
+                  spellCheck={true}
                 />
                 {search.length > 0 && (
                   <TouchableOpacity onPress={() => setSearch('')}>

@@ -27,6 +27,10 @@ if (Platform.OS !== 'web') {
 
 SplashScreen.preventAutoHideAsync();
 
+export const unstable_settings = {
+  initialRouteName: 'index',
+};
+
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
     Inter_400Regular,

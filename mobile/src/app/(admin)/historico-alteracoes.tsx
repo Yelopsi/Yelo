@@ -220,6 +220,9 @@ export default function AdminHistoricoAlteracoesScreen() {
             onChangeText={setSearchQuery}
             placeholder={activeTab === 'cataloged' ? "Buscar por título, resumo ou escopo..." : "Buscar nos commits do repositório..."}
             placeholderTextColor="#94a3b8"
+            autoCorrect={true}
+            spellCheck={true}
+            autoCapitalize="sentences"
             className="flex-1 font-sans text-[13.5px] text-[#1e293b]"
           />
           {searchQuery ? (

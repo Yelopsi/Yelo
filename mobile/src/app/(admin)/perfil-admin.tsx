@@ -132,6 +132,9 @@ export default function PerfilAdminScreen() {
             <TextInput
               value={nome}
               onChangeText={setNome}
+              autoCorrect={true}
+              spellCheck={true}
+              autoCapitalize="words"
               style={{
                 borderWidth: 1,
                 borderColor: '#e2e8f0',

@@ -20,13 +20,10 @@ import Svg, { Path } from 'react-native-svg';
 import * as SecureStore from 'expo-secure-store';
 import api from '../services/api';
 import { resolvePhotoUrl } from '../utils/imageUrl';
+import { goBackOrHome } from '../utils/navigation';
+import VerifiedBadgeIcon from '../components/VerifiedBadgeIcon';
 
-const VerifiedBadge = () => (
-  <Svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-    <Path d="M22.5 12.5c0-1.58-.875-2.95-2.148-3.6.154-.435.238-.905.238-1.4 0-2.21-1.71-3.998-3.918-3.998-.47 0-.92.084-1.336.25C14.818 2.415 13.51 1.5 12 1.5s-2.816.917-3.337 2.25c-.416-.165-.866-.25-1.336-.25-2.21 0-3.918 1.79-3.918 4 0 .495.084.965.238 1.4-1.273.65-2.148 2.02-2.148 3.6 0 1.46.758 2.746 1.9 3.42-.047.19-.074.385-.074.58 0 2.21 1.71 4.002 3.918 4.002.47 0 .92-.086 1.336-.25.52 1.335 1.828 2.25 3.337 2.25s2.816-.915 3.337-2.25c.416.164.866.25 1.336.25 2.21 0 3.918-1.792 3.918-4 0-.195-.027-.39-.074-.58 1.14-.675 1.9-1.96 1.9-3.42z" fill="#1B4332" />
-    <Path d="M16.97 8.47a1.5 1.5 0 0 1 0 2.12l-6.5 6.5a1.5 1.5 0 0 1-2.12 0l-3.5-3.5a1.5 1.5 0 1 1 2.12-2.12l2.44 2.44 5.44-5.44a1.5 1.5 0 0 1 2.12 0z" fill="white" />
-  </Svg>
-);
+const VerifiedBadge = () => <VerifiedBadgeIcon size={24} />;
 
 export default function PerfilPublicoScreen() {
   const router = useRouter();
@@ -180,7 +177,7 @@ export default function PerfilPublicoScreen() {
           {errorMsg || "Este perfil não pôde ser encontrado ou foi pausado pelo profissional."}
         </Text>
         <TouchableOpacity 
-          onPress={() => router.back()}
+          onPress={() => goBackOrHome(router)}
           className="bg-[#1B4332] rounded-full py-3.5 px-8"
         >
           <Text className="text-white font-bold text-[15px]">Voltar</Text>
@@ -204,7 +201,7 @@ export default function PerfilPublicoScreen() {
       {/* HEADER DE NAVEGAÇÃO SUPERIOR */}
       <View className="flex-row items-center justify-between px-4 py-3 bg-white border-b border-[#f0f0f0] z-20">
         <TouchableOpacity 
-          onPress={() => router.back()} 
+          onPress={() => goBackOrHome(router)} 
           className="w-10 h-10 rounded-full bg-[#f8f9fa] items-center justify-center"
         >
           <Feather name="arrow-left" size={20} color="#1B4332" />
@@ -458,6 +455,9 @@ export default function PerfilPublicoScreen() {
               onChangeText={setGuestName}
               placeholder="Digite seu primeiro nome ou apelido"
               placeholderTextColor="#999"
+              autoCorrect={true}
+              spellCheck={true}
+              autoCapitalize="words"
               autoFocus
               className="bg-[#f8f9fa] border border-[#e0e0e0] rounded-[14px] px-4 py-3 font-sans text-[16px] text-[#333] mb-4"
               returnKeyType="done"

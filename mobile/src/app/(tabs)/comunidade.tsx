@@ -155,6 +155,9 @@ export default function ComunidadeScreen() {
               placeholder="Buscar por tema ou dúvida..."
               value={search}
               onChangeText={setSearch}
+              autoCorrect={true}
+              spellCheck={true}
+              autoCapitalize="sentences"
               className="flex-1 font-sans text-[14px] text-[#333] ml-2.5"
               placeholderTextColor="#999"
             />
@@ -282,6 +285,9 @@ export default function ComunidadeScreen() {
               multiline
               numberOfLines={6}
               placeholder="Escreva uma resposta empática, informativa e acolhedora..."
+              autoCorrect={true}
+              spellCheck={true}
+              autoCapitalize="sentences"
               value={answerText}
               onChangeText={setAnswerText}
               className="bg-[#f8f9fa] border border-[#e0e0e0] rounded-[14px] p-4 font-sans text-[14px] text-[#333] mb-4"

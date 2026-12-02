@@ -158,6 +158,9 @@ export default function FaleComAYeloScreen() {
                 multiline
                 numberOfLines={4}
                 textAlignVertical="top"
+                autoCorrect={true}
+                spellCheck={true}
+                autoCapitalize="sentences"
                 value={mensagem}
                 onChangeText={setMensagem}
                 placeholder="Descreva sua questão..."

@@ -51,6 +51,9 @@ const MainComposer = forwardRef<MainComposerHandle, Props>(function MainComposer
         onChangeText={setText}
         placeholder="deixe seu comentário."
         placeholderTextColor="#94A3B8"
+        autoCorrect={true}
+        spellCheck={true}
+        autoCapitalize="sentences"
         style={styles.input}
         textAlignVertical="top"
         onFocus={() => {

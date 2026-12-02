@@ -463,234 +463,311 @@ window.initializePage = function() {
         });
     }
 
+    let cachedCashFlowPayload = null;
+    let activeCashFlowMode = 'cash';
+
+    function renderCashFlowView() {
+        const tbody = document.getElementById('cash-flow-table-body');
+        if (!tbody || !cachedCashFlowPayload) return;
+
+        const data = cachedCashFlowPayload;
+        const isCash = activeCashFlowMode === 'cash';
+        const cashFlow = (isCash ? (data.cashFlowSettled || data.cashFlow) : data.cashFlow) || [];
+        const weeklySource = (isCash ? (data.weeklyCashFlowSettled || data.weeklyCashFlow) : data.weeklyCashFlow) || null;
+
+        const subtitleEl = document.getElementById('cash-flow-subtitle');
+        const netHeaderEl = document.getElementById('cash-flow-col-net-header');
+        if (subtitleEl) {
+            subtitleEl.textContent = isCash
+                ? 'Dinheiro efetivamente creditado na conta Asaas mês a mês (pós-taxas Pix/cartão e mensageria).'
+                : 'Assinaturas confirmadas por mês da venda (inclui cartões que só creditam em D+30).';
+        }
+        if (netHeaderEl) {
+            netHeaderEl.textContent = isCash ? 'Valor Líquido (Caiu na Conta)' : 'Valor Líquido (Vendido)';
+        }
+
+        document.querySelectorAll('#cash-flow-mode-toggle .cf-mode-btn').forEach(btn => {
+            const btnMode = btn.getAttribute('data-mode');
+            const active = btnMode === activeCashFlowMode;
+            btn.classList.toggle('active', active);
+            btn.style.background = active ? '#1B4332' : 'transparent';
+            btn.style.color = active ? '#ffffff' : '#475569';
+            btn.style.fontWeight = active ? '700' : '600';
+        });
+
+        const pendingBanner = document.getElementById('cash-flow-pending-banner');
+        const pending = data.pendingReceivables || null;
+        if (pendingBanner) {
+            if (pending && pending.count > 0) {
+                const netFmt = Number(pending.netTotal || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+                const byMonthTxt = (pending.byMonth || []).map(b => {
+                    const parts = String(b.monthYear || '').split('-');
+                    const lbl = parts.length === 2 ? `${parts[1]}/${parts[0]}` : b.monthYear;
+                    const valFmt = Number(b.netValue || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+                    return `${lbl}: ${b.count}× (${valFmt})`;
+                }).join(' · ');
+                pendingBanner.textContent = `⏳ A Receber no Asaas (Cartão D+30): ${netFmt} líquido (${pending.count} pagamentos confirmados aguardando liberação${byMonthTxt ? ` — ${byMonthTxt}` : ''})`;
+                pendingBanner.style.display = 'block';
+            } else {
+                pendingBanner.style.display = 'none';
+            }
+        }
+
+        tbody.innerHTML = '';
+
+        if (cashFlow.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding: 30px; color: #94a3b8;">Nenhum pagamento encontrado.</td></tr>';
+            return;
+        }
+
+        cashFlow.forEach(item => {
+            const [ano, mes] = item.monthYear.split('-');
+            const dataFormatada = `${mes}/${ano}`;
+            const tr = document.createElement('tr');
+            tr.className = 'cash-flow-row';
+            const brutoStr = item.grossValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+            const liquidoStr = item.netValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+            const countLabel = isCash ? `${item.count} liquidações` : `${item.count} pagamentos`;
+
+            const tdMes = document.createElement('td');
+            tdMes.setAttribute('data-label', 'Mês/Ano');
+            tdMes.className = 'cf-col-mes';
+            tdMes.textContent = dataFormatada;
+
+            const tdTrans = document.createElement('td');
+            tdTrans.setAttribute('data-label', 'Transações');
+            tdTrans.className = 'cf-col-transacoes';
+            const badge = document.createElement('span');
+            badge.className = 'cf-badge-transacoes';
+            badge.textContent = countLabel;
+            tdTrans.appendChild(badge);
+            if (item.summaryHint) {
+                const hintDiv = document.createElement('div');
+                hintDiv.style.cssText = 'font-size: 0.72rem; color: #0369a1; font-weight: 600; margin-top: 4px;';
+                hintDiv.textContent = item.summaryHint;
+                tdTrans.appendChild(hintDiv);
+            }
+
+            const tdBruto = document.createElement('td');
+            tdBruto.setAttribute('data-label', 'Valor Bruto');
+            tdBruto.className = 'cf-col-bruto';
+            tdBruto.textContent = brutoStr;
+
+            const tdLiq = document.createElement('td');
+            tdLiq.setAttribute('data-label', 'Valor Líquido (Recebido)');
+            tdLiq.className = 'cf-col-liquido';
+            tdLiq.textContent = liquidoStr;
+
+            tr.appendChild(tdMes);
+            tr.appendChild(tdTrans);
+            tr.appendChild(tdBruto);
+            tr.appendChild(tdLiq);
+            tbody.appendChild(tr);
+        });
+
+        // Plotar Gráfico Semanal (Últimos 6 meses comparativos com toggle de mostrar/ocultar)
+        const weeklyCtx = document.getElementById('weeklyPaymentsChart');
+        if (weeklyCtx && weeklySource) {
+            const cashFlowMap = new Map();
+            cashFlow.forEach(item => {
+                if (item && item.monthYear) cashFlowMap.set(item.monthYear, item);
+            });
+
+            // Gera os últimos 6 meses sequenciais em horário de Brasília (ou a partir do mês mais recente retornado)
+            const nowParts = new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'America/Sao_Paulo',
+                year: 'numeric',
+                month: '2-digit'
+            }).format(new Date()).split('-').map(Number);
+            let anchorYear = nowParts[0];
+            let anchorMonth = nowParts[1];
+            if (cashFlow[0]?.monthYear) {
+                const [topY, topM] = cashFlow[0].monthYear.split('-').map(Number);
+                if (topY > anchorYear || (topY === anchorYear && topM > anchorMonth)) {
+                    anchorYear = topY;
+                    anchorMonth = topM;
+                }
+            }
+
+            const lastSixMonths = [];
+            for (let offset = 0; offset < 6; offset++) {
+                const d = new Date(anchorYear, (anchorMonth - 1) - offset, 1);
+                const y = d.getFullYear();
+                const m = String(d.getMonth() + 1).padStart(2, '0');
+                const monthKey = `${y}-${m}`;
+                const weeklyObj = weeklySource[monthKey] || { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+                const summaryObj = cashFlowMap.get(monthKey);
+                const total = summaryObj
+                    ? Number(summaryObj.count || 0)
+                    : [1, 2, 3, 4, 5].reduce((acc, w) => acc + Number(weeklyObj[w] || 0), 0);
+                lastSixMonths.push({
+                    monthKey,
+                    labelShort: `${m}/${y}`,
+                    total,
+                    weekly: [
+                        Number(weeklyObj[1] || 0),
+                        Number(weeklyObj[2] || 0),
+                        Number(weeklyObj[3] || 0),
+                        Number(weeklyObj[4] || 0),
+                        Number(weeklyObj[5] || 0)
+                    ]
+                });
+            }
+
+            if (window.weeklyPaymentsChartInstance) {
+                window.weeklyPaymentsChartInstance.destroy();
+            }
+
+            const gradient = weeklyCtx.getContext('2d').createLinearGradient(0, 0, 0, 300);
+            gradient.addColorStop(0, 'rgba(139, 92, 246, 0.35)');
+            gradient.addColorStop(1, 'rgba(139, 92, 246, 0.0)');
+
+            const MONTH_PALETTE = [
+                { border: '#8b5cf6', bg: '#f5f3ff', text: '#6d28d9', borderPill: '#ddd6fe', dash: [], width: 3, fill: true },
+                { border: '#2563eb', bg: '#eff6ff', text: '#1d4ed8', borderPill: '#bfdbfe', dash: [6, 4], width: 2.2, fill: false },
+                { border: '#10b981', bg: '#ecfdf5', text: '#047857', borderPill: '#a7f3d0', dash: [], width: 2.2, fill: false },
+                { border: '#f59e0b', bg: '#fffbeb', text: '#b45309', borderPill: '#fde68a', dash: [4, 4], width: 2, fill: false },
+                { border: '#ec4899', bg: '#fdf2f8', text: '#be185d', borderPill: '#fbcfe8', dash: [], width: 2, fill: false },
+                { border: '#64748b', bg: '#f8fafc', text: '#475569', borderPill: '#cbd5e1', dash: [3, 3], width: 2, fill: false }
+            ];
+
+            const datasets = lastSixMonths.map((item, idx) => {
+                const style = MONTH_PALETTE[idx % MONTH_PALETTE.length];
+                const prefix = idx === 0 ? 'Mês Atual' : (idx === 1 ? 'Mês Anterior' : item.labelShort);
+                const datasetLabel = idx <= 1
+                    ? `${prefix} (${item.labelShort}) — ${item.total} total`
+                    : `${item.labelShort} — ${item.total} total`;
+                return {
+                    label: datasetLabel,
+                    data: item.weekly,
+                    borderColor: style.border,
+                    backgroundColor: style.fill ? gradient : 'transparent',
+                    borderWidth: style.width,
+                    borderDash: style.dash,
+                    pointBackgroundColor: '#ffffff',
+                    pointBorderColor: style.border,
+                    pointBorderWidth: 2,
+                    pointRadius: idx === 0 ? 4.5 : 3.5,
+                    pointHoverRadius: 6,
+                    fill: style.fill,
+                    tension: 0.38
+                };
+            });
+
+            const badgesContainer = document.getElementById('weekly-chart-summary-badges');
+            const syncBadgeButtonsState = () => {
+                const chart = window.weeklyPaymentsChartInstance;
+                if (!badgesContainer || !chart) return;
+                badgesContainer.querySelectorAll('button[data-dataset-index]').forEach((btn) => {
+                    const idx = parseInt(btn.getAttribute('data-dataset-index'), 10);
+                    const style = MONTH_PALETTE[idx % MONTH_PALETTE.length];
+                    const isVisible = chart.isDatasetVisible(idx);
+                    btn.setAttribute('aria-pressed', isVisible ? 'true' : 'false');
+                    btn.style.opacity = isVisible ? '1' : '0.45';
+                    btn.style.background = isVisible ? style.bg : '#f1f5f9';
+                    btn.style.color = isVisible ? style.text : '#64748b';
+                    btn.style.borderColor = isVisible ? style.borderPill : '#cbd5e1';
+                    btn.style.textDecoration = isVisible ? 'none' : 'line-through';
+                });
+            };
+
+            window.weeklyPaymentsChartInstance = new Chart(weeklyCtx, {
+                type: 'line',
+                data: {
+                    labels: ['Semana 1', 'Semana 2', 'Semana 3', 'Semana 4', 'Semana 5'],
+                    datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    layout: { padding: { left: 12, right: 12 } },
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            onClick: function(e, legendItem, legend) {
+                                const index = legendItem.datasetIndex;
+                                const ci = legend.chart;
+                                ci.setDatasetVisibility(index, !ci.isDatasetVisible(index));
+                                ci.update();
+                                syncBadgeButtonsState();
+                            },
+                            labels: { usePointStyle: true, boxWidth: 8, padding: 14, font: { family: 'Inter', size: 12 } }
+                        },
+                        tooltip: {
+                            backgroundColor: '#1f2937',
+                            padding: 12,
+                            titleFont: { size: 13, family: 'Inter' },
+                            bodyFont: { size: 13, family: 'Inter', weight: 'bold' },
+                            callbacks: {
+                                label: function(context) {
+                                    const label = context.dataset.label ? context.dataset.label.split(' — ')[0] : '';
+                                    return ` ${label}: ${context.parsed.y} pagamentos nesta semana`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { grid: { display: false } },
+                        y: { grid: { color: '#f1f5f9' }, border: { display: false }, beginAtZero: true, ticks: { stepSize: 1 } }
+                    }
+                }
+            });
+
+            if (badgesContainer) {
+                while (badgesContainer.firstChild) badgesContainer.removeChild(badgesContainer.firstChild);
+                lastSixMonths.forEach((item, idx) => {
+                    const style = MONTH_PALETTE[idx % MONTH_PALETTE.length];
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.setAttribute('data-dataset-index', String(idx));
+                    btn.setAttribute('aria-pressed', 'true');
+                    btn.title = `Clique para ocultar ou mostrar ${item.labelShort}`;
+                    btn.style.cssText = `background: ${style.bg}; color: ${style.text}; border: 1px solid ${style.borderPill}; padding: 5px 11px; border-radius: 999px; font-size: 0.78rem; font-weight: ${idx === 0 ? '700' : '600'}; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; transition: all 0.15s ease;`;
+
+                    const dot = document.createElement('span');
+                    dot.style.cssText = `width: 8px; height: 8px; border-radius: 50%; background: ${style.border}; flex-shrink: 0;`;
+
+                    const txt = document.createElement('span');
+                    txt.textContent = `${item.labelShort}: ${item.total} pag.`;
+
+                    btn.appendChild(dot);
+                    btn.appendChild(txt);
+                    btn.addEventListener('click', () => {
+                        const chart = window.weeklyPaymentsChartInstance;
+                        if (!chart) return;
+                        chart.setDatasetVisibility(idx, !chart.isDatasetVisible(idx));
+                        chart.update();
+                        syncBadgeButtonsState();
+                    });
+                    badgesContainer.appendChild(btn);
+                });
+                syncBadgeButtonsState();
+            }
+        }
+    }
+
+    document.querySelectorAll('#cash-flow-mode-toggle .cf-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const nextMode = btn.getAttribute('data-mode') === 'accrual' ? 'accrual' : 'cash';
+            if (nextMode !== activeCashFlowMode) {
+                activeCashFlowMode = nextMode;
+                renderCashFlowView();
+            }
+        });
+    });
+
     window.carregarFluxoCaixa = async function() {
         const tbody = document.getElementById('cash-flow-table-body');
         if (!tbody) return;
         tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding: 30px; color: #94a3b8;">Buscando dados no Asaas...</td></tr>';
-        
+
         try {
             const response = await fetch('/api/admin/cash-flow');
             if (!response.ok) throw new Error("Erro ao buscar fluxo de caixa");
-            
-            const data = await response.json();
-            const cashFlow = data.cashFlow || [];
-            
-            tbody.innerHTML = '';
-            
-            if (cashFlow.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding: 30px; color: #94a3b8;">Nenhum pagamento encontrado.</td></tr>';
-                return;
-            }
-            
-            cashFlow.forEach(item => {
-                const [ano, mes] = item.monthYear.split('-');
-                const dataFormatada = `${mes}/${ano}`;
-                const tr = document.createElement('tr');
-                tr.className = 'cash-flow-row';
-                const brutoStr = item.grossValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-                const liquidoStr = item.netValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-                
-                tr.innerHTML = `
-                    <td data-label="Mês/Ano" class="cf-col-mes">${dataFormatada}</td>
-                    <td data-label="Transações" class="cf-col-transacoes">
-                        <span class="cf-badge-transacoes">${item.count} pagamentos</span>
-                    </td>
-                    <td data-label="Valor Bruto" class="cf-col-bruto">${brutoStr}</td>
-                    <td data-label="Valor Líquido (Recebido)" class="cf-col-liquido">${liquidoStr}</td>
-                `;
-                if (item.summaryHint) {
-                    const transCell = tr.querySelector('.cf-col-transacoes');
-                    if (transCell) {
-                        const hintDiv = document.createElement('div');
-                        hintDiv.style.cssText = 'font-size: 0.72rem; color: #0369a1; font-weight: 600; margin-top: 4px;';
-                        hintDiv.textContent = item.summaryHint;
-                        transCell.appendChild(hintDiv);
-                    }
-                }
-                tbody.appendChild(tr);
-            });
-            
-            // Plotar Gráfico Semanal (Últimos 6 meses comparativos com toggle de mostrar/ocultar)
-            const weeklyCtx = document.getElementById('weeklyPaymentsChart');
-            if (weeklyCtx && data.weeklyCashFlow) {
-                const cashFlowMap = new Map();
-                cashFlow.forEach(item => {
-                    if (item && item.monthYear) cashFlowMap.set(item.monthYear, item);
-                });
 
-                // Gera os últimos 6 meses sequenciais em horário de Brasília (ou a partir do mês mais recente retornado)
-                const nowParts = new Intl.DateTimeFormat('en-CA', {
-                    timeZone: 'America/Sao_Paulo',
-                    year: 'numeric',
-                    month: '2-digit'
-                }).format(new Date()).split('-').map(Number);
-                let anchorYear = nowParts[0];
-                let anchorMonth = nowParts[1];
-                if (cashFlow[0]?.monthYear) {
-                    const [topY, topM] = cashFlow[0].monthYear.split('-').map(Number);
-                    if (topY > anchorYear || (topY === anchorYear && topM > anchorMonth)) {
-                        anchorYear = topY;
-                        anchorMonth = topM;
-                    }
-                }
-
-                const lastSixMonths = [];
-                for (let offset = 0; offset < 6; offset++) {
-                    const d = new Date(anchorYear, (anchorMonth - 1) - offset, 1);
-                    const y = d.getFullYear();
-                    const m = String(d.getMonth() + 1).padStart(2, '0');
-                    const monthKey = `${y}-${m}`;
-                    const weeklyObj = data.weeklyCashFlow[monthKey] || { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-                    const summaryObj = cashFlowMap.get(monthKey);
-                    const total = summaryObj
-                        ? Number(summaryObj.count || 0)
-                        : [1, 2, 3, 4, 5].reduce((acc, w) => acc + Number(weeklyObj[w] || 0), 0);
-                    lastSixMonths.push({
-                        monthKey,
-                        labelShort: `${m}/${y}`,
-                        total,
-                        weekly: [
-                            Number(weeklyObj[1] || 0),
-                            Number(weeklyObj[2] || 0),
-                            Number(weeklyObj[3] || 0),
-                            Number(weeklyObj[4] || 0),
-                            Number(weeklyObj[5] || 0)
-                        ]
-                    });
-                }
-
-                if (window.weeklyPaymentsChartInstance) {
-                    window.weeklyPaymentsChartInstance.destroy();
-                }
-
-                const gradient = weeklyCtx.getContext('2d').createLinearGradient(0, 0, 0, 300);
-                gradient.addColorStop(0, 'rgba(139, 92, 246, 0.35)');
-                gradient.addColorStop(1, 'rgba(139, 92, 246, 0.0)');
-
-                const MONTH_PALETTE = [
-                    { border: '#8b5cf6', bg: '#f5f3ff', text: '#6d28d9', borderPill: '#ddd6fe', dash: [], width: 3, fill: true },
-                    { border: '#2563eb', bg: '#eff6ff', text: '#1d4ed8', borderPill: '#bfdbfe', dash: [6, 4], width: 2.2, fill: false },
-                    { border: '#10b981', bg: '#ecfdf5', text: '#047857', borderPill: '#a7f3d0', dash: [], width: 2.2, fill: false },
-                    { border: '#f59e0b', bg: '#fffbeb', text: '#b45309', borderPill: '#fde68a', dash: [4, 4], width: 2, fill: false },
-                    { border: '#ec4899', bg: '#fdf2f8', text: '#be185d', borderPill: '#fbcfe8', dash: [], width: 2, fill: false },
-                    { border: '#64748b', bg: '#f8fafc', text: '#475569', borderPill: '#cbd5e1', dash: [3, 3], width: 2, fill: false }
-                ];
-
-                const datasets = lastSixMonths.map((item, idx) => {
-                    const style = MONTH_PALETTE[idx % MONTH_PALETTE.length];
-                    const prefix = idx === 0 ? 'Mês Atual' : (idx === 1 ? 'Mês Anterior' : item.labelShort);
-                    const datasetLabel = idx <= 1
-                        ? `${prefix} (${item.labelShort}) — ${item.total} total`
-                        : `${item.labelShort} — ${item.total} total`;
-                    return {
-                        label: datasetLabel,
-                        data: item.weekly,
-                        borderColor: style.border,
-                        backgroundColor: style.fill ? gradient : 'transparent',
-                        borderWidth: style.width,
-                        borderDash: style.dash,
-                        pointBackgroundColor: '#ffffff',
-                        pointBorderColor: style.border,
-                        pointBorderWidth: 2,
-                        pointRadius: idx === 0 ? 4.5 : 3.5,
-                        pointHoverRadius: 6,
-                        fill: style.fill,
-                        tension: 0.38
-                    };
-                });
-
-                const badgesContainer = document.getElementById('weekly-chart-summary-badges');
-                const syncBadgeButtonsState = () => {
-                    const chart = window.weeklyPaymentsChartInstance;
-                    if (!badgesContainer || !chart) return;
-                    badgesContainer.querySelectorAll('button[data-dataset-index]').forEach((btn) => {
-                        const idx = parseInt(btn.getAttribute('data-dataset-index'), 10);
-                        const style = MONTH_PALETTE[idx % MONTH_PALETTE.length];
-                        const isVisible = chart.isDatasetVisible(idx);
-                        btn.setAttribute('aria-pressed', isVisible ? 'true' : 'false');
-                        btn.style.opacity = isVisible ? '1' : '0.45';
-                        btn.style.background = isVisible ? style.bg : '#f1f5f9';
-                        btn.style.color = isVisible ? style.text : '#64748b';
-                        btn.style.borderColor = isVisible ? style.borderPill : '#cbd5e1';
-                        btn.style.textDecoration = isVisible ? 'none' : 'line-through';
-                    });
-                };
-
-                window.weeklyPaymentsChartInstance = new Chart(weeklyCtx, {
-                    type: 'line',
-                    data: {
-                        labels: ['Semana 1', 'Semana 2', 'Semana 3', 'Semana 4', 'Semana 5'],
-                        datasets
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        interaction: { mode: 'index', intersect: false },
-                        layout: { padding: { left: 12, right: 12 } },
-                        plugins: {
-                            legend: {
-                                position: 'bottom',
-                                onClick: function(e, legendItem, legend) {
-                                    const index = legendItem.datasetIndex;
-                                    const ci = legend.chart;
-                                    ci.setDatasetVisibility(index, !ci.isDatasetVisible(index));
-                                    ci.update();
-                                    syncBadgeButtonsState();
-                                },
-                                labels: { usePointStyle: true, boxWidth: 8, padding: 14, font: { family: 'Inter', size: 12 } }
-                            },
-                            tooltip: {
-                                backgroundColor: '#1f2937',
-                                padding: 12,
-                                titleFont: { size: 13, family: 'Inter' },
-                                bodyFont: { size: 13, family: 'Inter', weight: 'bold' },
-                                callbacks: {
-                                    label: function(context) {
-                                        const label = context.dataset.label ? context.dataset.label.split(' — ')[0] : '';
-                                        return ` ${label}: ${context.parsed.y} pagamentos nesta semana`;
-                                    }
-                                }
-                            }
-                        },
-                        scales: {
-                            x: { grid: { display: false } },
-                            y: { grid: { color: '#f1f5f9' }, border: { display: false }, beginAtZero: true, ticks: { stepSize: 1 } }
-                        }
-                    }
-                });
-
-                if (badgesContainer) {
-                    while (badgesContainer.firstChild) badgesContainer.removeChild(badgesContainer.firstChild);
-                    lastSixMonths.forEach((item, idx) => {
-                        const style = MONTH_PALETTE[idx % MONTH_PALETTE.length];
-                        const btn = document.createElement('button');
-                        btn.type = 'button';
-                        btn.setAttribute('data-dataset-index', String(idx));
-                        btn.setAttribute('aria-pressed', 'true');
-                        btn.title = `Clique para ocultar ou mostrar ${item.labelShort}`;
-                        btn.style.cssText = `background: ${style.bg}; color: ${style.text}; border: 1px solid ${style.borderPill}; padding: 5px 11px; border-radius: 999px; font-size: 0.78rem; font-weight: ${idx === 0 ? '700' : '600'}; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; transition: all 0.15s ease;`;
-
-                        const dot = document.createElement('span');
-                        dot.style.cssText = `width: 8px; height: 8px; border-radius: 50%; background: ${style.border}; flex-shrink: 0;`;
-
-                        const txt = document.createElement('span');
-                        txt.textContent = `${item.labelShort}: ${item.total} pag.`;
-
-                        btn.appendChild(dot);
-                        btn.appendChild(txt);
-                        btn.addEventListener('click', () => {
-                            const chart = window.weeklyPaymentsChartInstance;
-                            if (!chart) return;
-                            chart.setDatasetVisibility(idx, !chart.isDatasetVisible(idx));
-                            chart.update();
-                            syncBadgeButtonsState();
-                        });
-                        badgesContainer.appendChild(btn);
-                    });
-                    syncBadgeButtonsState();
-                }
-            }
-            
+            cachedCashFlowPayload = await response.json();
+            renderCashFlowView();
         } catch (error) {
             console.error(error);
             tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding: 30px; color: #ef4444;">Erro ao carregar os dados do Asaas.</td></tr>';

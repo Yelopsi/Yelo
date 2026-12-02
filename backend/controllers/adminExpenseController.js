@@ -101,7 +101,13 @@ exports.getCashFlow = async (req, res) => {
     try {
         const cashFlowService = require('../services/cashFlowService');
         const result = await cashFlowService.buildCashFlowData();
-        res.json({ cashFlow: result.monthly, weeklyCashFlow: result.weekly });
+        res.json({
+            cashFlow: result.monthly,
+            weeklyCashFlow: result.weekly,
+            cashFlowSettled: result.cashMonthly,
+            weeklyCashFlowSettled: result.cashWeekly,
+            pendingReceivables: result.pendingReceivables
+        });
     } catch (error) {
         console.error("Erro ao buscar fluxo de caixa:", error);
         res.status(500).json({ error: "Erro interno ao buscar fluxo de caixa." });

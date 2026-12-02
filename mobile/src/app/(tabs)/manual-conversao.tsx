@@ -769,6 +769,9 @@ export default function ManualConversaoScreen() {
                 multiline
                 numberOfLines={5}
                 textAlignVertical="top"
+                autoCorrect={true}
+                spellCheck={true}
+                autoCapitalize="sentences"
                 value={aiPrompt}
                 onChangeText={setAiPrompt}
                 onFocus={() => {

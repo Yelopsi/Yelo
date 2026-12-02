@@ -420,6 +420,216 @@
         applyGroupCollapseState();
     }
 
+    function renderCardReconciliation(report) {
+        const rec = report && report.cashReconciliation;
+        const pending = report && report.pendingCardReceivables;
+        const gridEl = document.getElementById('dre-reconcile-grid');
+        const noteEl = document.getElementById('dre-reconcile-note');
+        const titleEl = document.getElementById('dre-reconcile-title');
+        const subEl = document.getElementById('dre-reconcile-sub');
+        if (!rec || !gridEl) return;
+
+        const { meta } = report;
+        const asaas = rec.asaas || {};
+        const card = rec.card || {};
+        const fmtBr = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '--');
+
+        if (titleEl) {
+            titleEl.textContent = `💳 Conciliação: Caixa Real Asaas × Fatura do Cartão — ${meta.selectedMonthLabel}/${meta.year} (Ciclo até dia ${rec.closingDay || 26})`;
+        }
+        if (subEl) {
+            subEl.textContent = card.hasImportedStatement
+                ? `Janela da fatura: ${fmtBr(rec.cycleStartDate)} a ${fmtBr(rec.cycleEndDate)}. Fatura CSV importada conciliada com entradas liquidadas no Asaas.`
+                : `Janela do cartão configurada: ${fmtBr(rec.cycleStartDate)} a ${fmtBr(rec.cycleEndDate)}. Importe o CSV da fatura para conciliar centavo a centavo.`;
+        }
+
+        const opBalance = Number(rec.operationalCashBalance || 0);
+        const balColor = opBalance >= 0 ? '#059669' : '#dc2626';
+        const balBg = opBalance >= 0 ? '#ecfdf5' : '#fef2f2';
+        const balBorder = opBalance >= 0 ? '#a7f3d0' : '#fecaca';
+
+        const pendingByMonthTxt = (pending?.byMonth || []).map(b => `${fmtMonthKeyShort(b.monthKey)}: ${fmtCurrency(b.netAmount)} (${b.count}×)`).join(' · ');
+        const provParts = [];
+        if (card.byProvider?.GOOGLE > 0) provParts.push(`Google ${fmtCurrency(card.byProvider.GOOGLE)}`);
+        if (card.byProvider?.META > 0) provParts.push(`Meta ${fmtCurrency(card.byProvider.META)}`);
+        if (card.byProvider?.RENDER > 0) provParts.push(`Render ${fmtCurrency(card.byProvider.RENDER)}`);
+        if (card.byProvider?.OTHER > 0) provParts.push(`Outros ${fmtCurrency(card.byProvider.OTHER)}`);
+
+        gridEl.innerHTML = `
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px;">
+                <div style="font-size:0.74rem; font-weight:700; color:#64748b; text-transform:uppercase;">Entradas Liquidadas Asaas (Mês)</div>
+                <div style="font-size:1.22rem; font-weight:800; color:#0f766e; margin:4px 0;">${escapeHtml(fmtCurrency(asaas.netCashIn || 0))}</div>
+                <div style="font-size:0.75rem; color:#475569;">${asaas.settledCount || 0} liquidações · Bruto ${escapeHtml(fmtCurrency(asaas.settledGross || 0))} (-${escapeHtml(fmtCurrency(asaas.messagingFees || 0))} mensag.)</div>
+                <div style="font-size:0.72rem; color:#64748b; margin-top:3px;">No ciclo ${escapeHtml(fmtBr(rec.cycleStartDate))}–${escapeHtml(fmtBr(rec.cycleEndDate))}: <strong>${escapeHtml(fmtCurrency(asaas.cycleNetCashIn || 0))}</strong> (${asaas.cycleCount || 0}×)</div>
+            </div>
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px;">
+                <div style="font-size:0.74rem; font-weight:700; color:#64748b; text-transform:uppercase;">${card.hasImportedStatement ? 'Saídas Yelo (Fatura + DAS/Outras)' : 'Saídas Planejadas (DRE + DAS)'}</div>
+                <div style="font-size:1.22rem; font-weight:800; color:#b91c1c; margin:4px 0;">${escapeHtml(fmtCurrency(rec.yeloOutflowsForCash || 0))}</div>
+                <div style="font-size:0.75rem; color:#475569;">${card.hasImportedStatement
+                    ? `Yelo no cartão: ${escapeHtml(fmtCurrency(card.businessChargesTotal || 0))} + DAS ${escapeHtml(fmtCurrency(rec.taxesCashOut || 0))}${rec.nonCardYeloExpenses > 0 ? ` + Fora cartão ${escapeHtml(fmtCurrency(rec.nonCardYeloExpenses))}` : ''}`
+                    : `Despesas + impostos cadastrados (sem CSV importado)`}</div>
+                ${provParts.length > 0 ? `<div style="font-size:0.72rem; color:#64748b; margin-top:3px;">${escapeHtml(provParts.join(' · '))}</div>` : ''}
+            </div>
+            <div style="background:${balBg}; border:1px solid ${balBorder}; border-radius:10px; padding:12px;">
+                <div style="font-size:0.74rem; font-weight:700; color:${balColor}; text-transform:uppercase;">Saldo Caixa Operacional vs Saídas</div>
+                <div style="font-size:1.22rem; font-weight:800; color:${balColor}; margin:4px 0;">${escapeHtml(fmtCurrency(opBalance))}</div>
+                <div style="font-size:0.75rem; color:#334155;">${opBalance >= 0 ? 'O caixa do mês cobriu as saídas da Yelo.' : 'Diferença que exigiu capital próprio para pagar as saídas Yelo.'}</div>
+                ${card.personalChargesTotal > 0 ? `<div style="font-size:0.72rem; color:#9a3412; font-weight:600; margin-top:3px;">Pessoal isolado na fatura: ${escapeHtml(fmtCurrency(card.personalChargesTotal))} (Fatura total c/ pessoal: ${escapeHtml(fmtCurrency(card.invoiceTotalCharges))})</div>` : ''}
+            </div>
+            <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:12px;">
+                <div style="font-size:0.74rem; font-weight:700; color:#1d4ed8; text-transform:uppercase;">A Receber Asaas (Cartão D+30)</div>
+                <div style="font-size:1.22rem; font-weight:800; color:#1e40af; margin:4px 0;">${escapeHtml(fmtCurrency(pending?.netTotal || 0))}</div>
+                <div style="font-size:0.75rem; color:#1e3a8a;">${pending?.count || 0} cobranças confirmadas aguardando crédito futuro</div>
+                <div style="font-size:0.72rem; color:#3b82f6; margin-top:3px;">${escapeHtml(pendingByMonthTxt || 'Nenhum cartão D+30 pendente')}</div>
+            </div>
+        `;
+
+        if (noteEl) {
+            const notes = [];
+            notes.push(`<strong>Leitura de Bolso:</strong> No mês ${meta.selectedMonthKey}, entraram <strong>${fmtCurrency(asaas.netCashIn || 0)}</strong> líquidos no Asaas.`);
+            if (card.hasImportedStatement) {
+                notes.push(`A fatura importada soma <strong>${fmtCurrency(card.invoiceTotalCharges || 0)}</strong> (${fmtCurrency(card.businessChargesTotal || 0)} da Yelo e ${fmtCurrency(card.personalChargesTotal || 0)} pessoais isolados${card.priorInvoicePaymentsTotal > 0 ? ` · pagamento fatura anterior registrado: ${fmtCurrency(card.priorInvoicePaymentsTotal)}` : ''}).`);
+            }
+            if ((pending?.count || 0) > 0) {
+                notes.push(`Além disso, há <strong>${fmtCurrency(pending.netTotal || 0)}</strong> líquidos de vendas já pagas no cartão aguardando liberação D+30.`);
+            }
+            noteEl.innerHTML = notes.join(' ');
+        }
+
+        renderCardTransactionsTable(report);
+    }
+
+    function renderCardTransactionsTable(report) {
+        const rec = report && report.cashReconciliation;
+        const card = rec && rec.card ? rec.card : { items: [], hasImportedStatement: false };
+        const items = Array.isArray(card.items) ? card.items : [];
+        const { meta } = report;
+
+        const titleEl = document.getElementById('dre-card-tx-title');
+        const subEl = document.getElementById('dre-card-tx-sub');
+        const clearBtn = document.getElementById('dre-btn-clear-card-month');
+        const tbody = document.getElementById('dre-card-tx-tbody');
+        if (!tbody) return;
+
+        if (titleEl) {
+            titleEl.textContent = `💳 Fatura do Cartão Importada — ${meta.selectedMonthLabel}/${meta.year}`;
+        }
+        if (clearBtn) {
+            clearBtn.style.display = items.length > 0 ? 'inline-flex' : 'none';
+        }
+        if (subEl) {
+            subEl.textContent = items.length > 0
+                ? `${card.chargesCount || 0} compras (${fmtCurrency(card.businessChargesTotal || 0)} Yelo · ${fmtCurrency(card.personalChargesTotal || 0)} Pessoal isolado)`
+                : 'Importe o CSV do Nubank para conciliar quanto da fatura é gasto Yelo sem misturar gastos pessoais nem duplicar a DRE Competência.';
+        }
+
+        if (items.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:#64748b; padding:18px;">Nenhuma fatura CSV importada para ${escapeHtml(meta.selectedMonthKey)}. Clique em "Importar Fatura CSV" acima.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = items.map(item => {
+            const isPay = item.txKind === 'INVOICE_PAYMENT';
+            const pill = isPay
+                ? `<span class="dre-pill pill-gray">Pagamento Fatura Ant.</span>`
+                : (item.isBusiness
+                    ? `<span class="dre-pill pill-green">Empresa (Yelo)</span>`
+                    : `<span class="dre-pill pill-amber">Pessoal (Isolado)</span>`);
+            const toggleBtn = isPay
+                ? `<span style="font-size:0.75rem; color:#64748b;">Informativo</span>`
+                : `<button type="button" class="dre-btn dre-btn-outline dre-card-toggle-btn" data-id="${escapeHtml(item.id)}" data-next="${item.isBusiness ? 'false' : 'true'}">${item.isBusiness ? 'Marcar Pessoal' : 'Marcar Yelo'}</button>`;
+
+            return `
+                <tr>
+                    <td>${escapeHtml(item.txDate)}</td>
+                    <td><strong>${escapeHtml(item.title)}</strong></td>
+                    <td><span class="dre-pill pill-gray">${escapeHtml(item.provider || 'OTHER')}</span></td>
+                    <td>${pill}</td>
+                    <td class="num ${isPay ? 'dre-val-pos' : ''}"><strong>${escapeHtml(fmtCurrency(item.amount))}</strong></td>
+                    <td class="num">${toggleBtn}</td>
+                </tr>
+            `;
+        }).join('');
+
+        tbody.querySelectorAll('.dre-card-toggle-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                toggleCardTransactionBusiness(btn.getAttribute('data-id'), btn.getAttribute('data-next') === 'true');
+            });
+        });
+    }
+
+    function openCardImportModal() {
+        if (!state.report) return;
+        const monthEl = document.getElementById('card-import-month');
+        const fileEl = document.getElementById('card-import-file');
+        const txtEl = document.getElementById('card-import-csv-text');
+        if (monthEl) monthEl.value = state.report.meta.selectedMonthKey;
+        if (fileEl) fileEl.value = '';
+        if (txtEl) txtEl.value = '';
+        const modal = document.getElementById('dre-card-import-modal');
+        if (modal) modal.classList.add('open');
+    }
+
+    function closeCardImportModal() {
+        const modal = document.getElementById('dre-card-import-modal');
+        if (modal) modal.classList.remove('open');
+    }
+
+    async function handleCardImportSubmit(e) {
+        e.preventDefault();
+        const invoiceMonth = document.getElementById('card-import-month')?.value;
+        const csvText = document.getElementById('card-import-csv-text')?.value?.trim();
+        if (!invoiceMonth || !csvText) {
+            showToast('Selecione o mês da fatura e envie/cole o CSV.', true);
+            return;
+        }
+        const btn = document.getElementById('dre-card-import-submit');
+        if (btn) btn.disabled = true;
+        try {
+            const res = await apiFetch('/api/admin/dre/card-transactions/import', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ invoiceMonth, csvText })
+            });
+            showToast(`Fatura importada: ${res.insertedCount} item(ns) novo(s), ${res.duplicatesSkipped || 0} duplicado(s) ignorado(s).`);
+            closeCardImportModal();
+            await loadDreData();
+        } catch (err) {
+            showToast(err.message || 'Erro ao importar CSV da fatura.', true);
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    }
+
+    async function toggleCardTransactionBusiness(id, nextIsBusiness) {
+        try {
+            await apiFetch(`/api/admin/dre/card-transactions/${encodeURIComponent(id)}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ isBusiness: Boolean(nextIsBusiness) })
+            });
+            showToast(nextIsBusiness ? 'Item incluído como despesa Yelo.' : 'Item isolado como gasto pessoal.');
+            await loadDreData();
+        } catch (err) {
+            showToast(err.message || 'Erro ao atualizar classificação do item.', true);
+        }
+    }
+
+    async function handleClearCardMonth() {
+        if (!state.report) return;
+        const mk = state.report.meta.selectedMonthKey;
+        if (!window.confirm(`Remover todos os itens da fatura CSV importada de ${mk}?`)) return;
+        try {
+            const res = await apiFetch(`/api/admin/dre/card-transactions?invoiceMonth=${encodeURIComponent(mk)}`, {
+                method: 'DELETE'
+            });
+            showToast(`${res.deletedCount || 0} item(ns) removido(s) da fatura de ${mk}.`);
+            await loadDreData();
+        } catch (err) {
+            showToast(err.message || 'Erro ao limpar fatura importada.', true);
+        }
+    }
+
     function renderAnnualMatrixTable(report) {
         const { meta, dreRows } = report;
         document.getElementById('dre-annual-title').textContent = `Matriz Contábil Anual — Exercício ${meta.year} (${meta.regimeLabel})`;
@@ -990,6 +1200,7 @@
             populateSelectors(report.meta, report.dreGroupOptions);
             renderHeaderAndKpis(report);
             renderMonthlyDreTable(report);
+            renderCardReconciliation(report);
             renderAnnualMatrixTable(report);
             renderEvolutionChart(report);
             renderRecurringRules(report);
@@ -1135,6 +1346,10 @@
         document.getElementById('cfg-default-fixed-tax').value = company.defaultTaxFixedMonthly !== null && company.defaultTaxFixedMonthly !== undefined
             ? Number(company.defaultTaxFixedMonthly).toFixed(2)
             : '';
+        const closingDayEl = document.getElementById('cfg-card-closing-day');
+        if (closingDayEl) {
+            closingDayEl.value = company.creditCardClosingDay || meta.creditCardClosingDay || 26;
+        }
 
         document.getElementById('cfg-month-label').textContent = `${meta.selectedMonthLabel}/${meta.year}`;
         document.getElementById('cfg-month-var-tax').value = cfg.taxSource === 'MONTH_SNAPSHOT' && cfg.variableRate !== null
@@ -1172,6 +1387,7 @@
             taxRegime: document.getElementById('cfg-tax-regime').value,
             defaultTaxVariableRate: pctToDecimal(document.getElementById('cfg-default-var-tax').value),
             defaultTaxFixedMonthly: document.getElementById('cfg-default-fixed-tax').value,
+            creditCardClosingDay: Number(document.getElementById('cfg-card-closing-day')?.value || 26),
             monthYear: state.report.meta.selectedMonthKey,
             monthTaxVariableRate: pctToDecimal(document.getElementById('cfg-month-var-tax').value),
             monthTaxFixedMonthly: document.getElementById('cfg-month-fixed-tax').value,
@@ -1409,6 +1625,26 @@
             if (window.confirm('Salvar configurações fiscais e FECHAR contabilmente este mês?')) {
                 submitFiscalConfig('close');
             }
+        });
+
+        on(document.getElementById('dre-btn-open-card-import'), 'click', openCardImportModal);
+        on(document.getElementById('dre-btn-open-card-import-2'), 'click', openCardImportModal);
+        on(document.getElementById('dre-btn-goto-card-items'), 'click', () => {
+            activateDreTab('tab-dre-despesas', 'dre-card-transactions-section');
+        });
+        on(document.getElementById('dre-btn-clear-card-month'), 'click', handleClearCardMonth);
+        on(document.getElementById('dre-card-import-close'), 'click', closeCardImportModal);
+        on(document.getElementById('dre-card-import-cancel'), 'click', closeCardImportModal);
+        on(document.getElementById('dre-card-import-form'), 'submit', handleCardImportSubmit);
+        on(document.getElementById('card-import-file'), 'change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                const ta = document.getElementById('card-import-csv-text');
+                if (ta) ta.value = String(reader.result || '');
+            };
+            reader.readAsText(file, 'utf-8');
         });
 
         await loadDreData();

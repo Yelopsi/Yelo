@@ -177,6 +177,21 @@ export default function AjustesHubScreen() {
           <Feather name="chevron-right" size={20} color="#ccc" />
         </TouchableOpacity>
 
+        {/* Card Site Público */}
+        <TouchableOpacity 
+          onPress={() => router.push('/')}
+          className="bg-white rounded-[20px] p-[20px] flex-row items-center border border-[#f0f0f0] shadow-sm mt-[10px]"
+        >
+          <View className="w-[50px] h-[50px] bg-[#f0fdf4] rounded-[16px] items-center justify-center mr-[15px]">
+            <Feather name="globe" size={22} color="#1B4332" />
+          </View>
+          <View className="flex-1">
+            <Text className="font-title text-[#333] text-[17px] mb-[2px]">Página Inicial & Blog</Text>
+            <Text className="font-sans text-[#666] text-[13px] leading-[18px]">Explorar início, Blog, FAQ e páginas abertas da Yelo</Text>
+          </View>
+          <Feather name="chevron-right" size={20} color="#ccc" />
+        </TouchableOpacity>
+
         {/* Card Sair */}
         <TouchableOpacity 
           onPress={handleLogout}
@@ -229,6 +244,9 @@ export default function AjustesHubScreen() {
               value={nome}
               onChangeText={setNome}
               placeholder="Seu nome"
+              autoCorrect={true}
+              spellCheck={true}
+              autoCapitalize="words"
               className="bg-[#f8f9fa] border border-[#e0e0e0] rounded-[14px] px-4 py-3 font-sans text-[15px] text-[#333] mb-5"
             />
 

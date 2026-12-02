@@ -20,7 +20,7 @@ interface YeloRichEditorProps {
 
 const EDITOR_HTML = `
 <!DOCTYPE html>
-<html>
+<html lang="pt-BR">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
@@ -101,7 +101,7 @@ const EDITOR_HTML = `
   </style>
 </head>
 <body>
-  <div id="editor" contenteditable="true" data-placeholder="Comece a escrever seu post aqui..."></div>
+  <div id="editor" contenteditable="true" spellcheck="true" autocorrect="on" autocapitalize="sentences" inputmode="text" data-placeholder="Comece a escrever seu post aqui..."></div>
 
   <script>
     const editor = document.getElementById('editor');

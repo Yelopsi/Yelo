@@ -725,7 +725,7 @@ export default function MeuPerfilScreen() {
               });
               await signOut();
               Alert.alert('Conta Excluída', 'Sua conta foi removida da plataforma.');
-              router.replace('/login');
+              router.replace('/');
             } catch (e: any) {
               Alert.alert('Erro', e.response?.data?.error || 'Não foi possível excluir a conta.');
             } finally {
@@ -781,6 +781,18 @@ export default function MeuPerfilScreen() {
     </TouchableOpacity>
   );
 
+  const NO_AUTOCORRECT_FIELDS = new Set([
+    'crp', 'email', 'telefone', 'cpf', 'data_nascimento', 'slug',
+    'ano_inicio', 'valor_sessao', 'valor_mensal', 'uf',
+    'instagram', 'linkedin', 'tiktok', 'facebook', 'x_url',
+    'google_business_url', 'google_place_id',
+  ]);
+  const LOWERCASE_FIELDS = new Set([
+    'email', 'slug', 'instagram', 'linkedin', 'tiktok',
+    'facebook', 'x_url', 'google_business_url', 'google_place_id',
+  ]);
+  const WORD_CAP_FIELDS = new Set(['nome', 'cidade']);
+
   const renderInput = (
     blockKey: string,
     field: string,
@@ -795,6 +807,15 @@ export default function MeuPerfilScreen() {
   ) => {
     const isEditable = editMode[blockKey];
     const value = (form as any)[field] || '';
+    const enableAutoCorrect = !NO_AUTOCORRECT_FIELDS.has(field) && keyboardType === 'default';
+    const autoCapitalize: 'none' | 'sentences' | 'words' | 'characters' =
+      field === 'uf'
+        ? 'characters'
+        : LOWERCASE_FIELDS.has(field)
+          ? 'none'
+          : WORD_CAP_FIELDS.has(field)
+            ? 'words'
+            : 'sentences';
 
     return (
       <View style={styles.inputGroup}>
@@ -813,6 +834,9 @@ export default function MeuPerfilScreen() {
             <TextInput
               placeholder={placeholder}
               keyboardType={keyboardType}
+              autoCorrect={enableAutoCorrect}
+              spellCheck={enableAutoCorrect}
+              autoCapitalize={autoCapitalize}
               editable={isEditable}
               maxLength={maxLength}
               value={value}
@@ -828,6 +852,9 @@ export default function MeuPerfilScreen() {
           <TextInput
             placeholder={placeholder}
             keyboardType={keyboardType}
+            autoCorrect={enableAutoCorrect}
+            spellCheck={enableAutoCorrect}
+            autoCapitalize={autoCapitalize}
             editable={isEditable}
             maxLength={maxLength}
             value={value}
@@ -1359,6 +1386,9 @@ export default function MeuPerfilScreen() {
                       multiline
                       numberOfLines={6}
                       editable={editMode['professional']}
+                      autoCorrect={true}
+                      spellCheck={true}
+                      autoCapitalize="sentences"
                       value={form.bio}
                       onChangeText={(t) => handleTextChange('bio', t)}
                       placeholder="Conte sobre sua trajetória, escuta e como apoia seus pacientes..."
@@ -1806,6 +1836,9 @@ export default function MeuPerfilScreen() {
 
             <TextInput
               placeholder="Motivo da saída (opcional)"
+              autoCorrect={true}
+              spellCheck={true}
+              autoCapitalize="sentences"
               value={motivoExcluir}
               onChangeText={setMotivoExcluir}
               style={styles.inputModal}

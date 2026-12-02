@@ -242,11 +242,18 @@ export default function AdminDreScreen() {
   const [cfgTaxRegime, setCfgTaxRegime] = useState<string>('SIMPLES_NACIONAL');
   const [cfgDefaultVarTax, setCfgDefaultVarTax] = useState<string>('');
   const [cfgDefaultFixedTax, setCfgDefaultFixedTax] = useState<string>('');
+  const [cfgCardClosingDay, setCfgCardClosingDay] = useState<string>('26');
   const [cfgMonthVarTax, setCfgMonthVarTax] = useState<string>('');
   const [cfgMonthFixedTax, setCfgMonthFixedTax] = useState<string>('');
   const [cfgMonthProfitTax, setCfgMonthProfitTax] = useState<string>('');
   const [cfgMonthNotes, setCfgMonthNotes] = useState<string>('');
   const [savingFiscal, setSavingFiscal] = useState<boolean>(false);
+
+  // Card CSV Import Modal state
+  const [cardImportModalVisible, setCardImportModalVisible] = useState<boolean>(false);
+  const [cardImportMonth, setCardImportMonth] = useState<string>(nowBrt.monthStr);
+  const [cardImportCsvText, setCardImportCsvText] = useState<string>('');
+  const [importingCard, setImportingCard] = useState<boolean>(false);
 
   // Export & Tooltip Modals
   const [exportModalVisible, setExportModalVisible] = useState<boolean>(false);
@@ -492,6 +499,7 @@ export default function AdminDreScreen() {
         ? Number(company.defaultTaxFixedMonthly).toFixed(2)
         : ''
     );
+    setCfgCardClosingDay(String(company?.creditCardClosingDay || report?.meta?.creditCardClosingDay || 26));
 
     setCfgMonthVarTax(
       cfg.taxSource === 'MONTH_SNAPSHOT' && cfg.variableRate !== null
@@ -531,6 +539,7 @@ export default function AdminDreScreen() {
         taxRegime: cfgTaxRegime,
         defaultTaxVariableRate: pctToDecimal(cfgDefaultVarTax),
         defaultTaxFixedMonthly: numOrEmpty(cfgDefaultFixedTax),
+        creditCardClosingDay: Math.min(28, Math.max(1, parseInt(cfgCardClosingDay, 10) || 26)),
         monthYear: report.meta.selectedMonthKey,
         monthTaxVariableRate: pctToDecimal(cfgMonthVarTax),
         monthTaxFixedMonthly: numOrEmpty(cfgMonthFixedTax),
@@ -546,6 +555,66 @@ export default function AdminDreScreen() {
     } finally {
       setSavingFiscal(false);
     }
+  };
+
+  const openCardImportModal = () => {
+    setCardImportMonth(report?.meta?.selectedMonthKey || nowBrt.monthStr);
+    setCardImportCsvText('');
+    setCardImportModalVisible(true);
+  };
+
+  const handleImportCardCsv = async () => {
+    const cleanMonth = cardImportMonth.trim();
+    const cleanCsv = cardImportCsvText.trim();
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(cleanMonth) || !cleanCsv) {
+      showToast('Informe o mês (YYYY-MM) e cole o CSV da fatura.', 'error');
+      return;
+    }
+    try {
+      setImportingCard(true);
+      const res = await api.post('/api/admin/dre/card-transactions/import', {
+        invoiceMonth: cleanMonth,
+        csvText: cleanCsv,
+      });
+      showToast(`Fatura importada: ${res.data?.insertedCount || 0} novo(s), ${res.data?.duplicatesSkipped || 0} duplicado(s).`);
+      setCardImportModalVisible(false);
+      await loadDreData();
+    } catch (err: any) {
+      showToast(err?.response?.data?.error || 'Erro ao importar CSV da fatura.', 'error');
+    } finally {
+      setImportingCard(false);
+    }
+  };
+
+  const handleToggleCardBusiness = async (id: number, nextIsBusiness: boolean) => {
+    try {
+      await api.patch(`/api/admin/dre/card-transactions/${id}`, { isBusiness: nextIsBusiness });
+      showToast(nextIsBusiness ? 'Marcado como despesa Yelo.' : 'Isolado como gasto pessoal.');
+      await loadDreData();
+    } catch (err: any) {
+      showToast(err?.response?.data?.error || 'Erro ao atualizar item da fatura.', 'error');
+    }
+  };
+
+  const handleClearCardMonth = () => {
+    const mk = report?.meta?.selectedMonthKey;
+    if (!mk) return;
+    Alert.alert('Limpar Fatura Importada', `Remover todos os itens da fatura CSV de ${mk}?`, [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Remover',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            const res = await api.delete(`/api/admin/dre/card-transactions?invoiceMonth=${encodeURIComponent(mk)}`);
+            showToast(`${res.data?.deletedCount || 0} item(ns) removido(s).`);
+            await loadDreData();
+          } catch (err: any) {
+            showToast(err?.response?.data?.error || 'Erro ao limpar fatura.', 'error');
+          }
+        },
+      },
+    ]);
   };
 
   // Recurring Rules
@@ -1891,6 +1960,85 @@ export default function AdminDreScreen() {
                 </ScrollView>
               </View>
 
+              {/* CONCILIAÇÃO CAIXA REAL ASAAS × FATURA DO CARTÃO */}
+              {report?.cashReconciliation ? (() => {
+                const rec = report.cashReconciliation;
+                const asaas = rec.asaas || {};
+                const card = rec.card || {};
+                const pend = report.pendingCardReceivables || {};
+                const opBal = Number(rec.operationalCashBalance || 0);
+                const fmtBrDate = (iso: string) => (iso ? String(iso).split('-').reverse().join('/') : '--');
+                return (
+                  <View
+                    style={{
+                      backgroundColor: '#ffffff',
+                      borderRadius: 16,
+                      borderWidth: 1,
+                      borderColor: '#e2e8f0',
+                      borderLeftWidth: 4,
+                      borderLeftColor: '#0284c7',
+                      padding: 14,
+                      marginBottom: 14,
+                    }}
+                  >
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, gap: 8 }}>
+                      <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 15, color: '#0f172a', flex: 1 }}>
+                        💳 Caixa Real Asaas × Fatura (Dia {rec.closingDay || 26})
+                      </Text>
+                      <TouchableOpacity
+                        activeOpacity={0.85}
+                        onPress={openCardImportModal}
+                        style={{ backgroundColor: '#1B4332', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 }}
+                      >
+                        <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 10.5, color: '#ffffff' }}>
+                          📤 Importar CSV
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                    <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 11, color: '#64748b', marginBottom: 10 }}>
+                      Janela da fatura: {fmtBrDate(rec.cycleStartDate)} a {fmtBrDate(rec.cycleEndDate)}.
+                    </Text>
+
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8 }}>
+                      <View style={{ width: '48.6%', backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 12, padding: 10 }}>
+                        <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 9.5, color: '#64748b', textTransform: 'uppercase' }}>Caixa Asaas (Mês)</Text>
+                        <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 15, color: '#0f766e', marginVertical: 2 }}>{fmtCurrency(asaas.netCashIn || 0)}</Text>
+                        <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 10, color: '#475569' }}>
+                          {asaas.settledCount || 0}× · Ciclo: {fmtCurrency(asaas.cycleNetCashIn || 0)}
+                        </Text>
+                      </View>
+                      <View style={{ width: '48.6%', backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 12, padding: 10 }}>
+                        <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 9.5, color: '#64748b', textTransform: 'uppercase' }}>
+                          {card.hasImportedStatement ? 'Saídas Yelo (Fatura+DAS)' : 'Saídas Planejadas DRE'}
+                        </Text>
+                        <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 15, color: '#b91c1c', marginVertical: 2 }}>{fmtCurrency(rec.yeloOutflowsForCash || 0)}</Text>
+                        <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 10, color: '#475569' }}>
+                          {card.hasImportedStatement ? `Cartão ${fmtCurrency(card.businessChargesTotal || 0)} + DAS ${fmtCurrency(rec.taxesCashOut || 0)}` : 'Sem CSV importado'}
+                        </Text>
+                      </View>
+                      <View style={{ width: '48.6%', backgroundColor: opBal >= 0 ? '#ecfdf5' : '#fef2f2', borderWidth: 1, borderColor: opBal >= 0 ? '#a7f3d0' : '#fecaca', borderRadius: 12, padding: 10 }}>
+                        <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 9.5, color: opBal >= 0 ? '#059669' : '#dc2626', textTransform: 'uppercase' }}>Saldo Bolso (Yelo)</Text>
+                        <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 15, color: opBal >= 0 ? '#059669' : '#dc2626', marginVertical: 2 }}>{fmtCurrency(opBal)}</Text>
+                        {card.personalChargesTotal > 0 ? (
+                          <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 9.5, color: '#9a3412' }}>
+                            Pessoal isolado: {fmtCurrency(card.personalChargesTotal)}
+                          </Text>
+                        ) : (
+                          <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 10, color: '#475569' }}>Caixa vs saídas Yelo</Text>
+                        )}
+                      </View>
+                      <View style={{ width: '48.6%', backgroundColor: '#eff6ff', borderWidth: 1, borderColor: '#bfdbfe', borderRadius: 12, padding: 10 }}>
+                        <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 9.5, color: '#1d4ed8', textTransform: 'uppercase' }}>A Receber (D+30)</Text>
+                        <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 15, color: '#1e40af', marginVertical: 2 }}>{fmtCurrency(pend.netTotal || 0)}</Text>
+                        <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 10, color: '#2563eb' }}>
+                          {pend.count || 0} cartões pendentes
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+                );
+              })() : null}
+
               {/* GRÁFICO EVOLUÇÃO MENSAL (Jan-Dez) */}
               <View
                 style={{
@@ -2250,6 +2398,9 @@ export default function AdminDreScreen() {
                       placeholderTextColor="#94a3b8"
                       value={recName}
                       onChangeText={setRecName}
+                      autoCorrect={true}
+                      spellCheck={true}
+                      autoCapitalize="sentences"
                       style={{
                         flex: 1.5,
                         borderWidth: 1,
@@ -2414,6 +2565,104 @@ export default function AdminDreScreen() {
                   )}
                 </View>
               </View>
+
+              {/* CARD 1B: Fatura do Cartão Importada (Nubank CSV) */}
+              {(() => {
+                const card = report?.cashReconciliation?.card || { items: [] };
+                const cardItems = Array.isArray(card.items) ? card.items : [];
+                return (
+                  <View
+                    style={{
+                      backgroundColor: '#ffffff',
+                      borderRadius: 16,
+                      borderWidth: 1,
+                      borderColor: '#e2e8f0',
+                      borderLeftWidth: 4,
+                      borderLeftColor: '#0284c7',
+                      padding: 14,
+                      marginBottom: 14,
+                    }}
+                  >
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, gap: 8 }}>
+                      <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 15, color: '#0f172a', flex: 1 }}>
+                        💳 Fatura do Cartão ({meta.selectedMonthKey})
+                      </Text>
+                      <TouchableOpacity
+                        activeOpacity={0.85}
+                        onPress={openCardImportModal}
+                        style={{ backgroundColor: '#1B4332', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 }}
+                      >
+                        <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 10.5, color: '#ffffff' }}>📤 Importar CSV</Text>
+                      </TouchableOpacity>
+                    </View>
+                    <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 11, color: '#64748b', marginBottom: 10 }}>
+                      {cardItems.length > 0
+                        ? `${card.chargesCount || 0} compras · ${fmtCurrency(card.businessChargesTotal || 0)} Yelo · ${fmtCurrency(card.personalChargesTotal || 0)} Pessoal isolado`
+                        : 'Cole o CSV do Nubank para separar gastos da Yelo vs gastos pessoais.'}
+                    </Text>
+
+                    {cardItems.length > 0 ? (
+                      <View style={{ gap: 8 }}>
+                        {cardItems.map((it: any) => {
+                          const isPay = it.txKind === 'INVOICE_PAYMENT';
+                          return (
+                            <View
+                              key={it.id}
+                              style={{
+                                flexDirection: 'row',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                backgroundColor: '#f8fafc',
+                                borderWidth: 1,
+                                borderColor: '#e2e8f0',
+                                borderRadius: 10,
+                                paddingHorizontal: 10,
+                                paddingVertical: 8,
+                                gap: 8,
+                              }}
+                            >
+                              <View style={{ flex: 1 }}>
+                                <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 12, color: '#0f172a' }} numberOfLines={1}>
+                                  {it.title}
+                                </Text>
+                                <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 10, color: '#64748b', marginTop: 2 }}>
+                                  {it.txDate} · {it.provider} · {isPay ? 'Pagamento Fatura Ant.' : (it.isBusiness ? 'Yelo' : 'Pessoal')}
+                                </Text>
+                              </View>
+                              <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                                <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 12, color: isPay ? '#059669' : '#0f172a' }}>
+                                  {fmtCurrency(it.amount)}
+                                </Text>
+                                {!isPay ? (
+                                  <TouchableOpacity
+                                    onPress={() => handleToggleCardBusiness(it.id, !it.isBusiness)}
+                                    style={{
+                                      backgroundColor: it.isBusiness ? '#dcfce7' : '#fef3c7',
+                                      paddingHorizontal: 8,
+                                      paddingVertical: 3,
+                                      borderRadius: 6,
+                                    }}
+                                  >
+                                    <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 9.5, color: it.isBusiness ? '#166534' : '#92400e' }}>
+                                      {it.isBusiness ? 'Yelo ⇄ Pessoal' : 'Pessoal ⇄ Yelo'}
+                                    </Text>
+                                  </TouchableOpacity>
+                                ) : null}
+                              </View>
+                            </View>
+                          );
+                        })}
+                        <TouchableOpacity
+                          onPress={handleClearCardMonth}
+                          style={{ alignSelf: 'flex-end', marginTop: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: '#fef2f2', borderWidth: 1, borderColor: '#fecaca' }}
+                        >
+                          <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 10.5, color: '#b91c1c' }}>🗑️ Limpar Fatura de {meta.selectedMonthKey}</Text>
+                        </TouchableOpacity>
+                      </View>
+                    ) : null}
+                  </View>
+                );
+              })()}
 
               {/* CARD 2: Lançamentos do Mês */}
               <View
@@ -3024,6 +3273,9 @@ export default function AdminDreScreen() {
                   value={expName}
                   onChangeText={setExpName}
                   placeholder="Ex.: Contador mensal / Render Cloud"
+                  autoCorrect={true}
+                  spellCheck={true}
+                  autoCapitalize="sentences"
                   style={{ borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 13 }}
                 />
 
@@ -3090,6 +3342,9 @@ export default function AdminDreScreen() {
                   value={expCategory}
                   onChangeText={setExpCategory}
                   placeholder="Subcategoria opcional"
+                  autoCorrect={true}
+                  spellCheck={true}
+                  autoCapitalize="sentences"
                   style={{ borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 13 }}
                 />
                 <TextInput
@@ -3103,6 +3358,9 @@ export default function AdminDreScreen() {
                   onChangeText={setExpNotes}
                   placeholder="Observações contábeis"
                   multiline
+                  autoCorrect={true}
+                  spellCheck={true}
+                  autoCapitalize="sentences"
                   style={{ borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 13, minHeight: 56 }}
                 />
 
@@ -3141,6 +3399,9 @@ export default function AdminDreScreen() {
                 <TextInput
                   value={cfgLegalName}
                   onChangeText={setCfgLegalName}
+                  autoCorrect={true}
+                  spellCheck={true}
+                  autoCapitalize="words"
                   style={{ borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 13 }}
                 />
 
@@ -3190,6 +3451,17 @@ export default function AdminDreScreen() {
                   </View>
                 </View>
 
+                <View>
+                  <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 11, color: '#475569', marginBottom: 4 }}>Dia de Fechamento do Cartão (1 a 28)</Text>
+                  <TextInput
+                    keyboardType="number-pad"
+                    value={cfgCardClosingDay}
+                    onChangeText={setCfgCardClosingDay}
+                    placeholder="26"
+                    style={{ borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 13 }}
+                  />
+                </View>
+
                 <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 12, color: '#1B4332', marginTop: 6 }}>
                   Exceção Específica — {meta.selectedMonthLabel}/{meta.year} (opcional)
                 </Text>
@@ -3230,6 +3502,9 @@ export default function AdminDreScreen() {
                   onChangeText={setCfgMonthNotes}
                   placeholder="Notas da competência para o contador"
                   multiline
+                  autoCorrect={true}
+                  spellCheck={true}
+                  autoCapitalize="sentences"
                   style={{ borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 13, minHeight: 54 }}
                 />
 
@@ -3343,6 +3618,45 @@ export default function AdminDreScreen() {
             </TouchableOpacity>
           </View>
         </TouchableOpacity>
+      </Modal>
+
+      {/* ==================== MODAL: IMPORTAR FATURA CSV ==================== */}
+      <Modal visible={cardImportModalVisible} transparent animationType="slide" onRequestClose={() => setCardImportModalVisible(false)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.55)', justifyContent: 'flex-end' }}>
+          <View style={{ backgroundColor: '#ffffff', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 18, maxHeight: '85%' }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 17, color: '#0f172a' }}>📤 Importar Fatura CSV</Text>
+              <TouchableOpacity onPress={() => setCardImportModalVisible(false)} style={{ padding: 6 }}>
+                <Feather name="x" size={20} color="#64748b" />
+              </TouchableOpacity>
+            </View>
+            <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 11, color: '#475569', marginBottom: 4 }}>Mês da Fatura (YYYY-MM)</Text>
+            <TextInput
+              value={cardImportMonth}
+              onChangeText={setCardImportMonth}
+              placeholder="2026-11"
+              style={{ borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 13, marginBottom: 10 }}
+            />
+            <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 11, color: '#475569', marginBottom: 4 }}>Conteúdo CSV (date,title,amount)</Text>
+            <TextInput
+              value={cardImportCsvText}
+              onChangeText={setCardImportCsvText}
+              placeholder={'date,title,amount\n2026-11-19,Google Ads9215876260,"2.000,00"'}
+              multiline
+              style={{ borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 12, minHeight: 150, textAlignVertical: 'top', marginBottom: 12 }}
+            />
+            <TouchableOpacity
+              activeOpacity={0.85}
+              disabled={importingCard}
+              onPress={handleImportCardCsv}
+              style={{ backgroundColor: '#1B4332', borderRadius: 12, paddingVertical: 12, alignItems: 'center', opacity: importingCard ? 0.6 : 1 }}
+            >
+              <Text style={{ fontFamily: 'Inter_700Bold', color: '#ffffff', fontSize: 13 }}>
+                {importingCard ? 'Importando...' : 'Importar e Conciliar'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
       </Modal>
 
       <YeloToast message={toastMessage} type={toastType} onDismiss={() => setToastMessage(null)} />

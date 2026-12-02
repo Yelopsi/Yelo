@@ -798,6 +798,9 @@ export default function FinanceiroScreen() {
                     className="w-full bg-[#f9fafb] border border-[#e5e7eb] rounded-[12px] px-4 py-3 text-[15px] text-[#111] font-sans"
                     placeholder="Ex: Aluguel do consultório, Supervisão, Zoom..."
                     placeholderTextColor="#9ca3af"
+                    autoCorrect={true}
+                    spellCheck={true}
+                    autoCapitalize="sentences"
                     value={expDesc}
                     onChangeText={setExpDesc}
                   />

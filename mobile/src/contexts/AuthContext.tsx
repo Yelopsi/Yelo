@@ -168,6 +168,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
           return updatedAdmin || parsedCurrent;
         }
+        const remainingAdminToken = await SecureStore.getItemAsync('Yelo_token').catch(() => null);
+        if (!remainingAdminToken) {
+          delete api.defaults.headers.common['Authorization'];
+          setToken(null);
+          setUser(null);
+          return null;
+        }
         return parsedCurrent;
       }
 
@@ -241,6 +248,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         }
 
         return updatedUser;
+      }
+      const remainingToken = await SecureStore.getItemAsync('Yelo_token').catch(() => null);
+      if (!remainingToken) {
+        delete api.defaults.headers.common['Authorization'];
+        setToken(null);
+        setUser(null);
       }
     } catch {
       // Falha silenciosa em caso de conexão instável

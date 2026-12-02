@@ -1030,6 +1030,9 @@ export default function AdminCopilotWppScreen() {
                 multiline
                 numberOfLines={6}
                 textAlignVertical="top"
+                autoCorrect={true}
+                spellCheck={true}
+                autoCapitalize="sentences"
                 style={{
                   minHeight: 130,
                   maxHeight: 240,
@@ -1360,6 +1363,9 @@ export default function AdminCopilotWppScreen() {
                   onChangeText={setAdminInstruction}
                   placeholder="Orientação ou pergunta extra para a IA..."
                   placeholderTextColor="#94a3b8"
+                  autoCorrect={true}
+                  spellCheck={true}
+                  autoCapitalize="sentences"
                   style={{
                     backgroundColor: '#f8fafc',
                     borderWidth: 1,
@@ -1506,6 +1512,9 @@ export default function AdminCopilotWppScreen() {
                     multiline
                     value={generatedReply}
                     onChangeText={setGeneratedReply}
+                    autoCorrect={true}
+                    spellCheck={true}
+                    autoCapitalize="sentences"
                     style={{ fontFamily: 'Inter_400Regular', fontSize: 13, color: '#0f172a', lineHeight: 19, padding: 0 }}
                   />
                 </View>
@@ -1735,6 +1744,9 @@ export default function AdminCopilotWppScreen() {
                       onChangeText={setFuReason}
                       placeholder="Ex.: Prometeu avaliar retorno em dezembro..."
                       maxLength={240}
+                      autoCorrect={true}
+                      spellCheck={true}
+                      autoCapitalize="sentences"
                       style={{
                         backgroundColor: '#ffffff',
                         borderWidth: 1,

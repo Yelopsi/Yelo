@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, TouchableOpacity, Animated, Easing } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { goBackOrHome } from '../../utils/navigation';
 
 export default function SosAnsiedade() {
   const router = useRouter();
@@ -54,7 +55,7 @@ export default function SosAnsiedade() {
     <SafeAreaView className="flex-1 bg-[#1B4332]">
       {/* Header SOS */}
       <View className="flex-row justify-between items-center px-[20px] py-[20px]">
-        <TouchableOpacity onPress={() => router.back()}>
+        <TouchableOpacity onPress={() => goBackOrHome(router)}>
           <Text className="text-white/70 font-sans font-semibold text-[15px]">&larr; Fechar</Text>
         </TouchableOpacity>
       </View>

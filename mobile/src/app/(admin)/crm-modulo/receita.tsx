@@ -32,6 +32,9 @@ export default function ReceitaScreen() {
     planDistribution: {},
   });
   const [cashFlowList, setCashFlowList] = useState<any[]>([]);
+  const [cashFlowSettledList, setCashFlowSettledList] = useState<any[]>([]);
+  const [pendingReceivables, setPendingReceivables] = useState<any>(null);
+  const [cashFlowMode, setCashFlowMode] = useState<'cash' | 'accrual'>('cash');
   const [analytics, setAnalytics] = useState<any>({});
   const [funnelData, setFunnelData] = useState<any>({});
   const [pwaData, setPwaData] = useState<any>({ total: 0 });
@@ -69,6 +72,12 @@ export default function ReceitaScreen() {
       }
       if (resCashFlow.data?.cashFlow) {
         setCashFlowList(resCashFlow.data.cashFlow);
+      }
+      if (resCashFlow.data?.cashFlowSettled) {
+        setCashFlowSettledList(resCashFlow.data.cashFlowSettled);
+      }
+      if (resCashFlow.data?.pendingReceivables) {
+        setPendingReceivables(resCashFlow.data.pendingReceivables);
       }
       if (resCharts.data) {
         setAnalytics(resCharts.data);
@@ -681,6 +690,12 @@ export default function ReceitaScreen() {
                 </View>
 
                 {/* 5. HISTÓRICO DE RECEITA (ASAAS) / FLUXO DE CAIXA */}
+                {(() => {
+                  const isCash = cashFlowMode === 'cash';
+                  const activeCashFlowList = isCash
+                    ? (cashFlowSettledList.length > 0 ? cashFlowSettledList : cashFlowList)
+                    : cashFlowList;
+                  return (
                 <View
                   style={{
                     backgroundColor: '#ffffff',
@@ -690,23 +705,78 @@ export default function ReceitaScreen() {
                     padding: 16,
                   }}
                 >
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                    <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 15, color: '#1B4332' }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, gap: 8 }}>
+                    <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 15, color: '#1B4332', flex: 1 }}>
                       Histórico de Receita (Asaas)
                     </Text>
-                    <View style={{ backgroundColor: '#ecfdf5', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 }}>
-                      <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 9.5, color: '#059669', textTransform: 'uppercase' }}>
-                        Confirmado
-                      </Text>
+                    <View style={{ flexDirection: 'row', backgroundColor: '#f1f5f9', borderRadius: 10, padding: 2, borderWidth: 1, borderColor: '#e2e8f0' }}>
+                      <TouchableOpacity
+                        activeOpacity={0.8}
+                        onPress={() => setCashFlowMode('cash')}
+                        style={{
+                          paddingHorizontal: 9,
+                          paddingVertical: 4,
+                          borderRadius: 8,
+                          backgroundColor: isCash ? '#1B4332' : 'transparent',
+                        }}
+                      >
+                        <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 10, color: isCash ? '#ffffff' : '#64748b' }}>
+                          Caixa
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        activeOpacity={0.8}
+                        onPress={() => setCashFlowMode('accrual')}
+                        style={{
+                          paddingHorizontal: 9,
+                          paddingVertical: 4,
+                          borderRadius: 8,
+                          backgroundColor: !isCash ? '#1B4332' : 'transparent',
+                        }}
+                      >
+                        <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 10, color: !isCash ? '#ffffff' : '#64748b' }}>
+                          Vendas
+                        </Text>
+                      </TouchableOpacity>
                     </View>
                   </View>
-                  <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 11.5, color: '#64748b', marginBottom: 12 }}>
-                    Fluxo mensal de pagamentos recebidos e creditados na conta.
+                  <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 11.5, color: '#64748b', marginBottom: 10 }}>
+                    {isCash
+                      ? 'Dinheiro efetivamente creditado na conta Asaas (pós-taxas Pix/cartão e mensageria).'
+                      : 'Assinaturas confirmadas por mês da venda (inclui cartões que creditam em D+30).'}
                   </Text>
 
-                  {cashFlowList.length > 0 ? (
+                  {pendingReceivables && pendingReceivables.count > 0 ? (
+                    <View
+                      style={{
+                        backgroundColor: '#eff6ff',
+                        borderWidth: 1,
+                        borderColor: '#bfdbfe',
+                        borderRadius: 12,
+                        paddingHorizontal: 11,
+                        paddingVertical: 9,
+                        marginBottom: 12,
+                      }}
+                    >
+                      <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 11, color: '#1e3a8a' }}>
+                        A Receber no Asaas (Cartão D+30): {formatBRL(pendingReceivables.netTotal)} líquido ({pendingReceivables.count}×)
+                      </Text>
+                      {Array.isArray(pendingReceivables.byMonth) && pendingReceivables.byMonth.length > 0 ? (
+                        <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 10, color: '#2563eb', marginTop: 2 }}>
+                          {pendingReceivables.byMonth
+                            .map((b: any) => {
+                              const [y, m] = String(b.monthYear || '').split('-');
+                              return `${m && y ? `${m}/${y}` : b.monthYear}: ${b.count}× (${formatBRL(b.netValue)})`;
+                            })
+                            .join(' · ')}
+                        </Text>
+                      ) : null}
+                    </View>
+                  ) : null}
+
+                  {activeCashFlowList.length > 0 ? (
                     <View style={{ gap: 8 }}>
-                      {cashFlowList.slice(0, 6).map((item, idx) => {
+                      {activeCashFlowList.slice(0, 6).map((item, idx) => {
                         const [ano, mes] = (item.monthYear || '').split('-');
                         const dataFormatada = mes && ano ? `${mes}/${ano}` : item.monthYear || 'N/D';
                         return (
@@ -729,7 +799,7 @@ export default function ReceitaScreen() {
                                 {dataFormatada}
                               </Text>
                               <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 11, color: '#64748b', marginTop: 1 }}>
-                                {item.count} pagamentos
+                                {item.count} {isCash ? 'liquidações' : 'pagamentos'}
                               </Text>
                               {item.summaryHint ? (
                                 <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 10, color: '#0369a1', marginTop: 2 }}>
@@ -756,6 +826,8 @@ export default function ReceitaScreen() {
                     </Text>
                   )}
                 </View>
+                  );
+                })()}
 
                 {/* 6. FATURAS RECENTES */}
                 <View

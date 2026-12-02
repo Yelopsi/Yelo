@@ -619,6 +619,9 @@ export default function ModeracaoForumScreen() {
               onChangeText={setSearchQuery}
               placeholder="Buscar por título, autor ou trecho..."
               placeholderTextColor="#94a3b8"
+              autoCorrect={true}
+              spellCheck={true}
+              autoCapitalize="sentences"
               style={{
                 flex: 1,
                 marginLeft: 8,

@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, ScrollView, TextInput, KeyboardAvoidingVi
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import Slider from '@react-native-community/slider';
+import { goBackOrHome } from '../../utils/navigation';
 
 export default function CalculadoraPsi() {
   const router = useRouter();
@@ -50,7 +51,7 @@ export default function CalculadoraPsi() {
     <SafeAreaView className="flex-1 bg-white">
       {/* Header */}
       <View className="flex-row justify-between items-center px-[20px] py-[15px] bg-[#1B4332]">
-        <TouchableOpacity onPress={() => router.back()}>
+        <TouchableOpacity onPress={() => goBackOrHome(router)}>
           <Text className="text-white/70 font-sans font-semibold text-[15px]">&larr; Voltar</Text>
         </TouchableOpacity>
       </View>

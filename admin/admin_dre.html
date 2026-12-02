@@ -1405,6 +1405,21 @@
             </div>
         </div>
 
+        <div class="dre-card dre-no-print" id="dre-card-reconcile-card" style="border-left: 4px solid #0284c7;">
+            <div class="dre-card-header">
+                <div>
+                    <h2 class="dre-card-title" id="dre-reconcile-title">💳 Conciliação: Caixa Real Asaas × Fatura do Cartão</h2>
+                    <p class="dre-card-sub" id="dre-reconcile-sub">Dinheiro que efetivamente entrou na conta Asaas no mês vs gastos Yelo da fatura e recebíveis D+30.</p>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="button" class="dre-btn dre-btn-primary" id="dre-btn-open-card-import">📤 Importar Fatura CSV (Nubank)</button>
+                    <button type="button" class="dre-btn dre-btn-outline" id="dre-btn-goto-card-items">🧾 Ver Itens da Fatura</button>
+                </div>
+            </div>
+            <div id="dre-reconcile-grid" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:12px; margin-bottom:12px;"></div>
+            <div id="dre-reconcile-note" style="font-size:0.8rem; color:#475569; background:#f8fafc; padding:10px 12px; border-radius:8px; border:1px solid #e2e8f0;"></div>
+        </div>
+
         <div class="dre-card dre-no-print">
             <div class="dre-card-header">
                 <div>
@@ -1503,6 +1518,36 @@
             </form>
 
             <div id="dre-recurring-list" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
+        </div>
+
+        <div class="dre-card" id="dre-card-transactions-section" style="border-left: 4px solid #0284c7;">
+            <div class="dre-card-header">
+                <div>
+                    <h2 class="dre-card-title" id="dre-card-tx-title">💳 Fatura do Cartão Importada (Conciliação Yelo × Pessoal)</h2>
+                    <p class="dre-card-sub" id="dre-card-tx-sub">Importe o CSV do Nubank para conciliar quanto da fatura é gasto Yelo sem misturar gastos pessoais nem duplicar a DRE Competência.</p>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="button" class="dre-btn dre-btn-primary" id="dre-btn-open-card-import-2">📤 Importar Fatura CSV</button>
+                    <button type="button" class="dre-btn dre-btn-danger" id="dre-btn-clear-card-month" style="display:none;">🗑️ Limpar Mês</button>
+                </div>
+            </div>
+            <div class="dre-table-scroll">
+                <table class="dre-table">
+                    <thead>
+                        <tr>
+                            <th>Data</th>
+                            <th>Estabelecimento</th>
+                            <th>Provedor</th>
+                            <th>Classificação</th>
+                            <th class="num">Valor</th>
+                            <th class="num">Ação</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dre-card-tx-tbody">
+                        <tr><td colspan="6" style="text-align:center; color:#64748b; padding:18px;">Nenhuma fatura CSV importada para este mês ainda.</td></tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
 
         <div class="dre-card">
@@ -1770,6 +1815,10 @@
                     <label for="cfg-default-fixed-tax">Imposto Fixo Mensal Padrão / DAS (R$)</label>
                     <input type="number" id="cfg-default-fixed-tax" class="dre-input" step="0.01" min="0" placeholder="Ex: 75.90">
                 </div>
+                <div class="dre-field">
+                    <label for="cfg-card-closing-day">Dia Fechamento Cartão (1 a 28)</label>
+                    <input type="number" id="cfg-card-closing-day" class="dre-input" step="1" min="1" max="28" placeholder="26">
+                </div>
             </div>
 
             <h4 style="margin:0 0 10px; font-size:0.88rem; color:#1B4332;">
@@ -1800,6 +1849,39 @@
                     <button type="button" class="dre-btn dre-btn-outline" id="dre-modal-cancel">Cancelar</button>
                     <button type="submit" class="dre-btn dre-btn-primary">💾 Salvar Configurações</button>
                 </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Importar Fatura CSV do Cartão (Nubank) -->
+<div class="dre-modal-backdrop dre-no-print" id="dre-card-import-modal">
+    <div class="dre-modal" style="max-width: 640px;">
+        <div class="dre-modal-header">
+            <h3>📤 Importar Fatura CSV do Cartão (Conciliação de Caixa)</h3>
+            <button type="button" class="dre-modal-close" id="dre-card-import-close">✕</button>
+        </div>
+        <form id="dre-card-import-form">
+            <div class="dre-form-grid" style="margin-bottom:12px;">
+                <div class="dre-field">
+                    <label for="card-import-month">Mês da Fatura (YYYY-MM) *</label>
+                    <input type="month" id="card-import-month" class="dre-input" required>
+                </div>
+                <div class="dre-field">
+                    <label for="card-import-file">Arquivo CSV do Cartão (Nubank)</label>
+                    <input type="file" id="card-import-file" class="dre-input" accept=".csv,text/csv">
+                </div>
+            </div>
+            <div class="dre-field" style="margin-bottom:14px;">
+                <label for="card-import-csv-text">Ou cole o conteúdo CSV aqui (`date,title,amount`)</label>
+                <textarea id="card-import-csv-text" rows="8" placeholder="date,title,amount&#10;2026-11-19,Google Ads9215876260,&quot;2.000,00&quot;&#10;2026-11-02,Render.Com,&quot;79,21&quot;"></textarea>
+            </div>
+            <p style="font-size:0.78rem; color:#64748b; margin:0 0 14px;">
+                Google Ads, Meta Ads (`Facebk`), Render, OpenAI e WhatsApp são marcados como <strong>Yelo</strong>; compras pessoais (ex.: Shopee) ficam isoladas como <strong>Pessoal</strong> e você pode alternar qualquer linha com 1 clique.
+            </p>
+            <div style="display:flex; justify-content:flex-end; gap:8px;">
+                <button type="button" class="dre-btn dre-btn-outline" id="dre-card-import-cancel">Cancelar</button>
+                <button type="submit" class="dre-btn dre-btn-primary" id="dre-card-import-submit">📥 Importar e Conciliar</button>
             </div>
         </form>
     </div>

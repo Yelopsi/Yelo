@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { Feather } from '@expo/vector-icons';
+import { goBackOrHome } from '../../utils/navigation';
 
 export default function GeradorBio() {
   const router = useRouter();
@@ -41,7 +42,7 @@ export default function GeradorBio() {
     <SafeAreaView className="flex-1 bg-white">
       {/* Header */}
       <View className="flex-row justify-between items-center px-[20px] py-[15px] bg-[#1B4332]">
-        <TouchableOpacity onPress={() => router.back()}>
+        <TouchableOpacity onPress={() => goBackOrHome(router)}>
           <Text className="text-white/70 font-sans font-semibold text-[15px]">&larr; Voltar</Text>
         </TouchableOpacity>
       </View>
@@ -66,6 +67,9 @@ export default function GeradorBio() {
                   className="bg-white border border-[#ced4da] rounded-[50px] px-[20px] py-[14px] font-sans text-[15px] text-[#333]"
                   placeholder="Seu nome"
                   placeholderTextColor="#adb5bd"
+                  autoCorrect={true}
+                  spellCheck={true}
+                  autoCapitalize="words"
                   value={nome}
                   onChangeText={setNome}
                 />
@@ -77,6 +81,9 @@ export default function GeradorBio() {
                   className="bg-white border border-[#ced4da] rounded-[50px] px-[20px] py-[14px] font-sans text-[15px] text-[#333]"
                   placeholder="Sua abordagem"
                   placeholderTextColor="#adb5bd"
+                  autoCorrect={true}
+                  spellCheck={true}
+                  autoCapitalize="sentences"
                   value={atuacao}
                   onChangeText={setAtuacao}
                 />
@@ -88,6 +95,9 @@ export default function GeradorBio() {
                   className="bg-white border border-[#ced4da] rounded-[50px] px-[20px] py-[14px] font-sans text-[15px] text-[#333]"
                   placeholder="Seu público"
                   placeholderTextColor="#adb5bd"
+                  autoCorrect={true}
+                  spellCheck={true}
+                  autoCapitalize="sentences"
                   value={publico}
                   onChangeText={setPublico}
                 />
@@ -99,6 +109,9 @@ export default function GeradorBio() {
                   className="bg-white border border-[#ced4da] rounded-[50px] px-[20px] py-[14px] font-sans text-[15px] text-[#333]"
                   placeholder="Seu diferencial"
                   placeholderTextColor="#adb5bd"
+                  autoCorrect={true}
+                  spellCheck={true}
+                  autoCapitalize="sentences"
                   value={diferencial}
                   onChangeText={setDiferencial}
                 />

@@ -7,6 +7,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { resolvePhotoUrl } from '../utils/imageUrl';
 import api from '../services/api';
 import ProfileSwitcherModal from './ProfileSwitcherModal';
+import VerifiedBadgeIcon from './VerifiedBadgeIcon';
 
 export default function MobileHeader() {
   const router = useRouter();
@@ -65,27 +66,33 @@ export default function MobileHeader() {
       </TouchableOpacity>
 
       {/* STATUS & BADGES */}
-      <View className="flex-row items-center flex-wrap flex-1 space-x-2 ml-1">
-        
+      <View
+        style={{
+          flex: 1,
+          flexDirection: 'row',
+          alignItems: 'center',
+          marginLeft: 6,
+          marginRight: 4,
+          gap: 12,
+        }}
+      >
         {/* Badge de Nível Ativo */}
         <View className="bg-[#e8f5e9] px-[8px] py-[4px] rounded-[20px] justify-center items-center">
-          <Text className="font-sans text-[12px] text-[#1B4332]">
+          <Text className="font-sans text-[12px] text-[#1B4332]" numberOfLines={1}>
             🔥 Nível: <Text className="font-bold">Ativo</Text>
           </Text>
         </View>
 
         {/* Container de Conquistas */}
-        <View className="flex-row items-center space-x-1">
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           {/* Autêntico */}
-          <View className="w-[19px] h-[19px] rounded-full bg-[#1B4332] items-center justify-center">
-            <Feather name="check" size={12} color="white" />
-          </View>
+          <VerifiedBadgeIcon size={18} />
           {/* Semeador */}
-          <Text className="text-[19px]">🌱</Text>
+          <Text style={{ fontSize: 15, lineHeight: 19 }}>🌱</Text>
           {/* Voz Ativa */}
-          <Text className="text-[19px]">💬</Text>
+          <Text style={{ fontSize: 15, lineHeight: 19 }}>💬</Text>
           {/* Pioneiro */}
-          <Text className="text-[19px]">🏅</Text>
+          <Text style={{ fontSize: 15, lineHeight: 19 }}>🏅</Text>
         </View>
       </View>
 

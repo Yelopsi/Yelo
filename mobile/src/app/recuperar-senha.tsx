@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import api from '../services/api';
+import { goBackOrHome } from '../utils/navigation';
 
 export default function RecuperarSenhaScreen() {
   const [email, setEmail] = useState('');
@@ -56,7 +57,7 @@ export default function RecuperarSenhaScreen() {
               {/* TOP BAR */}
               <View className="flex-row items-center justify-between mb-8">
                 <TouchableOpacity 
-                  onPress={() => { if (router.canGoBack()) router.back(); }}
+                  onPress={() => goBackOrHome(router)}
                   className="w-10 h-10 rounded-full bg-[#f3f4f6] items-center justify-center"
                 >
                   <Feather name="chevron-left" size={24} color="#333" />

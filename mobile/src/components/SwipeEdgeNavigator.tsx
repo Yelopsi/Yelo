@@ -6,37 +6,16 @@ import {
   Animated,
   StyleSheet,
 } from 'react-native';
-import { useRouter, usePathname } from 'expo-router';
+import { useRouter, usePathname, useSegments } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 
 interface SwipeEdgeNavigatorProps {
   children: React.ReactNode;
 }
 
-// Rotas conhecidas de abas principais no fluxo do profissional
-const TABS_ROUTES = [
-  '/',
-  '/clinica',
-  '/calculadora',
-  '/manual-conversao',
-  '/financeiro',
-  '/analytics',
-  '/pacientes',
-  '/ajustes',
-  '/avisos',
-  '/meu_perfil',
-  '/fale_com_a_yelo',
-  '/comunidade',
-  '/forum',
-  '/blog',
-  '/jornada',
-  '/notificacoes',
-  '/favoritos-analytics',
-];
-
 const normalizePath = (p: string) => {
   if (!p) return '/';
-  let clean = p.replace('/(tabs)', '');
+  let clean = p.replace(/^\/\((tabs|admin|paciente)\)/, '');
   if (clean.endsWith('/') && clean.length > 1) {
     clean = clean.slice(0, -1);
   }
@@ -44,9 +23,19 @@ const normalizePath = (p: string) => {
   return clean;
 };
 
+const buildCanonicalRoute = (p: string, segs: string[]) => {
+  const clean = normalizePath(p);
+  const firstSeg = segs?.[0] || '';
+  if (firstSeg === '(tabs)' || firstSeg === '(admin)' || firstSeg === '(paciente)') {
+    return clean === '/' ? `/${firstSeg}` : `/${firstSeg}${clean}`;
+  }
+  return clean;
+};
+
 export default function SwipeEdgeNavigator({ children }: SwipeEdgeNavigatorProps) {
   const router = useRouter();
   const pathname = usePathname();
+  const segments = useSegments();
 
   // Histórico de navegação completo (pilha bidirecional Voltar / Avançar estilo browser)
   const historyRef = useRef<string[]>([]);
@@ -75,7 +64,7 @@ export default function SwipeEdgeNavigator({ children }: SwipeEdgeNavigatorProps
   // Monitora alterações de pathname para gerenciar o histórico completo da sessão
   useEffect(() => {
     if (!pathname) return;
-    const currentNormalized = normalizePath(pathname);
+    const currentNormalized = buildCanonicalRoute(pathname, segments);
 
     // Se a navegação foi disparada pelo próprio gesto de swipe, apenas atualiza flags
     if (isSwipingNav.current) {
@@ -106,23 +95,13 @@ export default function SwipeEdgeNavigator({ children }: SwipeEdgeNavigatorProps
     historyRef.current = newHistory;
     currentIndexRef.current = newHistory.length - 1;
     updateCanGoFlags();
-  }, [pathname]);
+  }, [pathname, segments]);
 
   const navigateToRoute = (route: string) => {
-    const clean = normalizePath(route);
-    if (TABS_ROUTES.includes(clean)) {
-      const target = clean === '/' ? '/(tabs)' : `/(tabs)${clean}`;
-      try {
-        router.navigate(target as any);
-        return;
-      } catch (err) {
-        console.warn('[SWIPE_NAV] Erro ao navegar para aba:', target, err);
-      }
-    }
     try {
-      router.navigate(clean as any);
+      router.navigate(route as any);
     } catch (err) {
-      console.warn('[SWIPE_NAV] Erro ao navegar para rota:', clean, err);
+      console.warn('[SWIPE_NAV] Erro ao navegar para rota:', route, err);
     }
   };
 

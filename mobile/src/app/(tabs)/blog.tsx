@@ -820,6 +820,9 @@ export default function BlogScreen() {
                   maxLength={50}
                   placeholder="Ex: A importância da terapia..."
                   placeholderTextColor="#9ca3af"
+                  autoCorrect={true}
+                  spellCheck={true}
+                  autoCapitalize="sentences"
                   style={styles.inputTextInput}
                 />
                 <Text

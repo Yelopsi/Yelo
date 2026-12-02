@@ -8,8 +8,8 @@ export default function AdminSairScreen() {
   const router = useRouter();
 
   useEffect(() => {
-    signOut().then(() => {
-      router.replace('/login');
+    signOut().finally(() => {
+      router.replace('/');
     });
   }, []);
 

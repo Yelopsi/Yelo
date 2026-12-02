@@ -289,6 +289,9 @@ export default function AvisosScreen() {
               onChangeText={setTitle}
               placeholder="Digite o título"
               placeholderTextColor="#94a3b8"
+              autoCorrect={true}
+              spellCheck={true}
+              autoCapitalize="sentences"
               style={{
                 borderWidth: 1,
                 borderColor: '#e2e8f0',
@@ -316,6 +319,9 @@ export default function AvisosScreen() {
               multiline
               numberOfLines={6}
               textAlignVertical="top"
+              autoCorrect={true}
+              spellCheck={true}
+              autoCapitalize="sentences"
               style={{
                 borderWidth: 1,
                 borderColor: '#e2e8f0',

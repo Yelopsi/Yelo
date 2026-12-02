@@ -201,6 +201,9 @@ function InlineReplyPill({
           style={styles.replyPillInput}
           multiline
           maxLength={1000}
+          autoCorrect={true}
+          spellCheck={true}
+          autoCapitalize="sentences"
           onFocus={() => {
             setTimeout(() => ensureVisible(wrapRef), 150);
             setTimeout(() => ensureVisible(wrapRef), 400);

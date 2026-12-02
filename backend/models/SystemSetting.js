@@ -124,6 +124,11 @@ module.exports = (sequelize, DataTypes) => {
       allowNull: true,
       defaultValue: null
     },
+    credit_card_closing_day: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      defaultValue: 26
+    },
     system_changelog_data: {
       type: DataTypes.TEXT,
       allowNull: true,

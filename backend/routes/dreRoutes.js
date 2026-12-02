@@ -15,6 +15,9 @@ router.post('/sync-ads', dreController.syncAdsSpend);
 router.post('/recurring-rules', dreController.saveRecurringRules);
 router.post('/fiscal-config', dreController.saveFiscalConfig);
 router.post('/cnpj-nf/:paymentId', dreController.markCnpjNfStatus);
+router.post('/card-transactions/import', dreController.importCardTransactions);
+router.patch('/card-transactions/:id', dreController.updateCardTransaction);
+router.delete('/card-transactions', dreController.clearCardInvoiceMonth);
 router.get('/export/csv', dreController.exportCsv);
 router.get('/export/excel', dreController.exportExcel);
 

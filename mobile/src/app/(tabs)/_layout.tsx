@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Tabs, useRouter } from 'expo-router';
+import { Tabs, Redirect, useRouter } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   Text,
   Platform,
   View,
+  ActivityIndicator,
   Dimensions,
   AppState,
   Modal,
@@ -95,11 +96,12 @@ const TabLabelWithDot = ({ label, focused, color }: { label: string; focused: bo
 );
 
 export default function TabLayout() {
-  const { signOut } = useAuth();
+  const { user, loading, signOut } = useAuth();
   const router = useRouter();
   const [showLogoutModal, setShowLogoutModal] = useState(false);
 
   useEffect(() => {
+    if (!user) return;
     syncSessionNotifications();
 
     const subAppState = AppState.addEventListener('change', (nextAppState) => {
@@ -125,7 +127,19 @@ export default function TabLayout() {
         subNotification.remove();
       }
     };
-  }, []);
+  }, [user]);
+
+  if (loading) {
+    return (
+      <View className="flex-1 justify-center items-center bg-[#f9fafb]">
+        <ActivityIndicator size="large" color="#1B4332" />
+      </View>
+    );
+  }
+
+  if (!user) {
+    return <Redirect href="/" />;
+  }
 
   return (
     <View style={{ flex: 1 }}>
@@ -397,7 +411,7 @@ export default function TabLayout() {
               onPress={async () => {
                 setShowLogoutModal(false);
                 await signOut();
-                router.replace('/login');
+                router.replace('/');
               }}
               activeOpacity={0.85}
               style={{

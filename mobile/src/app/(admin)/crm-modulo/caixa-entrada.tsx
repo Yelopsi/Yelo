@@ -174,6 +174,9 @@ export default function CaixaEntradaScreen() {
             onChangeText={setReplyMessage}
             placeholder="Digite uma resposta..."
             placeholderTextColor="#94a3b8"
+            autoCorrect={true}
+            spellCheck={true}
+            autoCapitalize="sentences"
             style={{
               flex: 1,
               backgroundColor: '#f8fafc',
@@ -303,6 +306,9 @@ export default function CaixaEntradaScreen() {
             placeholderTextColor="#94a3b8"
             value={searchTerm}
             onChangeText={setSearchTerm}
+            autoCorrect={true}
+            spellCheck={true}
+            autoCapitalize="sentences"
             style={{ flex: 1, marginLeft: 8, fontFamily: 'Inter_400Regular', fontSize: 13, color: '#1e293b' }}
           />
           {searchTerm.length > 0 && (

@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
+import { goBackOrHome } from '../utils/navigation';
 
 export default function CadastroScreen() {
   const [nome, setNome] = useState('');
@@ -87,7 +88,7 @@ export default function CadastroScreen() {
               {/* TOP BAR */}
               <View className="flex-row items-center justify-between mb-4">
                 <TouchableOpacity 
-                  onPress={() => { if (router.canGoBack()) router.back(); }}
+                  onPress={() => goBackOrHome(router)}
                   className="w-10 h-10 rounded-full bg-[#f3f4f6] items-center justify-center"
                 >
                   <Feather name="chevron-left" size={24} color="#333" />
@@ -111,6 +112,9 @@ export default function CadastroScreen() {
                     className="w-full bg-[#f9fafb] border border-[#e5e7eb] rounded-[12px] px-4 py-3 text-[16px] text-[#111] font-sans"
                     placeholder="Seu nome"
                     placeholderTextColor="#9ca3af"
+                    autoCorrect={true}
+                    spellCheck={true}
+                    autoCapitalize="words"
                     value={nome}
                     onChangeText={setNome}
                   />

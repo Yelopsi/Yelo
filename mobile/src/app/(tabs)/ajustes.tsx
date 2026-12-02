@@ -127,7 +127,7 @@ export default function AjustesScreen() {
           style: "destructive", 
           onPress: async () => {
             await signOut();
-            router.replace('/login');
+            router.replace('/');
           }
         }
       ]
@@ -365,6 +365,21 @@ export default function AjustesScreen() {
                   </View>
                 </View>
                 <Text className="font-sans text-[14px] text-[#888] leading-snug">Conheça os novos recursos e atualizações da Yelo.</Text>
+              </View>
+            </TouchableOpacity>
+
+            {/* 7.5 SITE PÚBLICO: Página Inicial, Blog e FAQ */}
+            <TouchableOpacity 
+              onPress={() => router.push('/')} 
+              className="bg-white border border-[#e5e7eb] rounded-[16px] p-[25px] flex-row items-center shadow-[0_4px_20px_rgba(0,0,0,0.03)] mb-5"
+              activeOpacity={0.8}
+            >
+              <View className="w-[55px] h-[55px] rounded-[16px] bg-[#f0fdf4] items-center justify-center mr-5">
+                <Feather name="globe" size={24} color="#1B4332" />
+              </View>
+              <View className="flex-1">
+                <Text className="font-title text-[#1B4332] text-[19px] mb-1">Página Inicial & Blog</Text>
+                <Text className="font-sans text-[14px] text-[#888] leading-snug">Acessar vitrine inicial, Blog, FAQ e páginas públicas.</Text>
               </View>
             </TouchableOpacity>
 

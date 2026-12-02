@@ -140,6 +140,39 @@ async function ensureRenderMovedToOpexAdmin() {
 
 async function ensureDreSchema() {
     if (schemaChecked) return;
+    const isSqlite = typeof db.sequelize?.getDialect === 'function' && db.sequelize.getDialect() === 'sqlite';
+    const cardTableSql = isSqlite
+        ? `CREATE TABLE IF NOT EXISTS "YeloCardTransactions" (
+            "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+            "invoiceMonth" VARCHAR(7) NOT NULL,
+            "txDate" DATE NOT NULL,
+            "title" VARCHAR(255) NOT NULL,
+            "amount" DECIMAL(12, 2) NOT NULL,
+            "txKind" VARCHAR(24) NOT NULL DEFAULT 'CHARGE',
+            "isBusiness" BOOLEAN NOT NULL DEFAULT 1,
+            "provider" VARCHAR(40) NOT NULL DEFAULT 'OTHER',
+            "dreGroup" VARCHAR(40) NOT NULL DEFAULT 'OPEX_ADMIN',
+            "notes" TEXT,
+            "fingerprint" VARCHAR(128) UNIQUE NOT NULL,
+            "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            "updatedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );`
+        : `CREATE TABLE IF NOT EXISTS "YeloCardTransactions" (
+            "id" SERIAL PRIMARY KEY,
+            "invoiceMonth" VARCHAR(7) NOT NULL,
+            "txDate" DATE NOT NULL,
+            "title" VARCHAR(255) NOT NULL,
+            "amount" DECIMAL(12, 2) NOT NULL,
+            "txKind" VARCHAR(24) NOT NULL DEFAULT 'CHARGE',
+            "isBusiness" BOOLEAN NOT NULL DEFAULT true,
+            "provider" VARCHAR(40) NOT NULL DEFAULT 'OTHER',
+            "dreGroup" VARCHAR(40) NOT NULL DEFAULT 'OPEX_ADMIN',
+            "notes" TEXT,
+            "fingerprint" VARCHAR(128) UNIQUE NOT NULL,
+            "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );`;
+
     const queries = [
         `ALTER TABLE "YeloExpenses" ADD COLUMN IF NOT EXISTS "dreGroup" VARCHAR(40);`,
         `ALTER TABLE "YeloExpenses" ADD COLUMN IF NOT EXISTS "expenseDate" DATE;`,
@@ -151,8 +184,11 @@ async function ensureDreSchema() {
         `ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "company_cnpj" VARCHAR(32);`,
         `ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "tax_regime" VARCHAR(40) DEFAULT 'SIMPLES_NACIONAL';`,
         `ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "auto_recurring_expenses" TEXT;`,
+        `ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "credit_card_closing_day" INTEGER DEFAULT 26;`,
         `ALTER TABLE "Payments" ADD COLUMN IF NOT EXISTS "nfIssuedAt" TIMESTAMPTZ;`,
-        `ALTER TABLE "Payments" ADD COLUMN IF NOT EXISTS "nfNumber" VARCHAR(80);`
+        `ALTER TABLE "Payments" ADD COLUMN IF NOT EXISTS "nfNumber" VARCHAR(80);`,
+        cardTableSql,
+        `CREATE INDEX IF NOT EXISTS idx_yelo_card_tx_invoice_month ON "YeloCardTransactions" ("invoiceMonth");`
     ];
     for (const sql of queries) {
         try {
@@ -168,6 +204,7 @@ async function ensureDreSchema() {
 const adSyncCooldown = new Map();
 const adSyncWarnings = new Map();
 const providerAuthErrors = new Map();
+const inFlightMonthSyncs = new Map();
 const CURRENT_MONTH_SYNC_TTL_MS = 15 * 60 * 1000;
 const PAST_MONTH_SYNC_TTL_MS = 12 * 60 * 60 * 1000;
 const AUTH_ERROR_TTL_MS = 10 * 60 * 1000;
@@ -218,193 +255,221 @@ async function syncSingleMonth({ monthYear, settings = null, isClosed = false, f
         return { monthYear, synced: [], skipped: [], warnings: [] };
     }
 
-    const sys = settings || (await db.SystemSetting.findOne({ raw: true })) || {};
-    const rules = parseRecurringRules(sys.auto_recurring_expenses);
-    const monthExpenses = await db.YeloExpense.findAll({ where: { monthYear } });
+    if (inFlightMonthSyncs.has(monthYear)) {
+        return await inFlightMonthSyncs.get(monthYear);
+    }
 
-    const synced = [];
-    const skipped = [];
-    const warnings = [];
+    const runPromise = (async () => {
+        const sys = settings || (await db.SystemSetting.findOne({ raw: true })) || {};
+        const rules = parseRecurringRules(sys.auto_recurring_expenses);
+        const monthExpenses = await db.YeloExpense.findAll({
+            where: { monthYear },
+            order: [['updatedAt', 'DESC'], ['id', 'DESC']]
+        });
 
-    // 1. Aplica despesas fixas recorrentes automáticas (ex: Render R$ 81,98)
-    for (const rule of rules) {
-        if (!rule.active || monthYear < rule.startMonth) continue;
+        const synced = [];
+        const skipped = [];
+        const warnings = [];
 
-        const normRuleName = rule.name.toLowerCase();
-        const manualOverride = monthExpenses.find(e =>
-            e.entryMethod !== 'SYSTEM' && (
-                (rule.provider !== 'OTHER' && e.provider === rule.provider) ||
-                String(e.name || '').toLowerCase() === normRuleName
-            )
-        );
-        if (manualOverride) continue;
+        // 1. Aplica despesas fixas recorrentes automáticas (com deduplicação)
+        for (const rule of rules) {
+            if (!rule.active || monthYear < rule.startMonth) continue;
 
-        const existingSys = monthExpenses.find(e =>
-            e.entryMethod === 'SYSTEM' && (
-                (rule.provider !== 'OTHER' && e.provider === rule.provider) ||
-                String(e.name || '').toLowerCase() === normRuleName
-            )
-        );
-        const groupMeta = DRE_GROUP_META[rule.dreGroup] || DRE_GROUP_META.OPEX_ADMIN;
-        if (existingSys) {
-            if (Math.abs(Number(existingSys.amount) - rule.amount) > 0.009 || existingSys.dreGroup !== rule.dreGroup || existingSys.nature !== groupMeta.nature) {
-                await existingSys.update({
+            const normRuleName = rule.name.toLowerCase();
+            const manualOverride = monthExpenses.find(e =>
+                e.entryMethod !== 'SYSTEM' && (
+                    (rule.provider !== 'OTHER' && e.provider === rule.provider) ||
+                    String(e.name || '').toLowerCase() === normRuleName
+                )
+            );
+            if (manualOverride) continue;
+
+            const matchingSys = monthExpenses.filter(e =>
+                e.entryMethod === 'SYSTEM' && (
+                    (rule.provider !== 'OTHER' && e.provider === rule.provider) ||
+                    String(e.name || '').toLowerCase() === normRuleName
+                )
+            );
+            const existingSys = matchingSys[0] || null;
+            if (matchingSys.length > 1) {
+                for (const dup of matchingSys.slice(1)) {
+                    await dup.destroy().catch(() => {});
+                }
+            }
+            const groupMeta = DRE_GROUP_META[rule.dreGroup] || DRE_GROUP_META.OPEX_ADMIN;
+            if (existingSys) {
+                if (Math.abs(Number(existingSys.amount) - rule.amount) > 0.009 || existingSys.dreGroup !== rule.dreGroup || existingSys.nature !== groupMeta.nature) {
+                    await existingSys.update({
+                        name: rule.name,
+                        amount: rule.amount,
+                        category: rule.category,
+                        dreGroup: rule.dreGroup,
+                        nature: groupMeta.nature,
+                        purpose: groupMeta.purpose,
+                        provider: rule.provider
+                    });
+                    synced.push({ provider: rule.provider, label: rule.name, amount: rule.amount, kind: 'RECURRING' });
+                }
+            } else {
+                const createdRow = await db.YeloExpense.create({
                     name: rule.name,
                     amount: rule.amount,
+                    monthYear,
                     category: rule.category,
-                    dreGroup: rule.dreGroup,
                     nature: groupMeta.nature,
                     purpose: groupMeta.purpose,
-                    provider: rule.provider
+                    provider: rule.provider,
+                    entryMethod: 'SYSTEM',
+                    dreGroup: rule.dreGroup,
+                    expenseDate: `${monthYear}-01`,
+                    notes: 'Recorrência fixa mensal automática'
                 });
+                monthExpenses.push(createdRow);
                 synced.push({ provider: rule.provider, label: rule.name, amount: rule.amount, kind: 'RECURRING' });
             }
-        } else {
-            const createdRow = await db.YeloExpense.create({
-                name: rule.name,
-                amount: rule.amount,
-                monthYear,
-                category: rule.category,
-                nature: groupMeta.nature,
-                purpose: groupMeta.purpose,
-                provider: rule.provider,
-                entryMethod: 'SYSTEM',
-                dreGroup: rule.dreGroup,
-                expenseDate: `${monthYear}-01`,
-                notes: 'Recorrência fixa mensal automática'
+        }
+
+        // 2. Sincroniza Google Ads e Meta Ads sem sobrescrever lançamentos manuais
+        const { dateStart, dateEnd } = monthRangeDates(monthYear);
+        const effectiveEnd = monthYear === nowMonthKey ? todayIso : dateEnd;
+        const isPastMonth = monthYear < nowMonthKey;
+        const ttlMs = isPastMonth ? PAST_MONTH_SYNC_TTL_MS : CURRENT_MONTH_SYNC_TTL_MS;
+
+        const syncAdProvider = async (providerKey, label, isReadyFn, fetchFn) => {
+            const hasManual = monthExpenses.some(e => {
+                if (e.entryMethod === 'API') return false;
+                const prov = String(e.provider || '').toUpperCase();
+                const cat = String(e.category || '').toLowerCase();
+                if (providerKey === 'GOOGLE') return prov === 'GOOGLE' || cat.includes('google');
+                return prov === 'META' || cat.includes('meta') || cat.includes('facebook');
             });
-            monthExpenses.push(createdRow);
-            synced.push({ provider: rule.provider, label: rule.name, amount: rule.amount, kind: 'RECURRING' });
-        }
-    }
-
-    // 2. Sincroniza Google Ads e Meta Ads sem sobrescrever lançamentos manuais
-    const { dateStart, dateEnd } = monthRangeDates(monthYear);
-    const effectiveEnd = monthYear === nowMonthKey ? todayIso : dateEnd;
-    const isPastMonth = monthYear < nowMonthKey;
-    const ttlMs = isPastMonth ? PAST_MONTH_SYNC_TTL_MS : CURRENT_MONTH_SYNC_TTL_MS;
-
-    const syncAdProvider = async (providerKey, label, isReadyFn, fetchFn) => {
-        const hasManual = monthExpenses.some(e => {
-            if (e.entryMethod === 'API') return false;
-            const prov = String(e.provider || '').toUpperCase();
-            const cat = String(e.category || '').toLowerCase();
-            if (providerKey === 'GOOGLE') return prov === 'GOOGLE' || cat.includes('google');
-            return prov === 'META' || cat.includes('meta') || cat.includes('facebook');
-        });
-        if (hasManual) {
-            skipped.push(`${label} (preservado lançamento manual)`);
-            return;
-        }
-
-        const existingApi = monthExpenses.find(e => e.entryMethod === 'API' && e.provider === providerKey);
-        const cacheKey = `${monthYear}::${providerKey}`;
-        const lastAttemptAt = adSyncCooldown.get(cacheKey) || 0;
-        const alreadyFinalizedPast = isPastMonth && existingApi && new Date(existingApi.updatedAt) > new Date(`${dateEnd}T23:59:59Z`);
-
-        if (!force && (alreadyFinalizedPast || (Date.now() - lastAttemptAt < ttlMs))) {
-            return;
-        }
-
-        const authErrState = providerAuthErrors.get(providerKey);
-        if (!force && authErrState && (Date.now() - authErrState.at < AUTH_ERROR_TTL_MS)) {
-            warnings.push({ provider: providerKey, label, message: authErrState.message });
-            return;
-        }
-        if (force) {
-            providerAuthErrors.delete(providerKey);
-        }
-
-        if (!isReadyFn()) {
-            adSyncCooldown.set(cacheKey, Date.now());
-            skipped.push(`${label} (credenciais não configuradas)`);
-            return;
-        }
-
-        try {
-            if (force && typeof metaAdsService.cache?.clear === 'function' && providerKey === 'META') {
-                metaAdsService.cache.clear();
+            if (hasManual) {
+                skipped.push(`${label} (preservado lançamento manual)`);
+                return;
             }
-            if (force && typeof googleAdsService.cache?.clear === 'function' && providerKey === 'GOOGLE') {
-                googleAdsService.cache.clear();
-            }
-            const res = await fetchFn(dateStart, effectiveEnd);
-            adSyncCooldown.set(cacheKey, Date.now());
 
-            if (res && res.error) {
-                if (isAuthErrorMsg(res.error)) {
-                    providerAuthErrors.set(providerKey, { at: Date.now(), message: res.error });
+            const matchingApiRows = monthExpenses.filter(e => e.entryMethod === 'API' && e.provider === providerKey);
+            const existingApi = matchingApiRows[0] || null;
+            if (matchingApiRows.length > 1) {
+                for (const dup of matchingApiRows.slice(1)) {
+                    await dup.destroy().catch(() => {});
                 }
-                warnings.push({ provider: providerKey, label, message: res.error });
-                skipped.push(`${label} (${res.error})`);
-                return;
             }
-            providerAuthErrors.delete(providerKey);
+            const cacheKey = `${monthYear}::${providerKey}`;
+            const lastAttemptAt = adSyncCooldown.get(cacheKey) || 0;
+            const alreadyFinalizedPast = isPastMonth && existingApi && new Date(existingApi.updatedAt) > new Date(`${dateEnd}T23:59:59Z`);
 
-            const amt = round2(res?.spend || 0);
-            if (amt <= 0) {
-                skipped.push(`${label} (R$ 0,00)`);
+            if (!force && (alreadyFinalizedPast || (Date.now() - lastAttemptAt < ttlMs))) {
                 return;
             }
 
-            if (existingApi) {
-                await existingApi.update({
-                    amount: amt,
-                    dreGroup: 'OPEX_MARKETING',
-                    nature: 'VARIABLE',
-                    purpose: 'GROWTH',
-                    expenseDate: effectiveEnd,
-                    notes: `Sincronizado automaticamente (${dateStart} a ${effectiveEnd})`
-                });
-            } else {
-                await db.YeloExpense.create({
-                    name: `${label} (Automático API)`,
-                    amount: amt,
-                    monthYear,
-                    category: label,
-                    nature: 'VARIABLE',
-                    purpose: 'GROWTH',
-                    provider: providerKey,
-                    entryMethod: 'API',
-                    dreGroup: 'OPEX_MARKETING',
-                    expenseDate: effectiveEnd,
-                    notes: `Sincronizado automaticamente (${dateStart} a ${effectiveEnd})`
-                });
+            const authErrState = providerAuthErrors.get(providerKey);
+            if (!force && authErrState && (Date.now() - authErrState.at < AUTH_ERROR_TTL_MS)) {
+                warnings.push({ provider: providerKey, label, message: authErrState.message });
+                return;
             }
-            synced.push({ provider: providerKey, label, amount: amt, kind: 'ADS_API' });
-        } catch (err) {
-            adSyncCooldown.set(cacheKey, Date.now());
-            const msg = err?.response?.data?.error?.message || err.message;
-            if (isAuthErrorMsg(msg)) {
-                providerAuthErrors.set(providerKey, { at: Date.now(), message: msg });
+            if (force) {
+                providerAuthErrors.delete(providerKey);
             }
-            warnings.push({ provider: providerKey, label, message: msg });
-            skipped.push(`${label} (${msg})`);
+
+            if (!isReadyFn()) {
+                adSyncCooldown.set(cacheKey, Date.now());
+                skipped.push(`${label} (credenciais não configuradas)`);
+                return;
+            }
+
+            try {
+                if (force && typeof metaAdsService.cache?.clear === 'function' && providerKey === 'META') {
+                    metaAdsService.cache.clear();
+                }
+                if (force && typeof googleAdsService.cache?.clear === 'function' && providerKey === 'GOOGLE') {
+                    googleAdsService.cache.clear();
+                }
+                const res = await fetchFn(dateStart, effectiveEnd);
+                adSyncCooldown.set(cacheKey, Date.now());
+
+                if (res && res.error) {
+                    if (isAuthErrorMsg(res.error)) {
+                        providerAuthErrors.set(providerKey, { at: Date.now(), message: res.error });
+                    }
+                    warnings.push({ provider: providerKey, label, message: res.error });
+                    skipped.push(`${label} (${res.error})`);
+                    return;
+                }
+                providerAuthErrors.delete(providerKey);
+
+                const amt = round2(res?.spend || 0);
+                if (amt <= 0) {
+                    skipped.push(`${label} (R$ 0,00)`);
+                    return;
+                }
+
+                if (existingApi) {
+                    await existingApi.update({
+                        amount: amt,
+                        dreGroup: 'OPEX_MARKETING',
+                        nature: 'VARIABLE',
+                        purpose: 'GROWTH',
+                        expenseDate: effectiveEnd,
+                        notes: `Sincronizado automaticamente (${dateStart} a ${effectiveEnd})`
+                    });
+                } else {
+                    await db.YeloExpense.create({
+                        name: `${label} (Automático API)`,
+                        amount: amt,
+                        monthYear,
+                        category: label,
+                        nature: 'VARIABLE',
+                        purpose: 'GROWTH',
+                        provider: providerKey,
+                        entryMethod: 'API',
+                        dreGroup: 'OPEX_MARKETING',
+                        expenseDate: effectiveEnd,
+                        notes: `Sincronizado automaticamente (${dateStart} a ${effectiveEnd})`
+                    });
+                }
+                synced.push({ provider: providerKey, label, amount: amt, kind: 'ADS_API' });
+            } catch (err) {
+                adSyncCooldown.set(cacheKey, Date.now());
+                const msg = err?.response?.data?.error?.message || err.message;
+                if (isAuthErrorMsg(msg)) {
+                    providerAuthErrors.set(providerKey, { at: Date.now(), message: msg });
+                }
+                warnings.push({ provider: providerKey, label, message: msg });
+                skipped.push(`${label} (${msg})`);
+            }
+        };
+
+        await Promise.all([
+            syncAdProvider(
+                'META',
+                'Meta Ads',
+                () => Boolean(metaAdsService.accessToken && metaAdsService.accessToken !== 'MOCK_META_TOKEN' && metaAdsService.adAccountId && metaAdsService.adAccountId !== 'MOCK_ACCOUNT_ID'),
+                (s, e) => metaAdsService.getAccountSpend(s, e)
+            ),
+            syncAdProvider(
+                'GOOGLE',
+                'Google Ads',
+                () => Boolean(googleAdsService.isConfigured && googleAdsService.isConfigured()),
+                (s, e) => googleAdsService.getAccountSpend(s, e)
+            )
+        ]);
+
+        if (warnings.length > 0) {
+            adSyncWarnings.set(monthYear, warnings);
+        } else {
+            adSyncWarnings.delete(monthYear);
         }
-    };
 
-    await Promise.all([
-        syncAdProvider(
-            'META',
-            'Meta Ads',
-            () => Boolean(metaAdsService.accessToken && metaAdsService.accessToken !== 'MOCK_META_TOKEN' && metaAdsService.adAccountId && metaAdsService.adAccountId !== 'MOCK_ACCOUNT_ID'),
-            (s, e) => metaAdsService.getAccountSpend(s, e)
-        ),
-        syncAdProvider(
-            'GOOGLE',
-            'Google Ads',
-            () => Boolean(googleAdsService.isConfigured && googleAdsService.isConfigured()),
-            (s, e) => googleAdsService.getAccountSpend(s, e)
-        )
-    ]);
+        return { monthYear, synced, skipped, warnings };
+    })();
 
-    if (warnings.length > 0) {
-        adSyncWarnings.set(monthYear, warnings);
-    } else {
-        adSyncWarnings.delete(monthYear);
+    inFlightMonthSyncs.set(monthYear, runPromise);
+    try {
+        return await runPromise;
+    } finally {
+        inFlightMonthSyncs.delete(monthYear);
     }
-
-    return { monthYear, synced, skipped, warnings };
 }
 
 async function fetchAsaasPaginated(endpoint, apiKey, maxPages = 40) {
@@ -1301,6 +1366,40 @@ async function buildDreReport({ year, month = null, regime = 'accrual' }) {
     };
 
     const revenueLedger = [];
+    const settledCashByMonth = {};
+    const settledCashEvents = [];
+
+    const trackSettledCash = (dateIso, grossAmt, gwFeeAmt, netBeforeMsgAmt, msgFeeAmt = 0) => {
+        const mk = toMonthKeyBRT(dateIso);
+        if (!mk) return;
+        if (!settledCashByMonth[mk]) {
+            settledCashByMonth[mk] = {
+                count: 0,
+                gross: 0,
+                gatewayFees: 0,
+                netBeforeMessaging: 0,
+                messagingFees: 0,
+                netCash: 0
+            };
+        }
+        const b = settledCashByMonth[mk];
+        if (grossAmt > 0) {
+            b.count += 1;
+            b.gross = round2(b.gross + grossAmt);
+            b.gatewayFees = round2(b.gatewayFees + gwFeeAmt);
+            b.netBeforeMessaging = round2(b.netBeforeMessaging + netBeforeMsgAmt);
+        }
+        if (msgFeeAmt > 0) {
+            b.messagingFees = round2(b.messagingFees + msgFeeAmt);
+        }
+        b.netCash = round2(b.netBeforeMessaging - b.messagingFees);
+        settledCashEvents.push({
+            eventDate: toIsoDateBRT(dateIso),
+            delta: round2(netBeforeMsgAmt - msgFeeAmt),
+            gross: round2(grossAmt),
+            msgFee: round2(msgFeeAmt)
+        });
+    };
 
     // 3A. Processa pagamentos cobertos por PaymentFinancialEvents
     const handledPaymentIds = new Set();
@@ -1312,8 +1411,16 @@ async function buildDreReport({ year, month = null, regime = 'accrual' }) {
         const negEvents = events.filter(e => e.eventType === 'REFUND' || e.eventType === 'CHARGEBACK');
         const adjEvents = events.filter(e => e.eventType === 'GATEWAY_CASH_MOVEMENT');
 
-        const primaryRevEvent = cleanRegime === 'cash' ? (credEvent || confEvent) : (confEvent || credEvent);
-        if (primaryRevEvent && (cleanRegime !== 'cash' || credEvent || confEvent)) {
+        if (credEvent) {
+            const cGross = round2(credEvent.grossAmount || 0);
+            const cFee = round2(credEvent.feeAmount ?? extractObservedFeeFromEvents({ credEvent, confEvent }, cGross) ?? 0);
+            const cNet = round2(credEvent.netCashAmount ?? (cGross - cFee));
+            trackSettledCash(credEvent.eventDate, cGross, cFee, cNet, 0);
+        }
+
+        // Em regime de caixa, exige evento PAYMENT_CREDITED real (sem antecipar cartões D+30 apenas CONFIRMED)
+        const primaryRevEvent = cleanRegime === 'cash' ? credEvent : (confEvent || credEvent);
+        if (primaryRevEvent) {
             const mk = toMonthKeyBRT(primaryRevEvent.eventDate);
             if (mk && buckets[mk]) {
                 const gross = round2(primaryRevEvent.grossAmount);
@@ -1359,6 +1466,10 @@ async function buildDreReport({ year, month = null, regime = 'accrual' }) {
         }
 
         for (const neg of negEvents) {
+            // No regime de caixa, estorno de cartão nunca creditado não representa saída efetiva de saldo
+            if (cleanRegime === 'cash' && !credEvent && !(Number(neg.cashDeltaAmount) < 0)) {
+                continue;
+            }
             const mk = toMonthKeyBRT(neg.eventDate);
             if (mk && buckets[mk]) {
                 const amt = round2(Math.abs(Number(neg.grossAmount || 0)));
@@ -1394,6 +1505,7 @@ async function buildDreReport({ year, month = null, regime = 'accrual' }) {
             if (meta?.transactionType === 'PAYMENT_MESSAGING_NOTIFICATION_FEE') {
                 const notifFee = round2(Math.abs(Number(adj.feeAmount ?? adj.cashDeltaAmount ?? adj.grossAmount ?? 0)));
                 if (notifFee > 0) {
+                    trackSettledCash(adj.eventDate, 0, 0, 0, notifFee);
                     buckets[mk].gateway.observedFees = round2(buckets[mk].gateway.observedFees + notifFee);
                     buckets[mk].gateway.notificationFees = round2(buckets[mk].gateway.notificationFees + notifFee);
                     revenueLedger.push({
@@ -1424,6 +1536,8 @@ async function buildDreReport({ year, month = null, regime = 'accrual' }) {
     }
 
     // 3B. Processa pagamentos históricos em "Payments" sem PaymentFinancialEvent
+    const settledFallbackStatuses = ['RECEIVED', 'RECEIVED_IN_CASH'];
+    const accrualFallbackStatuses = ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'];
     for (const p of payRows) {
         if (handledPaymentIds.has(p.id)) continue;
 
@@ -1433,7 +1547,16 @@ async function buildDreReport({ year, month = null, regime = 'accrual' }) {
         if (!mk || !buckets[mk]) continue;
 
         const gross = round2(p.value);
-        if (['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'].includes(status)) {
+        if (settledFallbackStatuses.includes(status)) {
+            const estFee = estimateGatewayFee(gross, p.billingType, observedCardRate);
+            trackSettledCash(refDateRaw, gross, estFee, round2(gross - estFee), 0);
+        }
+
+        const isRevenueFallback = cleanRegime === 'cash'
+            ? settledFallbackStatuses.includes(status)
+            : accrualFallbackStatuses.includes(status);
+
+        if (isRevenueFallback) {
             const planBucket = classifyPlanBucket(p.psiPlano);
             buckets[mk].revenue[planBucket] = round2(buckets[mk].revenue[planBucket] + gross);
             buckets[mk].revenue.grossTotal = round2(buckets[mk].revenue.grossTotal + gross);
@@ -1462,7 +1585,7 @@ async function buildDreReport({ year, month = null, regime = 'accrual' }) {
                 feeEstimated: true,
                 netAmount: round2(gross - estFee)
             });
-        } else if (['REFUNDED', 'REFUND_REQUESTED', 'CHARGEBACK_REQUESTED', 'CHARGEBACK_DISPUTE'].includes(status)) {
+        } else if (cleanRegime !== 'cash' && ['REFUNDED', 'REFUND_REQUESTED', 'CHARGEBACK_REQUESTED', 'CHARGEBACK_DISPUTE'].includes(status)) {
             // Reconhece o bruto original em 1.1 para manter simetria com Deduções 2.1 (evita desconto duplo)
             const planBucket = classifyPlanBucket(p.psiPlano);
             buckets[mk].revenue[planBucket] = round2(buckets[mk].revenue[planBucket] + gross);
@@ -2032,6 +2155,46 @@ async function buildDreReport({ year, month = null, regime = 'accrual' }) {
         };
     }
 
+    // 9. Conciliação Caixa Real Asaas × Fatura do Cartão + Recebíveis D+30
+    const closingDayRaw = parseInt(settings.credit_card_closing_day, 10);
+    const creditCardClosingDay = (Number.isInteger(closingDayRaw) && closingDayRaw >= 1 && closingDayRaw <= 28) ? closingDayRaw : 26;
+    const cycleWindow = computeCardBillingCycleWindow(selectedMk, creditCardClosingDay);
+
+    const monthSettledCash = settledCashByMonth[selectedMk] || {
+        count: 0,
+        gross: 0,
+        gatewayFees: 0,
+        netBeforeMessaging: 0,
+        messagingFees: 0,
+        netCash: 0
+    };
+
+    const cycleAsaasEvents = settledCashEvents.filter(ev =>
+        ev.eventDate && ev.eventDate >= cycleWindow.startDate && ev.eventDate <= cycleWindow.endDate
+    );
+    const cycleAsaasNetCash = round2(cycleAsaasEvents.reduce((acc, ev) => acc + Number(ev.delta || 0), 0));
+    const cycleAsaasGrossCash = round2(cycleAsaasEvents.reduce((acc, ev) => acc + Number(ev.gross || 0), 0));
+    const cycleAsaasCount = cycleAsaasEvents.filter(ev => ev.gross > 0).length;
+
+    const [pendingCardReceivables, cardTransactions] = await Promise.all([
+        getPendingCardReceivables(observedCardRate),
+        getCardTransactionsForMonth(selectedMk)
+    ]);
+
+    const cardReconciliation = buildCardReconciliationSummary({
+        selectedMk,
+        cycleWindow,
+        creditCardClosingDay,
+        monthSettledCash,
+        cycleAsaasNetCash,
+        cycleAsaasGrossCash,
+        cycleAsaasCount,
+        selSummary: selData.summary,
+        selectedMonthExpenses: yeloExpenses.filter(e => e.monthYear === selectedMk),
+        cardTransactions,
+        pendingCardReceivables
+    });
+
     return {
         meta: {
             year: targetYear,
@@ -2042,6 +2205,7 @@ async function buildDreReport({ year, month = null, regime = 'accrual' }) {
             regime: cleanRegime,
             regimeLabel: cleanRegime === 'cash' ? 'Regime de Caixa' : 'Regime de Competência',
             availableYears,
+            creditCardClosingDay,
             generatedAt: new Date().toISOString()
         },
         company: {
@@ -2049,7 +2213,8 @@ async function buildDreReport({ year, month = null, regime = 'accrual' }) {
             cnpj: settings.company_cnpj || '',
             taxRegime: settings.tax_regime || 'SIMPLES_NACIONAL',
             defaultTaxVariableRate: fallbackVarTax,
-            defaultTaxFixedMonthly: fallbackFixedTax
+            defaultTaxFixedMonthly: fallbackFixedTax,
+            creditCardClosingDay
         },
         selectedMonthSummary: {
             ...selData.summary,
@@ -2062,6 +2227,8 @@ async function buildDreReport({ year, month = null, regime = 'accrual' }) {
         prevMonthSummary: prevData.summary,
         annualSummary,
         kpiComparison,
+        cashReconciliation: cardReconciliation,
+        pendingCardReceivables,
         monthlySeries: monthlySeries.map(m => ({
             monthIndex: m.monthIndex,
             monthKey: m.monthKey,
@@ -2088,6 +2255,462 @@ async function buildDreReport({ year, month = null, regime = 'accrual' }) {
         })),
         autoRecurringExpenses: parseRecurringRules(settings.auto_recurring_expenses)
     };
+}
+
+function computeCardBillingCycleWindow(monthKey, closingDay = 26) {
+    const [y, m] = String(monthKey).split('-').map(Number);
+    const prevDate = new Date(Date.UTC(y, m - 2, 1));
+    const prevYear = prevDate.getUTCFullYear();
+    const prevMonth = prevDate.getUTCMonth() + 1;
+    const prevMonthLastDay = new Date(Date.UTC(prevYear, prevMonth, 0)).getUTCDate();
+    const curMonthLastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+
+    const endDay = Math.min(closingDay, curMonthLastDay);
+    const startAfterDay = Math.min(closingDay, prevMonthLastDay);
+    const startDay = startAfterDay < prevMonthLastDay ? startAfterDay + 1 : 1;
+    const startYear = startAfterDay < prevMonthLastDay ? prevYear : y;
+    const startMonth = startAfterDay < prevMonthLastDay ? prevMonth : m;
+
+    const pad = n => String(n).padStart(2, '0');
+    return {
+        startDate: `${startYear}-${pad(startMonth)}-${pad(startDay)}`,
+        endDate: `${y}-${pad(m)}-${pad(endDay)}`,
+        closingDay: endDay
+    };
+}
+
+async function getPendingCardReceivables(observedCardRate = null) {
+    try {
+        const rows = await db.sequelize.query(
+            `SELECT p."id", p."value", p."billingType",
+                    conf."eventDate"::text AS "confirmedDate",
+                    conf."feeAmount" AS "confFee",
+                    conf."sourceMetadata"->>'netValue' AS "metaNet",
+                    conf."sourceMetadata"->>'expectedCreditDate' AS "expectedCreditDate",
+                    psi."nome" AS "psiNome"
+             FROM "PaymentFinancialEvents" conf
+             JOIN "Payments" p ON p."id" = conf."paymentId"
+             LEFT JOIN "Psychologists" psi ON psi."id" = p."psychologistId"
+             LEFT JOIN "PaymentFinancialEvents" cred ON cred."paymentId" = conf."paymentId" AND cred."eventType" = 'PAYMENT_CREDITED'
+             WHERE conf."eventType" = 'PAYMENT_CONFIRMED'
+               AND cred."id" IS NULL
+               AND p."status" = 'CONFIRMED'
+             ORDER BY conf."sourceMetadata"->>'expectedCreditDate' ASC NULLS LAST, conf."eventDate" ASC`,
+            { type: db.sequelize.QueryTypes.SELECT }
+        );
+
+        const byMonthMap = new Map();
+        const items = [];
+        let grossTotal = 0;
+        let netTotal = 0;
+
+        for (const r of rows) {
+            const gross = round2(r.value);
+            const metaNet = r.metaNet !== null && r.metaNet !== undefined && r.metaNet !== '' ? Number(r.metaNet) : NaN;
+            const confFee = r.confFee !== null && r.confFee !== undefined && r.confFee !== '' ? Number(r.confFee) : NaN;
+            const net = Number.isFinite(metaNet) && metaNet > 0
+                ? round2(metaNet)
+                : (Number.isFinite(confFee) && confFee >= 0
+                    ? round2(gross - confFee)
+                    : round2(gross - estimateGatewayFee(gross, r.billingType, observedCardRate)));
+            const expDate = r.expectedCreditDate ? String(r.expectedCreditDate).slice(0, 10) : null;
+            const mk = expDate ? expDate.slice(0, 7) : 'A definir';
+
+            grossTotal = round2(grossTotal + gross);
+            netTotal = round2(netTotal + net);
+
+            if (!byMonthMap.has(mk)) {
+                byMonthMap.set(mk, { monthKey: mk, count: 0, grossAmount: 0, netAmount: 0 });
+            }
+            const bucket = byMonthMap.get(mk);
+            bucket.count += 1;
+            bucket.grossAmount = round2(bucket.grossAmount + gross);
+            bucket.netAmount = round2(bucket.netAmount + net);
+
+            items.push({
+                id: r.id,
+                psiNome: r.psiNome || 'Psicólogo',
+                billingType: r.billingType || 'CREDIT_CARD',
+                confirmedDate: r.confirmedDate ? String(r.confirmedDate).slice(0, 10) : null,
+                expectedCreditDate: expDate,
+                grossAmount: gross,
+                netAmount: net
+            });
+        }
+
+        return {
+            count: items.length,
+            grossTotal,
+            netTotal,
+            byMonth: Array.from(byMonthMap.values()).sort((a, b) => a.monthKey.localeCompare(b.monthKey)),
+            items
+        };
+    } catch (_) {
+        return { count: 0, grossTotal: 0, netTotal: 0, byMonth: [], items: [] };
+    }
+}
+
+async function getCardTransactionsForMonth(invoiceMonth) {
+    try {
+        const rows = await db.sequelize.query(
+            `SELECT "id", "invoiceMonth", "txDate"::text AS "txDate", "title", "amount", "txKind", "isBusiness", "provider", "dreGroup", "notes"
+             FROM "YeloCardTransactions"
+             WHERE "invoiceMonth" = :invoiceMonth
+             ORDER BY "txDate" DESC, "id" DESC`,
+            { replacements: { invoiceMonth }, type: db.sequelize.QueryTypes.SELECT }
+        );
+        return rows.map(r => ({
+            id: Number(r.id),
+            invoiceMonth: r.invoiceMonth,
+            txDate: String(r.txDate || '').slice(0, 10),
+            title: r.title,
+            amount: round2(r.amount),
+            txKind: r.txKind || 'CHARGE',
+            isBusiness: Boolean(r.isBusiness),
+            provider: r.provider || 'OTHER',
+            dreGroup: r.dreGroup || 'OPEX_ADMIN',
+            notes: r.notes || null
+        }));
+    } catch (_) {
+        return [];
+    }
+}
+
+function buildCardReconciliationSummary({
+    selectedMk,
+    cycleWindow,
+    creditCardClosingDay,
+    monthSettledCash,
+    cycleAsaasNetCash,
+    cycleAsaasGrossCash,
+    cycleAsaasCount,
+    selSummary,
+    selectedMonthExpenses,
+    cardTransactions,
+    pendingCardReceivables
+}) {
+    const charges = cardTransactions.filter(t => t.txKind !== 'INVOICE_PAYMENT');
+    const invoicePayments = cardTransactions.filter(t => t.txKind === 'INVOICE_PAYMENT');
+    const hasImportedStatement = charges.length > 0;
+
+    const businessCharges = charges.filter(t => t.isBusiness);
+    const personalCharges = charges.filter(t => !t.isBusiness);
+
+    const businessChargesTotal = round2(businessCharges.reduce((acc, t) => acc + Number(t.amount || 0), 0));
+    const personalChargesTotal = round2(personalCharges.reduce((acc, t) => acc + Number(t.amount || 0), 0));
+    const invoiceTotalCharges = round2(businessChargesTotal + personalChargesTotal);
+    const priorInvoicePaymentsTotal = round2(invoicePayments.reduce((acc, t) => acc + Number(t.amount || 0), 0));
+
+    const cardByProvider = { GOOGLE: 0, META: 0, RENDER: 0, OTHER: 0 };
+    const cardProvidersSet = new Set();
+    for (const c of businessCharges) {
+        const prov = String(c.provider || 'OTHER').toUpperCase();
+        cardProvidersSet.add(prov);
+        if (Object.prototype.hasOwnProperty.call(cardByProvider, prov)) {
+            cardByProvider[prov] = round2(cardByProvider[prov] + Number(c.amount || 0));
+        } else {
+            cardByProvider.OTHER = round2(cardByProvider.OTHER + Number(c.amount || 0));
+        }
+    }
+
+    const nonCardYeloExpenses = round2(
+        (selectedMonthExpenses || []).reduce((acc, exp) => {
+            if (!hasImportedStatement) return acc + Number(exp.amount || 0);
+            const prov = String(exp.provider || 'OTHER').toUpperCase();
+            if (prov !== 'OTHER' && cardProvidersSet.has(prov)) return acc;
+            return acc + Number(exp.amount || 0);
+        }, 0)
+    );
+
+    const taxesCashOut = round2(selSummary.taxesOnRevenue || 0);
+    const drePlannedExpenses = round2((selSummary.directCogs || 0) + (selSummary.totalOpex || 0) + (selSummary.financialExpense || 0) + taxesCashOut);
+    const yeloOutflowsForCash = hasImportedStatement
+        ? round2(businessChargesTotal + nonCardYeloExpenses + taxesCashOut)
+        : drePlannedExpenses;
+
+    const asaasNetCashIn = round2(monthSettledCash.netCash || 0);
+    const operationalCashBalance = round2(asaasNetCashIn - yeloOutflowsForCash);
+    const totalCashVsFullCardAndTaxes = hasImportedStatement
+        ? round2(asaasNetCashIn - (yeloOutflowsForCash + personalChargesTotal))
+        : operationalCashBalance;
+
+    return {
+        selectedMonthKey: selectedMk,
+        closingDay: creditCardClosingDay,
+        cycleStartDate: cycleWindow.startDate,
+        cycleEndDate: cycleWindow.endDate,
+        asaas: {
+            settledCount: monthSettledCash.count || 0,
+            settledGross: round2(monthSettledCash.gross || 0),
+            settledGatewayFees: round2(monthSettledCash.gatewayFees || 0),
+            settledNetBeforeMsg: round2(monthSettledCash.netBeforeMessaging || 0),
+            messagingFees: round2(monthSettledCash.messagingFees || 0),
+            netCashIn: asaasNetCashIn,
+            cycleCount: cycleAsaasCount,
+            cycleGross: cycleAsaasGrossCash,
+            cycleNetCashIn: cycleAsaasNetCash
+        },
+        card: {
+            hasImportedStatement,
+            chargesCount: charges.length,
+            businessCount: businessCharges.length,
+            personalCount: personalCharges.length,
+            invoiceTotalCharges,
+            businessChargesTotal,
+            personalChargesTotal,
+            priorInvoicePaymentsTotal,
+            byProvider: cardByProvider,
+            items: cardTransactions
+        },
+        taxesCashOut,
+        nonCardYeloExpenses,
+        drePlannedExpenses,
+        yeloOutflowsForCash,
+        operationalCashBalance,
+        totalCashVsFullCardAndTaxes,
+        pendingReceivablesCount: pendingCardReceivables.count || 0,
+        pendingReceivablesNet: round2(pendingCardReceivables.netTotal || 0)
+    };
+}
+
+function splitCsvLine(line, delimiter = ',') {
+    const out = [];
+    let current = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+            if (inQuotes && line[i + 1] === '"') {
+                current += '"';
+                i++;
+            } else {
+                inQuotes = !inQuotes;
+            }
+        } else if (ch === delimiter && !inQuotes) {
+            out.push(current.trim());
+            current = '';
+        } else {
+            current += ch;
+        }
+    }
+    out.push(current.trim());
+    return out;
+}
+
+function parseBrazilianOrDotNumber(raw) {
+    if (typeof raw === 'number') return raw;
+    let s = String(raw || '').trim().replace(/\s+/g, '');
+    if (!s) return NaN;
+    const isNeg = s.startsWith('-');
+    s = s.replace(/^[+-]/, '').replace(/^R\$\s*/i, '');
+    if (s.includes(',') && s.includes('.')) {
+        if (s.lastIndexOf(',') > s.lastIndexOf('.')) {
+            s = s.replace(/\./g, '').replace(',', '.');
+        } else {
+            s = s.replace(/,/g, '');
+        }
+    } else if (s.includes(',')) {
+        s = s.replace(',', '.');
+    }
+    const num = Number(s);
+    if (!Number.isFinite(num)) return NaN;
+    return isNeg ? -Math.abs(num) : num;
+}
+
+function normalizeCardDate(raw) {
+    const s = String(raw || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    const br = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (br) return `${br[3]}-${br[2]}-${br[1]}`;
+    return null;
+}
+
+function classifyCardTransaction(title, signedAmount) {
+    const low = String(title || '').toLowerCase();
+    if (signedAmount < 0 || /pagamento\s+recebido|pagamento\s+de\s+fatura/i.test(low)) {
+        return { txKind: 'INVOICE_PAYMENT', isBusiness: false, provider: 'OTHER', dreGroup: 'FINANCIAL_EXPENSE' };
+    }
+    if (/google\s*\*?\s*ads|dl\s*\*?\s*google\s*ads|googleads/i.test(low)) {
+        return { txKind: 'CHARGE', isBusiness: true, provider: 'GOOGLE', dreGroup: 'OPEX_MARKETING' };
+    }
+    if (/facebk|facebook|meta\s*ads|instagram/i.test(low)) {
+        return { txKind: 'CHARGE', isBusiness: true, provider: 'META', dreGroup: 'OPEX_MARKETING' };
+    }
+    if (/render\.com|render\b|vercel|heroku|railway|aws|amazon web services|digitalocean|cloudflare/i.test(low)) {
+        return { txKind: 'CHARGE', isBusiness: true, provider: 'RENDER', dreGroup: 'OPEX_ADMIN' };
+    }
+    if (/openai|chatgpt|anthropic|claude/i.test(low)) {
+        return { txKind: 'CHARGE', isBusiness: true, provider: 'OPENAI', dreGroup: 'COGS' };
+    }
+    if (/whatsapp|twilio|zenvia|brevo/i.test(low)) {
+        return { txKind: 'CHARGE', isBusiness: true, provider: 'WHATSAPP', dreGroup: 'COGS' };
+    }
+    if (/asaas/i.test(low)) {
+        return { txKind: 'CHARGE', isBusiness: true, provider: 'ASAAS', dreGroup: 'COGS' };
+    }
+    if (/iof\s+de/i.test(low)) {
+        return { txKind: 'CHARGE', isBusiness: false, provider: 'OTHER', dreGroup: 'FINANCIAL_EXPENSE' };
+    }
+    return { txKind: 'CHARGE', isBusiness: false, provider: 'OTHER', dreGroup: 'OPEX_ADMIN' };
+}
+
+function parseCardCsvText(csvText) {
+    const lines = String(csvText || '').replace(/^\uFEFF/, '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    if (lines.length === 0) return [];
+
+    const firstColsComma = splitCsvLine(lines[0], ',');
+    const firstColsSemi = splitCsvLine(lines[0], ';');
+    const delimiter = firstColsSemi.length >= firstColsComma.length && firstColsSemi.length >= 3 ? ';' : ',';
+
+    let dateIdx = 0;
+    let titleIdx = 1;
+    let amountIdx = 2;
+    let startRow = 0;
+
+    const headerCols = splitCsvLine(lines[0], delimiter).map(c => c.toLowerCase());
+    const looksLikeHeader = headerCols.some(c => ['date', 'data', 'title', 'estabelecimento', 'descrição', 'descricao', 'amount', 'valor'].includes(c));
+    if (looksLikeHeader) {
+        startRow = 1;
+        const foundDate = headerCols.findIndex(c => c === 'date' || c === 'data');
+        const foundTitle = headerCols.findIndex(c => ['title', 'estabelecimento', 'descrição', 'descricao', 'lançamento', 'lancamento'].includes(c));
+        const foundAmount = headerCols.findIndex(c => c === 'amount' || c === 'valor');
+        if (foundDate >= 0) dateIdx = foundDate;
+        if (foundTitle >= 0) titleIdx = foundTitle;
+        if (foundAmount >= 0) amountIdx = foundAmount;
+    }
+
+    const parsed = [];
+    for (let i = startRow; i < lines.length; i++) {
+        const cols = splitCsvLine(lines[i], delimiter);
+        if (cols.length < 3) continue;
+        const txDate = normalizeCardDate(cols[dateIdx]);
+        const title = String(cols[titleIdx] || '').trim().slice(0, 255);
+        const rawAmt = parseBrazilianOrDotNumber(cols[amountIdx]);
+        if (!txDate || !title || !Number.isFinite(rawAmt)) continue;
+
+        const cls = classifyCardTransaction(title, rawAmt);
+        parsed.push({
+            txDate,
+            title,
+            amount: round2(Math.abs(rawAmt)),
+            ...cls
+        });
+    }
+    return parsed;
+}
+
+async function importCardTransactions({ invoiceMonth, csvText }) {
+    await ensureDreSchema();
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(invoiceMonth || ''))) {
+        throw new Error('invoiceMonth inválido (use YYYY-MM).');
+    }
+    const items = parseCardCsvText(csvText);
+    if (items.length === 0) {
+        throw new Error('Nenhuma transação válida encontrada no CSV. Formato esperado: date,title,amount.');
+    }
+
+    const occCounter = new Map();
+    let inserted = 0;
+    let duplicatesSkipped = 0;
+    const nowTs = new Date().toISOString();
+
+    for (const item of items) {
+        const baseKey = `${invoiceMonth}|${item.txDate}|${item.title.toLowerCase()}|${item.amount.toFixed(2)}|${item.txKind}`;
+        const occ = occCounter.get(baseKey) || 0;
+        occCounter.set(baseKey, occ + 1);
+        const fingerprint = `${baseKey}|${occ}`;
+
+        const existing = await db.sequelize.query(
+            `SELECT "id" FROM "YeloCardTransactions" WHERE "fingerprint" = :fingerprint LIMIT 1`,
+            { replacements: { fingerprint }, type: db.sequelize.QueryTypes.SELECT }
+        );
+        if (existing && existing.length > 0) {
+            duplicatesSkipped += 1;
+            continue;
+        }
+
+        await db.sequelize.query(
+            `INSERT INTO "YeloCardTransactions"
+                ("invoiceMonth", "txDate", "title", "amount", "txKind", "isBusiness", "provider", "dreGroup", "fingerprint", "createdAt", "updatedAt")
+             VALUES (:invoiceMonth, :txDate, :title, :amount, :txKind, :isBusiness, :provider, :dreGroup, :fingerprint, :nowTs, :nowTs)
+             ON CONFLICT ("fingerprint") DO NOTHING`,
+            {
+                replacements: {
+                    invoiceMonth,
+                    txDate: item.txDate,
+                    title: item.title,
+                    amount: item.amount,
+                    txKind: item.txKind,
+                    isBusiness: Boolean(item.isBusiness),
+                    provider: item.provider,
+                    dreGroup: item.dreGroup,
+                    fingerprint,
+                    nowTs
+                }
+            }
+        );
+        inserted += 1;
+    }
+
+    return {
+        invoiceMonth,
+        parsedCount: items.length,
+        insertedCount: inserted,
+        duplicatesSkipped
+    };
+}
+
+async function updateCardTransaction(id, { isBusiness, dreGroup, provider, notes } = {}) {
+    await ensureDreSchema();
+    const numericId = parseInt(id, 10);
+    if (!Number.isInteger(numericId) || numericId <= 0) return null;
+
+    const sets = ['"updatedAt" = :updatedAt'];
+    const replacements = { id: numericId, updatedAt: new Date().toISOString() };
+
+    if (typeof isBusiness === 'boolean') {
+        sets.push('"isBusiness" = :isBusiness');
+        replacements.isBusiness = isBusiness;
+    }
+    if (dreGroup !== undefined && VALID_DRE_GROUPS.includes(dreGroup)) {
+        sets.push('"dreGroup" = :dreGroup');
+        replacements.dreGroup = dreGroup;
+    }
+    if (provider !== undefined) {
+        const cleanProv = ['GOOGLE', 'META', 'RENDER', 'OPENAI', 'WHATSAPP', 'ASAAS', 'ACCOUNTING', 'OTHER'].includes(provider) ? provider : 'OTHER';
+        sets.push('"provider" = :provider');
+        replacements.provider = cleanProv;
+    }
+    if (notes !== undefined) {
+        sets.push('"notes" = :notes');
+        replacements.notes = notes ? String(notes).trim().slice(0, 400) : null;
+    }
+
+    await db.sequelize.query(
+        `UPDATE "YeloCardTransactions" SET ${sets.join(', ')} WHERE "id" = :id`,
+        { replacements }
+    );
+    const rows = await db.sequelize.query(
+        `SELECT * FROM "YeloCardTransactions" WHERE "id" = :id LIMIT 1`,
+        { replacements: { id: numericId }, type: db.sequelize.QueryTypes.SELECT }
+    );
+    return rows && rows[0] ? rows[0] : null;
+}
+
+async function clearCardInvoiceMonth(invoiceMonth) {
+    await ensureDreSchema();
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(invoiceMonth || ''))) return 0;
+    const countRows = await db.sequelize.query(
+        `SELECT COUNT(*) AS cnt FROM "YeloCardTransactions" WHERE "invoiceMonth" = :invoiceMonth`,
+        { replacements: { invoiceMonth }, type: db.sequelize.QueryTypes.SELECT }
+    );
+    const cnt = Number(countRows?.[0]?.cnt || 0);
+    if (cnt === 0) return 0;
+    await db.sequelize.query(
+        `DELETE FROM "YeloCardTransactions" WHERE "invoiceMonth" = :invoiceMonth`,
+        { replacements: { invoiceMonth } }
+    );
+    return cnt;
 }
 
 function sanitizeCsvCell(value) {
@@ -2322,5 +2945,9 @@ module.exports = {
     ensureDreSchema,
     autoSyncForYear,
     syncSingleMonth,
-    parseRecurringRules
+    parseRecurringRules,
+    parseCardCsvText,
+    importCardTransactions,
+    updateCardTransaction,
+    clearCardInvoiceMonth
 };

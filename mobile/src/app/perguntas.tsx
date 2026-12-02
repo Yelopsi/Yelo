@@ -120,6 +120,9 @@ export default function PerguntasScreen() {
               className="w-full bg-[#f0f2f5] rounded-[50px] pt-[16px] pb-[16px] pr-[25px] pl-[55px] text-[16px] font-sans text-[#333] border border-transparent focus:bg-white focus:border-[#1B4332]"
               placeholderTextColor="#888"
               placeholder="Busque por perguntas ou respostas..."
+              autoCorrect={true}
+              spellCheck={true}
+              autoCapitalize="sentences"
             />
           </View>
 
@@ -134,6 +137,9 @@ export default function PerguntasScreen() {
               className="w-full h-[120px] p-[18px] bg-[#f8f9fa] border border-[#dee2e6] rounded-[16px] font-sans text-[16px] text-[#333] focus:bg-white focus:border-[#1B4332]"
               placeholder="Escreva aqui sua dúvida... (Mínimo 50 caracteres)"
               placeholderTextColor="#888"
+              autoCorrect={true}
+              spellCheck={true}
+              autoCapitalize="sentences"
               value={question}
               onChangeText={setQuestion}
             />

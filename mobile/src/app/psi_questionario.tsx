@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { profissionaisConfig, QuestionData } from '../config/profissionais_config';
 import api from '../services/api';
+import { goBackOrHome } from '../utils/navigation';
 
 export default function PsiQuestionarioScreen() {
   const router = useRouter();
@@ -99,7 +100,7 @@ export default function PsiQuestionarioScreen() {
       }
       setCurrentStep(prevStep);
     } else {
-      if (router.canGoBack()) router.back();
+      goBackOrHome(router);
     }
   };
 
@@ -156,6 +157,9 @@ export default function PsiQuestionarioScreen() {
                 className="w-full border-b-2 border-white/30 text-white font-sans text-[22px] py-[10px]"
                 placeholder="Seu nome"
                 placeholderTextColor="rgba(255,255,255,0.3)"
+                autoCorrect={true}
+                spellCheck={true}
+                autoCapitalize="words"
                 value={leadNome}
                 onChangeText={setLeadNome}
               />
@@ -193,6 +197,9 @@ export default function PsiQuestionarioScreen() {
               placeholder={question.placeholder}
               placeholderTextColor="rgba(255,255,255,0.3)"
               keyboardType={question.inputMode === 'numeric' ? 'numeric' : 'default'}
+              autoCorrect={question.inputMode !== 'numeric'}
+              spellCheck={question.inputMode !== 'numeric'}
+              autoCapitalize="sentences"
               value={answers[question.id] || ''}
               onChangeText={(text) => setAnswers(prev => ({ ...prev, [question.id]: text }))}
               autoFocus

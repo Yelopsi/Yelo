@@ -6,6 +6,7 @@ import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import api from '../services/api';
+import { getDashboardRoute, goBackOrHome } from '../utils/navigation';
 import {
   checkBiometricsCapability,
   getBiometricAccount,
@@ -36,13 +37,7 @@ export default function LoginScreen() {
   const router = useRouter();
 
   const navigateAfterLogin = (userType: string) => {
-    if (userType === 'admin') {
-      router.replace('/(admin)');
-    } else if (userType === 'patient') {
-      router.replace('/(paciente)');
-    } else {
-      router.replace('/(tabs)');
-    }
+    router.replace(getDashboardRoute({ type: userType }) as any);
   };
 
   useEffect(() => {
@@ -247,7 +242,7 @@ export default function LoginScreen() {
               {/* TOP BAR */}
               <View className="flex-row items-center justify-between mb-8">
                 <TouchableOpacity 
-                  onPress={() => { if (router.canGoBack()) router.back(); }}
+                  onPress={() => goBackOrHome(router)}
                   className="w-10 h-10 rounded-full bg-[#f3f4f6] items-center justify-center"
                 >
                   <Feather name="chevron-left" size={24} color="#333" />
@@ -382,6 +377,16 @@ export default function LoginScreen() {
                     <Text className="text-[#1B4332] font-bold text-[15px] font-sans">Cadastre-se</Text>
                   </TouchableOpacity>
                 </View>
+
+                <TouchableOpacity
+                  onPress={() => router.replace('/')}
+                  className="mt-1 py-2 px-4 rounded-full bg-[#f3f4f6]"
+                  activeOpacity={0.75}
+                >
+                  <Text className="text-[#4b5563] font-semibold text-[13px] font-sans">
+                    ← Voltar para a página inicial
+                  </Text>
+                </TouchableOpacity>
               </View>
             </View>
           </ScrollView>

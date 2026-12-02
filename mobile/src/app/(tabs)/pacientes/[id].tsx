@@ -331,7 +331,13 @@ export default function PacienteDetailScreen() {
         {/* HEADER VERDE PADRÃO YELO */}
         <View className="mx-4 mt-4 mb-4 bg-[#1B4332] p-[22px] rounded-[16px] shadow-sm flex-row items-center">
           <TouchableOpacity
-            onPress={() => router.back()}
+            onPress={() => {
+              if (router.canGoBack()) {
+                router.back();
+              } else {
+                router.replace('/(tabs)/pacientes' as any);
+              }
+            }}
             className="w-10 h-10 rounded-full items-center justify-center mr-3.5"
             style={{ backgroundColor: 'rgba(255,255,255,0.16)' }}
           >
@@ -632,6 +638,9 @@ export default function PacienteDetailScreen() {
                 className="bg-[#f9fafb] border border-[#ccc] rounded-full px-5 py-3 mb-3 font-sans text-[15px] text-[#1B4332]"
                 placeholder="Ex: João Silva"
                 placeholderTextColor="#9ca3af"
+                autoCorrect={true}
+                spellCheck={true}
+                autoCapitalize="words"
                 value={editName}
                 onChangeText={setEditName}
               />
@@ -722,6 +731,9 @@ export default function PacienteDetailScreen() {
                 placeholderTextColor="#9ca3af"
                 multiline
                 numberOfLines={3}
+                autoCorrect={true}
+                spellCheck={true}
+                autoCapitalize="sentences"
                 style={{ minHeight: 80, textAlignVertical: 'top' }}
                 value={editNotes}
                 onChangeText={setEditNotes}

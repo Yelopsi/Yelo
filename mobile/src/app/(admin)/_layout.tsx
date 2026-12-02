@@ -21,7 +21,7 @@ export default function AdminLayout() {
       "Tem certeza que deseja encerrar sua sessão?",
       [
         { text: "Cancelar", style: "cancel" },
-        { text: "Sair", style: "destructive", onPress: async () => { await signOut(); router.replace("/login"); } }
+        { text: "Sair", style: "destructive", onPress: async () => { await signOut(); router.replace("/"); } }
       ]
     );
   };
@@ -76,7 +76,7 @@ export default function AdminLayout() {
   }
 
   if (!user) {
-    return <Redirect href="/login" />;
+    return <Redirect href="/" />;
   }
 
   const HeaderLeft = () => (

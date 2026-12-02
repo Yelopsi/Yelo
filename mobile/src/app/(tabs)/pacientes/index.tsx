@@ -13,7 +13,8 @@ import {
   Keyboard,
   Vibration,
   Animated,
-  Easing
+  Easing,
+  AppState
 } from 'react-native';
 import YeloScrollView from '../../../components/YeloScrollView';
 import { Feather } from '@expo/vector-icons';
@@ -129,19 +130,13 @@ const isSameLocalDay = (d1: Date, d2: Date) =>
 const formatHHMM = (d: Date) =>
   `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
-// Dados padrão caso a base não tenha agendamentos/pacientes
-const FALLBACK_PATIENTS = [
-  { id: '1', nome: 'Clícia Santos', telefone: '(11) 98765-4321', status: 'ativo', sessionValue: 180 },
-  { id: '2', nome: 'Ana Maria Silva', telefone: '(11) 99999-9999', status: 'ativo', sessionValue: 150 },
-  { id: '3', nome: 'João Paulo', telefone: '(11) 98888-8888', status: 'ativo', sessionValue: 200 },
-  { id: '4', nome: 'Carlos Andrade', telefone: '(11) 97777-7777', status: 'inativo', sessionValue: 160 }
-];
-
-const FALLBACK_UPCOMING = [
-  { id: 'f1', patientName: 'Clícia', time: '20:10', date: 'Hoje', status: 'scheduled', isFallback: true },
-  { id: 'f2', patientName: 'Ana Maria Silva', time: '14:00', date: 'Amanhã', status: 'confirmed', isFallback: true },
-  { id: 'f3', patientName: 'João Paulo', time: '16:30', date: '4 de nov.', status: 'confirmed', isFallback: true }
-];
+const formatUpcomingDayLabel = (dateObj: Date, refNow: Date) => {
+  if (isSameLocalDay(dateObj, refNow)) return 'Hoje';
+  const tomorrow = new Date(refNow.getFullYear(), refNow.getMonth(), refNow.getDate() + 1);
+  if (isSameLocalDay(dateObj, tomorrow)) return 'Amanhã';
+  const monthsShort = ['jan.', 'fev.', 'mar.', 'abr.', 'mai.', 'jun.', 'jul.', 'ago.', 'set.', 'out.', 'nov.', 'dez.'];
+  return `${String(dateObj.getDate()).padStart(2, '0')} de ${monthsShort[dateObj.getMonth()]}`;
+};
 
 export default function PacientesScreen() {
   // Controle da Visão (Agenda vs Carteira de Pacientes)
@@ -151,6 +146,8 @@ export default function PacientesScreen() {
   const [patients, setPatients] = useState<any[]>([]);
   const [appointments, setAppointments] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [nowTick, setNowTick] = useState(() => Date.now());
 
   // Data Selecionada para a Agenda (Padrão: Hoje)
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
@@ -236,13 +233,34 @@ export default function PacientesScreen() {
     setEditingAppt(null);
     setApptPatientId('');
     setApptTime(cleanTime);
+    setApptDuration(50);
     setApptRecurrence('none');
     setModalNewAppt(true);
   };
 
-  // Helper para abrir o menu de opções ao segurar (ou tocar) em um agendamento existente
+  // Sincroniza a data e a janela de horários da timeline abaixo com um evento específico
+  const syncTimelineToEventDate = useCallback((evt: any) => {
+    if (!evt?.start) return;
+    const startDt = new Date(evt.start);
+    if (isNaN(startDt.getTime())) return;
+
+    const dayOnly = new Date(startDt.getFullYear(), startDt.getMonth(), startDt.getDate());
+    setSelectedDate(dayOnly);
+    setCalendarFocusDate(dayOnly);
+
+    const hour = startDt.getHours();
+    if (hour < 6) {
+      setView24h(true);
+    } else if (hour < 8) {
+      setShowEarlyHours(true);
+    } else if (hour > 21) {
+      setShowLateHours(true);
+    }
+  }, []);
+
+  // Helper para abrir o menu de opções ao tocar/segurar em um agendamento existente
   const handleOpenEventActions = (evt: any, triggerHaptic = false) => {
-    if (!evt || evt.isFallback) return;
+    if (!evt) return;
     if (triggerHaptic) {
       try {
         Vibration.vibrate(15);
@@ -250,6 +268,12 @@ export default function PacientesScreen() {
     }
     setConfirmDeleteMode(false);
     setSelectedEventForAction(evt);
+  };
+
+  const handleSelectUpcomingCard = (sess: any) => {
+    if (!sess?.rawEvent) return;
+    syncTimelineToEventDate(sess.rawEvent);
+    handleOpenEventActions(sess.rawEvent, false);
   };
 
   // Helper para entrar no modo de EDIÇÃO a partir do menu do agendamento
@@ -264,12 +288,10 @@ export default function PacientesScreen() {
         ? evt.recurrence
         : 'none';
 
-    setSelectedDate(new Date(startDt.getFullYear(), startDt.getMonth(), startDt.getDate()));
+    syncTimelineToEventDate(evt);
     setEditingAppt(evt);
     setApptType(evt.status === 'available' ? 'available' : 'session');
-    if (evt.patientId) {
-      setApptPatientId(String(evt.patientId));
-    }
+    setApptPatientId(evt.patientId ? String(evt.patientId) : '');
     setApptTime(startHHMM);
     setApptDuration(validDuration);
     setApptRecurrence(currentRec);
@@ -332,7 +354,7 @@ export default function PacientesScreen() {
         scope: 'single'
       });
       setSelectedEventForAction(null);
-      await fetchData();
+      await fetchData(false);
     } catch (err) {
       Alert.alert('Erro', 'Não foi possível atualizar o status deste agendamento.');
     } finally {
@@ -360,7 +382,7 @@ export default function PacientesScreen() {
 
       setSelectedEventForAction(null);
       setConfirmDeleteMode(false);
-      await fetchData();
+      await fetchData(false);
     } catch (err) {
       Alert.alert('Erro', 'Não foi possível excluir o agendamento. Tente novamente.');
     } finally {
@@ -372,21 +394,31 @@ export default function PacientesScreen() {
   const fetchData = useCallback(async (showSpinner = true) => {
     try {
       if (showSpinner) setIsLoading(true);
+      setNowTick(Date.now());
       const [resPatients, resAppts] = await Promise.all([
-        api.get('/api/my-patients').then(r => ({ ok: true, data: r.data })).catch(() => ({ ok: false, data: [] })),
-        api.get('/api/appointments?mode=rules').catch(() => ({ data: [] }))
+        api.get('/api/my-patients').then(r => ({ ok: true, data: r.data })).catch(() => ({ ok: false, data: null })),
+        api.get('/api/appointments?mode=rules').then(r => ({ ok: true, data: r.data })).catch(() => ({ ok: false, data: null }))
       ]);
 
-      const loadedPatients = resPatients.ok
-        ? (Array.isArray(resPatients.data) ? resPatients.data : [])
-        : FALLBACK_PATIENTS;
+      if (resPatients.ok) {
+        setPatients(Array.isArray(resPatients.data) ? resPatients.data : []);
+      }
+      if (resAppts.ok) {
+        setAppointments(Array.isArray(resAppts.data) ? resAppts.data : []);
+      }
 
-      setPatients(loadedPatients);
-      setAppointments(resAppts.data || []);
-      syncSessionNotifications();
+      if (!resPatients.ok && !resAppts.ok) {
+        setLoadError('Não foi possível carregar sua agenda agora. Verifique sua conexão e tente novamente.');
+      } else {
+        setLoadError(null);
+      }
+
+      if (resAppts.ok) {
+        syncSessionNotifications();
+      }
     } catch (err) {
       console.warn('Erro ao buscar dados:', err);
-      setPatients(FALLBACK_PATIENTS);
+      setLoadError('Não foi possível carregar sua agenda agora. Verifique sua conexão e tente novamente.');
     } finally {
       if (showSpinner) setIsLoading(false);
     }
@@ -394,6 +426,15 @@ export default function PacientesScreen() {
 
   useEffect(() => {
     fetchData(true);
+  }, [fetchData]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        fetchData(false);
+      }
+    });
+    return () => sub.remove();
   }, [fetchData]);
 
   useFocusEffect(
@@ -438,38 +479,62 @@ export default function PacientesScreen() {
     setSelectedDate(new Date());
   };
 
-  // Próximos Atendimentos (expande regras recorrentes nos próximos 45 dias em memória)
-  const upcomingList = useMemo(() => {
-    const now = new Date();
-    const horizon = new Date(now.getTime() + 45 * 24 * 60 * 60 * 1000);
-    const expandedUpcoming = expandAppointmentsInLocalRange(appointments, now, horizon);
+  const patientsById = useMemo(() => {
+    const map = new Map<string, any>();
+    patients.forEach((p: any) => {
+      if (p?.id != null) map.set(String(p.id), p);
+    });
+    return map;
+  }, [patients]);
 
-    const realUpcoming = expandedUpcoming
-      .filter((a: any) => (a.status === 'scheduled' || a.status === 'confirmed') && new Date(a.start) >= now)
+  const selectedEventPatient = useMemo(() => {
+    if (!selectedEventForAction || selectedEventForAction.status === 'available') return null;
+    if (selectedEventForAction.patientId != null) {
+      const matched = patientsById.get(String(selectedEventForAction.patientId));
+      if (matched) return matched;
+    }
+    const cleanTitle = (selectedEventForAction.title || '').trim().toLowerCase();
+    if (!cleanTitle) return null;
+    return patients.find((p: any) => (p.nome || '').trim().toLowerCase() === cleanTitle) || null;
+  }, [selectedEventForAction, patientsById, patients]);
+
+  // Próximos Atendimentos reais (expande regras recorrentes nos próximos 45 dias em memória)
+  const upcomingList = useMemo(() => {
+    const now = new Date(nowTick);
+    const lookbackStart = new Date(now.getTime() - 2 * 60 * 60 * 1000);
+    const horizon = new Date(now.getTime() + 45 * 24 * 60 * 60 * 1000);
+    const expandedUpcoming = expandAppointmentsInLocalRange(appointments, lookbackStart, horizon);
+
+    return expandedUpcoming
+      .filter((a: any) => {
+        if (a.status !== 'scheduled' && a.status !== 'confirmed') return false;
+        const endOrStart = a.end ? new Date(a.end) : new Date(a.start);
+        return !isNaN(endOrStart.getTime()) && endOrStart.getTime() >= now.getTime();
+      })
       .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime())
       .slice(0, 5)
       .map((a: any) => {
         const d = new Date(a.start);
         const endDt = a.end ? new Date(a.end) : null;
-        const timeStr = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-        const dateStr = d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
+        const linkedPatient = a.patientId != null ? patientsById.get(String(a.patientId)) : null;
+        const resolvedTitle = linkedPatient?.nome || a.title || 'Consulta';
+        const timeStr = formatHHMM(d);
+        const dateStr = formatUpcomingDayLabel(d, now);
         return {
           id: String(a.id),
-          patientName: a.title || 'Consulta',
+          patientName: resolvedTitle,
           time: timeStr,
           date: dateStr,
           status: a.status,
-          isFallback: false,
           rawEvent: {
             ...a,
+            title: resolvedTitle,
             exactStartLabel: formatHHMM(d),
             exactEndLabel: endDt && !isNaN(endDt.getTime()) ? formatHHMM(endDt) : null
           }
         };
       });
-
-    return realUpcoming.length > 0 ? realUpcoming : FALLBACK_UPCOMING;
-  }, [appointments]);
+  }, [appointments, patientsById, nowTick]);
 
   // Lista de Pacientes em Ordem Alfabética (A → Z) para a Carteira de Pacientes
   const filteredPatients = useMemo(() => {
@@ -599,8 +664,13 @@ export default function PacientesScreen() {
   const dayAppointments = useMemo(() => {
     return expandAppointmentsForLocalDay(appointments, selectedDate)
       .filter((a: any) => a.start && a.status !== 'cancelled')
+      .map((a: any) => {
+        if (a.status === 'available') return a;
+        const linkedPatient = a.patientId != null ? patientsById.get(String(a.patientId)) : null;
+        return linkedPatient?.nome ? { ...a, title: linkedPatient.nome } : a;
+      })
       .sort((a: any, b: any) => new Date(a.start).getTime() - new Date(b.start).getTime());
-  }, [appointments, selectedDate]);
+  }, [appointments, selectedDate, patientsById]);
 
   const earlyEventsCount = useMemo(
     () => dayAppointments.filter((a: any) => new Date(a.start).getHours() < 8).length,
@@ -727,12 +797,11 @@ export default function PacientesScreen() {
 
       setModalNewAppt(false);
       setEditingAppt(null);
-      await fetchData();
+      await fetchData(false);
       Alert.alert('Atualizado', `Agendamento atualizado para ${finalTime}!`);
-    } catch {
-      setModalNewAppt(false);
-      setEditingAppt(null);
-      Alert.alert('Agendamento', `Horário (${finalTime}) atualizado na sua agenda!`);
+    } catch (err: any) {
+      const msg = err?.response?.data?.error || err?.message || 'Não foi possível salvar as alterações deste agendamento.';
+      Alert.alert('Erro ao Atualizar', msg);
     } finally {
       setIsSubmittingAppt(false);
     }
@@ -805,17 +874,16 @@ export default function PacientesScreen() {
       });
 
       setModalNewAppt(false);
-      await fetchData();
+      await fetchData(false);
       Alert.alert(
         'Sucesso',
         apptType === 'available'
           ? `Horário disponível (${finalTime}) adicionado à sua agenda!`
           : `Sessão agendada às ${finalTime} com sucesso!`
       );
-    } catch (err) {
-      setModalNewAppt(false);
-      setEditingAppt(null);
-      Alert.alert('Agendamento', `Horário (${finalTime}) registrado na sua agenda!`);
+    } catch (err: any) {
+      const msg = err?.response?.data?.error || err?.message || 'Não foi possível criar o agendamento. Verifique sua conexão e tente novamente.';
+      Alert.alert('Erro ao Agendar', msg);
     } finally {
       setIsSubmittingAppt(false);
     }
@@ -835,6 +903,9 @@ export default function PacientesScreen() {
     if (status === 'missed' || status === 'absent') {
       return { bg: '#d32f2f', text: '#ffffff', sub: 'rgba(255,255,255,0.85)', borderColor: '#d32f2f', dashed: false, label: 'Falta' };
     }
+    if (status === 'rescheduled') {
+      return { bg: '#fff3e0', text: '#c2410c', sub: '#c2410c', borderColor: '#f57c00', dashed: false, label: 'Reagendado' };
+    }
     return { bg: '#3788d8', text: '#ffffff', sub: 'rgba(255,255,255,0.85)', borderColor: '#3788d8', dashed: false, label: 'Agendado' };
   };
 
@@ -846,6 +917,7 @@ export default function PacientesScreen() {
       <YeloScrollView
         className="flex-1"
         showsVerticalScrollIndicator={false}
+        onRefreshAction={() => fetchData(false)}
         contentContainerStyle={{ paddingBottom: BOTTOM_NAV_CLEARANCE }}
       >
         {/* ============================================================ */}
@@ -983,45 +1055,69 @@ export default function PacientesScreen() {
             </View>
 
             {/* WIDGET: PRÓXIMOS ATENDIMENTOS */}
-            {upcomingList.length > 0 && (
-              <View className="px-4 pt-5">
-                <View className="flex-row items-center mb-3">
-                  <View className="w-6 h-6 rounded-full bg-[#e8f5e9] items-center justify-center mr-2">
-                    <Text className="text-[12px]">⚡</Text>
-                  </View>
-                  <Text className="font-title text-[#1B4332] text-[17px]">Próximos Atendimentos</Text>
-                </View>
-
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-row">
-                  {upcomingList.map((sess: any) => (
-                    <TouchableOpacity
-                      key={sess.id}
-                      activeOpacity={0.8}
-                      delayLongPress={250}
-                      onPress={() => !sess.isFallback && handleOpenEventActions(sess.rawEvent, false)}
-                      onLongPress={() => !sess.isFallback && handleOpenEventActions(sess.rawEvent, true)}
-                      className="bg-white border border-[#e5e7eb] rounded-[16px] p-3.5 flex-row items-center mr-3 min-w-[210px]"
-                    >
-                      <View className="bg-[#e8f5e9] px-2.5 py-1.5 rounded-[10px] items-center mr-3">
-                        <Text className="font-sans font-bold text-[#1B4332] text-[14px]">{sess.time}</Text>
-                        <Text className="font-sans text-[11px] text-[#666]">{sess.date}</Text>
-                      </View>
-                      <View className="flex-1 pr-1">
-                        <Text className="font-sans font-bold text-[#333] text-[14px] mb-0.5" numberOfLines={1}>
-                          {sess.patientName}
-                        </Text>
-                        <Text
-                          className="font-sans font-semibold text-[12px]"
-                          style={{ color: sess.status === 'confirmed' ? '#1B4332' : '#666666' }}
-                        >
-                          {sess.status === 'confirmed' ? 'Confirmado' : 'Aguardando'}
-                        </Text>
-                      </View>
-                      <Text className="text-[#ccc] text-[16px]">➔</Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
+            {isLoading && appointments.length === 0 ? (
+              <View className="px-4 pt-5 flex-row items-center">
+                <ActivityIndicator size="small" color="#1B4332" />
+                <Text className="font-sans text-[13px] text-[#666] ml-2">
+                  Carregando seus atendimentos...
+                </Text>
               </View>
+            ) : loadError ? (
+              <View className="mx-4 mt-4 bg-[#fef2f2] border border-[#fecaca] rounded-[14px] px-4 py-3 flex-row items-center justify-between">
+                <Text className="font-sans text-[12px] text-[#991b1b] flex-1 mr-3">
+                  {loadError}
+                </Text>
+                <TouchableOpacity
+                  onPress={() => fetchData(true)}
+                  className="bg-white border border-[#fca5a5] px-3 py-1.5 rounded-full"
+                >
+                  <Text className="font-sans font-bold text-[11px] text-[#991b1b]">Tentar</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              upcomingList.length > 0 && (
+                <View className="px-4 pt-5">
+                  <View className="flex-row items-center mb-3">
+                    <View className="w-6 h-6 rounded-full bg-[#e8f5e9] items-center justify-center mr-2">
+                      <Text className="text-[12px]">⚡</Text>
+                    </View>
+                    <Text className="font-title text-[#1B4332] text-[17px]">Próximos Atendimentos</Text>
+                  </View>
+
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-row">
+                    {upcomingList.map((sess: any) => (
+                      <TouchableOpacity
+                        key={sess.id}
+                        activeOpacity={0.8}
+                        delayLongPress={250}
+                        onPress={() => handleSelectUpcomingCard(sess)}
+                        onLongPress={() => {
+                          syncTimelineToEventDate(sess.rawEvent);
+                          handleOpenEventActions(sess.rawEvent, true);
+                        }}
+                        className="bg-white border border-[#e5e7eb] rounded-[16px] p-3.5 flex-row items-center mr-3 min-w-[210px]"
+                      >
+                        <View className="bg-[#e8f5e9] px-2.5 py-1.5 rounded-[10px] items-center mr-3">
+                          <Text className="font-sans font-bold text-[#1B4332] text-[14px]">{sess.time}</Text>
+                          <Text className="font-sans text-[11px] text-[#666]">{sess.date}</Text>
+                        </View>
+                        <View className="flex-1 pr-1">
+                          <Text className="font-sans font-bold text-[#333] text-[14px] mb-0.5" numberOfLines={1}>
+                            {sess.patientName}
+                          </Text>
+                          <Text
+                            className="font-sans font-semibold text-[12px]"
+                            style={{ color: sess.status === 'confirmed' ? '#1B4332' : '#666666' }}
+                          >
+                            {sess.status === 'confirmed' ? 'Confirmado' : 'Aguardando'}
+                          </Text>
+                        </View>
+                        <Text className="text-[#ccc] text-[16px]">➔</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                </View>
+              )
             )}
 
             {/* LEGENDA DE CORES + MICRO DICA DE INTERAÇÃO */}
@@ -1055,7 +1151,7 @@ export default function PacientesScreen() {
 
               {dayAppointments.length > 0 && (
                 <Text className="font-sans text-[11px] text-[#888] mt-1">
-                  Toque e segure em um horário agendado para editar ou excluir
+                  Toque ou segure em um horário para gerenciar, editar ou excluir
                 </Text>
               )}
             </View>
@@ -1118,7 +1214,7 @@ export default function PacientesScreen() {
 
                 <TouchableOpacity
                   onPress={() => {
-                    setApptType('session');
+                    setApptType('available');
                     openNewApptSheet('07:30', true);
                   }}
                   className="px-3 py-1.5 rounded-full bg-[#f0fdf4]"
@@ -1311,6 +1407,9 @@ export default function PacientesScreen() {
                   placeholder="Buscar por nome..."
                   value={search}
                   onChangeText={setSearch}
+                  autoCorrect={true}
+                  spellCheck={true}
+                  autoCapitalize="words"
                   placeholderTextColor="#9ca3af"
                   className="flex-1 font-sans text-[14px] text-[#333] p-0"
                 />
@@ -1428,6 +1527,7 @@ export default function PacientesScreen() {
             StyleSheet.absoluteFill,
             {
               zIndex: 55,
+              elevation: 55,
               justifyContent: 'flex-end',
               backgroundColor: 'rgba(0,0,0,0.5)'
             }
@@ -1526,7 +1626,37 @@ export default function PacientesScreen() {
                   </View>
                 )}
 
-                {/* BOTÕES PRINCIPAIS EM PÍLULA: EDITAR & EXCLUIR */}
+                {/* BOTÕES PRINCIPAIS EM PÍLULA: VER FICHA, EDITAR & EXCLUIR */}
+                {selectedEventPatient && (
+                  <TouchableOpacity
+                    disabled={isActionLoading}
+                    onPress={() => {
+                      const p = selectedEventPatient;
+                      setSelectedEventForAction(null);
+                      setConfirmDeleteMode(false);
+                      router.push({
+                        pathname: '/(tabs)/pacientes/[id]' as any,
+                        params: {
+                          id: String(p.id),
+                          nome: p.nome || '',
+                          telefone: p.telefone || '',
+                          email: p.email || '',
+                          status: p.status || 'ativo',
+                          sessionValue: String(p.sessionValue ?? 0),
+                          observacoes: p.observacoes || ''
+                        }
+                      });
+                    }}
+                    className="rounded-full py-3.5 px-5 flex-row items-center justify-center mb-3"
+                    style={{ backgroundColor: '#f0fdf4', borderWidth: 1, borderColor: '#bbf7d0' }}
+                  >
+                    <Feather name="user" size={16} color="#1B4332" style={{ marginRight: 8 }} />
+                    <Text className="font-sans font-bold text-[15px]" style={{ color: '#1B4332' }}>
+                      Ver Ficha do Paciente
+                    </Text>
+                  </TouchableOpacity>
+                )}
+
                 <TouchableOpacity
                   disabled={isActionLoading}
                   onPress={() => handleStartEditEvent(selectedEventForAction)}
@@ -1629,6 +1759,7 @@ export default function PacientesScreen() {
             StyleSheet.absoluteFill,
             {
               zIndex: 50,
+              elevation: 50,
               justifyContent: 'flex-end',
               backgroundColor: 'rgba(0,0,0,0.5)'
             }
@@ -1920,6 +2051,7 @@ export default function PacientesScreen() {
             StyleSheet.absoluteFill,
             {
               zIndex: 50,
+              elevation: 50,
               justifyContent: 'flex-end',
               backgroundColor: 'rgba(0,0,0,0.5)'
             }
@@ -1981,6 +2113,9 @@ export default function PacientesScreen() {
                 className="bg-[#f9fafb] border border-[#ccc] rounded-full px-5 py-3.5 mb-3.5 font-sans text-[15px] text-[#1B4332]"
                 placeholder="Ex: João Silva"
                 placeholderTextColor="#9ca3af"
+                autoCorrect={true}
+                spellCheck={true}
+                autoCapitalize="words"
                 returnKeyType="next"
                 onSubmitEditing={() => newPatientPhoneRef.current?.focus?.()}
                 value={newPatientName}
@@ -2074,6 +2209,7 @@ export default function PacientesScreen() {
             StyleSheet.absoluteFill,
             {
               zIndex: 70,
+              elevation: 70,
               justifyContent: 'flex-end',
               backgroundColor: 'rgba(0,0,0,0.5)'
             }

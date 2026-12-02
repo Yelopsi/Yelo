@@ -355,6 +355,9 @@ export default function NovidadesScreen() {
               }}
               placeholder="Buscar melhoria..."
               placeholderTextColor="#94A3B8"
+              autoCorrect={true}
+              spellCheck={true}
+              autoCapitalize="sentences"
               style={styles.searchInput}
             />
             {searchQuery.length > 0 && (

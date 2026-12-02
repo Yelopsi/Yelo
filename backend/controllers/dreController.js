@@ -324,6 +324,7 @@ exports.saveFiscalConfig = async (req, res) => {
             taxRegime,
             defaultTaxVariableRate,
             defaultTaxFixedMonthly,
+            creditCardClosingDay,
             monthYear,
             monthTaxVariableRate,
             monthTaxFixedMonthly,
@@ -361,6 +362,13 @@ exports.saveFiscalConfig = async (req, res) => {
                 }
                 sysUpdates.tax_fixed_monthly = f;
             }
+        }
+        if (creditCardClosingDay !== undefined) {
+            const d = parseInt(creditCardClosingDay, 10);
+            if (!Number.isInteger(d) || d < 1 || d > 28) {
+                return res.status(400).json({ error: 'Dia de fechamento do cartão inválido (1 a 28).' });
+            }
+            sysUpdates.credit_card_closing_day = d;
         }
         if (Object.keys(sysUpdates).length > 0) {
             await settings.update(sysUpdates);
@@ -477,5 +485,54 @@ exports.exportExcel = async (req, res) => {
     } catch (error) {
         console.error('[DRE] Erro ao exportar Excel:', error);
         res.status(500).json({ error: 'Erro ao gerar planilha Excel contábil.' });
+    }
+};
+
+exports.importCardTransactions = async (req, res) => {
+    try {
+        const { invoiceMonth, csvText } = req.body || {};
+        if (!invoiceMonth || !MONTH_KEY_RE.test(String(invoiceMonth))) {
+            return res.status(400).json({ error: 'Mês da fatura inválido (use YYYY-MM).' });
+        }
+        if (!csvText || !String(csvText).trim()) {
+            return res.status(400).json({ error: 'Conteúdo CSV da fatura é obrigatório.' });
+        }
+        const result = await dreService.importCardTransactions({
+            invoiceMonth: String(invoiceMonth),
+            csvText: String(csvText)
+        });
+        res.status(201).json({ success: true, ...result });
+    } catch (error) {
+        console.error('[DRE] Erro ao importar fatura CSV:', error);
+        res.status(400).json({ error: error.message || 'Erro ao importar CSV da fatura.' });
+    }
+};
+
+exports.updateCardTransaction = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { isBusiness, dreGroup, provider, notes } = req.body || {};
+        const item = await dreService.updateCardTransaction(id, { isBusiness, dreGroup, provider, notes });
+        if (!item) {
+            return res.status(404).json({ error: 'Lançamento de fatura não encontrado.' });
+        }
+        res.json({ success: true, item });
+    } catch (error) {
+        console.error('[DRE] Erro ao atualizar item da fatura:', error);
+        res.status(500).json({ error: 'Erro ao atualizar lançamento da fatura.' });
+    }
+};
+
+exports.clearCardInvoiceMonth = async (req, res) => {
+    try {
+        const invoiceMonth = String(req.query.invoiceMonth || req.body?.invoiceMonth || '').trim();
+        if (!MONTH_KEY_RE.test(invoiceMonth)) {
+            return res.status(400).json({ error: 'invoiceMonth inválido (use YYYY-MM).' });
+        }
+        const deletedCount = await dreService.clearCardInvoiceMonth(invoiceMonth);
+        res.json({ success: true, deletedCount });
+    } catch (error) {
+        console.error('[DRE] Erro ao limpar fatura importada:', error);
+        res.status(500).json({ error: 'Erro ao limpar lançamentos da fatura.' });
     }
 };

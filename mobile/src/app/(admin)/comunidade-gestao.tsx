@@ -450,6 +450,9 @@ export default function ComunidadeGestaoScreen() {
                     placeholder="Ex: Marketing Ético"
                     placeholderTextColor="#94a3b8"
                     editable={isBannerEditable}
+                    autoCorrect={true}
+                    spellCheck={true}
+                    autoCapitalize="sentences"
                     style={{
                       borderWidth: 1,
                       borderColor: isBannerEditable ? '#1B4332' : '#cbd5e1',
@@ -475,6 +478,9 @@ export default function ComunidadeGestaoScreen() {
                     placeholder="Ex: Como atrair pacientes e gerar autoridade..."
                     placeholderTextColor="#94a3b8"
                     editable={isBannerEditable}
+                    autoCorrect={true}
+                    spellCheck={true}
+                    autoCapitalize="sentences"
                     style={{
                       borderWidth: 1,
                       borderColor: isBannerEditable ? '#1B4332' : '#cbd5e1',
@@ -591,6 +597,9 @@ export default function ComunidadeGestaoScreen() {
                       placeholder="Ex: Confirmar Presença"
                       placeholderTextColor="#94a3b8"
                       editable={isBannerEditable}
+                      autoCorrect={true}
+                      spellCheck={true}
+                      autoCapitalize="sentences"
                       style={{
                         borderWidth: 1,
                         borderColor: isBannerEditable ? '#1B4332' : '#cbd5e1',

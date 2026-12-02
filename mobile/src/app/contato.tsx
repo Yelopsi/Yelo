@@ -128,6 +128,9 @@ export default function ContatoScreen() {
                   className="bg-white border border-[#ced4da] rounded-[50px] px-[20px] py-[14px] font-sans text-[15px] text-[#333]"
                   placeholder="Como gostaria de ser chamado?"
                   placeholderTextColor="#adb5bd"
+                  autoCorrect={true}
+                  spellCheck={true}
+                  autoCapitalize="words"
                   value={nome}
                   onChangeText={setNome}
                 />
@@ -185,6 +188,9 @@ export default function ContatoScreen() {
                   placeholderTextColor="#adb5bd"
                   multiline
                   textAlignVertical="top"
+                  autoCorrect={true}
+                  spellCheck={true}
+                  autoCapitalize="sentences"
                   value={mensagem}
                   onChangeText={setMensagem}
                 />

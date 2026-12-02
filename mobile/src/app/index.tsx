@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
-import { View, Text, ActivityIndicator, TouchableOpacity, Dimensions, Image } from 'react-native';
+import { View, Text, TouchableOpacity, Dimensions, Image } from 'react-native';
 import YeloScrollView from '../components/YeloScrollView';
 import { useAuth } from '../contexts/AuthContext';
+import { getDashboardRoute } from '../utils/navigation';
 import { Feather } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -115,28 +116,7 @@ export default function Index() {
     setFraseHero(novaFrase);
   };
 
-  useEffect(() => {
-    // Se logado, redireciona para a área correspondente
-    if (!loading && YeloToken && user) {
-      setTimeout(() => {
-        if (user.type === 'admin') {
-          router.replace('/(admin)');
-        } else if (user.type === 'patient') {
-          router.replace('/(paciente)');
-        } else {
-          router.replace('/(tabs)');
-        }
-      }, 100);
-    }
-  }, [YeloToken, user, loading]);
-
-  if (loading || YeloToken) {
-    return (
-      <View className="flex-1 bg-[#f9fafb] items-center justify-center">
-        <ActivityIndicator size="large" color="#1B4332" />
-      </View>
-    );
-  }
+  const firstLoggedName = user?.nome ? String(user.nome).trim().split(/\s+/)[0] : '';
 
   return (
     <View className="flex-1 bg-[#1B4332]">
@@ -159,6 +139,21 @@ export default function Index() {
             <View className="px-6 items-center w-full">
               {/* Glow decorativo de fundo */}
               <View className="absolute -top-10 -right-20 w-64 h-64 bg-white/5 rounded-full blur-xl" />
+
+              {!loading && YeloToken && user && (
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={() => router.replace(getDashboardRoute(user) as any)}
+                  className="mb-5 flex-row items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2"
+                >
+                  <Text className="font-sans text-[13px] font-semibold text-white">
+                    Olá, {firstLoggedName || 'Visitante'}
+                  </Text>
+                  <Text className="font-sans text-[13px] font-bold text-[#FFEE8C]">
+                    Ir para Meu Painel →
+                  </Text>
+                </TouchableOpacity>
+              )}
 
               <Text className="font-title text-[40px] text-white text-center leading-tight mb-4 font-extrabold">
                 Você merece {fraseHero}

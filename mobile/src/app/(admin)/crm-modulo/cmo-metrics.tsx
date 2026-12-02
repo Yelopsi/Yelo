@@ -16,6 +16,11 @@ import { StatusBar } from 'expo-status-bar';
 import api from '../../../services/api';
 import YeloToast from '../../../components/YeloToast';
 import NativeSelectMenu from '../../../components/NativeSelectMenu';
+import {
+  toFiniteCmoNumber,
+  runCmoGrowthSimulation,
+  computeCmoExecutiveSummary,
+} from '../../../utils/cmoSimulator';
 
 interface MonthOption {
   label: string;
@@ -87,12 +92,16 @@ export default function AdminCmoMetricsScreen() {
   const [selectedMonthIndex, setSelectedMonthIndex] = useState(0);
   const [expandedCampaigns, setExpandedCampaigns] = useState<Record<string, boolean>>({});
 
-  // Simulator Inputs
+  // Simulator Inputs (hidratados por /api/cmo/simulator-settings igual à Web)
   const [reinvestRate, setReinvestRate] = useState<number>(100);
   const [extraCash, setExtraCash] = useState<number>(0);
+  const [fixedOpex, setFixedOpex] = useState<number>(0);
+  const [taxRate, setTaxRate] = useState<number>(0);
+  const [otherVarRate, setOtherVarRate] = useState<number>(0);
   const [curiosityGoal, setCuriosityGoal] = useState<string>('');
   const [includeOrganic, setIncludeOrganic] = useState<boolean>(true);
   const [selectedSimHorizon, setSelectedSimHorizon] = useState<number>(12); // 1, 3, 6, 12 months
+  const [simSettingsHydrated, setSimSettingsHydrated] = useState<boolean>(false);
 
   // Toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -104,16 +113,40 @@ export default function AdminCmoMetricsScreen() {
     try {
       const { start, end } = selectedPeriod;
       const refreshQuery = forceRefresh ? '&refresh=true' : '';
-      const [dashRes, trafficRes] = await Promise.all([
+      const [dashRes, trafficRes, simSettingsRes] = await Promise.all([
         api.get(`/api/cmo/dashboard?dateStart=${start}&dateEnd=${end}${refreshQuery}`),
         api.get(`/api/cmo/traffic?dateStart=${start}&dateEnd=${end}`).catch(() => ({ data: null })),
+        !simSettingsHydrated || forceRefresh
+          ? api.get('/api/cmo/simulator-settings').catch(() => ({ data: null }))
+          : Promise.resolve({ data: null }),
       ]);
 
       if (dashRes.data) {
         setDashboardData(dashRes.data);
       }
-      if (trafficRes?.data?.data) {
-        setTrafficData(trafficRes.data.data);
+      setTrafficData(trafficRes?.data?.data ?? null);
+
+      if (simSettingsRes?.data?.success) {
+        const s = simSettingsRes.data;
+        if (s.reinvestRate !== undefined && s.reinvestRate !== null && !isNaN(Number(s.reinvestRate))) {
+          setReinvestRate(Number(s.reinvestRate));
+        }
+        if (s.extraCash !== undefined && s.extraCash !== null && !isNaN(Number(s.extraCash))) {
+          setExtraCash(Number(s.extraCash));
+        }
+        if (s.fixedOpex !== undefined && s.fixedOpex !== null && !isNaN(Number(s.fixedOpex))) {
+          setFixedOpex(Number(s.fixedOpex));
+        }
+        if (s.taxRate !== undefined && s.taxRate !== null && !isNaN(Number(s.taxRate))) {
+          setTaxRate(Number(s.taxRate));
+        }
+        if (s.otherVarRate !== undefined && s.otherVarRate !== null && !isNaN(Number(s.otherVarRate))) {
+          setOtherVarRate(Number(s.otherVarRate));
+        }
+        if (s.curiosityGoal !== undefined && s.curiosityGoal !== null) {
+          setCuriosityGoal(String(s.curiosityGoal));
+        }
+        setSimSettingsHydrated(true);
       }
     } catch (err: any) {
       console.error('Erro ao carregar dados do CMO:', err);
@@ -341,146 +374,30 @@ export default function AdminCmoMetricsScreen() {
   };
 
   // =========================================================================
-  // SIMULATOR MATHEMATICAL ENGINE
+  // SIMULATOR MATHEMATICAL ENGINE (V6.1 - Espelho 1:1 com a Web)
   // =========================================================================
-  const simulationResults = useMemo(() => {
-    if (!dashboardData) return null;
+  const simulationResults = useMemo(
+    () =>
+      runCmoGrowthSimulation(
+        dashboardData,
+        {
+          reinvestRate,
+          extraCash,
+          fixedOpex,
+          taxRate,
+          otherVarRate,
+          gatewayRate: 0.0265,
+        },
+        includeOrganic,
+        selectedSimHorizon
+      ),
+    [dashboardData, reinvestRate, extraCash, fixedOpex, taxRate, otherVarRate, includeOrganic, selectedSimHorizon]
+  );
 
-    const sim = dashboardData.simulator || {};
-    const b2b = dashboardData.platform?.b2b || {};
-    const historical = dashboardData.historical || {};
-
-    const currentBase = Number(sim.currentPaidAccessBase || b2b.total_active || 0);
-    const arpu = Number(b2b.arpu || 99);
-    const contactsPerPaidPsiMonth = Number(sim.contactsPerPaidPsiMonth?.value || 2);
-    const cplGoogle = Number(sim.cpl?.value || dashboardData.ads?.google?.cpl?.value || 5.0);
-    const cacMeta = Number(sim.cac?.value || dashboardData.ads?.meta?.cac || 80.0);
-    const trialConversionRate = Number(sim.trialConv?.value || 0.25);
-    const monthlyChurn = Number(sim.churn?.value || b2b.global_churn_rate || 0.05);
-    const histMetaMonthlySpend = Number(historical.meta?.monthly_spend_avg?.value || dashboardData.ads?.meta?.spend || 500);
-
-    const verifiedOrganicContacts = includeOrganic ? Number(sim.organicContacts?.value || 0) : 0;
-    const organicActiveAdditions = includeOrganic ? Number(sim.organicActive?.value || 0) : 0;
-
-    const gatewayRate = 0.0265;
-    const taxRate = 0.0;
-    const varCostRate = 0.0;
-    const fixedOPEX = 0;
-    const metaScalePenalty = 0.20;
-
-    let rollingBase = Math.max(1, currentBase);
-    let cumulativeRevenue = 0;
-
-    const monthProjections: Array<{
-      m: number;
-      base: number;
-      mrr: number;
-      metaSpend: number;
-      googleSpend: number;
-      ltv: number;
-      payback: number;
-      extrapolation: number;
-    }> = [];
-
-    for (let m = 1; m <= 12; m++) {
-      const monthMrr = rollingBase * arpu;
-      cumulativeRevenue += monthMrr;
-
-      const operationalCash = monthMrr * (1 - gatewayRate - taxRate - varCostRate) - fixedOPEX;
-
-      // Google demand maintenance
-      const totalContactsNeeded = rollingBase * contactsPerPaidPsiMonth;
-      const paidContactsNeeded = Math.max(0, totalContactsNeeded - verifiedOrganicContacts);
-      const googleMaintenanceSpend = paidContactsNeeded * cplGoogle;
-
-      // Growth fund
-      const availableCash = Math.max(0, operationalCash - googleMaintenanceSpend);
-      const growthFund = (availableCash * (reinvestRate / 100)) + extraCash;
-
-      // Meta Paid acquisition calculation with scale penalty iteration
-      let newPaidActive = 0;
-      let actualMetaSpend = 0;
-      let trialGoogleSpend = 0;
-      let penalizedCacMeta = cacMeta;
-
-      const trialsNeededPerPaid = trialConversionRate > 0 ? (1 / trialConversionRate) : 4;
-      const trialGoogleCostPerPaid = trialsNeededPerPaid * 1 * cplGoogle; // 1 contact per trial
-
-      if (growthFund > 0 && cacMeta > 0) {
-        let iteratedCAC = cacMeta;
-        for (let iter = 0; iter < 10; iter++) {
-          const blendedCAC = iteratedCAC + trialGoogleCostPerPaid;
-          const candidatePaid = growthFund / blendedCAC;
-          const candidateMetaSpend = candidatePaid * iteratedCAC;
-          const scaleFactor = histMetaMonthlySpend > 0 ? Math.max(1, candidateMetaSpend / histMetaMonthlySpend) : 1;
-          const newCac = cacMeta * (1 + (scaleFactor - 1) * metaScalePenalty);
-          if (Math.abs(newCac - iteratedCAC) < 0.1) {
-            iteratedCAC = newCac;
-            break;
-          }
-          iteratedCAC = newCac;
-        }
-
-        penalizedCacMeta = iteratedCAC;
-        const finalBlendedCAC = penalizedCacMeta + trialGoogleCostPerPaid;
-        newPaidActive = growthFund / finalBlendedCAC;
-        actualMetaSpend = newPaidActive * penalizedCacMeta;
-        trialGoogleSpend = newPaidActive * trialGoogleCostPerPaid;
-      }
-
-      const totalGoogleSpend = googleMaintenanceSpend + trialGoogleSpend;
-
-      // Net customer margin & LTV/Payback
-      const netMonthlyMargin = (arpu * (1 - gatewayRate)) - (contactsPerPaidPsiMonth * cplGoogle);
-      const expectedLifetimeMonths = monthlyChurn > 0 ? Math.min(36, 1 / monthlyChurn) : 24;
-      const ltvContribution = Math.max(0, netMonthlyMargin * expectedLifetimeMonths);
-
-      const blendedAcquisitionCost = penalizedCacMeta + trialGoogleCostPerPaid;
-      const paybackMonths = netMonthlyMargin > 0 ? (blendedAcquisitionCost / netMonthlyMargin) : 0;
-
-      const extrapolationMultiple = histMetaMonthlySpend > 0 ? (actualMetaSpend / histMetaMonthlySpend) : 1;
-
-      // Base evolution
-      const churned = rollingBase * monthlyChurn;
-      const netNew = newPaidActive + organicActiveAdditions - churned;
-      rollingBase = Math.max(1, rollingBase + netNew);
-
-      monthProjections.push({
-        m,
-        base: rollingBase,
-        mrr: rollingBase * arpu,
-        metaSpend: actualMetaSpend,
-        googleSpend: totalGoogleSpend,
-        ltv: ltvContribution,
-        payback: paybackMonths,
-        extrapolation: extrapolationMultiple,
-      });
-    }
-
-    const targetIndex = Math.min(Math.max(1, selectedSimHorizon), 12) - 1;
-    const targetProjection = monthProjections[targetIndex] || monthProjections[monthProjections.length - 1];
-    const m1Projection = monthProjections[0] || targetProjection;
-
-    return {
-      currentBase,
-      currentMrr: currentBase * arpu,
-      targetMonth: selectedSimHorizon,
-      projectedMRR: targetProjection.mrr,
-      projectedBase: targetProjection.base,
-      projectedMeta: targetProjection.metaSpend,
-      projectedGoogle: targetProjection.googleSpend,
-      projectedLTV: targetProjection.ltv,
-      projectedPayback: targetProjection.payback,
-      projectedExtrapolation: targetProjection.extrapolation,
-      m1Google: m1Projection.googleSpend,
-      m1Ltv: m1Projection.ltv,
-      m1Payback: m1Projection.payback,
-      monthlyChurn,
-      cacMeta,
-      histMetaMonthlySpend,
-      contactsPerPaidPsiMonth,
-    };
-  }, [dashboardData, reinvestRate, extraCash, includeOrganic, selectedSimHorizon]);
+  const execSummary = useMemo(
+    () => computeCmoExecutiveSummary(dashboardData, simulationResults),
+    [dashboardData, simulationResults]
+  );
 
   if (isLoading) {
     return (
@@ -551,14 +468,14 @@ export default function AdminCmoMetricsScreen() {
   const metaAgg = aggregateCampaignGroup(dashboardData?.campaigns?.meta, ads.meta, { excludeB2C: true });
   const prevMetaAgg = aggregateCampaignGroup(dashboardData?.prevCampaigns?.meta, prevAds.meta, { excludeB2C: true });
 
-  const metaSpend = Number(ads.meta?.spend || metaAgg.spend || 0);
-  const prevMetaSpend = Number(prevAds.meta?.spend || prevMetaAgg.spend || 0);
+  const metaSpend = toFiniteCmoNumber(ads.meta?.spend) ?? metaAgg.spend;
+  const prevMetaSpend = toFiniteCmoNumber(prevAds.meta?.spend) ?? prevMetaAgg.spend;
   const metaTrials = Number(b2b.trials || 0);
   const prevMetaTrials = Number(prevPlatform.b2b?.trials || 0);
   const metaPagantes = Number(b2b.active || 0);
   const prevMetaPagantes = Number(prevPlatform.b2b?.active || 0);
-  const metaCac = Number(ads.meta?.cac || 0);
-  const prevMetaCac = Number(prevAds.meta?.cac || 0);
+  const metaCac = toFiniteCmoNumber(ads.meta?.cac) ?? 0;
+  const prevMetaCac = toFiniteCmoNumber(prevAds.meta?.cac) ?? 0;
 
   const metaImpressions = metaAgg.impressions;
   const prevMetaImpressions = prevMetaAgg.impressions;
@@ -581,8 +498,8 @@ export default function AdminCmoMetricsScreen() {
   const prevGoogleClicks = Number(prevPlatform.b2c?.wpp_clicks || 0);
   const googleDeals = Number(b2c.total_deals || 0);
   const prevGoogleDeals = Number(prevPlatform.b2c?.total_deals || 0);
-  const googleCpl = Number(ads.google?.cpl?.value ?? ads.google?.cpl ?? 0);
-  const prevGoogleCpl = Number(prevAds.google?.cpl?.value ?? prevAds.google?.cpl ?? 0);
+  const googleCpl = toFiniteCmoNumber(ads.google?.cpl) ?? 0;
+  const prevGoogleCpl = toFiniteCmoNumber(prevAds.google?.cpl) ?? 0;
 
   const googleImpressions = googleAgg.impressions;
   const prevGoogleImpressions = prevGoogleAgg.impressions;
@@ -600,7 +517,8 @@ export default function AdminCmoMetricsScreen() {
     title: string,
     campaignsList: any[],
     adsList: any[],
-    apiStatus: any = null
+    apiStatus: any = null,
+    rawCampaigns: any[] | null = null
   ) => {
     if (apiStatus && apiStatus.available === false) {
       return (
@@ -610,6 +528,19 @@ export default function AdminCmoMetricsScreen() {
           </Text>
           <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 11, color: '#991b1b', marginTop: 2 }}>
             {String(apiStatus.errorCode || 'Verifique credenciais e período.')}
+          </Text>
+        </View>
+      );
+    }
+
+    const errorItem = Array.isArray(rawCampaigns)
+      ? rawCampaigns.find((c: any) => c && (c.id === 'ERRO' || c.id === 'ERRO_API' || c.id === 'ERRO_CONFIG'))
+      : null;
+    if (errorItem) {
+      return (
+        <View style={{ backgroundColor: '#fef2f2', borderRadius: 14, borderWidth: 1, borderColor: '#fecaca', padding: 12, marginBottom: 18 }}>
+          <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 12, color: '#991b1b' }}>
+            ⚠️ {String(errorItem.campaign_name || 'Erro ao consultar campanhas na API')}
           </Text>
         </View>
       );
@@ -733,16 +664,20 @@ export default function AdminCmoMetricsScreen() {
   };
 
   // B2C Efficiency
-  const globalEffort = Number(efficiency.globalEffort || 0);
-  const prevGlobalEffort = Number(prevEfficiency.globalEffort || 0);
-  const adsEffort = efficiency.adsEffort !== 'N/A' && efficiency.adsEffort ? Number(efficiency.adsEffort) : null;
-  const prevAdsEffort = prevEfficiency.adsEffort !== 'N/A' && prevEfficiency.adsEffort ? Number(prevEfficiency.adsEffort) : null;
-  const orgEffort = efficiency.orgEffort !== 'N/A' && efficiency.orgEffort ? Number(efficiency.orgEffort) : null;
-  const prevOrgEffort = prevEfficiency.orgEffort !== 'N/A' && prevEfficiency.orgEffort ? Number(prevEfficiency.orgEffort) : null;
-  const topTicket = efficiency.topTicket !== 'N/A' && efficiency.topTicket ? Number(efficiency.topTicket) : 0;
-  const prevTopTicket = prevEfficiency.topTicket !== 'N/A' && prevEfficiency.topTicket ? Number(prevEfficiency.topTicket) : 0;
-  const ttfcMedian = efficiency.ttfcData?.median ? Number(efficiency.ttfcData.median) : null;
-  const ttvMedian = efficiency.ttvData?.median ? Number(efficiency.ttvData.median) : null;
+  const globalEffort = toFiniteCmoNumber(efficiency.globalEffort) ?? 0;
+  const prevGlobalEffort = toFiniteCmoNumber(prevEfficiency.globalEffort) ?? 0;
+  const adsEffort = toFiniteCmoNumber(efficiency.adsEffort);
+  const prevAdsEffort = toFiniteCmoNumber(prevEfficiency.adsEffort);
+  const orgEffort = toFiniteCmoNumber(efficiency.orgEffort);
+  const prevOrgEffort = toFiniteCmoNumber(prevEfficiency.orgEffort);
+  const topTicket = toFiniteCmoNumber(efficiency.topTicket) ?? 0;
+  const prevTopTicket = toFiniteCmoNumber(prevEfficiency.topTicket) ?? 0;
+  const ttfcMedian = toFiniteCmoNumber(efficiency.ttfcData?.median);
+  const prevTtfcMedian = toFiniteCmoNumber(prevEfficiency?.ttfcData?.median);
+  const ttfcMean = toFiniteCmoNumber(efficiency.ttfcData?.mean);
+  const ttvMedian = toFiniteCmoNumber(efficiency.ttvData?.median);
+  const prevTtvMedian = toFiniteCmoNumber(prevEfficiency?.ttvData?.median);
+  const ttvMean = toFiniteCmoNumber(efficiency.ttvData?.mean);
 
   // Traffic
   const ga4 = trafficData?.ga4;
@@ -982,170 +917,210 @@ export default function AdminCmoMetricsScreen() {
         {/* ========================================================= */}
         {/* AI DECISION ENGINE CARD                                   */}
         {/* ========================================================= */}
-        <View
-          style={{
-            backgroundColor: '#ffffff',
-            borderRadius: 20,
-            borderWidth: 1,
-            borderColor: '#e2e8f0',
-            padding: 16,
-            marginBottom: 20,
-            overflow: 'hidden',
-            shadowColor: '#000',
-            shadowOpacity: 0.03,
-            shadowRadius: 8,
-            shadowOffset: { width: 0, height: 2 },
-            elevation: 2,
-          }}
-        >
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'flex-start',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: 8,
-              marginBottom: 12,
-              paddingBottom: 10,
-              borderBottomWidth: 1,
-              borderBottomColor: '#f1f5f9',
-            }}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, minWidth: 150 }}>
-              <Text style={{ fontSize: 16 }}>⚡</Text>
-              <Text
-                style={{
-                  fontFamily: 'Fraunces_700Bold',
-                  color: '#1B4332',
-                  fontSize: 14,
-                  flexShrink: 1,
-                }}
-                numberOfLines={2}
-              >
-                Decisão da Inteligência Executiva
-              </Text>
-            </View>
+        {(() => {
+          const actionText = String(decision.action || 'EQUILÍBRIO');
+          const upperAction = actionText.toUpperCase();
+          const badgeStyle = upperAction.includes('AUMENTAR')
+            ? { bg: '#dcfce7', border: '#86efac', color: '#166534' }
+            : upperAction.includes('PAUSAR')
+              ? { bg: '#fef2f2', border: '#fecaca', color: '#991b1b' }
+              : upperAction.includes('OTIMIZAR') || upperAction.includes('TETO')
+                ? { bg: '#fffbeb', border: '#fde68a', color: '#b45309' }
+                : { bg: '#e8f5e9', border: '#c8e6c9', color: '#1B4332' };
+          const execText =
+            decision.recommendation ||
+            decision.reason ||
+            'Aguardando dados suficientes do período para recomendação executiva.';
+          return (
             <View
               style={{
-                backgroundColor: '#e8f5e9',
-                paddingHorizontal: 10,
-                paddingVertical: 5,
-                borderRadius: 999,
+                backgroundColor: '#ffffff',
+                borderRadius: 20,
                 borderWidth: 1,
-                borderColor: '#c8e6c9',
-                alignSelf: 'flex-start',
-                flexShrink: 0,
+                borderColor: '#e2e8f0',
+                padding: 16,
+                marginBottom: 20,
+                overflow: 'hidden',
+                shadowColor: '#000',
+                shadowOpacity: 0.03,
+                shadowRadius: 8,
+                shadowOffset: { width: 0, height: 2 },
+                elevation: 2,
               }}
             >
-              <Text
+              <View
                 style={{
-                  fontFamily: 'Inter_700Bold',
-                  color: '#1B4332',
-                  fontSize: 10,
-                  textTransform: 'uppercase',
+                  flexDirection: 'row',
+                  alignItems: 'flex-start',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: 8,
+                  marginBottom: 12,
+                  paddingBottom: 10,
+                  borderBottomWidth: 1,
+                  borderBottomColor: '#f1f5f9',
                 }}
               >
-                {decision.action || 'EQUILÍBRIO'}
-              </Text>
-            </View>
-          </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, minWidth: 150 }}>
+                  <Text style={{ fontSize: 16 }}>⚡</Text>
+                  <Text
+                    style={{
+                      fontFamily: 'Fraunces_700Bold',
+                      color: '#1B4332',
+                      fontSize: 14,
+                      flexShrink: 1,
+                    }}
+                    numberOfLines={2}
+                  >
+                    Decisão da Inteligência Executiva
+                  </Text>
+                </View>
+                <View
+                  style={{
+                    backgroundColor: badgeStyle.bg,
+                    paddingHorizontal: 10,
+                    paddingVertical: 5,
+                    borderRadius: 999,
+                    borderWidth: 1,
+                    borderColor: badgeStyle.border,
+                    alignSelf: 'flex-start',
+                    flexShrink: 0,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontFamily: 'Inter_700Bold',
+                      color: badgeStyle.color,
+                      fontSize: 10,
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    {actionText}
+                  </Text>
+                </View>
+              </View>
 
-          <Text style={{ fontFamily: 'Inter_400Regular', color: '#334155', fontSize: 12.5, lineHeight: 18, marginBottom: 14 }}>
-            {decision.reason ||
-              'Tráfego pago operando com sustentação da base Google Ads e aquisição Meta alinhadas à capacidade de geração de demanda.'}
-          </Text>
+              <Text style={{ fontFamily: 'Inter_400Regular', color: '#334155', fontSize: 12.5, lineHeight: 18, marginBottom: decision.warning ? 10 : 14 }}>
+                {execText}
+              </Text>
 
-          {/* Quick Decision KPIs */}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            <View
-              style={{
-                flex: 1,
-                minWidth: '46%',
-                backgroundColor: '#f8fafc',
-                padding: 10,
-                borderRadius: 14,
-                borderWidth: 1,
-                borderColor: '#e2e8f0',
-              }}
-            >
-              <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 10, color: '#64748b', textTransform: 'uppercase' }}>
-                LTV / CAC
-              </Text>
-              <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 17, color: '#1B4332', marginTop: 2 }}>
-                {decision.ltvCacRatio ? `${Number(decision.ltvCacRatio).toFixed(1)}x` : '3.8x'}
-              </Text>
-              <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 9.5, color: '#16a34a', marginTop: 2 }}>
-                Saudável (&gt; 3x)
-              </Text>
-            </View>
+              {decision.warning ? (
+                <View
+                  style={{
+                    backgroundColor: '#fffbeb',
+                    borderRadius: 10,
+                    borderWidth: 1,
+                    borderColor: '#fde68a',
+                    paddingHorizontal: 10,
+                    paddingVertical: 7,
+                    marginBottom: 12,
+                  }}
+                >
+                  <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 11, color: '#92400e', lineHeight: 15 }}>
+                    ⚠️ {String(decision.warning)}
+                  </Text>
+                </View>
+              ) : null}
 
-            <View
-              style={{
-                flex: 1,
-                minWidth: '46%',
-                backgroundColor: '#f8fafc',
-                padding: 10,
-                borderRadius: 14,
-                borderWidth: 1,
-                borderColor: '#e2e8f0',
-              }}
-            >
-              <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 10, color: '#64748b', textTransform: 'uppercase' }}>
-                CAC B2B Médio
-              </Text>
-              <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 17, color: '#1B4332', marginTop: 2 }}>
-                {formatBRL(metaCac || decision.cac || 80)}
-              </Text>
-              <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 9.5, color: '#64748b', marginTop: 2 }}>
-                Custo de Aquisição
-              </Text>
-            </View>
+              {/* Quick Decision KPIs */}
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                <View
+                  style={{
+                    flex: 1,
+                    minWidth: '46%',
+                    backgroundColor: '#f8fafc',
+                    padding: 10,
+                    borderRadius: 14,
+                    borderWidth: 1,
+                    borderColor: '#e2e8f0',
+                  }}
+                >
+                  <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 10, color: '#64748b', textTransform: 'uppercase' }}>
+                    LTV / CAC
+                  </Text>
+                  <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 17, color: '#1B4332', marginTop: 2 }}>
+                    {execSummary.ltvCacRatio !== null
+                      ? `${execSummary.ltvCacRatio.toFixed(1).replace('.', ',')}x`
+                      : '—'}
+                  </Text>
+                  <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 9.5, color: execSummary.ltvCacColor, marginTop: 2 }}>
+                    {execSummary.ltvCacLabel}
+                  </Text>
+                </View>
 
-            <View
-              style={{
-                flex: 1,
-                minWidth: '46%',
-                backgroundColor: '#f8fafc',
-                padding: 10,
-                borderRadius: 14,
-                borderWidth: 1,
-                borderColor: '#e2e8f0',
-              }}
-            >
-              <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 10, color: '#64748b', textTransform: 'uppercase' }}>
-                LTV Estimado
-              </Text>
-              <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 17, color: '#1B4332', marginTop: 2 }}>
-                {formatBRL(simulationResults?.projectedLTV || decision.ltv || 389.0)}
-              </Text>
-              <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 9.5, color: '#64748b', marginTop: 2 }}>
-                Ciclo de Vida Real
-              </Text>
-            </View>
+                <View
+                  style={{
+                    flex: 1,
+                    minWidth: '46%',
+                    backgroundColor: '#f8fafc',
+                    padding: 10,
+                    borderRadius: 14,
+                    borderWidth: 1,
+                    borderColor: '#e2e8f0',
+                  }}
+                >
+                  <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 10, color: '#64748b', textTransform: 'uppercase' }}>
+                    CAC B2B Médio
+                  </Text>
+                  <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 17, color: '#1B4332', marginTop: 2 }}>
+                    {execSummary.cacValue !== null ? formatBRL(execSummary.cacValue) : 'R$ 0,00'}
+                  </Text>
+                  <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 9.5, color: '#64748b', marginTop: 2 }}>
+                    {execSummary.cacValue === null
+                      ? 'Sem conversões no período'
+                      : execSummary.cacIs90dFallback
+                        ? 'Base histórica 90d (Meta)'
+                        : 'Custo de Aquisição (Meta)'}
+                  </Text>
+                </View>
 
-            <View
-              style={{
-                flex: 1,
-                minWidth: '46%',
-                backgroundColor: '#f8fafc',
-                padding: 10,
-                borderRadius: 14,
-                borderWidth: 1,
-                borderColor: '#e2e8f0',
-              }}
-            >
-              <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 10, color: '#64748b', textTransform: 'uppercase' }}>
-                Base Pagante
-              </Text>
-              <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 17, color: '#16a34a', marginTop: 2 }}>
-                {metaPagantes || simulationResults?.currentBase || 0} psis
-              </Text>
-              <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 9.5, color: '#16a34a', marginTop: 2 }}>
-                Ativos na Plataforma
-              </Text>
+                <View
+                  style={{
+                    flex: 1,
+                    minWidth: '46%',
+                    backgroundColor: '#f8fafc',
+                    padding: 10,
+                    borderRadius: 14,
+                    borderWidth: 1,
+                    borderColor: '#e2e8f0',
+                  }}
+                >
+                  <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 10, color: '#64748b', textTransform: 'uppercase' }}>
+                    LTV Estimado
+                  </Text>
+                  <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 17, color: '#1B4332', marginTop: 2 }}>
+                    {execSummary.ltvValue !== null ? formatBRL(execSummary.ltvValue) : 'Indisponível'}
+                  </Text>
+                  <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 9.5, color: '#64748b', marginTop: 2 }}>
+                    Contribuição Líquida (M1)
+                  </Text>
+                </View>
+
+                <View
+                  style={{
+                    flex: 1,
+                    minWidth: '46%',
+                    backgroundColor: '#f8fafc',
+                    padding: 10,
+                    borderRadius: 14,
+                    borderWidth: 1,
+                    borderColor: '#e2e8f0',
+                  }}
+                >
+                  <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 10, color: '#64748b', textTransform: 'uppercase' }}>
+                    Base Pagante
+                  </Text>
+                  <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 17, color: '#16a34a', marginTop: 2 }}>
+                    {formatNumber(execSummary.payingBase)} psis
+                  </Text>
+                  <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 9.5, color: '#16a34a', marginTop: 2 }}>
+                    Ativos na Plataforma ({execSummary.metaPeriodSubscribers} no período)
+                  </Text>
+                </View>
+              </View>
             </View>
-          </View>
-        </View>
+          );
+        })()}
 
         {/* ========================================================= */}
         {/* SIMULADOR DE ESCALA (ENGENHARIA REVERSA)                   */}
@@ -1234,7 +1209,7 @@ export default function AdminCmoMetricsScreen() {
               </Text>
             </View>
             <View style={{ flexDirection: 'row', gap: 6 }}>
-              {[0, 1000, 2500, 5000].map((cash) => {
+              {[0, 1000, 2000, 5000].map((cash) => {
                 const isSelected = extraCash === cash;
                 return (
                   <TouchableOpacity
@@ -1264,6 +1239,11 @@ export default function AdminCmoMetricsScreen() {
                 );
               })}
             </View>
+            {(fixedOpex > 0 || taxRate > 0 || otherVarRate > 0) ? (
+              <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 10, color: '#64748b', marginTop: 6 }}>
+                Custos salvos ativos: OPEX {formatBRL(fixedOpex)} • Imposto {(taxRate * 100).toFixed(2).replace('.', ',')}% • Outros {(otherVarRate * 100).toFixed(2).replace('.', ',')}% • Gateway 2,65%
+              </Text>
+            ) : null}
           </View>
 
           {/* Toggle Orgânico */}
@@ -1415,7 +1395,7 @@ export default function AdminCmoMetricsScreen() {
               {Math.floor(simulationResults?.projectedBase || 0)} psicólogos
             </Text>
             <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 11.5, color: '#64748b', lineHeight: 16 }}>
-              Total de psicólogos pagantes previstos na plataforma ao final do Mês {selectedSimHorizon}.
+              Previstos ao final do Mês {selectedSimHorizon} (hoje: {simulationResults?.currentBase ?? 0} pagantes ativos · {simulationResults?.operationalForwardBase ?? 0} renováveis).
             </Text>
           </View>
 
@@ -1594,14 +1574,19 @@ export default function AdminCmoMetricsScreen() {
                 Extrapolação Meta Ads
               </Text>
               {(() => {
-                const ext = simulationResults?.projectedExtrapolation || 1;
+                if (!simulationResults?.canSimulate || !(simulationResults?.histMetaMonthlySpend > 0)) {
+                  return renderSimBadgePill('—', 'neutral');
+                }
+                const ext = simulationResults.projectedExtrapolation ?? 0;
                 if (ext <= 2) return renderSimBadgePill('↓ Segura (≤ 2×)', 'positive');
                 if (ext <= 5) return renderSimBadgePill('↑ Atenção (2–5×)', 'warning');
                 return renderSimBadgePill('↑ Risco alto (> 5×)', 'negative');
               })()}
             </View>
             <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 15, color: '#1e293b' }}>
-              {(simulationResults?.projectedExtrapolation || 1).toFixed(1).replace('.', ',')}× histórico
+              {simulationResults?.canSimulate && simulationResults.histMetaMonthlySpend > 0
+                ? `${(simulationResults.projectedExtrapolation ?? 0).toFixed(2).replace('.', ',')}× histórico`
+                : 'Indisponível'}
             </Text>
             <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 10, color: '#94a3b8', marginTop: 2 }}>
               Projetado: {formatBRL(simulationResults?.projectedMeta || 0)}/mês • Histórico: {formatBRL(simulationResults?.histMetaMonthlySpend || 0)}/mês
@@ -1609,23 +1594,57 @@ export default function AdminCmoMetricsScreen() {
           </View>
 
           {/* Motor Status Banner */}
-          <View
-            style={{
-              backgroundColor: '#f0fdf4',
-              borderRadius: 14,
-              borderWidth: 1,
-              borderColor: '#ccfbf1',
-              padding: 12,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 8,
-            }}
-          >
-            <Text style={{ fontSize: 15 }}>✅</Text>
-            <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 11.5, color: '#0f766e', flex: 1, lineHeight: 16 }}>
-              <Text style={{ fontFamily: 'Inter_700Bold' }}>Motor Ativo:</Text> Projeta a base de {simulationResults?.currentBase || 0} para {Math.floor(simulationResults?.projectedBase || 0)} assinantes em {selectedSimHorizon} meses com {reinvestRate}% de reinvestimento.
-            </Text>
-          </View>
+          {simulationResults?.canSimulate ? (
+            <View
+              style={{
+                backgroundColor: (simulationResults.projectedMeta || 0) <= 0 ? '#fef2f2' : '#f0fdf4',
+                borderRadius: 14,
+                borderWidth: 1,
+                borderColor: (simulationResults.projectedMeta || 0) <= 0 ? '#fecaca' : '#ccfbf1',
+                padding: 12,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+              }}
+            >
+              <Text style={{ fontSize: 15 }}>{(simulationResults.projectedMeta || 0) <= 0 ? '⚠️' : '✅'}</Text>
+              <Text
+                style={{
+                  fontFamily: 'Inter_500Medium',
+                  fontSize: 11.5,
+                  color: (simulationResults.projectedMeta || 0) <= 0 ? '#991b1b' : '#0f766e',
+                  flex: 1,
+                  lineHeight: 16,
+                }}
+              >
+                <Text style={{ fontFamily: 'Inter_700Bold' }}>
+                  {(simulationResults.projectedMeta || 0) <= 0 ? 'Motor Travado:' : 'Motor V6.1 Ativo:'}
+                </Text>{' '}
+                Hoje há {simulationResults.currentBase} pagantes ({simulationResults.operationalForwardBase} renováveis). Projeção para {Math.floor(simulationResults.projectedBase)} assinantes em {selectedSimHorizon}M com {reinvestRate}% de reinvestimento.
+              </Text>
+            </View>
+          ) : (
+            <View
+              style={{
+                backgroundColor: '#fef2f2',
+                borderRadius: 14,
+                borderWidth: 1,
+                borderColor: '#fecaca',
+                padding: 12,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+              }}
+            >
+              <Text style={{ fontSize: 15 }}>⚠️</Text>
+              <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 11.5, color: '#991b1b', flex: 1, lineHeight: 16 }}>
+                <Text style={{ fontFamily: 'Inter_700Bold' }}>Simulação Pausada:</Text>{' '}
+                {simulationResults?.blockReason === 'INSUFFICIENT_BASELINE'
+                  ? 'Sem baseline de gastos ou CAC na Meta suficiente para projetar escala.'
+                  : 'Dados observados de CAC, Trial ou Churn indisponíveis na API neste momento.'}
+              </Text>
+            </View>
+          )}
         </View>
 
         {/* ========================================================= */}
@@ -1736,7 +1755,7 @@ export default function AdminCmoMetricsScreen() {
             <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 10, color: '#94a3b8', marginTop: 2 }}>Anterior: {formatBRL(prevMetaCpa)}</Text>
           </View>
         </View>
-        {renderCampaignBreakdownCard('meta', 'Campanhas Meta Ads no período', metaAgg.campaigns, dashboardData?.adBreakdown?.meta)}
+        {renderCampaignBreakdownCard('meta', 'Campanhas Meta Ads no período', metaAgg.campaigns, dashboardData?.adBreakdown?.meta, null, dashboardData?.campaigns?.meta)}
 
         {/* ========================================================= */}
         {/* DESEMPENHO B2C (GOOGLE ADS / PACIENTES)                   */}
@@ -1846,7 +1865,7 @@ export default function AdminCmoMetricsScreen() {
             <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 10, color: '#94a3b8', marginTop: 2 }}>Anterior: {formatBRL(prevGoogleCpa)}</Text>
           </View>
         </View>
-        {renderCampaignBreakdownCard('google', 'Campanhas Google Ads no período', googleAgg.campaigns, dashboardData?.adBreakdown?.google, dashboardData?.googleAdsStatus)}
+        {renderCampaignBreakdownCard('google', 'Campanhas Google Ads no período', googleAgg.campaigns, dashboardData?.adBreakdown?.google, dashboardData?.googleAdsStatus, dashboardData?.campaigns?.google)}
 
         {/* ========================================================= */}
         {/* EFICIÊNCIA COMERCIAL B2C (CONVERSÃO DE PACIENTES)         */}
@@ -1929,17 +1948,15 @@ export default function AdminCmoMetricsScreen() {
               <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 11, color: '#64748b', textTransform: 'uppercase' }}>
                 Tempo até o 1º Contato (TTFC)
               </Text>
-              {renderTrendBadge(
-                ttfcMedian !== null ? ttfcMedian : 0,
-                prevEfficiency?.ttfcData?.median ? Number(prevEfficiency.ttfcData.median) : 0,
-                true
-              )}
+              {ttfcMedian !== null && prevTtfcMedian !== null
+                ? renderTrendBadge(ttfcMedian, prevTtfcMedian, true)
+                : null}
             </View>
             <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 20, color: '#1B4332', marginTop: 4 }}>
               {ttfcMedian !== null ? `${ttfcMedian.toFixed(1)} dias` : 'N/A'}
             </Text>
             <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 11, color: '#64748b', marginTop: 2 }}>
-              Média: {efficiency.ttfcData?.mean ? `${Number(efficiency.ttfcData.mean).toFixed(1)} dias` : 'N/A'} · amostra: {efficiency.ttfcData?.sample ?? 0} profissionais
+              Média: {ttfcMean !== null ? `${ttfcMean.toFixed(1)} dias` : 'N/A'} · amostra: {efficiency.ttfcData?.sample ?? 0} profissionais
             </Text>
           </View>
 
@@ -1949,17 +1966,15 @@ export default function AdminCmoMetricsScreen() {
               <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 11, color: '#64748b', textTransform: 'uppercase' }}>
                 TTV (1º Paciente Iniciado)
               </Text>
-              {renderTrendBadge(
-                ttvMedian !== null ? ttvMedian : 0,
-                prevEfficiency?.ttvData?.median ? Number(prevEfficiency.ttvData.median) : 0,
-                true
-              )}
+              {ttvMedian !== null && prevTtvMedian !== null
+                ? renderTrendBadge(ttvMedian, prevTtvMedian, true)
+                : null}
             </View>
             <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 20, color: '#1e293b', marginTop: 4 }}>
               {ttvMedian !== null ? `${ttvMedian.toFixed(1)} dias` : 'N/A'}
             </Text>
             <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 11, color: '#64748b', marginTop: 2 }}>
-              Média: {efficiency.ttvData?.mean ? `${Number(efficiency.ttvData.mean).toFixed(1)} dias` : 'N/A'} · amostra: {efficiency.ttvData?.sample ?? 0} profissionais (PROXY)
+              Média: {ttvMean !== null ? `${ttvMean.toFixed(1)} dias` : 'N/A'} · amostra: {efficiency.ttvData?.sample ?? 0} profissionais (PROXY)
             </Text>
           </View>
         </View>
