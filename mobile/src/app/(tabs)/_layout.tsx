@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Tabs, Redirect, useRouter } from 'expo-router';
+import React, { useEffect, useRef, useState } from 'react';
+import { Tabs, useRouter } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   Text,
@@ -18,6 +18,7 @@ import Svg, { Path, Polyline, Line, Circle } from 'react-native-svg';
 import { Feather } from '@expo/vector-icons';
 import MobileHeader from '../../components/MobileHeader';
 import * as Notifications from 'expo-notifications';
+import { APP_TAB_BAR_TRANSITION } from '../../utils/transitions';
 import { syncSessionNotifications } from '../../services/sessionNotifications';
 
 const ICON_SIZE = 20;
@@ -99,6 +100,33 @@ export default function TabLayout() {
   const { user, loading, signOut } = useAuth();
   const router = useRouter();
   const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
+  const hasRedirectedRef = useRef(false);
+
+  useEffect(() => {
+    if (user) {
+      hasRedirectedRef.current = false;
+      return;
+    }
+    if (!loading && !user && !hasRedirectedRef.current) {
+      hasRedirectedRef.current = true;
+      router.replace('/');
+    }
+  }, [loading, user, router]);
+
+  const handleConfirmLogout = async () => {
+    if (isSigningOut) return;
+    setIsSigningOut(true);
+    setShowLogoutModal(false);
+    try {
+      if (Platform.OS !== 'web') {
+        await new Promise((resolve) => setTimeout(resolve, 160));
+      }
+      await signOut();
+    } finally {
+      setIsSigningOut(false);
+    }
+  };
 
   useEffect(() => {
     if (!user) return;
@@ -138,7 +166,7 @@ export default function TabLayout() {
   }
 
   if (!user) {
-    return <Redirect href="/" />;
+    return <View style={{ flex: 1, backgroundColor: '#1B4332' }} />;
   }
 
   return (
@@ -146,6 +174,7 @@ export default function TabLayout() {
       <Tabs
         backBehavior="history"
         screenOptions={{
+          ...APP_TAB_BAR_TRANSITION,
           header: () => <MobileHeader />,
           headerShown: true,
           tabBarActiveTintColor: '#1B4332',
@@ -408,11 +437,8 @@ export default function TabLayout() {
 
             {/* Botão Vermelho de Confirmação */}
             <TouchableOpacity
-              onPress={async () => {
-                setShowLogoutModal(false);
-                await signOut();
-                router.replace('/');
-              }}
+              onPress={handleConfirmLogout}
+              disabled={isSigningOut}
               activeOpacity={0.85}
               style={{
                 backgroundColor: '#dc2626',

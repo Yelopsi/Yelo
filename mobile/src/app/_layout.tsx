@@ -9,8 +9,13 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { View, Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import SwipeEdgeNavigator from '../components/SwipeEdgeNavigator';
 import * as Notifications from 'expo-notifications';
+import {
+  APP_AUTH_ENTRY_OPTIONS,
+  APP_FLOW_SHEET_OPTIONS,
+  APP_ROOT_FADE_OPTIONS,
+  APP_STACK_PUSH_OPTIONS,
+} from '../utils/transitions';
 
 // Garante o registro do handler de notificações nativo no ponto de entrada do app
 if (Platform.OS !== 'web') {
@@ -58,264 +63,24 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <StatusBar style="dark" />
-      <SwipeEdgeNavigator>
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            animation: 'default',
-            gestureEnabled: true,
-            fullScreenGestureEnabled: true,
-            contentStyle: { backgroundColor: '#ffffff' },
-          }}
-        >
-          <Stack.Screen name="index" />
+      <Stack screenOptions={APP_STACK_PUSH_OPTIONS}>
+        {/* Abas principais da área pública (cross-fade limpo, barra fixa) */}
+        <Stack.Screen name="index" options={APP_ROOT_FADE_OPTIONS} />
+        <Stack.Screen name="perguntas" options={APP_ROOT_FADE_OPTIONS} />
+        <Stack.Screen name="sobre_psis" options={APP_ROOT_FADE_OPTIONS} />
 
-        {/* --- FLUXOS MODAIS / BOTTOM SHEET (Estilo Airbnb / Notion / Apple) --- */}
-        <Stack.Screen
-          name="questionario"
-          options={{
-            animation: 'slide_from_bottom',
-            gestureEnabled: false, // Previne perda acidental das respostas no meio do wizard
-          }}
-        />
-        <Stack.Screen
-          name="psi_questionario"
-          options={{
-            animation: 'slide_from_bottom',
-            gestureEnabled: false,
-          }}
-        />
-        <Stack.Screen
-          name="login"
-          options={{
-            presentation: 'modal',
-            animation: 'slide_from_bottom',
-            gestureEnabled: true,
-            gestureDirection: 'vertical',
-          }}
-        />
-        <Stack.Screen
-          name="cadastro"
-          options={{
-            presentation: 'modal',
-            animation: 'slide_from_bottom',
-            gestureEnabled: true,
-            gestureDirection: 'vertical',
-          }}
-        />
-        <Stack.Screen
-          name="recuperar-senha"
-          options={{
-            presentation: 'modal',
-            animation: 'slide_from_bottom',
-            gestureEnabled: true,
-            gestureDirection: 'vertical',
-          }}
-        />
+        {/* Grupos logados (cross-fade suave na entrada/saída, sem voltar por swipe para login) */}
+        <Stack.Screen name="(tabs)" options={APP_ROOT_FADE_OPTIONS} />
+        <Stack.Screen name="(admin)" options={APP_ROOT_FADE_OPTIONS} />
+        <Stack.Screen name="(paciente)" options={APP_ROOT_FADE_OPTIONS} />
 
-        {/* --- NAVEGAÇÃO DE HIERARQUIA / PUSH INTERATIVO COM PARALLAX (Estilo WhatsApp / Notion / iOS Nativo) --- */}
-        <Stack.Screen
-          name="faq"
-          options={{
-            animation: 'default',
-            gestureEnabled: true,
-            fullScreenGestureEnabled: true,
-          }}
-        />
-        <Stack.Screen
-          name="profissionais"
-          options={{
-            animation: 'default',
-            gestureEnabled: true,
-            fullScreenGestureEnabled: true,
-          }}
-        />
-        <Stack.Screen
-          name="sobre_psis"
-          options={{
-            animation: 'default',
-            gestureEnabled: true,
-            fullScreenGestureEnabled: true,
-          }}
-        />
-        <Stack.Screen
-          name="blog"
-          options={{
-            animation: 'default',
-            gestureEnabled: true,
-            fullScreenGestureEnabled: true,
-          }}
-        />
-        <Stack.Screen
-          name="psicologo-ansiedade"
-          options={{
-            animation: 'default',
-            gestureEnabled: true,
-            fullScreenGestureEnabled: true,
-          }}
-        />
-        <Stack.Screen
-          name="terapia-de-casal"
-          options={{
-            animation: 'default',
-            gestureEnabled: true,
-            fullScreenGestureEnabled: true,
-          }}
-        />
-        <Stack.Screen
-          name="psicologo-depressao"
-          options={{
-            animation: 'default',
-            gestureEnabled: true,
-            fullScreenGestureEnabled: true,
-          }}
-        />
-        <Stack.Screen
-          name="terapia-autoestima"
-          options={{
-            animation: 'default',
-            gestureEnabled: true,
-            fullScreenGestureEnabled: true,
-          }}
-        />
-        <Stack.Screen
-          name="psicologo-estresse-burnout"
-          options={{
-            animation: 'default',
-            gestureEnabled: true,
-            fullScreenGestureEnabled: true,
-          }}
-        />
-        <Stack.Screen
-          name="psicanalise-online"
-          options={{
-            animation: 'default',
-            gestureEnabled: true,
-            fullScreenGestureEnabled: true,
-          }}
-        />
-        <Stack.Screen
-          name="psicologo-tcc-online"
-          options={{
-            animation: 'default',
-            gestureEnabled: true,
-            fullScreenGestureEnabled: true,
-          }}
-        />
-        <Stack.Screen
-          name="psicologo-lgbtqiapn-online"
-          options={{
-            animation: 'default',
-            gestureEnabled: true,
-            fullScreenGestureEnabled: true,
-          }}
-        />
-        <Stack.Screen
-          name="terapia-feminista-online"
-          options={{
-            animation: 'default',
-            gestureEnabled: true,
-            fullScreenGestureEnabled: true,
-          }}
-        />
-        <Stack.Screen
-          name="psicologo-antirracista"
-          options={{
-            animation: 'default',
-            gestureEnabled: true,
-            fullScreenGestureEnabled: true,
-          }}
-        />
-        <Stack.Screen
-          name="psicologo-neurodiversidade-tdah-autismo"
-          options={{
-            animation: 'default',
-            gestureEnabled: true,
-            fullScreenGestureEnabled: true,
-          }}
-        />
-        <Stack.Screen
-          name="terapia-para-traumas"
-          options={{
-            animation: 'default',
-            gestureEnabled: true,
-            fullScreenGestureEnabled: true,
-          }}
-        />
-        <Stack.Screen
-          name="terapia-para-luto"
-          options={{
-            animation: 'default',
-            gestureEnabled: true,
-            fullScreenGestureEnabled: true,
-          }}
-        />
-        <Stack.Screen
-          name="[slug]"
-          options={{
-            animation: 'default',
-            gestureEnabled: true,
-            fullScreenGestureEnabled: true,
-          }}
-        />
-        <Stack.Screen
-          name="resultados"
-          options={{
-            animation: 'default',
-            gestureEnabled: true,
-            fullScreenGestureEnabled: true,
-          }}
-        />
-        <Stack.Screen
-          name="termos"
-          options={{
-            animation: 'default',
-            gestureEnabled: true,
-            fullScreenGestureEnabled: true,
-          }}
-        />
-        <Stack.Screen
-          name="privacidade"
-          options={{
-            animation: 'default',
-            gestureEnabled: true,
-            fullScreenGestureEnabled: true,
-          }}
-        />
-        <Stack.Screen
-          name="contato"
-          options={{
-            animation: 'default',
-            gestureEnabled: true,
-            fullScreenGestureEnabled: true,
-          }}
-        />
-        <Stack.Screen
-          name="ajuda_mulher"
-          options={{
-            animation: 'default',
-            gestureEnabled: true,
-            fullScreenGestureEnabled: true,
-          }}
-        />
-        <Stack.Screen
-          name="perguntas"
-          options={{
-            animation: 'default',
-            gestureEnabled: true,
-            fullScreenGestureEnabled: true,
-          }}
-        />
-        <Stack.Screen
-          name="mapa_site"
-          options={{
-            animation: 'default',
-            gestureEnabled: true,
-            fullScreenGestureEnabled: true,
-          }}
-        />
+        {/* Entrada vertical de autenticação; etapas internas (cadastro/recuperar-senha) herdam push lateral */}
+        <Stack.Screen name="login" options={APP_AUTH_ENTRY_OPTIONS} />
+
+        {/* Fluxos em etapas guiadas (Airbnb / Notion step sheet) */}
+        <Stack.Screen name="questionario" options={APP_FLOW_SHEET_OPTIONS} />
+        <Stack.Screen name="psi_questionario" options={APP_FLOW_SHEET_OPTIONS} />
       </Stack>
-      </SwipeEdgeNavigator>
     </AuthProvider>
   );
 }

@@ -723,9 +723,8 @@ export default function MeuPerfilScreen() {
               await api.delete('/api/psychologists/me', {
                 data: { senha: senhaExcluir, motivo: motivoExcluir },
               });
-              await signOut();
               Alert.alert('Conta Excluída', 'Sua conta foi removida da plataforma.');
-              router.replace('/');
+              await signOut();
             } catch (e: any) {
               Alert.alert('Erro', e.response?.data?.error || 'Não foi possível excluir a conta.');
             } finally {

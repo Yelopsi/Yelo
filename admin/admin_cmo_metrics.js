@@ -428,7 +428,7 @@ function renderCMOMetrics(data) {
         return '';
     };
 
-    const renderCampaignBreakdownSection = (containerId, title, campaigns, adsList, apiStatus = null) => {
+    const renderCampaignBreakdownSection = (containerId, title, campaigns, adsList, apiStatus = null, emptyMessage = null) => {
         const container = document.getElementById(containerId);
         if (!container) return;
 
@@ -455,10 +455,13 @@ function renderCMOMetrics(data) {
 
         const list = Array.isArray(campaigns) ? campaigns : [];
         const adsArr = Array.isArray(adsList) ? adsList : [];
-        if (list.length === 0 && adsArr.length === 0) {
+        if (list.length === 0) {
+            const fallbackMsg = emptyMessage
+                ? escapeCmoHtml(emptyMessage)
+                : 'Nenhuma campanha retornada pela API no período selecionado. Se você criou anúncios ontem e hoje é dia 1º, selecione <strong>"Últimos 7 dias (incl. ontem)"</strong> ou clique em <strong>Atualizar</strong>.';
             container.innerHTML = `
                 <div style="background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;padding:14px 16px;color:#64748b;font-size:0.85rem;">
-                    Nenhuma campanha retornada pela API no período selecionado. Se você criou anúncios ontem e hoje é dia 1º, selecione <strong>"Últimos 7 dias (incl. ontem)"</strong> ou clique em <strong>Atualizar</strong>.
+                    ${fallbackMsg}
                 </div>
             `;
             return;
@@ -559,7 +562,23 @@ function renderCMOMetrics(data) {
     setKpiValueAndTrend('cmo-meta-conversions-metric', metaCurr.conversions, metaPrev.conversions, false, 'number', prevPeriodHint);
     setKpiValueAndTrend('cmo-meta-cpc-metric', metaCpc, prevMetaCpc, true, 'currency', prevPeriodHint);
     setKpiValueAndTrend('cmo-meta-cpa-metric', metaCpa, prevMetaCpa, true, 'currency', prevPeriodHint);
-    renderCampaignBreakdownSection('cmo-meta-campaigns-breakdown', 'Campanhas Meta Ads no período', metaCurr.campaigns, data.adBreakdown?.meta);
+    const isMetaActiveItem = (item) => {
+        if (!item) return false;
+        const raw = String(item.effective_status || item.status || '').toUpperCase();
+        return raw === 'ACTIVE' || raw === 'ENABLED';
+    };
+    const activeMetaCampaigns = metaCurr.campaigns.filter(isMetaActiveItem);
+    const activeMetaAds = Array.isArray(data.adBreakdown?.meta)
+        ? data.adBreakdown.meta.filter(isMetaActiveItem)
+        : [];
+    renderCampaignBreakdownSection(
+        'cmo-meta-campaigns-breakdown',
+        'Campanhas Meta Ads ativas',
+        activeMetaCampaigns,
+        activeMetaAds,
+        null,
+        'Nenhuma campanha ativa na Meta Ads no momento.'
+    );
 
     // 5. Preencher cards agregados de todas as campanhas Google (B2C)
     const googleCurr = aggregateCampaignGroup(data.campaigns?.google, data.ads?.google, { excludeB2B: true });

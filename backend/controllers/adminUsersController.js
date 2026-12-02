@@ -1369,13 +1369,20 @@ exports.getPendingActions = async (req, res) => {
                             ...p,
                             actionType: 'low_performance',
                             reason: p.reason || 'Baixa performance de matches ou cliques na página pública',
+                            bottleneckType: p.bottleneckType || null,
+                            bottleneckLabel: p.bottleneckLabel || null,
+                            possibleCause: p.possibleCause || null,
+                            suggestedActions: Array.isArray(p.suggestedActions) ? p.suggestedActions : [],
                             metrics: {
                                 ...(p.metrics || {}),
                                 performanceSegment: p.performanceSegment || 'paid',
                                 matches_14d: p.matches_14d ?? 0,
                                 views_14d: p.views_14d ?? 0,
                                 clicks_14d: p.clicks_14d ?? 0,
-                                low_performance_reason: p.low_performance_reason || null
+                                low_performance_reason: p.low_performance_reason || null,
+                                bottleneckType: p.bottleneckType || null,
+                                bottleneckLabel: p.bottleneckLabel || null,
+                                possibleCause: p.possibleCause || null
                             }
                         });
                     });

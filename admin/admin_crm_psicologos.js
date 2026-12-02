@@ -412,18 +412,24 @@ window.initializePage = function () {
                     reason: p.reason || (p.performanceSegment === 'trial'
                         ? `Trial (7d): ${p.matches_14d ?? 0} match(es), ${p.views_14d ?? 0} visita(s), ${p.clicks_14d ?? 0} clique(s)`
                         : `Assinatura ativa: ${p.matches_14d ?? 0} match(es), ${p.views_14d ?? 0} visita(s), ${p.clicks_14d ?? 0} clique(s)`),
+                    bottleneckType: p.bottleneckType || null,
+                    bottleneckLabel: p.bottleneckLabel || null,
+                    possibleCause: p.possibleCause || null,
+                    suggestedActions: Array.isArray(p.suggestedActions) ? p.suggestedActions : [],
                     metrics: {
                         ...(p.metrics || {}),
                         performanceSegment: p.performanceSegment || 'paid',
                         matches_14d: p.matches_14d ?? 0,
                         views_14d: p.views_14d ?? 0,
-                        clicks_14d: p.clicks_14d ?? 0
+                        clicks_14d: p.clicks_14d ?? 0,
+                        bottleneckType: p.bottleneckType || null,
+                        possibleCause: p.possibleCause || null
                     }
                 }));
                 renderPendingActionsTable(psisDataCache);
 
                 const infoEl = document.getElementById('pagination-info');
-                if (infoEl) infoEl.textContent = `Mostrando ${psisDataCache.length} psicólogos (Trial 7d e Assinantes Ativos) para sugestão de melhorias (Média: ${Math.round(data.platformAvgCtr * 100)}% conversão | ${Math.round(data.platformAvgMatches)} aparições)`;
+                if (infoEl) infoEl.textContent = `Mostrando ${psisDataCache.length} psicólogos (0 cliques no WPP: Baixo alcance ou Muitas visitas sem clique)`;
                 return;
             } catch (error) {
                 console.error(error);
@@ -733,6 +739,18 @@ window.initializePage = function () {
             }
 
             const fuIdArg = item.followUpId ? String(item.followUpId) : '';
+            const causeText = item.possibleCause || item.metrics?.possibleCause || '';
+            const rawReason = String(item.reason || '');
+            const reasonMetricsText = causeText && rawReason.includes('· Possível motivo:')
+                ? rawReason.split('· Possível motivo:')[0].trim()
+                : rawReason;
+            const bottleneckTag = item.bottleneckLabel || item.metrics?.bottleneckLabel || (item.bottleneckType === 'page_conversion_bottleneck' ? 'Visitas sem clique' : 'Baixo alcance');
+            const reasonHtml = (item.actionType === 'low_performance' && causeText)
+                ? `<span class="motivo-contato-texto">${escapeHtml(reasonMetricsText)}</span>
+                   <div style="margin-top: 6px; padding: 6px 8px; border-radius: 8px; background: #f5f3ff; border: 1px solid #ddd6fe; font-size: 0.78rem; color: #4c1d95; line-height: 1.35;">
+                       <strong>${escapeHtml(bottleneckTag)}:</strong> ${escapeHtml(causeText)}
+                   </div>`
+                : `<span class="motivo-contato-texto">${escapeHtml(rawReason)}</span>`;
             const row = document.createElement('tr');
             row.innerHTML = `
                 <td data-label="Profissional">
@@ -747,7 +765,7 @@ window.initializePage = function () {
                     ${actionBadge}
                 </td>
                 <td data-label="Motivo do Contato">
-                    <span class="motivo-contato-texto">${escapeHtml(item.reason)}</span>
+                    ${reasonHtml}
                 </td>
                 <td data-label="Data / Previsão">
                     <span style="color: #64748b; font-size: 0.88rem; font-weight: 500;">${escapeHtml(dateStr)}</span>

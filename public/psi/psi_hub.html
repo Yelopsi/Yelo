@@ -536,6 +536,22 @@
         color: #ffffff;
     }
 
+    .hub-cta-soon {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        background: #ffffff;
+        color: #166534;
+        font-size: 0.9rem;
+        font-weight: 700;
+        padding: 12px 22px;
+        border-radius: 50px;
+        border: 1.5px solid #86efac;
+        box-shadow: 0 2px 8px rgba(22, 101, 52, 0.06);
+        cursor: default;
+        user-select: none;
+    }
+
     /* Responsividade Mobile */
     @media (max-width: 991px) {
         .hub-comunidade-wrapper {
@@ -591,9 +607,11 @@
             text-align: left;
         }
 
-        .hub-cta-btn {
+        .hub-cta-btn,
+        .hub-cta-soon {
             width: 100%;
             justify-content: center;
+            box-sizing: border-box;
         }
     }
 </style>
@@ -827,19 +845,20 @@
     <!-- 5. Banner de Parceria / Liderança de Grupos -->
     <div class="hub-host-banner">
         <div class="hub-host-content">
-            <span class="hub-host-pill">⭐ Convite Especial para Colegas</span>
-            <h3 class="hub-host-title">Deseja conduzir uma supervisão ou sugerir um encontro local?</h3>
+            <span class="hub-host-pill">✨ Em breve · Próximas Fases</span>
+            <h3 class="hub-host-title">Quer conduzir uma supervisão ou facilitar um encontro local?</h3>
             <p class="hub-host-desc">
-                Se você é um psicólogo sênior interessado em liderar supervisões ou deseja ser um facilitador de encontros presenciais na sua cidade, a Yelo apoia e fornece a estrutura para você conectar outros profissionais.
+                No futuro, abriremos a possibilidade de psicólogos interessados demonstrarem interesse para liderar supervisões clínicas ou facilitar encontros presenciais em sua cidade. Quando essa etapa for liberada, você poderá se inscrever diretamente por aqui.
             </p>
         </div>
         <div class="hub-host-action">
-            <a href="https://wa.me/5511988887723?text=Ol%C3%A1%20equipe%20Yelo!%20Tenho%20interesse%20em%20conduzir%20supervis%C3%A3o%20ou%20organizar%20um%20encontro%20presencial%20na%20Comunidade%20Yelo." target="_blank" rel="noopener noreferrer" class="hub-cta-btn">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+            <span class="hub-cta-soon">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <polyline points="12 6 12 12 16 14"></polyline>
                 </svg>
-                <span>Falar com a Equipe Yelo</span>
-            </a>
+                <span>Cadastro de interesse em breve</span>
+            </span>
         </div>
     </div>
 

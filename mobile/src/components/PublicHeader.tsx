@@ -1,9 +1,9 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, Image } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useAuth } from '../contexts/AuthContext';
-import { getDashboardRoute } from '../utils/navigation';
+import { getDashboardRoute, navigatePublicRootTab, normalizeRoutePath } from '../utils/navigation';
 
 interface PublicHeaderProps {
   isScrolled?: boolean;
@@ -12,6 +12,8 @@ interface PublicHeaderProps {
 
 export default function PublicHeader({ isScrolled = false, alwaysLight = false }: PublicHeaderProps) {
   const router = useRouter();
+  const pathname = usePathname();
+  const currentPath = normalizeRoutePath(pathname);
   const { user, token } = useAuth();
   const isLoggedIn = Boolean(user && token);
 
@@ -38,7 +40,7 @@ export default function PublicHeader({ isScrolled = false, alwaysLight = false }
         >
           <View className="px-4 py-3.5 flex-row justify-between items-center">
           {/* Logo Yelo */}
-          <TouchableOpacity activeOpacity={0.7} onPress={() => router.push('/')}>
+          <TouchableOpacity activeOpacity={0.7} onPress={() => navigatePublicRootTab(router, currentPath, '/')}>
             <Image
               source={logoSource}
               style={{ width: 74, height: 30 }}
@@ -48,13 +50,13 @@ export default function PublicHeader({ isScrolled = false, alwaysLight = false }
 
           {/* Links da Direita */}
           <View className="flex-row items-center">
-            <TouchableOpacity activeOpacity={0.7} onPress={() => router.push('/sobre_psis')} className="mr-3">
+            <TouchableOpacity activeOpacity={0.7} onPress={() => navigatePublicRootTab(router, currentPath, '/sobre_psis')} className="mr-3">
               <Text className={`font-sans font-medium ${textColor} text-[13px]`}>Sobre</Text>
             </TouchableOpacity>
-            <TouchableOpacity activeOpacity={0.7} onPress={() => router.push('/faq')} className="mr-3">
+            <TouchableOpacity activeOpacity={0.7} onPress={() => currentPath !== '/faq' && router.push('/faq')} className="mr-3">
               <Text className={`font-sans font-medium ${textColor} text-[13px]`}>FAQ</Text>
             </TouchableOpacity>
-            <TouchableOpacity activeOpacity={0.7} onPress={() => router.push('/blog')}>
+            <TouchableOpacity activeOpacity={0.7} onPress={() => currentPath !== '/blog' && router.push('/blog')}>
               <Text className={`font-sans font-medium ${textColor} text-[13px]`}>Blog</Text>
             </TouchableOpacity>
             {isLoggedIn && (

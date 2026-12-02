@@ -2,6 +2,8 @@ import React from 'react';
 import { TouchableOpacity, Text } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Stack as ExpoStack, useRouter } from 'expo-router';
+import { APP_STACK_PUSH_OPTIONS } from '../../../utils/transitions';
+import { goBackOrHome } from '../../../utils/navigation';
 
 export default function CRMLayout() {
   const router = useRouter();
@@ -9,9 +11,8 @@ export default function CRMLayout() {
   return (
     <ExpoStack
       screenOptions={{
-        animation: 'default',
-        gestureEnabled: true,
-        fullScreenGestureEnabled: true,
+        ...APP_STACK_PUSH_OPTIONS,
+        headerShown: true,
         headerStyle: {
           backgroundColor: '#1B4332',
         },
@@ -22,13 +23,7 @@ export default function CRMLayout() {
         headerLeft: () => (
           <TouchableOpacity 
             activeOpacity={0.7}
-            onPress={() => {
-              if (router.canGoBack()) {
-                router.back();
-              } else {
-                router.replace('/(admin)/crm');
-              }
-            }} 
+            onPress={() => goBackOrHome(router, '/(admin)/crm')} 
             className="flex-row items-center bg-white/20 px-[14px] py-[8px] rounded-[50px] mr-[15px]"
           >
             <Feather name="arrow-left" size={18} color="white" />

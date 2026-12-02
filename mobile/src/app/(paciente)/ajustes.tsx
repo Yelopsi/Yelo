@@ -37,7 +37,6 @@ export default function AjustesHubScreen() {
           style: "destructive", 
           onPress: async () => {
             await signOut();
-            router.replace('/');
           }
         }
       ]
@@ -73,9 +72,8 @@ export default function AjustesHubScreen() {
       await api.delete('/api/patients/me', { data: { senha: deletePassword } });
       setDeleteModalVisible(false);
       setDeletePassword('');
-      await signOut();
       Alert.alert("Conta excluída", "Sua conta foi removida com sucesso.");
-      router.replace('/');
+      await signOut();
     } catch (e: any) {
       Alert.alert("Erro", e.response?.data?.error || "Não foi possível excluir sua conta.");
     } finally {

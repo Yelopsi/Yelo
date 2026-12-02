@@ -127,7 +127,6 @@ export default function AjustesScreen() {
           style: "destructive", 
           onPress: async () => {
             await signOut();
-            router.replace('/');
           }
         }
       ]

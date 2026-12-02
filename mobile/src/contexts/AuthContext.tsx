@@ -431,11 +431,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       await SecureStore.deleteItemAsync('Yelo_user');
       await SecureStore.deleteItemAsync('Yelo_saved_accounts').catch(() => { });
       await SecureStore.deleteItemAsync(ACCOUNTS_STORAGE_KEY).catch(() => { });
+    } catch (err) {
+      console.error('Erro ao remover sessão local:', err);
+    } finally {
       setToken(null);
       setUser(null);
       setSavedAccounts([]);
-    } catch (err) {
-      console.error('Erro ao remover sessão local:', err);
     }
   };
 

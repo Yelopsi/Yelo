@@ -124,7 +124,7 @@ export default function RecuperarSenhaScreen() {
               <View className="items-center mt-8 pt-6 border-t border-[#f0f0f0]">
                 <View className="flex-row">
                   <Text className="text-[#6b7280] text-[15px] font-sans">Lembrou a senha? </Text>
-                  <TouchableOpacity onPress={() => router.push('/login')}>
+                  <TouchableOpacity onPress={() => goBackOrHome(router, '/login')}>
                     <Text className="text-[#1B4332] font-bold text-[15px] font-sans">Faça login</Text>
                   </TouchableOpacity>
                 </View>

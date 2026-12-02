@@ -5,13 +5,12 @@ import {
   TouchableOpacity,
   StyleSheet,
   Animated,
-  Linking,
   Platform,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as SecureStore from 'expo-secure-store';
 import { useRouter } from 'expo-router';
-import Svg, { Path, Polygon, Polyline, Line } from 'react-native-svg';
+import Svg, { Path, Polygon, Polyline, Line, Circle } from 'react-native-svg';
 import YeloScrollView from '../../components/YeloScrollView';
 import YeloToast from '../../components/YeloToast';
 
@@ -200,17 +199,6 @@ export default function ComunidadeYeloScreen() {
     } catch (err) {
       console.warn('Erro ao salvar voto local:', err);
     }
-  };
-
-  // Abre conversa do WhatsApp da Equipe Yelo
-  const handleContactWhatsApp = () => {
-    const message = encodeURIComponent(
-      'Olá equipe Yelo! Tenho interesse em conduzir supervisão ou organizar um encontro presencial na Comunidade Yelo.'
-    );
-    const url = `https://wa.me/5511988887723?text=${message}`;
-    Linking.openURL(url).catch((err) => {
-      console.warn('Não foi possível abrir o WhatsApp:', err);
-    });
   };
 
   return (
@@ -444,33 +432,38 @@ export default function ComunidadeYeloScreen() {
           style={styles.hostBanner}
         >
           <View style={styles.hostPill}>
-            <Text style={styles.hostPillText}>⭐ CONVITE ESPECIAL PARA COLEGAS</Text>
+            <Text style={styles.hostPillText}>✨ EM BREVE · PRÓXIMAS FASES</Text>
           </View>
 
           <Text style={styles.hostTitle}>
-            Deseja conduzir uma supervisão ou sugerir um encontro local?
+            Quer conduzir uma supervisão ou facilitar um encontro local?
           </Text>
 
           <Text style={styles.hostDesc}>
-            Se você é um psicólogo sênior interessado em liderar supervisões ou deseja ser um facilitador de encontros presenciais na sua cidade, a Yelo apoia e fornece a estrutura para você conectar outros profissionais.
+            No futuro, abriremos a possibilidade de psicólogos interessados demonstrarem interesse para liderar supervisões clínicas ou facilitar encontros presenciais em sua cidade. Quando essa etapa for liberada, você poderá se inscrever diretamente por aqui.
           </Text>
 
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={handleContactWhatsApp}
-            style={styles.ctaBtn}
-          >
-            <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-              <Path
-                d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"
-                stroke="#FFFFFF"
+          <View style={styles.ctaSoonBadge}>
+            <Svg width={17} height={17} viewBox="0 0 24 24" fill="none">
+              <Circle
+                cx={12}
+                cy={12}
+                r={10}
+                stroke="#166534"
+                strokeWidth={2.2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <Polyline
+                points="12 6 12 12 16 14"
+                stroke="#166534"
                 strokeWidth={2.2}
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
             </Svg>
-            <Text style={styles.ctaBtnText}>Falar com a Equipe Yelo</Text>
-          </TouchableOpacity>
+            <Text style={styles.ctaSoonText}>Cadastro de interesse em breve</Text>
+          </View>
         </LinearGradient>
       </YeloScrollView>
     </View>
@@ -924,24 +917,26 @@ const styles = StyleSheet.create({
     color: '#374151',
     marginBottom: 18,
   },
-  ctaBtn: {
-    backgroundColor: '#1B4332',
+  ctaSoonBadge: {
+    backgroundColor: '#FFFFFF',
     borderRadius: 50,
-    paddingVertical: 13,
-    paddingHorizontal: 20,
+    borderWidth: 1.5,
+    borderColor: '#86EFAC',
+    paddingVertical: 12,
+    paddingHorizontal: 18,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    shadowColor: '#1B4332',
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
+    shadowColor: '#166534',
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
   },
-  ctaBtnText: {
-    fontSize: 14,
+  ctaSoonText: {
+    fontSize: 13.5,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: '#166534',
   },
 });

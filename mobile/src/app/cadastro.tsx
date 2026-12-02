@@ -220,7 +220,7 @@ export default function CadastroScreen() {
               <View className="items-center mt-5">
                 <View className="flex-row mb-3">
                   <Text className="text-[#6b7280] text-[14px] font-sans">Já tem uma conta? </Text>
-                  <TouchableOpacity onPress={() => router.push('/login')}>
+                  <TouchableOpacity onPress={() => goBackOrHome(router, '/login')}>
                     <Text className="text-[#1B4332] font-bold text-[14px] font-sans">Faça Login</Text>
                   </TouchableOpacity>
                 </View>

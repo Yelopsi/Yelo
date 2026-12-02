@@ -1,17 +1,13 @@
 import { useEffect } from 'react';
-import { useRouter } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { View } from 'react-native';
 
 export default function SairScreen() {
   const { signOut } = useAuth();
-  const router = useRouter();
 
   useEffect(() => {
-    signOut().finally(() => {
-      router.replace('/');
-    });
+    signOut();
   }, []);
 
-  return <View className="flex-1 bg-[#f0f2f5]" />;
+  return <View style={{ flex: 1, backgroundColor: '#1B4332' }} />;
 }

@@ -115,7 +115,7 @@ export default function QuestionarioScreen() {
     slideAnim.setValue(0);
     Animated.timing(slideAnim, {
       toValue: 1,
-      duration: 350,
+      duration: 200,
       useNativeDriver: true,
     }).start();
   }, [currentStep]);
@@ -319,7 +319,7 @@ export default function QuestionarioScreen() {
 
   const translateY = slideAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [25, 0]
+    outputRange: [12, 0]
   });
 
   const opacity = slideAnim.interpolate({

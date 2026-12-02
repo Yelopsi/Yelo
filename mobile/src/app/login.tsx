@@ -379,7 +379,7 @@ export default function LoginScreen() {
                 </View>
 
                 <TouchableOpacity
-                  onPress={() => router.replace('/')}
+                  onPress={() => goBackOrHome(router)}
                   className="mt-1 py-2 px-4 rounded-full bg-[#f3f4f6]"
                   activeOpacity={0.75}
                 >

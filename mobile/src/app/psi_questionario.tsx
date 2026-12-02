@@ -317,7 +317,7 @@ export default function PsiQuestionarioScreen() {
               {/* Ações Finais (Approved / Waitlisted) */}
               {['approved', 'waitlisted'].includes(question.type) && (
                 <View className="mt-[40px]">
-                  <TouchableOpacity onPress={() => router.push('/')} className="w-full bg-[#FFEE8C] py-[12px] px-[30px] rounded-[30px] items-center justify-center">
+                  <TouchableOpacity onPress={() => router.replace('/')} className="w-full bg-[#FFEE8C] py-[12px] px-[30px] rounded-[30px] items-center justify-center">
                     <Text className="text-[#1B4332] font-bold text-[16px] font-sans">
                       {question.type === 'approved' ? 'Finalizar Cadastro' : 'Concluir'}
                     </Text>

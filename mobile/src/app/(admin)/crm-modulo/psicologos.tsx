@@ -419,12 +419,19 @@ export default function AdminCRMPsicologosScreen() {
           reason: p.reason || (p.performanceSegment === 'trial'
             ? `Trial (7d): ${p.matches_14d ?? 0} match(es), ${p.views_14d ?? 0} visita(s), ${p.clicks_14d ?? 0} clique(s)`
             : `Assinatura ativa: ${p.matches_14d ?? 0} match(es), ${p.views_14d ?? 0} visita(s), ${p.clicks_14d ?? 0} clique(s)`),
+          bottleneckType: p.bottleneckType || null,
+          bottleneckLabel: p.bottleneckLabel || null,
+          possibleCause: p.possibleCause || null,
+          suggestedActions: Array.isArray(p.suggestedActions) ? p.suggestedActions : [],
           metrics: {
             ...(p.metrics || {}),
             performanceSegment: p.performanceSegment || 'paid',
             matches_14d: p.matches_14d ?? 0,
             views_14d: p.views_14d ?? 0,
             clicks_14d: p.clicks_14d ?? 0,
+            bottleneckType: p.bottleneckType || null,
+            bottleneckLabel: p.bottleneckLabel || null,
+            possibleCause: p.possibleCause || null,
           },
         }));
         if (searchTerm.trim()) {
@@ -821,9 +828,16 @@ export default function AdminCRMPsicologosScreen() {
           const viewsCount = item.views_14d ?? item.views_30d ?? 0;
           const clicksCount = item.clicks_14d ?? item.clicks_30d ?? item.whatsapp_clicks ?? 0;
           const isTrialSeg = (item.performanceSegment || metrics.performanceSegment) === 'trial';
+          const causeInfo = item.possibleCause || metrics.possibleCause || '';
+          const actionsList = Array.isArray(item.suggestedActions) && item.suggestedActions.length > 0
+            ? item.suggestedActions.map((act: string, i: number) => `*${i + 1}.* ${act}`).join('\n')
+            : `*1.* Ajustar as 2 primeiras linhas da sua Bio em *Ajustes > Meu Perfil* para falar diretamente das dores do paciente;\n*2.* Revisar foto, valor da sessão e solicitar avaliações via *Evolução > Solicitar Avaliações*.`;
+          const causeBlock = causeInfo
+            ? `\n\n*Possível motivo identificado:* ${causeInfo}.`
+            : '';
           msg = isTrialSeg
-            ? `Olá, ${firstName}! Tudo bem? 🌿\n\nEstive acompanhando os seus primeiros dias no período de teste gratuito da Yelo e notei que o seu perfil ainda está com pouca tração (*${matchesCount} aparições em matches*, *${viewsCount} visitas* na página pública e *${clicksCount} cliques* no WhatsApp).\n\nComo o algoritmo calibra seu alcance durante esses 7 dias de teste, vale fazermos 2 ajustes rápidos hoje para destravar seus resultados antes do término do período gratuito:\n\n*1. Bio focada na dor do paciente:* deixe as 2 primeiras linhas diretas sobre quem você ajuda e como funciona o seu acolhimento (evitando abrir com formação acadêmica).\n*2. Foto e valor competitivos:* garanta uma foto iluminada e confira se o valor da sessão e os temas de atuação estão alinhados ao que os pacientes mais buscam.\n\nSe quiser revisar sua bio comigo agora, é só me chamar aqui! 🌿`
-            : `Olá, ${firstName}! Tudo bem? Fiz uma análise detalhada da sua assinatura ativa e trouxe alguns pontos para potencializarmos seus resultados: você teve *${matchesCount} aparições* em resultados de matches, *${viewsCount} visitas* na página pública e *${clicksCount} cliques* no WhatsApp.\n\nPara atrair mais pacientes na prática, recomendo:\n1. Ajustar as 2 primeiras linhas da bio para falar diretamente das dores reais dos pacientes em *Ajustes > Meu Perfil*;\n2. Solicitar 2 avaliações de pacientes antigos via *Evolução > Solicitar Avaliações*;\n3. Responder a uma dúvida recente no nosso Fórum.\n\nQualquer dúvida sobre como aplicar isso, é só me chamar! 🌿`;
+            ? `Olá, ${firstName}! Tudo bem? 🌿\n\nAcompanhei seus primeiros dias no período de teste na Yelo (*${matchesCount} aparições em matches*, *${viewsCount} visitas* no perfil e *${clicksCount} cliques* no WhatsApp).${causeBlock}\n\n*O que recomendo ajustar agora 🔧*\n${actionsList}\n\nSe quiser revisar comigo agora, é só me responder por aqui! 🌿`
+            : `Olá, ${firstName}! Tudo bem? 🌿\n\nAcompanhei o desempenho da sua assinatura nos últimos 14 dias na Yelo (*${matchesCount} aparições em matches*, *${viewsCount} visitas* no perfil e *${clicksCount} cliques* no WhatsApp).${causeBlock}\n\n*O que recomendo ajustar agora 🔧*\n${actionsList}\n\nQualquer dúvida sobre como aplicar isso, é só me chamar! 🌿`;
         }
       } else if (actionType === 'conversion_failure') {
         try {
@@ -2272,9 +2286,44 @@ export default function AdminCRMPsicologosScreen() {
                             overflow: 'hidden',
                           }}
                         >
-                          <Text className="font-sans text-[#1e293b] text-[13px] leading-5">
-                            {item.reason}
-                          </Text>
+                          {(() => {
+                            const causeVal = item.possibleCause || item.metrics?.possibleCause || '';
+                            const rawReasonText = String(item.reason || '');
+                            const metricsHeadline =
+                              causeVal && rawReasonText.includes('· Possível motivo:')
+                                ? rawReasonText.split('· Possível motivo:')[0].trim()
+                                : rawReasonText;
+                            const bottleneckName =
+                              item.bottleneckLabel ||
+                              item.metrics?.bottleneckLabel ||
+                              (item.bottleneckType === 'page_conversion_bottleneck'
+                                ? 'Visitas sem clique'
+                                : 'Baixo alcance');
+                            return (
+                              <>
+                                <Text className="font-sans text-[#1e293b] text-[13px] leading-5">
+                                  {metricsHeadline}
+                                </Text>
+                                {item.actionType === 'low_performance' && causeVal ? (
+                                  <View
+                                    style={{
+                                      marginTop: 8,
+                                      padding: 8,
+                                      borderRadius: 8,
+                                      backgroundColor: '#f5f3ff',
+                                      borderWidth: 1,
+                                      borderColor: '#ddd6fe',
+                                    }}
+                                  >
+                                    <Text className="font-sans text-[#4c1d95] text-[12px] leading-4">
+                                      <Text className="font-bold">{bottleneckName}: </Text>
+                                      {causeVal}
+                                    </Text>
+                                  </View>
+                                ) : null}
+                              </>
+                            );
+                          })()}
                         </View>
                       </View>
 

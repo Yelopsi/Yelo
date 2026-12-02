@@ -21,7 +21,6 @@ export default function AdminAjustesHubScreen() {
           style: "destructive",
           onPress: async () => {
             await signOut();
-            router.replace('/');
           },
         },
       ]

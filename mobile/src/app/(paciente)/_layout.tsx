@@ -1,14 +1,27 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { View, Text, TouchableOpacity, Image, ActivityIndicator } from 'react-native';
-import { Tabs, Redirect, useRouter } from 'expo-router';
+import { Tabs, useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../contexts/AuthContext';
+import { APP_TAB_BAR_TRANSITION } from '../../utils/transitions';
 
 export default function PacienteLayout() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user, loading } = useAuth();
+  const hasRedirectedRef = useRef(false);
+
+  useEffect(() => {
+    if (user) {
+      hasRedirectedRef.current = false;
+      return;
+    }
+    if (!loading && !user && !hasRedirectedRef.current) {
+      hasRedirectedRef.current = true;
+      router.replace('/');
+    }
+  }, [loading, user, router]);
 
   if (loading) {
     return (
@@ -19,7 +32,7 @@ export default function PacienteLayout() {
   }
 
   if (!user) {
-    return <Redirect href="/" />;
+    return <View style={{ flex: 1, backgroundColor: '#1B4332' }} />;
   }
 
   const HeaderLeft = () => (
@@ -45,6 +58,7 @@ export default function PacienteLayout() {
   return (
     <Tabs
       screenOptions={{
+        ...APP_TAB_BAR_TRANSITION,
         headerStyle: {
           backgroundColor: '#ffffff',
           height: 60 + insets.top,

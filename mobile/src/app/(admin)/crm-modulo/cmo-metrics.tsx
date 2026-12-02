@@ -488,6 +488,16 @@ export default function AdminCmoMetricsScreen() {
   const metaCpa = metaConversions > 0 ? metaSpend / metaConversions : 0;
   const prevMetaCpa = prevMetaConversions > 0 ? prevMetaSpend / prevMetaConversions : 0;
 
+  const isMetaActiveItem = (item: any) => {
+    if (!item) return false;
+    const raw = String(item.effective_status || item.status || '').toUpperCase();
+    return raw === 'ACTIVE' || raw === 'ENABLED';
+  };
+  const activeMetaCampaigns = metaAgg.campaigns.filter(isMetaActiveItem);
+  const activeMetaAds = Array.isArray(dashboardData?.adBreakdown?.meta)
+    ? dashboardData.adBreakdown.meta.filter(isMetaActiveItem)
+    : [];
+
   // Google Campaigns (aggregated across all valid B2C campaigns)
   const googleAgg = aggregateCampaignGroup(dashboardData?.campaigns?.google, ads.google, { excludeB2B: true });
   const prevGoogleAgg = aggregateCampaignGroup(dashboardData?.prevCampaigns?.google, prevAds.google, { excludeB2B: true });
@@ -518,7 +528,8 @@ export default function AdminCmoMetricsScreen() {
     campaignsList: any[],
     adsList: any[],
     apiStatus: any = null,
-    rawCampaigns: any[] | null = null
+    rawCampaigns: any[] | null = null,
+    emptyMessage: string | null = null
   ) => {
     if (apiStatus && apiStatus.available === false) {
       return (
@@ -552,7 +563,7 @@ export default function AdminCmoMetricsScreen() {
       return (
         <View style={{ backgroundColor: '#f8fafc', borderRadius: 14, borderWidth: 1, borderColor: '#cbd5e1', padding: 12, marginBottom: 18 }}>
           <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 11.5, color: '#64748b', lineHeight: 16 }}>
-            Nenhuma campanha retornada pela API neste período. Para ver campanhas de ontem no dia 1º, selecione "Últimos 7 dias" ou puxe para atualizar.
+            {emptyMessage || 'Nenhuma campanha retornada pela API neste período. Para ver campanhas de ontem no dia 1º, selecione "Últimos 7 dias" ou puxe para atualizar.'}
           </Text>
         </View>
       );
@@ -1755,7 +1766,15 @@ export default function AdminCmoMetricsScreen() {
             <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 10, color: '#94a3b8', marginTop: 2 }}>Anterior: {formatBRL(prevMetaCpa)}</Text>
           </View>
         </View>
-        {renderCampaignBreakdownCard('meta', 'Campanhas Meta Ads no período', metaAgg.campaigns, dashboardData?.adBreakdown?.meta, null, dashboardData?.campaigns?.meta)}
+        {renderCampaignBreakdownCard(
+          'meta',
+          'Campanhas Meta Ads ativas',
+          activeMetaCampaigns,
+          activeMetaAds,
+          null,
+          dashboardData?.campaigns?.meta,
+          'Nenhuma campanha ativa na Meta Ads no momento.'
+        )}
 
         {/* ========================================================= */}
         {/* DESEMPENHO B2C (GOOGLE ADS / PACIENTES)                   */}
