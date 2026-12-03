@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, Alert, Switch } from 'react-native';
 import YeloScrollView from '../../components/YeloScrollView';
 import { StatusBar } from 'expo-status-bar';
 import { Feather } from '@expo/vector-icons';
-import { useRouter, useNavigation } from 'expo-router';
+import { useRouter, useNavigation, useRootNavigation } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import api from '../../services/api';
 import ProfileSwitcherModal from '../../components/ProfileSwitcherModal';
@@ -20,6 +20,7 @@ import {
 export default function AjustesScreen() {
   const { user, token, signOut, canAccessAdmin } = useAuth();
   const router = useRouter();
+  const rootNavigation = useRootNavigation();
   const navigation = useNavigation<any>();
   const [switcherVisible, setSwitcherVisible] = useState(false);
 
@@ -127,7 +128,7 @@ export default function AjustesScreen() {
           text: "Sair", 
           style: "destructive", 
           onPress: async () => {
-            await logoutToHome(signOut, router);
+            await logoutToHome(signOut, router, rootNavigation);
           }
         }
       ]

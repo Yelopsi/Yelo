@@ -636,8 +636,8 @@ exports.createPreference = async (req, res) => {
         }
 
         try {
-            // Calcula a expiração baseada no nextDueDate antes de gravar a assinatura
-            const parsedNextDueDate = new Date(nextDueDate + 'T12:00:00Z');
+            // Calcula a expiração até o fim do dia BRT de nextDueDate (evita expirar às 09h BRT antes da cobrança recorrente no Asaas)
+            const parsedNextDueDate = new Date(`${nextDueDate}T23:59:59.000-03:00`);
             const now = new Date();
             let newPlanExpiresAt = parsedNextDueDate;
             const wasExpiredOrInactive = promoCouponService.isPsychologistExpiredOrInactive(localPsychologist, now);

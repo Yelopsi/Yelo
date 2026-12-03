@@ -269,31 +269,48 @@ function formatDateTimeBR(dateInput) {
     });
 }
 
-function formatDateBR(dateInput) {
-    if (!dateInput) return '-';
-    if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateInput)) {
-        const [y, m, d] = dateInput.split('-');
-        return `${d}/${m}/${y}`;
+function extractBrtCalendarYmd(dateInput) {
+    if (!dateInput) return null;
+    const raw = String(dateInput).trim();
+    if (!raw) return null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+    if (/^\d{4}-\d{2}-\d{2}T00:00:00(?:\.000)?Z?$/.test(raw)) return raw.slice(0, 10);
+    const d = new Date(raw);
+    if (isNaN(d.getTime())) return null;
+    try {
+        return d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+    } catch {
+        return d.toISOString().slice(0, 10);
     }
-    const d = new Date(dateInput);
-    if (isNaN(d.getTime())) return '-';
-    return d.toLocaleDateString('pt-BR', { timeZone: 'UTC' });
+}
+
+function formatDateBR(dateInput) {
+    const ymd = extractBrtCalendarYmd(dateInput);
+    if (!ymd) return '-';
+    const [y, m, d] = ymd.split('-');
+    return `${d}/${m}/${y}`;
 }
 
 function getExpiryCountdown(dateInput) {
-    if (!dateInput) return null;
-    const d = new Date(dateInput);
-    if (isNaN(d.getTime())) return null;
+    const targetYmd = extractBrtCalendarYmd(dateInput);
+    if (!targetYmd) return null;
 
-    if (d.getUTCFullYear() >= 2090) {
+    const [ty, tm, td] = targetYmd.split('-').map(Number);
+    if (ty >= 2090) {
         return { isPerpetual: true, isExpired: false, days: 9999, text: 'Vitalício' };
     }
 
-    const now = new Date();
-    const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
-    const expDate = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-    const diffMs = expDate.getTime() - today.getTime();
-    const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
+    let todayYmd;
+    try {
+        todayYmd = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+    } catch {
+        todayYmd = new Date().toISOString().slice(0, 10);
+    }
+    const [ny, nm, nd] = todayYmd.split('-').map(Number);
+
+    const today = Date.UTC(ny, nm - 1, nd);
+    const expDate = Date.UTC(ty, tm - 1, td);
+    const diffDays = Math.round((expDate - today) / (1000 * 60 * 60 * 24));
 
     if (diffDays < 0) {
         const absDays = Math.abs(diffDays);

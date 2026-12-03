@@ -38,34 +38,81 @@ function makeUserRecord(initial) {
     return rec;
 }
 
-function loadWithMocks({ psychologistRow, fetchImpl } = {}) {
+function loadWithMocks({
+    psychologistRow,
+    fetchImpl,
+    paymentRow = null,
+    financialEvents = [],
+    systemLogs = [],
+    promoOffer = null
+} = {}) {
     const originalLoad = Module._load;
     const originalFetch = global.fetch;
 
     const fakeDb = {
         Psychologist: {
-            findByPk: async (id) => (psychologistRow && Number(psychologistRow.id) === Number(id) ? psychologistRow : null)
+            findByPk: async (id) => (psychologistRow && Number(psychologistRow.id) === Number(id) ? psychologistRow : null),
+            findOne: async () => psychologistRow || null
         },
         Subscription: {
             findByPk: async () => null,
             update: async () => [1]
         },
         Payment: {
+            findOne: async () => paymentRow || null,
+            findAll: async () => [],
+            count: async () => (paymentRow ? 1 : 0),
+            upsert: async (payload) => {
+                if (paymentRow) Object.assign(paymentRow, payload);
+                return [paymentRow || payload, false];
+            },
             update: async () => [0]
+        },
+        PaymentFinancialEvent: {
+            findOne: async ({ where } = {}) => financialEvents.find((e) => !where?.eventType || e.eventType === where.eventType) || null,
+            findAll: async () => financialEvents,
+            create: async (payload) => {
+                financialEvents.push(payload);
+                return payload;
+            }
+        },
+        SystemLog: {
+            findOne: async () => null,
+            findAll: async () => systemLogs.filter((l) => String(l.message || '').startsWith('[ASAAS] Pagamento Confirmado:')),
+            create: async (payload) => {
+                const entry = { ...payload, createdAt: new Date() };
+                systemLogs.unshift(entry);
+                return entry;
+            }
         },
         sequelize: {
             getDialect: () => 'postgres',
-            query: async () => [[]]
+            query: async () => [[]],
+            transaction: async (fn) => fn({ LOCK: { UPDATE: 'UPDATE' } })
         },
         Sequelize: require('sequelize')
     };
 
-    const fakeEmail = { sendSubscriptionCancelledEmail: async () => {} };
+    const fakeEmail = {
+        sendSubscriptionCancelledEmail: async () => {},
+        sendPaymentConfirmationEmail: async () => {}
+    };
     const fakeGamification = { assignPioneerBadge: async () => {} };
-    const fakePromo = {};
+    const fakePromo = {
+        normalizeEmail: (e) => String(e || '').trim().toLowerCase(),
+        resolveOfferForPayment: async () => promoOffer,
+        addMonthsWithMinDays: (baseDate, months = 1, minDays = 30) => {
+            const d = new Date(baseDate.getTime());
+            const targetMonth = d.getMonth() + months;
+            d.setMonth(targetMonth);
+            if (d.getMonth() !== targetMonth % 12) d.setDate(0);
+            const min = new Date(baseDate.getTime() + minDays * 24 * 60 * 60 * 1000);
+            return d < min ? min : d;
+        }
+    };
     const fakeTrialTiming = { getEndOfTomorrowSaoPaulo: () => new Date(), getTrialExpiryTiming: () => ({}) };
     const fakeFollowUp = {};
-    const fakeMp = {};
+    const fakeMp = { sendEvent: async () => {} };
 
     const targets = {
         models: path.resolve(__dirname, '../../backend/models'),
@@ -316,6 +363,130 @@ function loadWithMocks({ psychologistRow, fetchImpl } = {}) {
         assert.ok(!psiHtml.includes('if (!container) return alert(message);'), 'psi_assinatura.html não deve cair em alert() nativo ao mostrar toast');
 
         assert.ok(mobileTsx.includes('hasActiveScheduledCancel'), 'mobile assinatura.tsx precisa restringir Cancelamento Agendado e Reativar a contas ativas e vigentes');
+    });
+
+    await test('08. Race asaas_dre_sync antes do WebhookProcessor não pula processPaymentSuccess (caso Jennifer Palma) e preserva idempotência', async () => {
+        const user = makeUserRecord({
+            id: 3683,
+            email: 'jenniferpalma99@hotmail.com',
+            status: 'inactive',
+            plano: 'Comunidade',
+            is_exempt: false,
+            cancelAtPeriodEnd: false,
+            canceledAt: null,
+            planExpiresAt: null,
+            subscriptionId: 'sub_90mlqytb9nebzm5y',
+            firstPaidAt: null,
+            subscribedAt: null,
+            subscription_payments_count: 0,
+            msg_paid_churn_sent_at: new Date('2026-12-03T15:54:25.421Z')
+        });
+
+        const existingPayment = {
+            id: 'pay_0_e46egiddzi06z8',
+            psychologistId: 3683,
+            status: 'CONFIRMED',
+            value: 99.00,
+            billingType: 'CREDIT_CARD',
+            dueDate: '2026-12-03',
+            paymentDate: new Date('2026-12-03T12:00:00.000Z')
+        };
+
+        const financialEvents = [{
+            paymentId: 'pay_0_e46egiddzi06z8',
+            eventType: 'PAYMENT_CONFIRMED',
+            grossAmount: '99.00',
+            sourceMetadata: { source: 'asaas_dre_sync' }
+        }];
+        const systemLogs = [];
+
+        const mods = loadWithMocks({
+            psychologistRow: user,
+            paymentRow: existingPayment,
+            financialEvents,
+            systemLogs
+        });
+
+        try {
+            const eventPayload = {
+                event: 'PAYMENT_CONFIRMED',
+                payment: {
+                    id: 'pay_0_e46egiddzi06z8',
+                    externalReference: '3683',
+                    subscription: 'sub_90mlqytb9nebzm5y',
+                    status: 'CONFIRMED',
+                    value: 99.0,
+                    netValue: 95.55,
+                    billingType: 'CREDIT_CARD',
+                    dueDate: '2026-12-03',
+                    clientPaymentDate: '2026-12-03',
+                    confirmedDate: '2026-12-03',
+                    description: 'Assinatura Yelo - Plano ESSENTIAL'
+                }
+            };
+
+            // 1a execução: payment já existia como CONFIRMED via asaas_dre_sync, mas webhook precisa ativar plano e limpar recall
+            await mods.PaymentStateService.updateFinancialState(eventPayload, eventPayload.payment);
+
+            assert.strictEqual(user.status, 'active');
+            assert.strictEqual(user.plano, 'ESSENTIAL');
+            assert.strictEqual(user.is_exempt, false);
+            assert.ok(user.firstPaidAt instanceof Date, 'firstPaidAt deve ser preenchido');
+            assert.strictEqual(user.subscription_payments_count, 1);
+            assert.strictEqual(user.msg_paid_churn_sent_at, null, 'recall indevido precisa ser limpo');
+            assert.ok(new Date(user.planExpiresAt) > new Date('2027-01-01T00:00:00Z'), 'validade precisa avançar para próximo ciclo');
+            assert.strictEqual(systemLogs.length, 1, 'SystemLog [ASAAS] Pagamento Confirmado deve ser criado');
+
+            const expiryAfterFirst = new Date(user.planExpiresAt).getTime();
+
+            // 2a execução (replay idempotente): não pode reprocessar nem empurrar validade
+            await mods.PaymentStateService.updateFinancialState(eventPayload, eventPayload.payment);
+            assert.strictEqual(systemLogs.length, 1, 'replay não pode duplicar log de confirmação');
+            assert.strictEqual(new Date(user.planExpiresAt).getTime(), expiryAfterFirst);
+        } finally {
+            mods.restore();
+        }
+    });
+
+    await test('09. Proteção mesmo dia BRT em expirePsychologistIfNeeded e paridade Vence hoje Web/Mobile', async () => {
+        const dueTodayUser = makeUserRecord({
+            id: 3683,
+            status: 'active',
+            plano: 'ESSENTIAL',
+            is_exempt: false,
+            cancelAtPeriodEnd: false,
+            canceledAt: null,
+            planExpiresAt: new Date('2026-12-03T12:00:00Z'),
+            subscriptionId: 'sub_90mlqytb9nebzm5y'
+        });
+
+        const mods = loadWithMocks({ psychologistRow: dueTodayUser });
+        try {
+            // 15:00Z = 12:00 BRT do próprio dia 03/12/2026 -> NÃO pode expirar assinatura recorrente no mesmo dia
+            const expiredSameDay = await mods.PaymentStateService.expirePsychologistIfNeeded(
+                dueTodayUser,
+                new Date('2026-12-03T15:00:00Z')
+            );
+            assert.strictEqual(expiredSameDay, false);
+            assert.strictEqual(dueTodayUser.status, 'active');
+        } finally {
+            mods.restore();
+        }
+
+        const adminJs = fs.readFileSync(path.resolve(__dirname, '../../admin/admin_detalhes_psicologo.js'), 'utf8');
+        const mobileCrmTsx = fs.readFileSync(path.resolve(__dirname, '../../mobile/src/app/(admin)/crm-modulo/detalhes-psicologo.tsx'), 'utf8');
+        assert.ok(adminJs.includes('function extractBrtCalendarYmd('), 'admin_detalhes_psicologo.js deve normalizar DATEONLY/BRT');
+        assert.ok(mobileCrmTsx.includes('function extractBrtCalendarYmd('), 'detalhes-psicologo.tsx deve normalizar DATEONLY/BRT');
+
+        // Valida comportamento exato da função extractBrtCalendarYmd para '2026-12-03' e mesmo dia BRT
+        const extractMatch = adminJs.match(/function extractBrtCalendarYmd[\s\S]*?\n\}/);
+        const formatMatch = adminJs.match(/function formatDateBR[\s\S]*?\n\}/);
+        assert.ok(extractMatch && formatMatch);
+        const fn = new Function(`${extractMatch[0]}\n${formatMatch[0]}\nreturn { extractBrtCalendarYmd, formatDateBR };`);
+        const { formatDateBR, extractBrtCalendarYmd } = fn();
+        assert.strictEqual(formatDateBR('2026-12-03'), '03/12/2026');
+        assert.strictEqual(formatDateBR('2026-12-03T00:00:00.000Z'), '03/12/2026');
+        assert.strictEqual(extractBrtCalendarYmd('2026-12-03T12:00:00.000Z'), '2026-12-03');
     });
 
     console.log('\n==============================================================================');

@@ -1,15 +1,16 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, TouchableOpacity, Image, ActivityIndicator } from 'react-native';
-import { Tabs, useRouter } from 'expo-router';
+import { Tabs, useRootNavigation, useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../contexts/AuthContext';
 import { APP_TAB_BAR_TRANSITION } from '../../utils/transitions';
-import { clearExplicitLogoutFlag, isExplicitLogoutInProgress } from '../../utils/navigation';
+import { clearExplicitLogoutFlag, isExplicitLogoutInProgress, navigateToRootHome } from '../../utils/navigation';
 
 export default function PacienteLayout() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const rootNavigation = useRootNavigation();
   const { user, loading } = useAuth();
   const hasRedirectedRef = useRef(false);
 
@@ -21,13 +22,9 @@ export default function PacienteLayout() {
     }
     if (!loading && !user && !hasRedirectedRef.current && !isExplicitLogoutInProgress()) {
       hasRedirectedRef.current = true;
-      if (typeof router.dismissTo === 'function') {
-        router.dismissTo('/' as any);
-      } else {
-        router.replace('/');
-      }
+      navigateToRootHome(router, rootNavigation);
     }
-  }, [loading, user, router]);
+  }, [loading, user, router, rootNavigation]);
 
   if (loading) {
     return (

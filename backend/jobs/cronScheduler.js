@@ -322,6 +322,22 @@ async function runIntegrityAudit() {
                         if (pRes.ok) {
                             const pData = await pRes.json();
                             const payments = isSinglePayRef ? (pData && pData.id ? [pData] : []) : (pData.data || []);
+
+                            // Reconciliação automática: se já existe fatura paga recentemente no Asaas cobrindo o ciclo, aplica antes de expirar
+                            const paidInvoices = payments
+                                .filter(p => ['CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH'].includes(p.status))
+                                .sort((a, b) => new Date(b.dueDate || b.paymentDate || 0) - new Date(a.dueDate || a.paymentDate || 0));
+                            const latestPaid = paidInvoices[0];
+                            if (latestPaid) {
+                                const paidDateStr = latestPaid.clientPaymentDate || latestPaid.confirmedDate || latestPaid.paymentDate || latestPaid.dueDate;
+                                const paidDate = paidDateStr ? new Date(String(paidDateStr).slice(0, 10) + 'T12:00:00Z') : null;
+                                if (paidDate && paidDate >= new Date(now.getTime() - 25 * 24 * 60 * 60 * 1000)) {
+                                    console.log(`🔄 [CRON AUDIT] Fatura paga encontrada no Asaas (${latestPaid.id}) para Psi ID ${psi.id}. Reconciliando validade...`);
+                                    await PaymentStateService.syncPaymentToDatabase(psi, latestPaid);
+                                    await PaymentStateService.processPaymentSuccess(psi, latestPaid);
+                                    continue;
+                                }
+                            }
                             
                             const hasOverdue = payments.some(p => p.status === 'OVERDUE');
                             

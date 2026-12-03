@@ -19,7 +19,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Clipboard from 'expo-clipboard';
 import Svg, { Path, Circle, Line, Polyline } from 'react-native-svg';
 import { Feather } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useRootNavigation, useRouter } from 'expo-router';
 import api, { getBaseUrl } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { resolvePhotoUrl } from '../../utils/imageUrl';
@@ -174,6 +174,7 @@ const SESSAO_GRATIS_TEMPOS = ['15 minutos', '20 minutos', '30 minutos'];
 
 export default function MeuPerfilScreen() {
   const router = useRouter();
+  const rootNavigation = useRootNavigation();
   const { signOut } = useAuth();
 
   const [isLoading, setIsLoading] = useState(true);
@@ -725,7 +726,7 @@ export default function MeuPerfilScreen() {
                 data: { senha: senhaExcluir, motivo: motivoExcluir },
               });
               Alert.alert('Conta Excluída', 'Sua conta foi removida da plataforma.');
-              await logoutToHome(signOut, router);
+              await logoutToHome(signOut, router, rootNavigation);
             } catch (e: any) {
               Alert.alert('Erro', e.response?.data?.error || 'Não foi possível excluir a conta.');
             } finally {

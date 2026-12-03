@@ -32,6 +32,46 @@ class PaymentStateService {
         const validade = user.planExpiresAt ? new Date(user.planExpiresAt) : null;
         if (validade && !Number.isNaN(validade.getTime()) && validade > now) return false;
 
+        // Proteção contra expiração prematura em assinatura ativa (ex: dia do vencimento antes do horário da cobrança no Asaas ou sync prévio do DRE sem webhook)
+        if (!user.cancelAtPeriodEnd && !user.canceledAt && user.subscriptionId && validade && !Number.isNaN(validade.getTime())) {
+            const validadeBrt = validade.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+            const todayBrt = now.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+            if (validadeBrt >= todayBrt) {
+                return false;
+            }
+
+            if (db.Payment && typeof db.Payment.findOne === 'function') {
+                const twentyFiveDaysAgo = new Date(now.getTime() - 25 * 24 * 60 * 60 * 1000);
+                const recentPaid = await db.Payment.findOne({
+                    where: {
+                        psychologistId: user.id,
+                        status: { [db.Sequelize.Op.in]: ['CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH'] },
+                        paymentDate: { [db.Sequelize.Op.gte]: twentyFiveDaysAgo }
+                    },
+                    order: [['paymentDate', 'DESC']]
+                }).catch(() => null);
+
+                if (recentPaid) {
+                    const paidIso = recentPaid.paymentDate ? new Date(recentPaid.paymentDate).toISOString().slice(0, 10) : null;
+                    await this.processPaymentSuccess(user, {
+                        id: recentPaid.id,
+                        value: recentPaid.value,
+                        billingType: recentPaid.billingType,
+                        dueDate: recentPaid.dueDate,
+                        paymentDate: paidIso,
+                        clientPaymentDate: paidIso,
+                        confirmedDate: paidIso,
+                        subscription: user.subscriptionId,
+                        description: `Assinatura Yelo - Plano ${user.plano || 'ESSENTIAL'}`
+                    }).catch(() => {});
+                    await user.reload?.().catch(() => {});
+                    if (user.planExpiresAt && new Date(user.planExpiresAt) > now) {
+                        return false;
+                    }
+                }
+            }
+        }
+
         const isNewPricing = pricingLaunch.isNewPricingActive(now);
         const updatePayload = isNewPricing
             ? {
@@ -465,11 +505,50 @@ class PaymentStateService {
         const isCreditCardSettlement = payment.billingType === 'CREDIT_CARD' && event.event === 'PAYMENT_RECEIVED';
 
         if (['PAYMENT_CONFIRMED', 'PAYMENT_RECEIVED'].includes(event.event)) {
-            if (!isCreditCardSettlement && !wasAlreadyPaid) {
+            let wasSuccessAlreadyApplied = false;
+            if (wasAlreadyPaid && !isCreditCardSettlement) {
+                if (db.SystemLog && typeof db.SystemLog.findAll === 'function') {
+                    const recentConfirmLogs = await db.SystemLog.findAll({
+                        where: {
+                            message: { [db.Sequelize.Op.like]: '[ASAAS] Pagamento Confirmado:%' }
+                        },
+                        order: [['createdAt', 'DESC']],
+                        limit: 50
+                    }).catch(() => []);
+                    wasSuccessAlreadyApplied = recentConfirmLogs.some((l) => {
+                        const meta = typeof l.meta === 'string'
+                            ? (() => { try { return JSON.parse(l.meta); } catch (_) { return null; } })()
+                            : l.meta;
+                        return meta && String(meta.paymentId || '') === String(payment.id);
+                    });
+                }
+
+                // Fallback para pagamentos legados/testes sem SystemLog: só considera aplicado se não veio exclusivamente do asaas_dre_sync
+                // e se o psicólogo já está ativo com firstPaidAt e validade cobrindo o pagamento
+                if (!wasSuccessAlreadyApplied && existingPayment.paymentDate) {
+                    const hasDreOnlyMarker = db.PaymentFinancialEvent && typeof db.PaymentFinancialEvent.findOne === 'function'
+                        ? await db.PaymentFinancialEvent.findOne({
+                              where: { paymentId: payment.id, eventType: 'PAYMENT_CONFIRMED' }
+                          }).then((ev) => {
+                              const m = typeof ev?.sourceMetadata === 'string'
+                                  ? (() => { try { return JSON.parse(ev.sourceMetadata); } catch (_) { return null; } })()
+                                  : ev?.sourceMetadata;
+                              return Boolean(m && m.source === 'asaas_dre_sync');
+                          }).catch(() => false)
+                        : false;
+                    const payDate = new Date(existingPayment.paymentDate);
+                    const minExpectedExp = new Date(payDate.getTime() + 25 * 24 * 60 * 60 * 1000);
+                    if (!hasDreOnlyMarker && psi.firstPaidAt && psi.planExpiresAt && new Date(psi.planExpiresAt) >= minExpectedExp && psi.status === 'active') {
+                        wasSuccessAlreadyApplied = true;
+                    }
+                }
+            }
+
+            if (!isCreditCardSettlement && !wasSuccessAlreadyApplied) {
                 await this.processPaymentSuccess(psi, payment);
             } else if (isCreditCardSettlement) {
                 console.log(`[ASAAS] Evento PAYMENT_RECEIVED para cartão ${payment.id} tratado exclusivamente como liquidação D+30 (não estende assinatura).`);
-            } else if (wasAlreadyPaid) {
+            } else if (wasSuccessAlreadyApplied) {
                 console.log(`[ASAAS] Pagamento ${payment.id} já foi processado anteriormente. Ciclo mantido (idempotência garantida).`);
             }
             await this.syncPaymentToLedger(event.event, payment);
@@ -947,6 +1026,8 @@ class PaymentStateService {
             if (cycleExpiry < minExpiry) {
                 cycleExpiry = minExpiry;
             }
+            const cycleExpiryBrt = cycleExpiry.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+            cycleExpiry = new Date(`${cycleExpiryBrt}T23:59:59.000-03:00`);
 
             // Se houver fatura(s) anterior(es) OVERDUE para este psicólogo com vencimento anterior a esta fatura:
             // Isso previne que o usuário burle ou pule meses gerados antecipadamente pelo Asaas
@@ -1024,6 +1105,7 @@ class PaymentStateService {
             const updatePayload = {
                 status: 'active',
                 plano: planType,
+                is_exempt: false,
                 subscriptionId: refId,
                 subscription_payments_count: currentPayments
             };
@@ -1060,12 +1142,12 @@ class PaymentStateService {
                 updatePayload.firstPaidAt = confirmedAtDate;
             }
 
-            // Se o profissional havia encerrado a assinatura antes e voltou a assinar/pagar agora,
+            // Se o profissional havia encerrado a assinatura antes (ou recebeu recall indevido antes da conciliação) e este pagamento garante ciclo futuro,
             // liberamos o flag de churn pago para permitir um novo contato apenas se houver novo encerramento futuro.
             const hasResubscribedAfterChurn = !isSubsequentInstallment && Boolean(
                 wasExpiredOrReturning ||
                 isNewSubscription ||
-                (lockedPsi.msg_paid_churn_sent_at && confirmedAtDate > new Date(lockedPsi.msg_paid_churn_sent_at))
+                (lockedPsi.msg_paid_churn_sent_at && (novaValidade > new Date() || confirmedAtDate > new Date(lockedPsi.msg_paid_churn_sent_at)))
             );
             if (hasResubscribedAfterChurn) {
                 updatePayload.msg_paid_churn_sent_at = null;

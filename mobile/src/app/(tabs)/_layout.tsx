@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Tabs, useRouter } from 'expo-router';
+import { Tabs, useRootNavigation, useRouter } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   Text,
@@ -20,7 +20,7 @@ import MobileHeader from '../../components/MobileHeader';
 import * as Notifications from 'expo-notifications';
 import { APP_TAB_BAR_TRANSITION } from '../../utils/transitions';
 import { syncSessionNotifications } from '../../services/sessionNotifications';
-import { clearExplicitLogoutFlag, isExplicitLogoutInProgress, logoutToHome } from '../../utils/navigation';
+import { clearExplicitLogoutFlag, isExplicitLogoutInProgress, logoutToHome, navigateToRootHome } from '../../utils/navigation';
 
 const ICON_SIZE = 20;
 
@@ -100,6 +100,7 @@ const TabLabelWithDot = ({ label, focused, color }: { label: string; focused: bo
 export default function TabLayout() {
   const { user, loading, signOut } = useAuth();
   const router = useRouter();
+  const rootNavigation = useRootNavigation();
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const hasRedirectedRef = useRef(false);
@@ -112,13 +113,9 @@ export default function TabLayout() {
     }
     if (!loading && !user && !hasRedirectedRef.current && !isExplicitLogoutInProgress()) {
       hasRedirectedRef.current = true;
-      if (typeof router.dismissTo === 'function') {
-        router.dismissTo('/' as any);
-      } else {
-        router.replace('/');
-      }
+      navigateToRootHome(router, rootNavigation);
     }
-  }, [loading, user, router]);
+  }, [loading, user, router, rootNavigation]);
 
   const handleConfirmLogout = async () => {
     if (isSigningOut) return;
@@ -128,7 +125,7 @@ export default function TabLayout() {
       if (Platform.OS !== 'web') {
         await new Promise((resolve) => setTimeout(resolve, 180));
       }
-      await logoutToHome(signOut, router);
+      await logoutToHome(signOut, router, rootNavigation);
     } finally {
       setIsSigningOut(false);
     }

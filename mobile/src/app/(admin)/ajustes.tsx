@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, Alert } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useRootNavigation, useRouter } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import ProfileSwitcherModal from '../../components/ProfileSwitcherModal';
 import { logoutToHome } from '../../utils/navigation';
 
 export default function AdminAjustesHubScreen() {
   const router = useRouter();
+  const rootNavigation = useRootNavigation();
   const { signOut } = useAuth();
   const [switcherVisible, setSwitcherVisible] = useState(false);
 
@@ -21,7 +22,7 @@ export default function AdminAjustesHubScreen() {
           text: "Sair",
           style: "destructive",
           onPress: async () => {
-            await logoutToHome(signOut, router);
+            await logoutToHome(signOut, router, rootNavigation);
           },
         },
       ]

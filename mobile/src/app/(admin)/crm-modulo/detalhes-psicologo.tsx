@@ -22,15 +22,26 @@ import NativeSelectMenu, { type NativeSelectOption } from '../../../components/N
 // -------------------------------------------------------------
 // Formatadores e Utilitários
 // -------------------------------------------------------------
-function formatDateBR(dateString?: string | null): string {
-  if (!dateString) return '-';
+function extractBrtCalendarYmd(dateString?: string | null): string | null {
+  if (!dateString) return null;
+  const raw = String(dateString).trim();
+  if (!raw) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+  if (/^\d{4}-\d{2}-\d{2}T00:00:00(?:\.000)?Z?$/.test(raw)) return raw.slice(0, 10);
+  const d = new Date(raw);
+  if (isNaN(d.getTime())) return null;
   try {
-    const d = new Date(dateString);
-    if (isNaN(d.getTime())) return '-';
-    return d.toLocaleDateString('pt-BR');
+    return d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
   } catch {
-    return '-';
+    return d.toISOString().slice(0, 10);
   }
+}
+
+function formatDateBR(dateString?: string | null): string {
+  const ymd = extractBrtCalendarYmd(dateString);
+  if (!ymd) return '-';
+  const [y, m, d] = ymd.split('-');
+  return `${d}/${m}/${y}`;
 }
 
 function formatDateTimeBR(dateString?: string | null): string {
@@ -60,21 +71,32 @@ function mascaraTelefone(tel?: string | null): string {
 }
 
 function getExpiryCountdown(dateStr?: string | null) {
-  if (!dateStr) return null;
-  const target = new Date(dateStr);
-  if (isNaN(target.getTime())) return null;
+  const targetYmd = extractBrtCalendarYmd(dateStr);
+  if (!targetYmd) return null;
 
-  const now = new Date();
-  target.setHours(23, 59, 59, 999);
-  const diffMs = target.getTime() - now.getTime();
-  const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+  const [ty, tm, td] = targetYmd.split('-').map(Number);
+  if (ty >= 2090) {
+    return { isExpired: false, days: 9999, text: 'Vitalício' };
+  }
+
+  let todayYmd: string;
+  try {
+    todayYmd = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  } catch {
+    todayYmd = new Date().toISOString().slice(0, 10);
+  }
+  const [ny, nm, nd] = todayYmd.split('-').map(Number);
+
+  const targetUtcDay = Date.UTC(ty, tm - 1, td);
+  const todayUtcDay = Date.UTC(ny, nm - 1, nd);
+  const diffDays = Math.round((targetUtcDay - todayUtcDay) / (1000 * 60 * 60 * 24));
 
   if (diffDays < 0) {
     const past = Math.abs(diffDays);
     return {
       isExpired: true,
       days: past,
-      text: past === 0 ? 'Expirou hoje' : `Expirado há ${past} dia${past > 1 ? 's' : ''}`,
+      text: past === 1 ? 'Expirou ontem' : `Expirado há ${past} dias`,
     };
   }
   if (diffDays === 0) return { isExpired: false, days: 0, text: 'Vence hoje' };

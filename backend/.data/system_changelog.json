@@ -1,5 +1,43 @@
 [
   {
+    "id": "change-git-284c1135",
+    "date": "2026-12-02T01:12:26.000Z",
+    "commit": "284c1135",
+    "author": "Anderson",
+    "title": "Correção: Corrige tela branca ao sair nos paineis psi, admin e paciente (mobile)",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "corrige tela branca ao sair nos paineis psi, admin e paciente",
+    "description": "Commit registrado no repositório: \"fix(mobile): corrige tela branca ao sair nos paineis psi, admin e paciente\". Arquivos modificados: backend/.data/system_changelog.json, backend/data/system_changelog.json, mobile/src/app/(admin)/_layout.tsx, mobile/src/app/(admin)/ajustes.tsx, mobile/src/app/(admin)/sair.tsx (+11 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #284c1135"
+    },
+    "after": {
+      "nova_versao": "corrige tela branca ao sair nos paineis psi, admin e paciente"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/data/system_changelog.json",
+      "mobile/src/app/(admin)/_layout.tsx",
+      "mobile/src/app/(admin)/ajustes.tsx",
+      "mobile/src/app/(admin)/sair.tsx",
+      "mobile/src/app/(paciente)/_layout.tsx",
+      "mobile/src/app/(paciente)/ajustes.tsx",
+      "mobile/src/app/(tabs)/_layout.tsx",
+      "mobile/src/app/(tabs)/ajustes.tsx",
+      "mobile/src/app/(tabs)/meu_perfil.tsx",
+      "mobile/src/app/(tabs)/sair.tsx",
+      "mobile/src/app/_layout.tsx",
+      "mobile/src/contexts/AuthContext.tsx",
+      "mobile/src/utils/navigation.ts",
+      "mobile/src/utils/transitions.ts",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
     "id": "change-git-139f1b74",
     "date": "2026-12-02T00:51:32.000Z",
     "commit": "139f1b74",

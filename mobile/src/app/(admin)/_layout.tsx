@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, Image, ActivityIndicator, Alert, Platform } from 'react-native';
-import { Tabs, useRouter } from 'expo-router';
+import { Tabs, useRootNavigation, useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,12 +9,13 @@ import { resolvePhotoUrl } from '../../utils/imageUrl';
 import { StatusBar } from 'expo-status-bar';
 import ProfileSwitcherModal from '../../components/ProfileSwitcherModal';
 import { APP_TAB_BAR_TRANSITION } from '../../utils/transitions';
-import { clearExplicitLogoutFlag, isExplicitLogoutInProgress, logoutToHome } from '../../utils/navigation';
+import { clearExplicitLogoutFlag, isExplicitLogoutInProgress, logoutToHome, navigateToRootHome } from '../../utils/navigation';
 
 export default function AdminLayout() {
   const insets = useSafeAreaInsets();
   const { user, loading, signOut } = useAuth();
   const router = useRouter();
+  const rootNavigation = useRootNavigation();
   const [switcherVisible, setSwitcherVisible] = useState(false);
   const hasRedirectedRef = useRef(false);
 
@@ -26,13 +27,9 @@ export default function AdminLayout() {
     }
     if (!loading && !user && !hasRedirectedRef.current && !isExplicitLogoutInProgress()) {
       hasRedirectedRef.current = true;
-      if (typeof router.dismissTo === 'function') {
-        router.dismissTo('/' as any);
-      } else {
-        router.replace('/');
-      }
+      navigateToRootHome(router, rootNavigation);
     }
-  }, [loading, user, router]);
+  }, [loading, user, router, rootNavigation]);
 
   const handleLogout = () => {
     Alert.alert(
@@ -40,7 +37,7 @@ export default function AdminLayout() {
       "Tem certeza que deseja encerrar sua sessão?",
       [
         { text: "Cancelar", style: "cancel" },
-        { text: "Sair", style: "destructive", onPress: async () => { await logoutToHome(signOut, router); } }
+        { text: "Sair", style: "destructive", onPress: async () => { await logoutToHome(signOut, router, rootNavigation); } }
       ]
     );
   };
