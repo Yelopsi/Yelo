@@ -90,20 +90,23 @@ function renderDetails(data) {
     // Vencimento da Assinatura
     const vencimentoEl = document.getElementById('detail-vencimento');
     if (vencimentoEl) {
+        const headerExpRaw = p.is_exempt ? p.planExpiresAt : sanitizeNonVipExpiry(p.planExpiresAt, false);
         if (p.is_exempt) {
             vencimentoEl.innerHTML = '<span class="status-badge" style="background:#FFD700; color:#000;">Isento (VIP)</span>';
-        } else if (p.planExpiresAt) {
-            const vencimento = new Date(p.planExpiresAt);
+        } else if (headerExpRaw) {
+            const vencimento = new Date(headerExpRaw);
             if (vencimento.getFullYear() < 2000) {
                 vencimentoEl.innerHTML = `<span style="color:#d32f2f; font-weight:bold;">Expirado</span>`;
             } else {
-                const dataFormatada = vencimento.toLocaleDateString('pt-BR');
-                if (vencimento < new Date()) {
-                    vencimentoEl.innerHTML = `<span style="color:#d32f2f; font-weight:bold;">${dataFormatada} (Vencida)</span>`;
+                const dataFormatada = formatDateBR(headerExpRaw);
+                if (vencimento < new Date() || p.status === 'inactive') {
+                    vencimentoEl.innerHTML = `<span style="color:#d32f2f; font-weight:bold;">${dataFormatada} (Inativo)</span>`;
                 } else {
                     vencimentoEl.textContent = dataFormatada;
                 }
             }
+        } else if (p.status === 'inactive') {
+            vencimentoEl.innerHTML = `<span style="color:#d32f2f; font-weight:bold;">Expirado</span>`;
         } else {
             vencimentoEl.textContent = 'Sem assinatura';
         }
@@ -344,22 +347,49 @@ function getExpiryCountdown(dateInput) {
     }
 }
 
+function sanitizeNonVipExpiry(dateInput, isExempt) {
+    if (!dateInput) return null;
+    if (isExempt) return dateInput;
+    const ymd = extractBrtCalendarYmd(dateInput);
+    if (!ymd) return null;
+    const year = Number(ymd.split('-')[0]);
+    if (year >= 2090 || year < 2000) return null;
+    return dateInput;
+}
+
+function getEffectivePaymentsContext(p, asaasSub, payments) {
+    const safeExpRaw = p.is_exempt
+        ? p.planExpiresAt
+        : (sanitizeNonVipExpiry(p.planExpiresAt, false) || sanitizeNonVipExpiry(asaasSub?.nextDueDate, false));
+    const expiryInfo = getExpiryCountdown(safeExpRaw);
+    const paidList = (payments || []).filter(pm => ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH', 'PAID'].includes(String(pm.status || '').toUpperCase()));
+    const hasPaidPayments = (Number(p.subscription_payments_count || 0) > 0) || !!p.firstPaidAt || paidList.length > 0;
+    let earliestPaidDate = null;
+    paidList.forEach(pm => {
+        const dt = pm.paymentDate || pm.dueDate || pm.createdAt;
+        if (dt && (!earliestPaidDate || new Date(dt) < new Date(earliestPaidDate))) {
+            earliestPaidDate = dt;
+        }
+    });
+    return { safeExpRaw, expiryInfo, hasPaidPayments, earliestPaidDate };
+}
+
 function renderPaymentsTab(data) {
     const p = data.psychologist || {};
     const sub = data.subscription || {};
     const asaasSub = data.asaasSubscription || {};
     const payments = data.payments || [];
 
-    const expiryInfo = getExpiryCountdown(p.planExpiresAt || asaasSub.nextDueDate);
+    const ctx = getEffectivePaymentsContext(p, asaasSub, payments);
 
     // 1. Banner de Status e Cancelamento
-    renderPaymentStatusBanner(p, sub, asaasSub, expiryInfo);
+    renderPaymentStatusBanner(p, sub, asaasSub, ctx);
 
     // 2. Banner de Falha no Gateway
     renderPaymentFailureBanner(data.asaasFailedReason, data.asaasFailedBillingType);
 
     // 3. Grid de KPIs
-    renderPaymentKpis(p, sub, asaasSub, payments, expiryInfo);
+    renderPaymentKpis(p, sub, asaasSub, payments, ctx);
 
     // 4. Contador de faturas
     const badgeEl = document.getElementById('payments-count-badge');
@@ -371,12 +401,13 @@ function renderPaymentsTab(data) {
     renderList('payments-list', payments, renderPaymentItem);
 }
 
-function renderPaymentStatusBanner(p, sub, asaasSub, expiryInfo) {
+function renderPaymentStatusBanner(p, sub, asaasSub, ctx) {
     const bannerEl = document.getElementById('payment-status-banner');
     if (!bannerEl) return;
 
+    const { safeExpRaw, expiryInfo, hasPaidPayments } = ctx || {};
     const isCancelScheduled = p.cancelAtPeriodEnd === true || p.cancelAtPeriodEnd === 'true' || !!p.canceledAt;
-    const dataVencimento = p.planExpiresAt ? formatDateBR(p.planExpiresAt) : (asaasSub.nextDueDate ? formatDateBR(asaasSub.nextDueDate) : 'Indeterminado');
+    const dataVencimento = safeExpRaw ? formatDateBR(safeExpRaw) : 'Sem data definida';
     const dataCancelamento = p.canceledAt ? formatDateTimeBR(p.canceledAt) : 'Registrado no sistema';
 
     // Caso 1: Renovação Automática Cancelada
@@ -429,6 +460,25 @@ function renderPaymentStatusBanner(p, sub, asaasSub, expiryInfo) {
         return;
     }
 
+    // Caso 2.5: Plano Comunidade (Grátis)
+    if (p.plano === 'Comunidade') {
+        bannerEl.innerHTML = `
+            <div class="payment-banner payment-banner-info">
+                <div class="payment-banner-icon">🌱</div>
+                <div class="payment-banner-body">
+                    <div class="payment-banner-title">
+                        <span>Plano Comunidade (Grátis)</span>
+                        <span class="payment-tag payment-tag-neutral">Gratuito</span>
+                    </div>
+                    <p class="payment-banner-desc">
+                        Acesso gratuito às ferramentas internas. Perfil oculto nas buscas até contratação de plano pago.
+                    </p>
+                </div>
+            </div>
+        `;
+        return;
+    }
+
     // Caso 3: Assinatura Recorrente Ativa (Renovação Automática Ligada)
     if ((p.subscriptionId || asaasSub.id) && p.status === 'active') {
         const valorPlano = asaasSub.value 
@@ -468,8 +518,31 @@ function renderPaymentStatusBanner(p, sub, asaasSub, expiryInfo) {
         return;
     }
 
-    // Caso 4: Período de Testes (Trial)
-    if (!p.subscriptionId && p.planExpiresAt && (!expiryInfo || !expiryInfo.isExpired)) {
+    // Caso 4: Expirado / Inativo (Nunca mostrar como Trial!)
+    if (p.status === 'inactive' || (expiryInfo && expiryInfo.isExpired)) {
+        bannerEl.innerHTML = `
+            <div class="payment-banner payment-banner-warning">
+                <div class="payment-banner-icon">⚠️</div>
+                <div class="payment-banner-body">
+                    <div class="payment-banner-title">
+                        <span>${hasPaidPayments ? 'Assinatura Expirada / Conta Inativa' : 'Plano Vencido / Inativo'}</span>
+                        <span class="payment-tag payment-tag-danger">${expiryInfo ? expiryInfo.text : 'Inativo'}</span>
+                    </div>
+                    <p class="payment-banner-desc">
+                        O perfil encontra-se inativo nas buscas públicas${safeExpRaw ? ` (último vencimento registrado: <strong>${dataVencimento}</strong>)` : ''}. Sem vínculo ativo de renovação no momento.
+                    </p>
+                    <div class="payment-banner-meta">
+                        ${safeExpRaw ? `<span>📅 <strong>Venceu em:</strong> ${dataVencimento}</span>` : ''}
+                        <span>🛑 <strong>Status Atual:</strong> ${p.status || 'inactive'}</span>
+                    </div>
+                </div>
+            </div>
+        `;
+        return;
+    }
+
+    // Caso 5: Período de Testes (Trial) — estritamente conta ativa sem assinatura/pagamentos anteriores
+    if (p.status === 'active' && !p.subscriptionId && !asaasSub.id && !hasPaidPayments && safeExpRaw && (!expiryInfo || !expiryInfo.isExpired)) {
         bannerEl.innerHTML = `
             <div class="payment-banner payment-banner-info">
                 <div class="payment-banner-icon">⏳</div>
@@ -484,29 +557,6 @@ function renderPaymentStatusBanner(p, sub, asaasSub, expiryInfo) {
                     <div class="payment-banner-meta">
                         <span>📅 <strong>Vencimento do Teste:</strong> ${dataVencimento}</span>
                         <span>🎁 <strong>Modalidade:</strong> Degustação Gratuita</span>
-                    </div>
-                </div>
-            </div>
-        `;
-        return;
-    }
-
-    // Caso 5: Expirado / Vencido
-    if (expiryInfo && expiryInfo.isExpired) {
-        bannerEl.innerHTML = `
-            <div class="payment-banner payment-banner-warning">
-                <div class="payment-banner-icon">⚠️</div>
-                <div class="payment-banner-body">
-                    <div class="payment-banner-title">
-                        <span>Plano Vencido / Inadimplente</span>
-                        <span class="payment-tag payment-tag-danger">${expiryInfo.text}</span>
-                    </div>
-                    <p class="payment-banner-desc">
-                        O período de acesso pago do profissional expirou em <strong>${dataVencimento}</strong>. Sem renovação automática ativa, o perfil foi suspenso das buscas públicas.
-                    </p>
-                    <div class="payment-banner-meta">
-                        <span>📅 <strong>Venceu em:</strong> ${dataVencimento}</span>
-                        <span>🛑 <strong>Status Atual:</strong> ${p.status || 'inactive'}</span>
                     </div>
                 </div>
             </div>
@@ -561,17 +611,21 @@ function renderPaymentFailureBanner(reason, billingType) {
     `;
 }
 
-function renderPaymentKpis(p, sub, asaasSub, payments, expiryInfo) {
+function renderPaymentKpis(p, sub, asaasSub, payments, ctx) {
     const gridEl = document.getElementById('payment-kpi-grid');
     if (!gridEl) return;
 
+    const { safeExpRaw, expiryInfo, hasPaidPayments, earliestPaidDate } = ctx || {};
+
     // 1. Plano e Valor
-    const planoNome = p.plano || sub.plan || 'Sem Plano';
+    const planoNome = p.plano || (p.status !== 'inactive' ? sub.plan : null) || 'Sem Plano';
     let planoValor = '';
     if (p.is_exempt) {
         planoValor = 'Isento (VIP)';
     } else if (p.plano === 'Comunidade') {
         planoValor = 'Grátis (Comunidade)';
+    } else if (p.status === 'inactive' && !p.plano) {
+        planoValor = 'Conta inativa';
     } else if (asaasSub.value) {
         planoValor = `R$ ${parseFloat(asaasSub.value).toFixed(2).replace('.', ',')} / mês`;
     } else if (p.valor_mensal_numero) {
@@ -581,8 +635,10 @@ function renderPaymentKpis(p, sub, asaasSub, payments, expiryInfo) {
     }
 
     // 2. Vencimento
-    const dataVenc = p.planExpiresAt ? formatDateBR(p.planExpiresAt) : (asaasSub.nextDueDate ? formatDateBR(asaasSub.nextDueDate) : '-');
-    const vencSubtitle = expiryInfo ? expiryInfo.text : 'Sem data definida';
+    const dataVenc = safeExpRaw ? formatDateBR(safeExpRaw) : '-';
+    const vencSubtitle = p.status === 'inactive' && !safeExpRaw
+        ? 'Expirado / Sem vigência'
+        : (expiryInfo ? expiryInfo.text : 'Sem data definida');
 
     // 3. Renovação Automática
     const isCancelScheduled = p.cancelAtPeriodEnd === true || p.cancelAtPeriodEnd === 'true' || !!p.canceledAt;
@@ -594,22 +650,22 @@ function renderPaymentKpis(p, sub, asaasSub, payments, expiryInfo) {
     } else if (p.is_exempt) {
         renovacaoValor = '<span style="color: #ca8a04;">Isento ⭐</span>';
         renovacaoSub = 'Acesso cortesia';
-    } else if (p.subscriptionId || asaasSub.id) {
+    } else if ((p.subscriptionId || asaasSub.id) && p.status === 'active') {
         renovacaoValor = '<span style="color: #16a34a;">Ativa ✅</span>';
         renovacaoSub = `Próx. débito: ${dataVenc}`;
     } else if (p.plano === 'Comunidade') {
         renovacaoValor = '<span style="color: #475569;">Comunidade (Grátis)</span>';
         renovacaoSub = 'Perfil oculto nas buscas';
-    } else if (p.planExpiresAt && (!expiryInfo || !expiryInfo.isExpired)) {
+    } else if (p.status === 'active' && !hasPaidPayments && safeExpRaw && (!expiryInfo || !expiryInfo.isExpired)) {
         renovacaoValor = '<span style="color: #2563eb;">Trial ⏳</span>';
         renovacaoSub = 'Degustação gratuita';
     } else {
         renovacaoValor = '<span style="color: #64748b;">Desativada</span>';
-        renovacaoSub = 'Sem recorrência';
+        renovacaoSub = p.status === 'inactive' ? 'Conta inativa / expirada' : 'Sem recorrência';
     }
 
     // 4. Gateway ID
-    const gatewaySubId = p.subscriptionId || asaasSub.id || sub.id || 'N/A';
+    const gatewaySubId = p.subscriptionId || asaasSub.id || (p.status === 'active' ? sub.id : null) || 'N/A';
     const gatewayCustId = sub.asaasCustomerId || '-';
 
     // 5. Ciclos Pagos
@@ -626,7 +682,9 @@ function renderPaymentKpis(p, sub, asaasSub, payments, expiryInfo) {
     // 6. LTV
     const ltvFinal = Math.max(parseFloat(p.lifetimeRevenue || 0), totalPagoSoma);
     const ltvFormatado = parseFloat(ltvFinal || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-    const dataPrimeiroPgto = p.firstPaidAt ? formatDateBR(p.firstPaidAt) : (p.subscribedAt ? formatDateBR(p.subscribedAt) : '-');
+    const dataPrimeiroPgto = p.firstPaidAt
+        ? formatDateBR(p.firstPaidAt)
+        : (earliestPaidDate ? formatDateBR(earliestPaidDate) : (p.subscribedAt ? formatDateBR(p.subscribedAt) : '-'));
 
     gridEl.innerHTML = `
         <div class="payment-kpi-card">

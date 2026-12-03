@@ -56,6 +56,7 @@ function loadWithMocks({
         },
         Subscription: {
             findByPk: async () => null,
+            findOne: async () => paymentRow?.subscriptionObj || null,
             update: async () => [1]
         },
         Payment: {
@@ -487,6 +488,75 @@ function loadWithMocks({
         assert.strictEqual(formatDateBR('2026-12-03'), '03/12/2026');
         assert.strictEqual(formatDateBR('2026-12-03T00:00:00.000Z'), '03/12/2026');
         assert.strictEqual(extractBrtCalendarYmd('2026-12-03T12:00:00.000Z'), '2026-12-03');
+    });
+
+    await test('10. Remover VIP restaura assinatura paga recente e limpa 2099-12-31 residual se não houver assinatura', async () => {
+        const psiWithPaidSub = makeUserRecord({
+            id: 3683,
+            email: 'jenniferpalma99@hotmail.com',
+            status: 'active',
+            plano: 'ESSENTIAL',
+            is_exempt: true,
+            planExpiresAt: new Date('2099-12-31T23:59:59.000Z'),
+            subscriptionId: null,
+            firstPaidAt: null,
+            subscribedAt: null,
+            subscription_payments_count: 0,
+            msg_paid_churn_sent_at: new Date('2026-12-03T15:54:25.421Z')
+        });
+
+        const recentPayWithSub = {
+            id: 'pay_0_e46egiddzi06z8',
+            psychologistId: 3683,
+            status: 'CONFIRMED',
+            value: '99.00',
+            billingType: 'CREDIT_CARD',
+            dueDate: '2026-12-03',
+            paymentDate: new Date('2026-12-03T12:00:00.000Z'),
+            subscriptionObj: {
+                id: 'sub_90mlqytb9nebzm5y',
+                psychologistId: 3683,
+                plan: 'ESSENTIAL',
+                status: 'ACTIVE'
+            }
+        };
+
+        const modsPaid = loadWithMocks({ psychologistRow: psiWithPaidSub, paymentRow: recentPayWithSub });
+        try {
+            const res1 = makeRes();
+            await modsPaid.adminUsersController.updateVipStatus({ params: { id: 3683 }, body: { plan: null } }, res1);
+            assert.strictEqual(res1.statusCode, 200);
+            assert.strictEqual(psiWithPaidSub.is_exempt, false);
+            assert.strictEqual(psiWithPaidSub.status, 'active');
+            assert.strictEqual(psiWithPaidSub.plano, 'ESSENTIAL');
+            assert.strictEqual(psiWithPaidSub.subscriptionId, 'sub_90mlqytb9nebzm5y');
+            assert.ok(new Date(psiWithPaidSub.planExpiresAt).getFullYear() === 2027, 'validade deve ser ciclo 2027, não 2099');
+            assert.strictEqual(psiWithPaidSub.msg_paid_churn_sent_at, null);
+        } finally {
+            modsPaid.restore();
+        }
+
+        const psiNoSub = makeUserRecord({
+            id: 9001,
+            email: 'exvip@yelo.com.br',
+            status: 'active',
+            plano: 'CLINICAL',
+            is_exempt: true,
+            planExpiresAt: new Date('2099-12-31T23:59:59.000Z'),
+            subscriptionId: null
+        });
+        const modsNoSub = loadWithMocks({ psychologistRow: psiNoSub, paymentRow: null });
+        try {
+            const res2 = makeRes();
+            await modsNoSub.adminUsersController.updateVipStatus({ params: { id: 9001 }, body: { plan: null } }, res2);
+            assert.strictEqual(res2.statusCode, 200);
+            assert.strictEqual(psiNoSub.is_exempt, false);
+            assert.strictEqual(psiNoSub.status, 'inactive');
+            assert.strictEqual(psiNoSub.plano, null);
+            assert.strictEqual(psiNoSub.planExpiresAt, null, 'não pode deixar 2099-12-31 ao remover VIP sem assinatura');
+        } finally {
+            modsNoSub.restore();
+        }
     });
 
     console.log('\n==============================================================================');

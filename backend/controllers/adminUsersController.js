@@ -96,26 +96,93 @@ exports.updateVipStatus = async (req, res) => {
             newExemptStatus = true;
             newPlan = plan;
             message = `Isenção do plano ${plan} concedida com sucesso.`;
-            updatePayload.status = 'active'; 
+            updatePayload.status = 'active';
             updatePayload.planExpiresAt = new Date('2099-12-31T23:59:59.000Z');
             updatePayload.subscriptionId = null;
             updatePayload.stripeSubscriptionId = null;
             updatePayload.cancelAtPeriodEnd = false;
+            updatePayload.is_exempt = newExemptStatus;
+            updatePayload.plano = newPlan;
+
+            await psychologist.update(updatePayload);
         } else {
+            const now = new Date();
             newExemptStatus = false;
             newPlan = null;
             message = 'Isenção removida com sucesso.';
+            updatePayload.is_exempt = false;
             updatePayload.cancelAtPeriodEnd = false;
-            
-            if (!psychologist.subscriptionId) {
-                updatePayload.status = 'inactive';
+
+            const currentSubId = psychologist.subscriptionId;
+            const activeSub = db.Subscription && typeof db.Subscription.findOne === 'function'
+                ? await db.Subscription.findOne({
+                    where: currentSubId
+                        ? { id: currentSubId }
+                        : { psychologistId: psychologist.id, status: 'ACTIVE' },
+                    order: [['createdAt', 'DESC']]
+                }).catch(() => null)
+                : null;
+
+            const fortyFiveDaysAgo = new Date(now.getTime() - 45 * 24 * 60 * 60 * 1000);
+            const recentPaid = db.Payment && typeof db.Payment.findOne === 'function'
+                ? await db.Payment.findOne({
+                    where: {
+                        psychologistId: psychologist.id,
+                        status: { [Op.in]: ['CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH'] },
+                        paymentDate: { [Op.gte]: fortyFiveDaysAgo }
+                    },
+                    order: [['paymentDate', 'DESC']]
+                }).catch(() => null)
+                : null;
+
+            if (activeSub && recentPaid && PaymentStateService && typeof PaymentStateService.processPaymentSuccess === 'function') {
+                // Limpa o vencimento perpétuo de VIP (2099) e reativa o ciclo pago real vinculado à assinatura
+                await psychologist.update({
+                    is_exempt: false,
+                    cancelAtPeriodEnd: false,
+                    subscriptionId: activeSub.id,
+                    planExpiresAt: null
+                });
+                const paidIso = recentPaid.paymentDate ? new Date(recentPaid.paymentDate).toISOString().slice(0, 10) : null;
+                const dueIso = recentPaid.dueDate ? new Date(recentPaid.dueDate).toISOString().slice(0, 10) : paidIso;
+                await PaymentStateService.processPaymentSuccess(psychologist, {
+                    id: recentPaid.id,
+                    value: recentPaid.value,
+                    billingType: recentPaid.billingType,
+                    dueDate: dueIso,
+                    paymentDate: paidIso,
+                    clientPaymentDate: paidIso,
+                    confirmedDate: paidIso,
+                    subscription: activeSub.id,
+                    description: `Assinatura Yelo - Plano ${activeSub.plan || psychologist.plano || 'ESSENTIAL'}`
+                });
+                await psychologist.reload?.().catch(() => {});
+                newPlan = psychologist.plano || activeSub.plan || 'ESSENTIAL';
+                message = `Isenção removida e assinatura paga (${newPlan}) restaurada com sucesso.`;
+            } else if (activeSub && activeSub.currentPeriodEnd && new Date(activeSub.currentPeriodEnd) > now) {
+                newPlan = activeSub.plan || 'ESSENTIAL';
+                await psychologist.update({
+                    is_exempt: false,
+                    status: 'active',
+                    plano: newPlan,
+                    subscriptionId: activeSub.id,
+                    planExpiresAt: activeSub.currentPeriodEnd,
+                    cancelAtPeriodEnd: false
+                });
+                message = `Isenção removida e vigência da assinatura (${newPlan}) restaurada.`;
+            } else {
+                const rawExp = psychologist.planExpiresAt ? new Date(psychologist.planExpiresAt) : null;
+                const isVipPerpetual = Boolean(rawExp && !Number.isNaN(rawExp.getTime()) && rawExp.getFullYear() >= 2090);
+                updatePayload.plano = null;
+                if (isVipPerpetual || !psychologist.subscriptionId) {
+                    updatePayload.planExpiresAt = null;
+                }
+                if (!psychologist.subscriptionId) {
+                    updatePayload.status = 'inactive';
+                }
+                await psychologist.update(updatePayload);
             }
         }
-
-        updatePayload.is_exempt = newExemptStatus;
-        updatePayload.plano = newPlan;
-
-        await psychologist.update(updatePayload);
 
         // --- GAMIFICATION: Tenta atribuir a badge de Pioneiro se virou VIP ---
         if (plan) {
@@ -258,8 +325,9 @@ exports.getPsychologistFullDetails = async (req, res) => {
             asaasSubscription: null
         };
 
-        // Tenta buscar dados em tempo real no Asaas se houver uma assinatura cadastrada
-        if (psychologist.subscriptionId) {
+        // Tenta buscar dados em tempo real no Asaas se houver uma assinatura ativa/cadastrada
+        const asaasSubIdToFetch = psychologist.subscriptionId || (!psychologist.is_exempt && subscription?.status === 'ACTIVE' ? subscription.id : null);
+        if (asaasSubIdToFetch) {
             try {
                 const fetch = require('node-fetch');
                 let ASAAS_API_URL = process.env.ASAAS_API_URL || 'https://sandbox.asaas.com/v3';
@@ -270,11 +338,11 @@ exports.getPsychologistFullDetails = async (req, res) => {
                 const ASAAS_API_KEY = process.env.ASAAS_API_KEY ? process.env.ASAAS_API_KEY.trim() : '';
                 
                 const [subRes, paymentsRes] = await Promise.allSettled([
-                    fetch(`${ASAAS_API_URL}/subscriptions/${psychologist.subscriptionId}`, {
+                    fetch(`${ASAAS_API_URL}/subscriptions/${asaasSubIdToFetch}`, {
                         headers: { 'access_token': ASAAS_API_KEY },
                         timeout: 2500
                     }),
-                    fetch(`${ASAAS_API_URL}/payments?subscription=${psychologist.subscriptionId}&limit=20`, {
+                    fetch(`${ASAAS_API_URL}/payments?subscription=${asaasSubIdToFetch}&limit=20`, {
                         headers: { 'access_token': ASAAS_API_KEY },
                         timeout: 2500
                     })

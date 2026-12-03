@@ -1,5 +1,46 @@
 [
   {
+    "id": "change-git-848d6a88",
+    "date": "2026-12-03T20:44:15.000Z",
+    "commit": "848d6a88",
+    "author": "Anderson",
+    "title": "Correção: Prevent asaas_dre_sync webhook race, fix BRT expiry dates, and dispatch POP_TO root index on logout (payments,mobile)",
+    "category": "Billing & Asaas",
+    "badgeColor": "#10b981",
+    "status": "Em Produção",
+    "summary": "prevent asaas_dre_sync webhook race, fix BRT expiry dates, and dispatch POP_TO root index on logout",
+    "description": "Commit registrado no repositório: \"fix(payments,mobile): prevent asaas_dre_sync webhook race, fix BRT expiry dates, and dispatch POP_TO root index on logout\". Arquivos modificados: admin/admin_detalhes_psicologo.js, backend/.data/system_changelog.json, backend/controllers/paymentController.js, backend/data/system_changelog.json, backend/jobs/cronScheduler.js (+14 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #848d6a88"
+    },
+    "after": {
+      "nova_versao": "prevent asaas_dre_sync webhook race, fix BRT expiry dates, and dispatch POP_TO root index on logout"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "admin/admin_detalhes_psicologo.js",
+      "backend/.data/system_changelog.json",
+      "backend/controllers/paymentController.js",
+      "backend/data/system_changelog.json",
+      "backend/jobs/cronScheduler.js",
+      "backend/services/paymentStateService.js",
+      "mobile/src/app/(admin)/_layout.tsx",
+      "mobile/src/app/(admin)/ajustes.tsx",
+      "mobile/src/app/(admin)/crm-modulo/detalhes-psicologo.tsx",
+      "mobile/src/app/(admin)/sair.tsx",
+      "mobile/src/app/(paciente)/_layout.tsx",
+      "mobile/src/app/(paciente)/ajustes.tsx",
+      "mobile/src/app/(tabs)/_layout.tsx",
+      "mobile/src/app/(tabs)/ajustes.tsx",
+      "mobile/src/app/(tabs)/meu_perfil.tsx",
+      "mobile/src/app/(tabs)/sair.tsx",
+      "mobile/src/utils/navigation.ts",
+      "security/reports/gate_report.json",
+      "security/tests/subscription_reactivation_lifecycle.test.js"
+    ]
+  },
+  {
     "id": "change-git-284c1135",
     "date": "2026-12-02T01:12:26.000Z",
     "commit": "284c1135",

@@ -58,8 +58,9 @@ function getCSSubscriptionSummary(psy, fullData) {
 
     const rawExp = psy.planExpiresAt || fullData?.subscription?.nextDueDate || null;
     const expDate = rawExp ? new Date(rawExp) : null;
+    const isPerpetualResidual = !!(!isVip && expDate && !isNaN(expDate.getTime()) && expDate.getFullYear() >= 2090);
     const isEpochExpired = !!(expDate && !isNaN(expDate.getTime()) && expDate.getFullYear() < 2000);
-    const hasValidExp = !!(expDate && !isNaN(expDate.getTime()) && !isEpochExpired);
+    const hasValidExp = !!(expDate && !isNaN(expDate.getTime()) && !isEpochExpired && !isPerpetualResidual);
     const formattedExpDate = hasValidExp
         ? expDate.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })
         : null;

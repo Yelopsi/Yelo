@@ -219,10 +219,39 @@ export default function AdminDetalhesPsicologoScreen() {
     ).length;
   }, [whatsappLogs]);
 
+  // Sanitize non-VIP residual 2099 expiry dates & compute paid history
+  const safePlanExpiresAt = useMemo(() => {
+    const raw = p.is_exempt ? p.planExpiresAt : (p.planExpiresAt || asaasSub.nextDueDate);
+    if (!raw) return null;
+    if (p.is_exempt) return raw;
+    const ymd = extractBrtCalendarYmd(raw);
+    if (!ymd) return null;
+    const year = Number(ymd.split('-')[0]);
+    if (year >= 2090 || year < 2000) return null;
+    return raw;
+  }, [p.is_exempt, p.planExpiresAt, asaasSub.nextDueDate]);
+
+  const paidPaymentsMeta = useMemo(() => {
+    const paidList = payments.filter((x: any) =>
+      ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH', 'PAID'].includes(String(x?.status || '').toUpperCase())
+    );
+    let earliestPaidDate: string | null = null;
+    paidList.forEach((pm: any) => {
+      const dt = pm.paymentDate || pm.dueDate || pm.createdAt;
+      if (dt && (!earliestPaidDate || new Date(dt) < new Date(earliestPaidDate))) {
+        earliestPaidDate = dt;
+      }
+    });
+    return {
+      hasPaidPayments: Number(p.subscription_payments_count || 0) > 0 || !!p.firstPaidAt || paidList.length > 0,
+      earliestPaidDate,
+    };
+  }, [payments, p.subscription_payments_count, p.firstPaidAt]);
+
   // Expiry Countdown Info
   const expiryInfo = useMemo(() => {
-    return getExpiryCountdown(p.planExpiresAt || asaasSub.nextDueDate);
-  }, [p.planExpiresAt, asaasSub.nextDueDate]);
+    return getExpiryCountdown(safePlanExpiresAt);
+  }, [safePlanExpiresAt]);
 
   // Normalização da Linha do Tempo (Timeline)
   const timelineEvents = useMemo(() => {
@@ -582,7 +611,7 @@ export default function AdminDetalhesPsicologoScreen() {
                       marginTop: 2,
                     }}
                   >
-                    {p.is_exempt ? 'Isento (VIP)' : (p.planExpiresAt ? formatDateBR(p.planExpiresAt) : 'Sem data')}
+                    {p.is_exempt ? 'Isento (VIP)' : (safePlanExpiresAt ? formatDateBR(safePlanExpiresAt) : (p.status === 'inactive' ? 'Expirado' : 'Sem data'))}
                   </Text>
                 </View>
               </View>
@@ -937,10 +966,22 @@ export default function AdminDetalhesPsicologoScreen() {
                     </Text>
                   </View>
                   <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: '#14532d', marginTop: 6, lineHeight: 18 }}>
-                    Próxima renovação automática programada para {formatDateBR(p.planExpiresAt || asaasSub.nextDueDate)} {expiryInfo ? `(${expiryInfo.text})` : ''}.
+                    Próxima renovação automática programada para {formatDateBR(safePlanExpiresAt)} {expiryInfo ? `(${expiryInfo.text})` : ''}.
                   </Text>
                 </View>
-              ) : (
+              ) : p.status === 'inactive' || expiryInfo?.isExpired ? (
+                <View style={{ backgroundColor: '#fffbeb', borderWidth: 1, borderColor: '#fde68a', padding: 14, borderRadius: 16 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Text style={{ fontSize: 18 }}>⚠️</Text>
+                    <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: '#92400e' }}>
+                      {paidPaymentsMeta.hasPaidPayments ? 'Assinatura Expirada / Conta Inativa' : 'Plano Vencido / Inativo'}
+                    </Text>
+                  </View>
+                  <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: '#78350f', marginTop: 6, lineHeight: 18 }}>
+                    O perfil encontra-se inativo nas buscas públicas{safePlanExpiresAt ? ` (último vencimento: ${formatDateBR(safePlanExpiresAt)})` : ''}.
+                  </Text>
+                </View>
+              ) : p.status === 'active' && !paidPaymentsMeta.hasPaidPayments && safePlanExpiresAt && !expiryInfo?.isExpired ? (
                 <View style={{ backgroundColor: '#eff6ff', borderWidth: 1, borderColor: '#bfdbfe', padding: 14, borderRadius: 16 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     <Text style={{ fontSize: 18 }}>⏳</Text>
@@ -949,7 +990,19 @@ export default function AdminDetalhesPsicologoScreen() {
                     </Text>
                   </View>
                   <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: '#1e3a8a', marginTop: 6 }}>
-                    Vencimento do teste: {formatDateBR(p.planExpiresAt)} {expiryInfo ? `(${expiryInfo.text})` : ''}.
+                    Vencimento do teste: {formatDateBR(safePlanExpiresAt)} {expiryInfo ? `(${expiryInfo.text})` : ''}.
+                  </Text>
+                </View>
+              ) : (
+                <View style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', padding: 14, borderRadius: 16 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Text style={{ fontSize: 18 }}>ℹ️</Text>
+                    <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: '#334155' }}>
+                      Sem Assinatura Ativa
+                    </Text>
+                  </View>
+                  <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: '#475569', marginTop: 6 }}>
+                    O profissional não possui assinatura recorrente ativa no momento.
                   </Text>
                 </View>
               )}
@@ -975,10 +1028,10 @@ export default function AdminDetalhesPsicologoScreen() {
                 <View style={{ width: '48%', backgroundColor: '#ffffff', padding: 14, borderRadius: 16, borderWidth: 1, borderColor: '#e2e8f0' }}>
                   <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: '#64748b' }}>📦 PLANO</Text>
                   <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 16, color: '#0f172a', marginTop: 4 }}>
-                    {p.plano || sub.plan || 'Sem Plano'}
+                    {p.plano || (p.status !== 'inactive' ? sub.plan : null) || 'Sem Plano'}
                   </Text>
                   <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: '#16a34a', marginTop: 2 }}>
-                    {p.is_exempt ? 'Isento (VIP)' : (asaasSub.value ? formatCurrency(asaasSub.value) : (p.valor_mensal_numero ? `R$ ${p.valor_mensal_numero},00` : '-'))}
+                    {p.is_exempt ? 'Isento (VIP)' : (p.status === 'inactive' && !p.plano ? 'Conta inativa' : (asaasSub.value ? formatCurrency(asaasSub.value) : (p.valor_mensal_numero ? `R$ ${p.valor_mensal_numero},00` : '-')))}
                   </Text>
                 </View>
 
@@ -986,10 +1039,10 @@ export default function AdminDetalhesPsicologoScreen() {
                 <View style={{ width: '48%', backgroundColor: '#ffffff', padding: 14, borderRadius: 16, borderWidth: 1, borderColor: '#e2e8f0' }}>
                   <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: '#64748b' }}>📅 VENCIMENTO</Text>
                   <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 16, color: '#0f172a', marginTop: 4 }}>
-                    {formatDateBR(p.planExpiresAt || asaasSub.nextDueDate)}
+                    {safePlanExpiresAt ? formatDateBR(safePlanExpiresAt) : '-'}
                   </Text>
-                  <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: expiryInfo?.isExpired ? '#dc2626' : '#166534', marginTop: 2 }}>
-                    {expiryInfo ? expiryInfo.text : '-'}
+                  <Text style={{ fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12, color: (expiryInfo?.isExpired || p.status === 'inactive') ? '#dc2626' : '#166534', marginTop: 2 }}>
+                    {p.status === 'inactive' && !safePlanExpiresAt ? 'Inativo' : (expiryInfo ? expiryInfo.text : '-')}
                   </Text>
                 </View>
 
@@ -1011,7 +1064,7 @@ export default function AdminDetalhesPsicologoScreen() {
                     {formatCurrency(p.lifetimeRevenue || payments.filter((x: any) => ['RECEIVED', 'CONFIRMED', 'paid'].includes(x.status)).reduce((s: number, c: any) => s + parseFloat(c.value || 0), 0))}
                   </Text>
                   <Text style={{ fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, color: '#64748b', marginTop: 2 }}>
-                    1º pgto: {formatDateBR(p.firstPaidAt || p.subscribedAt)}
+                    1º pgto: {formatDateBR(p.firstPaidAt || paidPaymentsMeta.earliestPaidDate || p.subscribedAt)}
                   </Text>
                 </View>
               </View>
