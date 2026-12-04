@@ -231,9 +231,20 @@
                     if (window.showToast) window.showToast('Entrando...', 'success');
                     const hasBfRedirect = sessionStorage.getItem('yelo_bf_redirect') === '1';
                     sessionStorage.removeItem('yelo_bf_redirect');
+                    const urlParamsGoogle = new URLSearchParams(window.location.search);
+                    const rawGoogleRedirect = urlParamsGoogle.get('redirect');
+                    let safeGoogleRedirect = null;
+                    if (rawGoogleRedirect) {
+                        try {
+                            const decoded = decodeURIComponent(rawGoogleRedirect);
+                            if (decoded.startsWith('/') && !decoded.startsWith('//')) {
+                                safeGoogleRedirect = decoded;
+                            }
+                        } catch (_) {}
+                    }
                     const targetUrl = (data.user && data.user.type === 'psychologist' && hasBfRedirect)
                         ? '/psi/psi_dashboard.html?page=psi_assinatura.html'
-                        : data.redirect;
+                        : (safeGoogleRedirect || data.redirect);
                     setTimeout(() => { window.location.href = targetUrl; }, 600);
                 } else {
                     if (window.showToast) window.showToast(data.error || 'Erro ao entrar com Google.', 'error');

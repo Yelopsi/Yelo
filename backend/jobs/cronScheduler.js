@@ -671,6 +671,116 @@ async function sendWeeklyPerformanceEmails(now) {
 }
 
 // ============================================================================
+// 5. LEMBRETES PROATIVOS DE COBRANÇA PIX/BOLETO PELA YELO (Economia Asaas)
+// ============================================================================
+async function checkUpcomingBillingReminders(now = new Date()) {
+    try {
+        const asaasKey = process.env.ASAAS_API_KEY ? process.env.ASAAS_API_KEY.trim() : '';
+        if (!asaasKey) return { checked: 0, sent: 0 };
+
+        const asaasUrl = PaymentStateService.getAsaasApiUrl();
+        const emailService = require('../services/emailService');
+
+        const windowStart = new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000);
+        const windowEnd = new Date(now.getTime() + 6 * 24 * 60 * 60 * 1000);
+
+        const activePsis = await db.Psychologist.findAll({
+            where: {
+                status: 'active',
+                is_exempt: false,
+                cancelAtPeriodEnd: false,
+                canceledAt: null,
+                subscriptionId: { [Op.ne]: null },
+                plano: { [Op.ne]: 'Comunidade' },
+                planExpiresAt: { [Op.between]: [windowStart, windowEnd] }
+            },
+            attributes: ['id', 'nome', 'email', 'plano', 'subscriptionId', 'planExpiresAt']
+        });
+
+        if (!activePsis.length) return { checked: 0, sent: 0 };
+
+        const todayBrt = now.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+        const [ny, nm, nd] = todayBrt.split('-').map(Number);
+        const todayUtc = Date.UTC(ny, nm - 1, nd);
+
+        let sentCount = 0;
+
+        for (const psi of activePsis) {
+            try {
+                const res = await fetch(`${asaasUrl}/payments?subscription=${psi.subscriptionId}&status=PENDING&limit=5`, {
+                    headers: { 'access_token': asaasKey }
+                });
+                if (!res.ok) continue;
+                const data = await res.json().catch(() => ({ data: [] }));
+                const pendingPayments = Array.isArray(data.data) ? data.data : [];
+
+                for (const p of pendingPayments) {
+                    const bType = String(p.billingType || '').toUpperCase();
+                    if (bType !== 'PIX' && bType !== 'BOLETO') continue;
+                    if (!p.dueDate) continue;
+
+                    const dueYmd = String(p.dueDate).trim().slice(0, 10);
+                    if (!/^\d{4}-\d{2}-\d{2}$/.test(dueYmd)) continue;
+                    const [dy, dm, dd] = dueYmd.split('-').map(Number);
+                    const dueUtc = Date.UTC(dy, dm - 1, dd);
+                    const diffDays = Math.round((dueUtc - todayUtc) / (1000 * 60 * 60 * 24));
+
+                    let stage = null;
+                    if (diffDays === 0) stage = 'due_today';
+                    else if (diffDays >= 2 && diffDays <= 3) stage = 'pre_due_3d';
+                    if (!stage) continue;
+
+                    const logMsg = `[YELO_BILLING_REMINDER] pay:${p.id} | stage:${stage}`;
+                    const alreadySent = db.SystemLog
+                        ? await db.SystemLog.findOne({ where: { message: logMsg } }).catch(() => null)
+                        : null;
+                    if (alreadySent) continue;
+
+                    await emailService.sendDueDateWarningEmail(psi, { ...p, daysUntilDue: diffDays });
+
+                    if (db.SystemLog) {
+                        await db.SystemLog.create({
+                            level: 'info',
+                            message: logMsg,
+                            meta: { paymentId: p.id, psychologistId: psi.id, stage, dueDate: dueYmd, diffDays }
+                        }).catch(() => {});
+                    }
+
+                    if (db.Aviso) {
+                        const dueBr = dueYmd.split('-').reverse().join('/');
+                        const avisoTitle = diffDays === 0
+                            ? 'Sua assinatura Yelo vence hoje ⚠️'
+                            : `Lembrete: sua assinatura Yelo vence em ${dueBr}`;
+                        const avisoBody = diffDays === 0
+                            ? `Sua mensalidade (${bType}) vence hoje (${dueBr}). Regularize na aba Minha Assinatura ou pelo e-mail com Código PIX Copia e Cola que enviamos para você.`
+                            : `Sua mensalidade (${bType}) vencerá em ${dueBr}. Enviamos o código de pagamento para o seu e-mail para facilitar a renovação.`;
+                        await db.Aviso.create({
+                            title: avisoTitle,
+                            content: avisoBody,
+                            author: 'Financeiro Yelo',
+                            status: 'published',
+                            psychologistId: psi.id
+                        }).catch(() => {});
+                    }
+
+                    sentCount++;
+                }
+            } catch (psiErr) {
+                console.warn(`⚠️ [CRON COBRANÇA YELO] Falha ao processar psi ${psi.id}:`, psiErr.message);
+            }
+        }
+
+        if (sentCount > 0) {
+            console.log(`📧 [CRON COBRANÇA YELO] ${sentCount} lembretes próprios enviados (sem custo no Asaas).`);
+        }
+        return { checked: activePsis.length, sent: sentCount };
+    } catch (e) {
+        console.error('❌ [CRON COBRANÇA YELO] Erro geral:', e.message);
+        return { checked: 0, sent: 0, error: e.message };
+    }
+}
+
+// ============================================================================
 // ORQUESTRADOR CENTRAL (Apenas Inicia e Define Tempos)
 // ============================================================================
 const startCronJobs = () => {
@@ -686,6 +796,7 @@ const startCronJobs = () => {
     let lastReminderHour = -1;
     let lastSummaryMinute = "";
     let lastAuditDay = -1;
+    let lastBillingReminderDay = -1;
     let lastScraperDay = -1;
     let lastAiScheduleDay = -1;
     let lastPrivacyPruningDay = -1;
@@ -766,6 +877,12 @@ const startCronJobs = () => {
             runScraperJob().catch(e => console.error("Erro no job diário do scraper:", e));
         }
 
+        // 6.5 LEMBRETES PRÓPRIOS DE COBRANÇA PIX/BOLETO (Roda diariamente às 9h BRT)
+        if (currentBrtHour === 9 && currentDay !== lastBillingReminderDay) {
+            lastBillingReminderDay = currentDay;
+            checkUpcomingBillingReminders(now).catch(e => console.error("Erro no job de lembretes de cobrança Yelo:", e));
+        }
+
         // 7. ROBÔ DE PRIVACIDADE E EXPURGO LGPD (Roda uma vez às 3h da manhã)
         if (currentBrtHour === 3 && currentDay !== lastPrivacyPruningDay) {
             lastPrivacyPruningDay = currentDay;
@@ -776,4 +893,4 @@ const startCronJobs = () => {
     }, 60000); 
 };
 
-module.exports = { startCronJobs, runIntegrityAudit, processTokenizedTrials, processInstallmentRenewals };
+module.exports = { startCronJobs, runIntegrityAudit, processTokenizedTrials, processInstallmentRenewals, checkUpcomingBillingReminders };

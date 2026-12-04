@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Copiar Código PIX - Yelo</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --verde: #1B4332;
+            --verde-hover: #2D6A4F;
+            --creme: #FAF8F5;
+            --borda: #EAE5DC;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+            background: var(--creme);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            color: #1E293B;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .card {
+            width: 100%;
+            max-width: 520px;
+            background: #FFFFFF;
+            border: 1px solid var(--borda);
+            border-radius: 22px;
+            padding: 32px 24px;
+            box-shadow: 0 12px 32px rgba(27, 67, 50, 0.06);
+        }
+        .logo {
+            display: block;
+            height: 30px;
+            margin: 0 auto 18px auto;
+        }
+        .pill {
+            display: inline-block;
+            background: #F0FDF4;
+            color: #166534;
+            border: 1px solid #BBF7D0;
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+            text-transform: uppercase;
+            margin-bottom: 12px;
+        }
+        h1 {
+            font-family: 'Fraunces', Georgia, serif;
+            color: var(--verde);
+            font-size: 24px;
+            margin: 0 0 10px 0;
+            line-height: 1.25;
+        }
+        p {
+            color: #475569;
+            font-size: 14px;
+            line-height: 1.6;
+            margin: 0 0 18px 0;
+        }
+        .pix-box {
+            background: #F8FAFC;
+            border: 1px solid #CBD5E1;
+            border-radius: 12px;
+            padding: 14px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12px;
+            line-height: 1.5;
+            color: var(--verde);
+            word-break: break-all;
+            user-select: all;
+            -webkit-user-select: all;
+            margin-bottom: 18px;
+        }
+        .btn-primary {
+            width: 100%;
+            border: none;
+            border-radius: 999px;
+            background: var(--verde);
+            color: #FFFFFF;
+            padding: 15px 22px;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: background 0.15s ease, transform 0.1s ease;
+        }
+        .btn-primary:hover { background: var(--verde-hover); }
+        .btn-primary.copied { background: #15803D; }
+        .btn-secondary {
+            margin-top: 12px;
+            width: 100%;
+            border: 1px solid #CBD5E1;
+            border-radius: 999px;
+            background: #FFFFFF;
+            color: var(--verde);
+            padding: 12px 20px;
+            font-size: 14px;
+            font-weight: 600;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .error {
+            background: #FEF2F2;
+            border: 1px solid #FECACA;
+            color: #991B1B;
+            padding: 14px;
+            border-radius: 12px;
+            font-size: 14px;
+            display: none;
+        }
+        .hint {
+            margin-top: 14px;
+            font-size: 12px;
+            color: #64748B;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <img src="/assets/logos/logo-escura.png" alt="Yelo" class="logo" />
+        <div style="text-align: center;">
+            <span class="pill">Pagamento PIX Seguro</span>
+            <h1>Código PIX Copia e Cola</h1>
+            <p>Clique no botão abaixo para copiar o código completo e colar direto na área Pix do aplicativo do seu banco.</p>
+        </div>
+
+        <div id="pix-error" class="error">
+            Não foi possível carregar um código PIX válido neste link. Acesse sua conta Yelo ou abra a fatura completa para gerar um novo código.
+        </div>
+
+        <div id="pix-content">
+            <div id="pix-code-box" class="pix-box"></div>
+            <button id="btn-copy" type="button" class="btn-primary">📋 Copiar Código PIX</button>
+            <a id="btn-invoice" href="/login" target="_blank" rel="noopener noreferrer" class="btn-secondary">Abrir Fatura Completa</a>
+            <p id="copy-hint" class="hint">Depois de copiar, abra o app do seu banco &rarr; Pix &rarr; Pix Copia e Cola.</p>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            var params = new URLSearchParams(window.location.search);
+            var rawCode = (params.get('codigo') || '').trim();
+            var rawInvoice = (params.get('fatura') || '').trim();
+
+            var isValidPix = rawCode.length >= 32 && rawCode.length <= 600 && rawCode.indexOf('000201') === 0;
+            var box = document.getElementById('pix-code-box');
+            var errEl = document.getElementById('pix-error');
+            var contentEl = document.getElementById('pix-content');
+            var btnCopy = document.getElementById('btn-copy');
+            var btnInvoice = document.getElementById('btn-invoice');
+            var hintEl = document.getElementById('copy-hint');
+
+            if (rawInvoice && /^https:\/\//i.test(rawInvoice)) {
+                btnInvoice.href = rawInvoice;
+            } else {
+                btnInvoice.href = '/login';
+            }
+
+            if (!isValidPix) {
+                contentEl.style.display = 'none';
+                errEl.style.display = 'block';
+                return;
+            }
+
+            box.textContent = rawCode;
+
+            function markCopied() {
+                btnCopy.textContent = '✅ Código PIX Copiado!';
+                btnCopy.classList.add('copied');
+                hintEl.textContent = 'Código copiado! Agora cole na opção "Pix Copia e Cola" do aplicativo do seu banco.';
+            }
+
+            function copyText() {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(rawCode).then(markCopied).catch(fallbackCopy);
+                } else {
+                    fallbackCopy();
+                }
+            }
+
+            function fallbackCopy() {
+                var ta = document.createElement('textarea');
+                ta.value = rawCode;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.focus();
+                ta.select();
+                try {
+                    document.execCommand('copy');
+                    markCopied();
+                } catch (_) {}
+                document.body.removeChild(ta);
+            }
+
+            btnCopy.addEventListener('click', copyText);
+            copyText();
+        })();
+    </script>
+</body>
+</html>

@@ -362,6 +362,7 @@ router.get('/roda-da-vida', (req, res) => res.sendFile(path.join(__dirname, '../
 router.get('/calculadora-psi', (req, res) => res.sendFile(path.join(__dirname, '../../public/calculadora-psi.html')));
 router.get('/ferramentas', (req, res) => res.sendFile(path.join(__dirname, '../../public/ferramentas.html')));
 router.get('/feedback', (req, res) => res.sendFile(path.join(__dirname, '../../public/feedback.html')));
+router.get('/copiar-pix', (req, res) => res.sendFile(path.join(__dirname, '../../public/copiar-pix.html')));
 
 // --- API PÚBLICA PARA FEEDBACK (SEM LOGIN) ---
 router.post('/api/public/feedback', psychologistController.saveExitSurvey);

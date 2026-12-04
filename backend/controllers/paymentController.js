@@ -314,6 +314,10 @@ exports.createPreference = async (req, res) => {
                     updatePayload.province = localPsychologist.bairro;
                     if (localPsychologist.complemento) updatePayload.complement = localPsychologist.complemento;
                 }
+                // Economia de R$ 0,99/fatura: mantém mensageria do cliente desativada no Asaas; a Yelo envia via SMTP próprio
+                if (!customerSearch.data[0].notificationDisabled) {
+                    updatePayload.notificationDisabled = true;
+                }
 
                 if (Object.keys(updatePayload).length > 0) {
                     await fetch(`${ASAAS_API_URL}/customers/${customerIdAsaas}`, {
@@ -336,7 +340,7 @@ exports.createPreference = async (req, res) => {
                         addressNumber: localPsychologist.numero,
                         province: localPsychologist.bairro,
                         complement: localPsychologist.complemento,
-                        notificationDisabled: false
+                        notificationDisabled: true
                     })
                 });
                 const newCustomer = await newCustomerReq.json();
@@ -346,32 +350,6 @@ exports.createPreference = async (req, res) => {
                     throw err;
                 }
                 customerIdAsaas = newCustomer.id;
-            }
-
-            // --- CONFIGURAÇÃO AUTOMÁTICA DE NOTIFICAÇÕES (E-mail e SMS) ---
-            try {
-                const notifRes = await fetch(`${ASAAS_API_URL}/customers/${customerIdAsaas}/notifications`, {
-                    headers: { 'access_token': ASAAS_API_KEY }
-                });
-                const notifData = await notifRes.json();
-                if (notifData && notifData.data && notifData.data.length > 0) {
-                    const notificationsToUpdate = notifData.data.map(n => ({
-                        id: n.id,
-                        emailEnabledForCustomer: true, // Notificações automáticas por e-mail no Asaas quando necessário
-                        smsEnabledForCustomer: true    // Notificações automáticas por SMS no Asaas quando necessário
-                    }));
-                    
-                    await fetch(`${ASAAS_API_URL}/notifications/batch`, {
-                        method: 'PUT',
-                        headers: { 'Content-Type': 'application/json', 'access_token': ASAAS_API_KEY },
-                        body: JSON.stringify({
-                            customer: customerIdAsaas,
-                            notifications: notificationsToUpdate
-                        })
-                    });
-                }
-            } catch (notifErr) {
-                console.error("Aviso: Falha ao configurar notificações em lote no Asaas:", notifErr);
             }
 
         } catch (custError) {
@@ -824,6 +802,22 @@ exports.createPreference = async (req, res) => {
                         const qrData = qrText ? JSON.parse(qrText) : {};
 
                         if (qrRes.ok && qrData && qrData.encodedImage && qrData.payload) {
+                            // Dispara e-mail gratuito da Yelo com o Código PIX Copia e Cola logo no checkout
+                            Promise.resolve().then(async () => {
+                                await emailService.sendBillCreatedEmail(localPsychologist, {
+                                    ...firstPayment,
+                                    billingType: 'PIX',
+                                    pixTransaction: qrData.payload
+                                });
+                                if (db.SystemLog) {
+                                    await db.SystemLog.create({
+                                        level: 'info',
+                                        message: `[YELO_BILLING_REMINDER] pay:${firstPayment.id} | stage:bill_created`,
+                                        meta: { paymentId: firstPayment.id, psychologistId: localPsychologist.id, stage: 'bill_created' }
+                                    }).catch(() => {});
+                                }
+                            }).catch(() => {});
+
                             return res.json({
                                 success: true,
                                 subscriptionId: asaasRefId,

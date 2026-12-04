@@ -422,7 +422,8 @@ class PaymentStateService {
     static async handleNotifications(event) {
         const notificationEvents = [
             'PAYMENT_CREATED', 'PAYMENT_DUEDATE_WARNING', 'SEND_LINHA_DIGITAVEL', 
-            'PAYMENT_OVERDUE', 'PAYMENT_UPDATED'
+            'PAYMENT_OVERDUE', 'PAYMENT_UPDATED',
+            'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED', 'PAYMENT_REPROVED_BY_RISK_ANALYSIS'
         ];
 
         if (!notificationEvents.includes(event.event)) return;
@@ -446,23 +447,55 @@ class PaymentStateService {
                 return;
             }
 
+            const alreadySentViaYelo = async (stage) => {
+                if (!db.SystemLog || !payment?.id) return false;
+                const existing = await db.SystemLog.findOne({
+                    where: { message: `[YELO_BILLING_REMINDER] pay:${payment.id} | stage:${stage}` }
+                }).catch(() => null);
+                return Boolean(existing);
+            };
+
             try {
                 switch (event.event) {
                     case 'PAYMENT_CREATED':
-                        if (payment.billingType !== 'CREDIT_CARD') {
+                        if (payment.billingType !== 'CREDIT_CARD' && !(await alreadySentViaYelo('bill_created'))) {
                             await emailService.sendBillCreatedEmail(user, payment);
                         }
                         break;
                     case 'PAYMENT_DUEDATE_WARNING':
-                        await emailService.sendDueDateWarningEmail(user, payment);
+                        if (!(await alreadySentViaYelo('due_today'))) {
+                            await emailService.sendDueDateWarningEmail(user, { ...payment, daysUntilDue: 0 });
+                        }
                         break;
                     case 'SEND_LINHA_DIGITAVEL':
-                        if (payment.billingType === 'BOLETO' || payment.billingType === 'PIX') {
+                        if ((payment.billingType === 'BOLETO' || payment.billingType === 'PIX') && !(await alreadySentViaYelo('due_today'))) {
                             await emailService.sendDigitableLineEmail(user, payment);
                         }
                         break;
                     case 'PAYMENT_OVERDUE':
-                        await emailService.sendOverdueEmail(user, payment);
+                        if (!(await alreadySentViaYelo('overdue'))) {
+                            await emailService.sendOverdueEmail(user, payment);
+                            if (db.SystemLog && payment?.id) {
+                                await db.SystemLog.create({
+                                    level: 'info',
+                                    message: `[YELO_BILLING_REMINDER] pay:${payment.id} | stage:overdue`,
+                                    meta: { paymentId: payment.id, psychologistId: user.id, stage: 'overdue' }
+                                }).catch(() => {});
+                            }
+                        }
+                        break;
+                    case 'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED':
+                    case 'PAYMENT_REPROVED_BY_RISK_ANALYSIS':
+                        if (!(await alreadySentViaYelo('card_failed'))) {
+                            await emailService.sendPaymentFailedEmail(user, payment);
+                            if (db.SystemLog && payment?.id) {
+                                await db.SystemLog.create({
+                                    level: 'warning',
+                                    message: `[YELO_BILLING_REMINDER] pay:${payment.id} | stage:card_failed`,
+                                    meta: { paymentId: payment.id, psychologistId: user.id, stage: 'card_failed', event: event.event }
+                                }).catch(() => {});
+                            }
+                        }
                         break;
                     case 'PAYMENT_UPDATED':
                         if (payment.status === 'PENDING' || payment.status === 'OVERDUE') {

@@ -1,5 +1,36 @@
 [
   {
+    "id": "change-git-c9dc4846",
+    "date": "2026-12-03T21:10:15.000Z",
+    "commit": "c9dc4846",
+    "author": "Anderson",
+    "title": "Correção: Reconcile paid subscription on VIP removal and align Web/Mobile billing/drawer states (admin,payments)",
+    "category": "Billing & Asaas",
+    "badgeColor": "#10b981",
+    "status": "Em Produção",
+    "summary": "reconcile paid subscription on VIP removal and align Web/Mobile billing/drawer states",
+    "description": "Commit registrado no repositório: \"fix(admin,payments): reconcile paid subscription on VIP removal and align Web/Mobile billing/drawer states\". Arquivos modificados: admin/admin_cs_drawer.js, admin/admin_detalhes_psicologo.js, backend/.data/system_changelog.json, backend/controllers/adminUsersController.js, backend/data/system_changelog.json (+4 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #c9dc4846"
+    },
+    "after": {
+      "nova_versao": "reconcile paid subscription on VIP removal and align Web/Mobile billing/drawer states"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "admin/admin_cs_drawer.js",
+      "admin/admin_detalhes_psicologo.js",
+      "backend/.data/system_changelog.json",
+      "backend/controllers/adminUsersController.js",
+      "backend/data/system_changelog.json",
+      "mobile/src/app/(admin)/crm-modulo/detalhes-psicologo.tsx",
+      "mobile/src/app/(admin)/crm-modulo/psicologos.tsx",
+      "security/reports/gate_report.json",
+      "security/tests/subscription_reactivation_lifecycle.test.js"
+    ]
+  },
+  {
     "id": "change-git-848d6a88",
     "date": "2026-12-03T20:44:15.000Z",
     "commit": "848d6a88",

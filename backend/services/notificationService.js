@@ -1,7 +1,7 @@
 const db = require('../models');
 const { Op } = require('sequelize');
 const nodemailer = require('nodemailer');
-const { getBaseTemplate } = require('./emailService');
+const { getBaseTemplate, canDispatchEmailByQuota, recordBrevoQuotaUsage } = require('./emailService');
 require('dotenv').config({ path: '../.env' }); // Certificando-se que pega da raiz
 
 // Configuração do transporter
@@ -88,6 +88,24 @@ const notifyNewPost = async (post, type) => {
             return;
         }
 
+        // 2.5 Governança de cota diária Brevo (300/dia):
+        // Máximo 1 disparo em massa por dia para novos tópicos do fórum (os Avisos no painel continuam para 100% dos posts)
+        const todayBrt = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+        if (db.SystemLog) {
+            const alreadyDispatchedForumToday = await db.SystemLog.findOne({
+                where: { message: `[FORUM_DAILY_EMAIL_SENT] ${todayBrt}` }
+            }).catch(() => null);
+            if (alreadyDispatchedForumToday) {
+                console.log(`[NotificationService] Cota diária de e-mail de fórum (${todayBrt}) já enviada hoje. Aviso mantido no painel.`);
+                return;
+            }
+        }
+        const canSendBulk = await canDispatchEmailByQuota('bulk');
+        if (!canSendBulk) {
+            console.log('[NotificationService] E-mail em massa do fórum adiado para preservar cota crítica da Brevo.');
+            return;
+        }
+
         // 3. Buscar todos os psicólogos ativos (trial ou pago) para envios do fórum
         // Consideramos ativos aqueles com status 'active'
         const activePsis = await db.Psychologist.findAll({
@@ -151,10 +169,23 @@ const notifyNewPost = async (post, type) => {
                 html: htmlEmail
             };
 
-            // Disparo não-blocante (assíncrono em background por psicólogo)
-            transporter.sendMail(mailOptions).catch(err => {
-                console.error(`[NotificationService] Falha ao enviar e-mail para ${psi.email}:`, err.message);
-            });
+            // Disparo respeitando reserva crítica da cota Brevo
+            const allowedForRecipient = await canDispatchEmailByQuota('bulk');
+            if (!allowedForRecipient) break;
+            transporter.sendMail(mailOptions)
+                .then(() => recordBrevoQuotaUsage(psi.email, mailOptions.subject, 'bulk'))
+                .catch(err => {
+                    console.error(`[NotificationService] Falha ao enviar e-mail para ${psi.email}:`, err.message);
+                });
+        }
+
+        if (db.SystemLog) {
+            const todayBrt = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+            await db.SystemLog.create({
+                level: 'info',
+                message: `[FORUM_DAILY_EMAIL_SENT] ${todayBrt}`,
+                meta: { postId: post.id, recipientsCount: activePsis.length }
+            }).catch(() => {});
         }
 
         console.log(`[NotificationService] Disparo de e-mails concluído.`);

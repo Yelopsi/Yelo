@@ -430,12 +430,12 @@ exports.reactivateSubscription = async (req, res) => {
             });
         }
 
-        // Reativa notificações do cliente no Asaas caso tenham sido desativadas no cancelamento
+        // Mantém notificações pagas do cliente desativadas no Asaas (avisos enviados pela Yelo sem tarifa)
         if (data.customer) {
             await fetch(`${asaasApiUrl}/customers/${data.customer}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json', 'access_token': asaasApiKey },
-                body: JSON.stringify({ notificationDisabled: false })
+                body: JSON.stringify({ notificationDisabled: true })
             }).catch(() => {});
         }
 

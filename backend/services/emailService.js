@@ -277,8 +277,76 @@ const getBaseTemplate = (title, content, options = {}) => {
 </html>`;
 };
 
+// Controle inteligente da cota diária Brevo (300/dia no plano gratuito)
+// Reserva sempre uma margem para e-mails críticos (cobrança, senha, confirmação, boas-vindas)
+const BREVO_DAILY_LIMIT = parseInt(process.env.BREVO_DAILY_LIMIT || '290', 10);
+const BREVO_CRITICAL_RESERVE = parseInt(process.env.BREVO_CRITICAL_RESERVE || '70', 10);
+let dailyQuotaCounter = { dayBrt: null, count: 0 };
+
+const getTodayBrtStr = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+
+const canDispatchEmailByQuota = async (priority = 'critical') => {
+    const todayBrt = getTodayBrtStr();
+    if (dailyQuotaCounter.dayBrt !== todayBrt) {
+        dailyQuotaCounter = { dayBrt: todayBrt, count: 0 };
+        // Sincroniza contagem do dia em SystemLogs ao virar o dia/reiniciar servidor
+        if (db.SystemLog && db.Sequelize?.Op) {
+            try {
+                const startBrt = new Date(`${todayBrt}T00:00:00.000-03:00`);
+                const loggedToday = await db.SystemLog.count({
+                    where: {
+                        message: { [db.Sequelize.Op.like]: '[YELO_EMAIL_QUOTA]%' },
+                        createdAt: { [db.Sequelize.Op.gte]: startBrt }
+                    }
+                });
+                dailyQuotaCounter.count = loggedToday || 0;
+            } catch (_) {}
+        }
+    }
+
+    if (priority === 'bulk') {
+        const bulkCap = Math.max(0, BREVO_DAILY_LIMIT - BREVO_CRITICAL_RESERVE);
+        if (dailyQuotaCounter.count >= bulkCap) {
+            console.warn(`⚠️ [BREVO QUOTA] Disparo em massa bloqueado para preservar cota crítica (${dailyQuotaCounter.count}/${BREVO_DAILY_LIMIT} no dia ${todayBrt}).`);
+            return false;
+        }
+    }
+    return true;
+};
+
+const recordBrevoQuotaUsage = async (to, subject, priority = 'critical') => {
+    const todayBrt = getTodayBrtStr();
+    if (dailyQuotaCounter.dayBrt !== todayBrt) {
+        dailyQuotaCounter = { dayBrt: todayBrt, count: 0 };
+    }
+    dailyQuotaCounter.count += 1;
+    // Persiste amostra leve em SystemLog para manter proteção entre restarts
+    if (db.SystemLog && process.env.NODE_ENV !== 'test') {
+        db.SystemLog.create({
+            level: 'info',
+            message: `[YELO_EMAIL_QUOTA] ${priority}`,
+            meta: { toDomain: String(to || '').split('@')[1] || null, subject: String(subject || '').slice(0, 60), dayBrt: todayBrt }
+        }).catch(() => {});
+    }
+};
+
+exports.canDispatchEmailByQuota = canDispatchEmailByQuota;
+exports.recordBrevoQuotaUsage = recordBrevoQuotaUsage;
+exports.getBrevoDailyQuotaStatus = () => ({
+    dayBrt: dailyQuotaCounter.dayBrt || getTodayBrtStr(),
+    usedToday: dailyQuotaCounter.count,
+    dailyLimit: BREVO_DAILY_LIMIT,
+    criticalReserve: BREVO_CRITICAL_RESERVE
+});
+
 // Função genérica de envio
-const sendEmail = async (to, subject, html) => {
+const sendEmail = async (to, subject, html, options = {}) => {
+    const priority = options.priority === 'bulk' ? 'bulk' : 'critical';
+    const allowed = await canDispatchEmailByQuota(priority);
+    if (!allowed) {
+        return { skippedByQuota: true };
+    }
+
     try {
         const frontendUrl = process.env.FRONTEND_URL || 'https://www.yelopsi.com.br';
         const unsubUrl = `${frontendUrl}/unsubscribe?email=${encodeURIComponent(to)}`;
@@ -292,6 +360,7 @@ const sendEmail = async (to, subject, html) => {
                 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click'
             }
         });
+        await recordBrevoQuotaUsage(to, subject, priority);
         console.log(`📧 E-mail enviado para ${to}: ${subject}`);
     } catch (error) {
         console.error(`❌ Erro ao enviar e-mail para ${to}:`, error.message);
@@ -326,30 +395,76 @@ const getPsiFirstName = (userOrName) => {
     return cleaned.split(' ')[0] || 'Profissional';
 };
 
-exports.sendBillCreatedEmail = async (user, payment) => {
+const formatBillingDueDateBR = (dueDate, fallback = 'Em aberto') => {
+    if (!dueDate) return fallback;
+    const raw = String(dueDate).trim();
+    if (!raw) return fallback;
+    if (/^\d{4}-\d{2}-\d{2}/.test(raw)) {
+        const [y, m, d] = raw.slice(0, 10).split('-');
+        return `${d}/${m}/${y}`;
+    }
+    const parsed = new Date(raw);
+    if (Number.isNaN(parsed.getTime())) return fallback;
+    try {
+        return parsed.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+    } catch (_) {
+        return parsed.toISOString().slice(0, 10).split('-').reverse().join('/');
+    }
+};
+
+const resolvePixCopyPasteCode = async (payment = {}) => {
+    if (payment.pixTransaction || payment.payload) {
+        return payment.pixTransaction || payment.payload;
+    }
+    if (String(payment.billingType || '').toUpperCase() !== 'PIX' || !payment.id) {
+        return null;
+    }
+    const asaasKey = process.env.ASAAS_API_KEY ? process.env.ASAAS_API_KEY.trim() : '';
+    if (!asaasKey) return null;
+    try {
+        let asaasUrl = (process.env.ASAAS_API_URL || 'https://sandbox.asaas.com/api/v3').trim().replace(/\/+$/, '');
+        if (asaasUrl.includes('sandbox.asaas.com') && !asaasUrl.includes('/api')) {
+            asaasUrl = asaasUrl.replace('sandbox.asaas.com', 'sandbox.asaas.com/api');
+        }
+        const fetchFn = typeof global.fetch === 'function' ? global.fetch : require('node-fetch');
+        const qrRes = await fetchFn(`${asaasUrl}/payments/${payment.id}/pixQrCode`, {
+            headers: { 'access_token': asaasKey }
+        });
+        if (!qrRes.ok) return null;
+        const qrData = await qrRes.json().catch(() => null);
+        return qrData?.payload || null;
+    } catch (_) {
+        return null;
+    }
+};
+
+const buildPixCopyPasteHtml = (pixCode) => {
+    const cleanCode = String(pixCode || '').replace(/[\r\n\t]+/g, '').trim();
+    if (!cleanCode) return '';
+
+    return `
+        <div style="margin-top: 18px; padding-top: 16px; border-top: 1px dashed #CBD5E1;">
+            <p style="margin: 0 0 8px 0; font-size: 12px; color: #475569; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px;">Código PIX Copia e Cola</p>
+            <div style="background-color: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 10px; padding: 12px 14px; font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 12px; line-height: 1.5; color: #1B4332; word-break: break-all; -webkit-user-select: all; user-select: all;"><a name="pix" style="color: #1B4332 !important; text-decoration: none !important; cursor: text !important; -webkit-user-select: all; user-select: all;">${cleanCode}</a></div>
+            <p style="margin: 8px 0 0 0; font-size: 11px; color: #64748B;">Toque e segure no código acima para selecionar tudo e copiar, ou clique no botão abaixo para abrir sua fatura e copiar em 1 toque.</p>
+        </div>
+    `;
+};
+
+exports.sendBillCreatedEmail = async (user, payment = {}) => {
     const valor = parseFloat(payment.value || 99).toFixed(2).replace('.', ',');
-    const vencimento = payment.dueDate ? payment.dueDate.split('-').reverse().join('/') : 'Em aberto';
+    const vencimento = formatBillingDueDateBR(payment.dueDate, 'Em aberto');
     const title = 'Sua fatura da Yelo está disponível 💳';
     const psiName = getPsiFirstName(user);
-    const invoiceUrl = payment.invoiceUrl || `${process.env.FRONTEND_URL || 'https://www.yelopsi.com.br'}/login`;
-    
-    let pixBlock = '';
-    const pixCode = payment.pixTransaction || payment.payload;
-    if (pixCode) {
-        pixBlock = `
-            <div style="margin-top: 18px; padding-top: 16px; border-top: 1px dashed #CBD5E1;">
-                <p style="margin: 0 0 8px 0; font-size: 12px; color: #475569; font-weight: 600;">Código PIX Copia e Cola:</p>
-                <div style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; padding: 10px 14px; font-family: monospace; font-size: 12px; color: #1B4332; word-break: break-all;">
-                    ${pixCode}
-                </div>
-            </div>
-        `;
-    }
+    const assinaturasUrl = `${(process.env.FRONTEND_URL || 'https://www.yelopsi.com.br').replace(/\/+$/, '')}/assinatura`;
+    const invoiceUrl = payment.invoiceUrl || assinaturasUrl;
+    const pixCode = await resolvePixCopyPasteCode(payment);
+    const pixBlock = buildPixCopyPasteHtml(pixCode, invoiceUrl);
 
     const content = `
         <p>Olá, <strong>${psiName}</strong>!</p>
-        <p>A sua fatura mensal referente à assinatura do ecossistema Yelo já foi gerada e está pronta para pagamento seguro.</p>
-        <p>Mantendo sua assinatura em dia, seu perfil continua ativo nas buscas e com acesso completo ao Fórum exclusivo de psicólogos.</p>
+        <p>Sua nova fatura mensal referente à assinatura na Yelo já está disponível para pagamento seguro.</p>
+        <p>Com a assinatura em dia, seu perfil segue visível nas buscas de novos pacientes e com acesso completo à comunidade.</p>
         
         <div style="background-color: #FAF8F5; border: 1px solid #EAE5DC; border-radius: 16px; padding: 22px; margin: 24px 0;">
             <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
@@ -377,17 +492,36 @@ exports.sendBillCreatedEmail = async (user, payment) => {
     }));
 };
 
-exports.sendDueDateWarningEmail = async (user, payment) => {
+exports.sendDueDateWarningEmail = async (user, payment = {}) => {
     const valor = parseFloat(payment.value || 99).toFixed(2).replace('.', ',');
-    const vencimento = payment.dueDate ? payment.dueDate.split('-').reverse().join('/') : 'Hoje';
-    const title = 'Sua fatura da Yelo vence hoje ⚠️';
+    const vencimento = formatBillingDueDateBR(payment.dueDate, 'Hoje');
+    const daysUntilDue = typeof payment.daysUntilDue === 'number' ? payment.daysUntilDue : 0;
+    const isDueToday = daysUntilDue <= 0;
     const psiName = getPsiFirstName(user);
-    const invoiceUrl = payment.invoiceUrl || `${process.env.FRONTEND_URL || 'https://www.yelopsi.com.br'}/login`;
+    const assinaturasUrl = `${(process.env.FRONTEND_URL || 'https://www.yelopsi.com.br').replace(/\/+$/, '')}/assinatura`;
+    const invoiceUrl = payment.invoiceUrl || assinaturasUrl;
+    const pixCode = await resolvePixCopyPasteCode(payment);
+    const pixBlock = buildPixCopyPasteHtml(pixCode, invoiceUrl);
+
+    const dueBadgeText = isDueToday
+        ? `Vence Hoje (${vencimento})`
+        : (daysUntilDue === 1 ? `Vence Amanhã (${vencimento})` : `Vence em ${daysUntilDue} dias (${vencimento})`);
+
+    const title = isDueToday
+        ? 'Sua fatura da Yelo vence hoje ⚠️'
+        : `Sua renovação na Yelo está chegando 🔔`;
+
+    const subject = isDueToday
+        ? `⚠️ Sua fatura da Yelo vence hoje (${vencimento})`
+        : `🔔 Sua fatura da Yelo vence em ${vencimento}`;
+
+    const introParagraph = isDueToday
+        ? `A mensalidade da sua assinatura na Yelo vence <strong>hoje</strong> (${vencimento}). Para evitar qualquer interrupção na visibilidade do seu consultório, você pode concluir o pagamento em poucos segundos abaixo.`
+        : `Passando para avisar que a sua mensalidade da Yelo vence em <strong>${daysUntilDue} ${daysUntilDue === 1 ? 'dia' : 'dias'}</strong> (${vencimento}). Já deixamos o link da fatura e o código PIX prontos abaixo caso prefira adiantar.`;
 
     const content = `
         <p>Olá, <strong>${psiName}</strong>!</p>
-        <p>Este é um lembrete amigável de que o vencimento da sua mensalidade referente à assinatura da Yelo é <strong>hoje</strong>.</p>
-        <p>Mantendo sua assinatura regular, seu consultório permanece em destaque nas buscas inteligentes e conectado a novos pacientes.</p>
+        <p>${introParagraph}</p>
 
         <div style="background-color: #FAF8F5; border: 1px solid #EAE5DC; border-radius: 16px; padding: 22px; margin: 24px 0;">
             <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
@@ -398,17 +532,18 @@ exports.sendDueDateWarningEmail = async (user, payment) => {
                     </td>
                     <td align="right" style="vertical-align: middle;">
                         <span style="background-color: #FEF3C7; color: #92400E; font-size: 12px; font-weight: 700; padding: 6px 14px; border-radius: 50px; display: inline-block; white-space: nowrap;">
-                            Vence Hoje (${vencimento})
+                            ${dueBadgeText}
                         </span>
                     </td>
                 </tr>
             </table>
+            ${pixBlock}
         </div>
 
         ${emailCtaBtn(invoiceUrl, 'Visualizar e Pagar Fatura')}
     `;
-    await sendEmail(user.email, '⚠️ Sua fatura da Yelo vence HOJE', getBaseTemplate(title, content, {
-        tagText: '● Vence Hoje',
+    await sendEmail(user.email, subject, getBaseTemplate(title, content, {
+        tagText: isDueToday ? '● Vence Hoje' : '● Aviso de Vencimento',
         tagColor: '#FEF3C7',
         toEmail: user.email
     }));
@@ -478,16 +613,19 @@ exports.sendDigitableLineEmail = async (user, payment) => {
     }));
 };
 
-exports.sendOverdueEmail = async (user, payment) => {
+exports.sendOverdueEmail = async (user, payment = {}) => {
     const valor = parseFloat(payment.value || 99).toFixed(2).replace('.', ',');
-    const vencimento = payment.dueDate ? payment.dueDate.split('-').reverse().join('/') : 'Em atraso';
-    const title = 'Ação Necessária: Fatura Yelo em atraso ⚠️';
+    const vencimento = formatBillingDueDateBR(payment.dueDate, 'Em atraso');
+    const title = 'Não identificamos o pagamento da sua fatura ⚠️';
     const psiName = getPsiFirstName(user);
-    const invoiceUrl = payment.invoiceUrl || `${process.env.FRONTEND_URL || 'https://www.yelopsi.com.br'}/login`;
+    const assinaturasUrl = `${(process.env.FRONTEND_URL || 'https://www.yelopsi.com.br').replace(/\/+$/, '')}/assinatura`;
+    const invoiceUrl = payment.invoiceUrl || assinaturasUrl;
+    const pixCode = await resolvePixCopyPasteCode(payment);
+    const pixBlock = buildPixCopyPasteHtml(pixCode, invoiceUrl);
 
     const content = `
         <p>Olá, <strong>${psiName}</strong>.</p>
-        <p>Ainda não identificamos a compensação da sua fatura mensal referente à assinatura do seu consultório na Yelo.</p>
+        <p>Ainda não identificamos a compensação da sua mensalidade na Yelo referente ao vencimento em <strong>${vencimento}</strong>.</p>
         
         <div style="background-color: #FEF2F2; border: 1px solid #FECACA; border-radius: 16px; padding: 22px; margin: 24px 0;">
             <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
@@ -504,15 +642,16 @@ exports.sendOverdueEmail = async (user, payment) => {
                 </tr>
             </table>
             <p style="margin: 14px 0 0 0; font-size: 13px; color: #991B1B; line-height: 1.5;">
-                Para evitar a pausa temporária do seu perfil nas buscas públicas e garantir que você continue recebendo contatos de pacientes, por favor regularize sua assinatura pelo botão abaixo.
+                Para manter seu perfil ativo nas buscas de pacientes sem pausa no atendimento, regularize sua assinatura pelo botão abaixo ou pague usando o código PIX.
             </p>
+            ${pixBlock}
         </div>
 
-        <p style="font-size: 13px; color: #64748B;"><em>(Se a cobrança PIX estiver expirada no link, o sistema gerará um novo código imediatamente ao acessar a tela de assinatura ou trocar a forma de pagamento).</em></p>
+        <p style="font-size: 13px; color: #64748B;"><em>Se o código anterior estiver expirado, acesse sua área de assinatura ou abra a fatura para gerar um novo PIX na hora.</em></p>
 
         ${emailCtaBtn(invoiceUrl, 'Regularizar Assinatura Agora')}
     `;
-    await sendEmail(user.email, 'Ação Necessária: Fatura Yelo em atraso', getBaseTemplate(title, content, {
+    await sendEmail(user.email, '⚠️ Pendência na sua assinatura Yelo', getBaseTemplate(title, content, {
         tagText: '● Regularização Pendente',
         tagColor: '#FEF2F2',
         toEmail: user.email
@@ -625,19 +764,26 @@ exports.sendPaymentConfirmationEmail = async (user, planType, value) => {
     }));
 };
 
-exports.sendPaymentFailedEmail = async (user, invoiceUrl) => {
-    const link = invoiceUrl || `${process.env.FRONTEND_URL || 'https://www.yelopsi.com.br'}/login`;
+exports.sendPaymentFailedEmail = async (user, invoiceUrlOrPayment) => {
+    const isPaymentObj = invoiceUrlOrPayment && typeof invoiceUrlOrPayment === 'object';
+    const payment = isPaymentObj ? invoiceUrlOrPayment : {};
+    const rawUrl = isPaymentObj ? payment.invoiceUrl : invoiceUrlOrPayment;
+    const assinaturasUrl = `${(process.env.FRONTEND_URL || 'https://www.yelopsi.com.br').replace(/\/+$/, '')}/assinatura`;
+    const link = (rawUrl && !String(rawUrl).endsWith('/login')) ? rawUrl : assinaturasUrl;
+    const valor = payment.value ? `R$ ${parseFloat(payment.value).toFixed(2).replace('.', ',')}` : null;
+    const failReason = payment.creditCard?.returnMessage || null;
     const title = 'Ação Necessária: Falha no processamento da assinatura ⚠️';
     const psiName = getPsiFirstName(user);
 
     const content = `
         <p>Olá, <strong>${psiName}</strong>.</p>
-        <p>Houve uma falha ao tentar processar a cobrança da sua mensalidade no cartão de crédito cadastrado.</p>
+        <p>Houve uma falha ao tentar processar a cobrança${valor ? ` de <strong>${valor}</strong>` : ''} da sua mensalidade no cartão de crédito cadastrado.</p>
         
         <div style="background-color: #FEF2F2; border: 1px solid #FECACA; border-radius: 16px; padding: 22px; margin: 24px 0;">
             <p style="margin: 0; font-size: 14px; color: #991B1B; font-weight: 600;">
                 O que acontece agora?
             </p>
+            ${failReason ? `<p style="margin: 8px 0 0 0; font-size: 13px; color: #991B1B;"><strong>Motivo informado:</strong> ${failReason}</p>` : ''}
             <p style="margin: 8px 0 0 0; font-size: 13px; color: #7F1D1D; line-height: 1.5;">
                 Para que sua visibilidade para novos pacientes não seja interrompida, por favor acesse o link abaixo para atualizar os dados do cartão ou efetuar o pagamento via PIX.
             </p>
@@ -816,7 +962,7 @@ exports.sendRemarketingEmail = async (user, step) => {
         tagText,
         tagColor,
         toEmail: user.email
-    }));
+    }), { priority: 'bulk' });
 };
 
 exports.sendFirstLeadEmail = async (user) => {
@@ -962,7 +1108,7 @@ exports.sendWeeklyPerformanceEmail = async (user, matchesCount, profileViewsCoun
     await sendEmail(user.email, '📊 Veja o desempenho do seu perfil na Yelo nesta semana!', getBaseTemplate(title, content, { 
         tagText: '● Relatório Semanal',
         toEmail: user.email
-    }));
+    }), { priority: 'bulk' });
 };
 
 exports.sendQuestionAnsweredEmail = async (email, slug) => {

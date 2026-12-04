@@ -225,18 +225,25 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
                     
                     window.showToast(msgBemVindo, 'success');
-                    // Redireciona
+                    // Redireciona respeitando ?redirect= interno quando presente
                     setTimeout(() => {
+                        const safeRedirectTarget = (() => {
+                            if (!redirectParam) return null;
+                            try {
+                                const decoded = decodeURIComponent(redirectParam);
+                                return decoded.startsWith('/') && !decoded.startsWith('//') ? decoded : null;
+                            } catch (_) {
+                                return null;
+                            }
+                        })();
+
                         // FIX: Prioridade absoluta para Admin para evitar redirecionamentos quebrados (/admin -> /admin/login.html)
                         if (finalUserType === 'admin') {
-                            window.location.href = '/admin';
-                        } 
-                        // Prioridade para o redirecionamento que vem do servidor (para outros usuários)
-                        else if (redirect) {
+                            window.location.href = (safeRedirectTarget && safeRedirectTarget.startsWith('/admin')) ? safeRedirectTarget : '/admin';
+                        } else if (safeRedirectTarget) {
+                            window.location.href = safeRedirectTarget;
+                        } else if (redirect) {
                             window.location.href = redirect;
-                        } else if (redirectParam) {
-                            // Se tiver um redirect na URL (ex: veio do perfil), volta pra lá
-                            window.location.href = decodeURIComponent(redirectParam);
                         } else if (finalUserType === 'psychologist') {
                             const hasBfRedirect = sessionStorage.getItem('yelo_bf_redirect') === '1';
                             sessionStorage.removeItem('yelo_bf_redirect');
