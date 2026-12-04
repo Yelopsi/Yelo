@@ -345,8 +345,8 @@ function renderProfileStrengthChart(data) {
     `;
 
     categories.forEach((cat, idx) => {
-        const score = data.myScores[idx];
-        const avg = data.averageScores[idx];
+        const score = Math.round(Number(data.myScores[idx]) || 0);
+        const avg = Math.round(Number(data.averageScores[idx]) || 0);
         // Determina se a nota do usuário está boa (acima/igual à média da plataforma ou acima de 7)
         const isGood = score >= avg || score >= 7;
         const icon = isGood ? '✅' : '⚠️';

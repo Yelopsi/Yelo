@@ -26,6 +26,58 @@ function formatPeerOpportunityResult(scope, peerCount, rawMatches30d, rawMatches
     };
 }
 
+async function computeProfileStrength({ psychologist, myAvgRating, myPostCount }) {
+    const myEngagement = psychologist?.xp || 0;
+    const myCompletion = gamificationService.calculateProfileCompletionScore(psychologist);
+
+    let platformStrength = {};
+    try {
+        const [pStrength] = await db.sequelize.query(
+            `SELECT AVG(xp) as "avgEngagement", (SELECT AVG(rating) FROM "Reviews") as "avgRating", (SELECT CAST(COUNT(*) AS FLOAT) / NULLIF((SELECT COUNT(*) FROM "Psychologists" WHERE status='active'), 0) FROM posts) as "avgPosts" FROM "Psychologists" WHERE status = 'active'`,
+            { type: db.sequelize.QueryTypes.SELECT }
+        );
+        platformStrength = pStrength || {};
+    } catch (e) {}
+
+    const avgRating = parseFloat(platformStrength.avgRating || 0);
+    const avgEngagement = parseFloat(platformStrength.avgEngagement || 0);
+    const avgPosts = parseFloat(platformStrength.avgPosts || 0);
+    const normalize = (value, avg, max) => {
+        const denom = max === 5 && avg > 0 ? Math.min(max, avg * 1.5) : (avg * 1.5 || max);
+        return Math.round(Math.min(10, Math.max(0, (value / denom) * 10)));
+    };
+
+    const myScores = [
+        myCompletion,
+        normalize(myAvgRating, avgRating, 5),
+        normalize(myEngagement, avgEngagement, 5000),
+        normalize(myPostCount, avgPosts, 10),
+        8
+    ];
+
+    const averageScores = [
+        7,
+        normalize(avgRating, avgRating, 5),
+        normalize(avgEngagement, avgEngagement, 5000),
+        normalize(avgPosts, avgPosts, 10),
+        7
+    ];
+
+    const myScoreTotal = myScores.reduce((a, b) => a + b, 0);
+    const avgScoreTotal = averageScores.reduce((a, b) => a + b, 0);
+    let percentage = 50;
+    if (myScoreTotal <= avgScoreTotal) {
+        percentage = (myScoreTotal / (avgScoreTotal || 1)) * 50;
+    } else {
+        percentage = 50 + ((myScoreTotal - avgScoreTotal) / (50 - avgScoreTotal)) * 49;
+    }
+
+    return {
+        betterThanPercentage: Math.round(percentage),
+        profileStrength: { myScores, averageScores }
+    };
+}
+
 function isRestrictedComunidadePlan(psychologist) {
     if (!psychologist) return false;
     if (!pricingLaunch.isNewPricingActive()) return false;
@@ -375,8 +427,13 @@ exports.getStats = async (req, res) => {
         const psychologistId = req.psychologist.id;
         const { period } = req.query; 
 
+        const overviewAttributes = Array.from(new Set([
+            ...gamificationService.REQUIRED_PROFILE_ATTRIBUTES,
+            'temas_atuacao', 'xp', 'profile_appearances', 'whatsapp_clicks', 'plano',
+            'is_exempt', 'subscriptionId', 'subscribedAt', 'firstPaidAt', 'canceledAt'
+        ]));
         const psychologist = await db.Psychologist.findByPk(psychologistId, {
-            attributes: ['temas_atuacao', 'xp', 'profile_appearances', 'whatsapp_clicks', 'plano', 'is_exempt', 'subscriptionId', 'subscribedAt', 'firstPaidAt', 'canceledAt']
+            attributes: overviewAttributes
         });
 
         if (isRestrictedComunidadePlan(psychologist)) {
@@ -496,9 +553,6 @@ exports.getStats = async (req, res) => {
             finalConversion: safeCalc(whatsappClicks, matchImpressions)
         };
 
-        const myEngagement = psychologist?.xp || 0;
-        const myCompletion = (psychologist?.badges && psychologist.badges.autentico) ? 10 : 5;
-        
         let myAvgRating = 0;
         let reviewCount = 0;
         try {
@@ -518,41 +572,11 @@ exports.getStats = async (req, res) => {
             myAvgRating = parseFloat(myReviews[0]?.dataValues.avgRating || 0);
         } catch(e) {}
 
-        let platformStrength = {};
-        try {
-            const [pStrength] = await db.sequelize.query(`SELECT AVG(xp) as "avgEngagement", (SELECT AVG(rating) FROM "Reviews") as "avgRating", (SELECT CAST(COUNT(*) AS FLOAT) / NULLIF((SELECT COUNT(*) FROM "Psychologists" WHERE status='active'), 0) FROM posts) as "avgPosts" FROM "Psychologists" WHERE status = 'active'`);
-            platformStrength = pStrength || {};
-        } catch(e) {}
-        
-        const myPostCount = community.blogPostCount;
-        const normalize = (value, avg, max) => Math.min(10, Math.max(0, (value / (avg * 1.5 || max)) * 10));
-
-        const myScores = [
-            myCompletion, 
-            normalize(myAvgRating, parseFloat(platformStrength.avgRating || 0), 5), 
-            normalize(myEngagement, parseFloat(platformStrength.avgEngagement || 0), 5000), 
-            normalize(myPostCount, parseFloat(platformStrength.avgPosts || 0), 10), 
-            8
-        ];
-        
-        const averageScores = [
-            7, 
-            normalize(parseFloat(platformStrength.avgRating || 0), parseFloat(platformStrength.avgRating || 0), 5), 
-            normalize(parseFloat(platformStrength.avgEngagement || 0), parseFloat(platformStrength.avgEngagement || 0), 5000), 
-            normalize(parseFloat(platformStrength.avgPosts || 0), parseFloat(platformStrength.avgPosts || 0), 10), 
-            7
-        ];
-
-        const myScoreTotal = myScores.reduce((a, b) => a + b, 0);
-        const avgScoreTotal = averageScores.reduce((a, b) => a + b, 0);
-        
-        let percentage = 50;
-        if (myScoreTotal <= avgScoreTotal) {
-            percentage = (myScoreTotal / (avgScoreTotal || 1)) * 50;
-        } else {
-            percentage = 50 + ((myScoreTotal - avgScoreTotal) / (50 - avgScoreTotal)) * 49;
-        }
-        const betterThanPercentage = Math.round(percentage);
+        const { betterThanPercentage } = await computeProfileStrength({
+            psychologist,
+            myAvgRating,
+            myPostCount: community.blogPostCount
+        });
 
         res.json({
             whatsappClicks, profileViews, matchImpressions, favoritesCount, funnelRates, topDemands, betterThanPercentage, xpHistory: xpHistoryResult,
@@ -682,34 +706,17 @@ exports.getAnalyticsData = async (req, res) => {
         let myPostCount = 0;
         if (db.Post) myPostCount = await db.Post.count({ where: { psychologistId } }).catch(async () => await db.Post.count({ where: { psychologist_id: psychologistId } }).catch(() => 0));
         
-        const myEngagement = psychologist.xp || 0;
-        const myCompletion = (psychologist.badges && psychologist.badges.autentico) ? 10 : 5;
         const myAvgRating = parseFloat(myReviews[0]?.dataValues.avgRating || 0);
-
-        const [platformStrength] = await db.sequelize.query(`SELECT AVG(xp) as "avgEngagement", (SELECT AVG(rating) FROM "Reviews") as "avgRating", (SELECT CAST(COUNT(*) AS FLOAT) / NULLIF((SELECT COUNT(*) FROM "Psychologists" WHERE status='active'), 0) FROM posts) as "avgPosts" FROM "Psychologists" WHERE status = 'active'`);
-        
-        const normalize = (value, avg, max) => Math.min(10, Math.max(0, (value / (avg * 1.5 || max)) * 10));
-        
-        const myScores = [myCompletion, normalize(myAvgRating, parseFloat(platformStrength?.avgRating || 0), 5), normalize(myEngagement, parseFloat(platformStrength?.avgEngagement || 0), 5000), normalize(myPostCount, parseFloat(platformStrength?.avgPosts || 0), 10), 8];
-        const averageScores = [7, normalize(parseFloat(platformStrength?.avgRating || 0), parseFloat(platformStrength?.avgRating || 0), 5), normalize(parseFloat(platformStrength?.avgEngagement || 0), parseFloat(platformStrength?.avgEngagement || 0), 5000), normalize(parseFloat(platformStrength?.avgPosts || 0), parseFloat(platformStrength?.avgPosts || 0), 10), 7];
-        
-        const myScoreTotal = myScores.reduce((a, b) => a + b, 0);
-        const avgScoreTotal = averageScores.reduce((a, b) => a + b, 0);
-        let percentage = 50;
-        if (myScoreTotal <= avgScoreTotal) {
-            percentage = (myScoreTotal / (avgScoreTotal || 1)) * 50;
-        } else {
-            percentage = 50 + ((myScoreTotal - avgScoreTotal) / (50 - avgScoreTotal)) * 49;
-        }
-        const betterThanPercentage = Math.round(percentage);
+        const { betterThanPercentage, profileStrength } = await computeProfileStrength({
+            psychologist,
+            myAvgRating,
+            myPostCount
+        });
 
         res.json({
             priceComparison: { myPrice, cityAverage, platformAverage },
             topTopics, visibility, betterThanPercentage,
-            profileStrength: {
-                myScores: [myCompletion, normalize(myAvgRating, parseFloat(platformStrength?.avgRating || 0), 5), normalize(myEngagement, parseFloat(platformStrength?.avgEngagement || 0), 5000), normalize(myPostCount, parseFloat(platformStrength?.avgPosts || 0), 10), 8],
-                averageScores: [7, normalize(parseFloat(platformStrength?.avgRating || 0), parseFloat(platformStrength?.avgRating || 0), 5), normalize(parseFloat(platformStrength?.avgEngagement || 0), parseFloat(platformStrength?.avgEngagement || 0), 5000), normalize(parseFloat(platformStrength?.avgPosts || 0), parseFloat(platformStrength?.avgPosts || 0), 10), 7]
-            }
+            profileStrength
         });
     } catch (error) { 
         console.error('Erro em getAnalyticsData:', error);

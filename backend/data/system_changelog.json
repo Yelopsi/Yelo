@@ -1,5 +1,41 @@
 [
   {
+    "id": "change-git-ced29ac4",
+    "date": "2026-12-04T15:38:12.000Z",
+    "commit": "ced29ac4",
+    "author": "Anderson",
+    "title": "Novo: Disable paid Asaas customer notifications, add Yelo PIX due reminders, protect Brevo 300/day quota, and honor post-login /assinatura redirect (billing,email)",
+    "category": "Billing & Asaas",
+    "badgeColor": "#10b981",
+    "status": "Em Produção",
+    "summary": "disable paid Asaas customer notifications, add Yelo PIX due reminders, protect Brevo 300/day quota, and honor post-login /assinatura redirect",
+    "description": "Commit registrado no repositório: \"feat(billing,email): disable paid Asaas customer notifications, add Yelo PIX due reminders, protect Brevo 300/day quota, and honor post-login /assinatura redirect\". Arquivos modificados: backend/.data/system_changelog.json, backend/controllers/paymentController.js, backend/controllers/subscriptionController.js, backend/data/system_changelog.json, backend/jobs/cronScheduler.js (+9 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #ced29ac4"
+    },
+    "after": {
+      "nova_versao": "disable paid Asaas customer notifications, add Yelo PIX due reminders, protect Brevo 300/day quota, and honor post-login /assinatura redirect"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/controllers/paymentController.js",
+      "backend/controllers/subscriptionController.js",
+      "backend/data/system_changelog.json",
+      "backend/jobs/cronScheduler.js",
+      "backend/routes/viewRoutes.js",
+      "backend/services/emailService.js",
+      "backend/services/notificationService.js",
+      "backend/services/paymentStateService.js",
+      "public/copiar-pix.html",
+      "public/js/login.js",
+      "scripts/update_paying_notifications_asaas.js",
+      "security/reports/gate_report.json",
+      "views/login.ejs"
+    ]
+  },
+  {
     "id": "change-git-c9dc4846",
     "date": "2026-12-03T21:10:15.000Z",
     "commit": "c9dc4846",

@@ -47,13 +47,65 @@ const BADGE_THRESHOLDS = {
 };
 
 // --- CAMPOS OBRIGATÓRIOS PARA O PERFIL 100% (Badge Autêntico) ---
-const REQUIRED_PROFILE_FIELDS = [
+const REQUIRED_PROFILE_BASE_FIELDS = [
     'nome', 'bio', 'crp', 'telefone', 'cep', 'cidade', 'estado', 
-    'fotoUrl', 'valor_sessao_numero', 'genero_identidade'
+    'fotoUrl', 'genero_identidade'
 ];
 const REQUIRED_PROFILE_ARRAYS = [
     'temas_atuacao', 'abordagens_tecnicas', 'modalidade', 'disponibilidade_periodo'
 ];
+const REQUIRED_PROFILE_ATTRIBUTES = [
+    ...REQUIRED_PROFILE_BASE_FIELDS,
+    'valor_sessao_numero',
+    'valor_mensal_numero',
+    'tipo_cobranca',
+    ...REQUIRED_PROFILE_ARRAYS,
+    'badges'
+];
+
+function hasConfiguredPrice(psi) {
+    if (!psi) return false;
+    const sessao = parseFloat(psi.valor_sessao_numero);
+    const mensal = parseFloat(psi.valor_mensal_numero);
+    return (Number.isFinite(sessao) && sessao > 0) || (Number.isFinite(mensal) && mensal > 0);
+}
+
+/**
+ * Avalia a completude do perfil do psicólogo aceitando cobrança por sessão ou pacote mensal.
+ */
+function evaluateProfileCompleteness(psi) {
+    if (!psi) {
+        return { isComplete: false, filledCount: 0, totalCount: 14, scoreOutOf10: 0, missingFields: [] };
+    }
+
+    const missingFields = [];
+    for (const field of REQUIRED_PROFILE_BASE_FIELDS) {
+        if (psi[field] == null || String(psi[field]).trim() === '') {
+            missingFields.push(field);
+        }
+    }
+    if (!hasConfiguredPrice(psi)) {
+        missingFields.push('valor_atendimento');
+    }
+    for (const field of REQUIRED_PROFILE_ARRAYS) {
+        if (!Array.isArray(psi[field]) || psi[field].length === 0) {
+            missingFields.push(field);
+        }
+    }
+
+    const totalCount = REQUIRED_PROFILE_BASE_FIELDS.length + 1 + REQUIRED_PROFILE_ARRAYS.length;
+    const filledCount = totalCount - missingFields.length;
+    const isComplete = missingFields.length === 0;
+    const scoreOutOf10 = isComplete
+        ? 10
+        : Math.max(0, Math.min(9, Math.round((filledCount / totalCount) * 10)));
+
+    return { isComplete, filledCount, totalCount, scoreOutOf10, missingFields };
+}
+
+function calculateProfileCompletionScore(psi) {
+    return evaluateProfileCompleteness(psi).scoreOutOf10;
+}
 
 /**
  * Tenta atribuir a badge 'Pioneiro' a um psicólogo.
@@ -157,8 +209,7 @@ async function calculateBadges(psychologistId) {
         else if (answerCount >= BADGE_THRESHOLDS.CONSELHEIRO.BRONZE) badges.conselheiro = 'bronze';
         else delete badges.conselheiro;
 
-        const isComplete = REQUIRED_PROFILE_FIELDS.every(field => psi[field] != null && String(psi[field]).trim() !== '') &&
-                           REQUIRED_PROFILE_ARRAYS.every(field => Array.isArray(psi[field]) && psi[field].length > 0);
+        const { isComplete } = evaluateProfileCompleteness(psi);
 
         if (isComplete) badges.autentico = true;
         else delete badges.autentico;
@@ -301,6 +352,9 @@ module.exports = {
     rollbackAction,
     calculateBadges,
     checkProfileCompletion,
+    evaluateProfileCompleteness,
+    calculateProfileCompletionScore,
+    REQUIRED_PROFILE_ATTRIBUTES,
     getStartOfDayBRT,
     SCORING_RULES, // Exportados para uso externo (ex: Admin Panel)
     LEVELS,

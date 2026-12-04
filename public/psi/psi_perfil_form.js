@@ -98,7 +98,7 @@ window.PsiPerfilFormUI = (function() {
                 { key: 'bio', label: 'Biografia' },
                 { key: 'temas_atuacao', label: 'Temas de Atuação' },
                 { key: 'abordagens_tecnicas', label: 'Abordagem Clínica' },
-                { key: 'valor_sessao_numero', label: 'Valor da Sessão', condition: (v) => v !== null && v !== undefined },
+                { key: 'valor_sessao_numero', label: 'Valor do Atendimento', condition: (v, fullData) => (v !== null && v !== undefined && Number(v) > 0) || (fullData?.valor_mensal_numero !== null && fullData?.valor_mensal_numero !== undefined && Number(fullData.valor_mensal_numero) > 0) },
                 { key: 'disponibilidade_periodo', label: 'Disponibilidade' }
             ];
             
@@ -110,7 +110,7 @@ window.PsiPerfilFormUI = (function() {
                 const val = data[check.key];
                 
                 if (check.condition) {
-                    isFilled = check.condition(val);
+                    isFilled = check.condition(val, data);
                 } else {
                     if (Array.isArray(val)) isFilled = val.length > 0;
                     else if (typeof val === 'string') isFilled = val.trim().length > 0 && !val.includes('placehold.co');
