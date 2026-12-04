@@ -1,5 +1,34 @@
 [
   {
+    "id": "change-git-50907253",
+    "date": "2026-12-04T16:23:06.000Z",
+    "commit": "50907253",
+    "author": "Anderson",
+    "title": "Correção: Load all community questions instead of 15-item cap, exclude rejected, clarify copy (qna)",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "load all community questions instead of 15-item cap, exclude rejected, clarify copy",
+    "description": "Commit registrado no repositório: \"fix(qna): load all community questions instead of 15-item cap, exclude rejected, clarify copy\". Arquivos modificados: backend/.data/system_changelog.json, backend/controllers/qnaController.js, backend/data/system_changelog.json, public/psi/psi_comunidade.js, public/psi/psi_dashboard.js (+2 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #50907253"
+    },
+    "after": {
+      "nova_versao": "load all community questions instead of 15-item cap, exclude rejected, clarify copy"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/controllers/qnaController.js",
+      "backend/data/system_changelog.json",
+      "public/psi/psi_comunidade.js",
+      "public/psi/psi_dashboard.js",
+      "public/psi/psi_visao_geral.js",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
     "id": "change-git-ccfb0f48",
     "date": "2026-12-04T16:16:47.000Z",
     "commit": "ccfb0f48",

@@ -14,6 +14,27 @@ const DEFAULT_NEGOTIABLE_REFERENCE_PRICE = 80;
 const REFERENCE_PRICE_CACHE_TTL_MS = 60 * 60 * 1000;
 let cachedReferencePrice = { value: null, source: null, updatedAt: 0 };
 
+const normalizeTheme = (str) => String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+
+const MAPA_TEMAS = {
+    "Ansiedade, Estresse ou Tristeza": ["Ansiedade", "Estresse", "Tristeza", "Depressão"],
+    "Amor, Relacionamentos e Sexualidade": ["Relacionamentos", "Sexualidade"],
+    "Autoconhecimento e Autoestima": ["Autoconhecimento", "Autoestima"],
+    "Carreira e Trabalho": ["Carreira", "Trabalho"],
+    "Luto ou Traumas": ["Luto", "Traumas"],
+    "Ansiedade ou Estresse": ["Ansiedade", "Estresse"],
+    "Depressão ou Tristeza": ["Depressão", "Tristeza"]
+};
+
+const NORMALIZED_MAPA_TEMAS = Object.entries(MAPA_TEMAS).reduce((acc, [key, values]) => {
+    acc[normalizeTheme(key)] = values.map(normalizeTheme);
+    return acc;
+}, {});
+
 const MAPA_CARACTERISTICAS = {
     "LGBTQIAPN+ Friendly 🏳️‍🌈": ["LGBTQIAPN+ Friendly 🏳️‍🌈", "LGBTQIAPN+ friendly", "Afirmativa"],
     "Que faça parte da comunidade LGBTQIAPN+": ["Faz parte da comunidade LGBTQIAPN+ / Afirmativa", "Comunidade LGBTQIAPN+", "Que faça parte da comunidade LGBTQIAPN+"],
@@ -139,14 +160,32 @@ const calculateSimilarity = (psy, preferences = {}, priceRange, referencePrice =
     // --- FIM DOS REQUISITOS MÍNIMOS ---
 
     const temasPsi = getArrayField(psy.temas_atuacao);
-    const temasBuscados = getArrayField(preferences.temas); // CORRIGIDO
+    const temasPsiNorm = temasPsi.map(t => ({ raw: t, norm: normalizeTheme(t) }));
+    const temasBuscados = getArrayField(preferences.temas).filter(t => t && normalizeTheme(t) !== 'outro');
     
     // 1. MATCH CLÍNICO
-    const matches = temasBuscados.filter(t => temasPsi.includes(t));
-    if (matches.length > 0) {
-        const densityFactor = matches.length / Math.log10(Math.max(10, temasPsi.length * 10));
-        sClinical += (matches.length * 40) * densityFactor;
-        explainability.positives.push(`Especialista em ${matches[0]}`);
+    const matchedTags = [];
+    let temasAtendidos = 0;
+    let extraSubtagHits = 0;
+
+    for (const temaBuscado of temasBuscados) {
+        const temaNorm = normalizeTheme(temaBuscado);
+        const sinonimos = [temaNorm, ...(NORMALIZED_MAPA_TEMAS[temaNorm] || [])];
+        const hits = temasPsiNorm.filter(tp => sinonimos.includes(tp.norm));
+        if (hits.length > 0) {
+            temasAtendidos++;
+            extraSubtagHits += Math.max(0, hits.length - 1);
+            for (const h of hits) {
+                if (!matchedTags.includes(h.raw)) matchedTags.push(h.raw);
+            }
+        }
+    }
+
+    if (temasAtendidos > 0) {
+        const densityFactor = temasAtendidos / Math.log10(Math.max(10, temasPsi.length * 10));
+        const subtagBonus = Math.min(10, extraSubtagHits * 5);
+        sClinical += (temasAtendidos * 40) * densityFactor + subtagBonus;
+        explainability.positives.push(`Especialista em ${matchedTags[0]}`);
     }
 
     // 1.2 MATCH DE GÊNERO
