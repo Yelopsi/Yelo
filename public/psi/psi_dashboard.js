@@ -789,7 +789,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (url.includes('psi_blog.html')) {
             dataPromise = apiFetch(`${API_BASE_URL}/api/psychologists/me/posts?page=1&limit=3`).then(r => r.ok ? r.json() : null).catch(() => null);
         } else if (url.includes('psi_comunidade.html')) {
-            dataPromise = apiFetch(`${API_BASE_URL}/api/qna?page=1&limit=15`).then(r => r.ok ? r.json() : null).catch(() => null);
+            dataPromise = apiFetch(`${API_BASE_URL}/api/qna?page=1&limit=500`).then(r => r.ok ? r.json() : null).catch(() => null);
         } else if (url.includes('psi_forum.html')) {
             // Busca 4 itens (3 para exibir + 1 para checar se tem mais), informando o tamanho real da página para o offset
             dataPromise = apiFetch(`${API_BASE_URL}/api/forum/posts?filter=recentes&search=&page=1&limit=4&pageSize=3`).then(r => r.ok ? r.json() : null).catch(() => null);

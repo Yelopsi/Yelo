@@ -76,7 +76,7 @@
                     questions = await preFetchedData;
                     preFetchedData = null;
                 } else {
-                    const res = await apiFetch(`${API_BASE_URL}/api/qna?page=1&limit=100`);
+                    const res = await apiFetch(`${API_BASE_URL}/api/qna?page=1&limit=500`);
                     if (!res.ok) throw new Error('Falha ao buscar perguntas');
                     questions = await res.json();
                 }
@@ -94,8 +94,8 @@
                 .then(data => {
                     const alertBox = document.getElementById('qna-new-questions-alert');
                     if (data.count > 0 && alertBox) {
-                        const palavra = data.count === 1 ? 'dúvida' : 'dúvidas';
-                        alertBox.innerHTML = `👋 Olá! Temos <strong>${data.count} ${palavra}</strong> aguardando. Uma resposta sua aproxima você dos pacientes e ajuda a desmistificar o processo terapêutico.`;
+                        const palavra = data.count === 1 ? 'dúvida aguardando sua resposta' : 'dúvidas aguardando sua resposta';
+                        alertBox.innerHTML = `👋 Olá! Temos <strong>${data.count} ${palavra}</strong>. Uma resposta sua aproxima você dos pacientes e ajuda a desmistificar o processo terapêutico.`;
                         alertBox.style.display = 'block';
                     }
                 }).catch(() => {});
@@ -304,17 +304,50 @@
             const totalPages = Math.ceil(filteredQuestions.length / ITEMS_PER_PAGE);
             if (totalPages <= 1) return;
 
-            for (let i = 1; i <= totalPages; i++) {
+            const goToPage = (pageNum) => {
+                currentPage = pageNum;
+                renderPage();
+                const header = document.querySelector('.main-header');
+                if (header) header.scrollIntoView({ behavior: 'smooth' });
+            };
+
+            const appendButton = (label, pageNum, isActive = false, isDisabled = false) => {
                 const btn = document.createElement('button');
-                btn.className = `pagination-btn ${i === currentPage ? 'active' : ''}`;
-                btn.textContent = i;
-                btn.onclick = () => {
-                    currentPage = i;
-                    renderPage();
-                    document.querySelector('.main-header').scrollIntoView({ behavior: 'smooth' });
-                };
+                btn.className = `pagination-btn ${isActive ? 'active' : ''}`;
+                btn.textContent = label;
+                btn.disabled = isDisabled;
+                if (isDisabled) btn.style.opacity = '0.45';
+                else btn.onclick = () => goToPage(pageNum);
                 paginationContainer.appendChild(btn);
+            };
+
+            appendButton('‹', Math.max(1, currentPage - 1), false, currentPage === 1);
+
+            const pages = [];
+            if (totalPages <= 7) {
+                for (let i = 1; i <= totalPages; i++) pages.push(i);
+            } else {
+                pages.push(1);
+                if (currentPage > 3) pages.push('...');
+                const start = Math.max(2, currentPage - 1);
+                const end = Math.min(totalPages - 1, currentPage + 1);
+                for (let i = start; i <= end; i++) pages.push(i);
+                if (currentPage < totalPages - 2) pages.push('...');
+                pages.push(totalPages);
             }
+
+            pages.forEach(item => {
+                if (item === '...') {
+                    const span = document.createElement('span');
+                    span.textContent = '...';
+                    span.style.cssText = 'display:inline-flex;align-items:center;padding:0 4px;color:#64748b;font-weight:600;';
+                    paginationContainer.appendChild(span);
+                } else {
+                    appendButton(String(item), item, item === currentPage, false);
+                }
+            });
+
+            appendButton('›', Math.min(totalPages, currentPage + 1), false, currentPage === totalPages);
         }
 
         function renderSingleAnswer(ans, containerEl, templateElement) {

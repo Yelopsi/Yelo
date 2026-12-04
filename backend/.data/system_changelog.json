@@ -1,5 +1,34 @@
 [
   {
+    "id": "change-git-ccfb0f48",
+    "date": "2026-12-04T16:16:47.000Z",
+    "commit": "ccfb0f48",
+    "author": "Anderson",
+    "title": "Correção: Support monthly billing completeness, QueryTypes.SELECT and integer strength scores (profile-strength)",
+    "category": "Billing & Asaas",
+    "badgeColor": "#10b981",
+    "status": "Em Produção",
+    "summary": "support monthly billing completeness, QueryTypes.SELECT and integer strength scores",
+    "description": "Commit registrado no repositório: \"fix(profile-strength): support monthly billing completeness, QueryTypes.SELECT and integer strength scores\". Arquivos modificados: backend/.data/system_changelog.json, backend/controllers/psiDashboardController.js, backend/data/system_changelog.json, backend/services/gamificationService.js, public/psi/psi_analytics.js (+2 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #ccfb0f48"
+    },
+    "after": {
+      "nova_versao": "support monthly billing completeness, QueryTypes.SELECT and integer strength scores"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/controllers/psiDashboardController.js",
+      "backend/data/system_changelog.json",
+      "backend/services/gamificationService.js",
+      "public/psi/psi_analytics.js",
+      "public/psi/psi_perfil_form.js",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
     "id": "change-git-ced29ac4",
     "date": "2026-12-04T15:38:12.000Z",
     "commit": "ced29ac4",

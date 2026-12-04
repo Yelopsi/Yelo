@@ -361,8 +361,9 @@ exports.getQuestions = async (req, res) => {
     try {
         const userObj = req.psychologist || req.user;
         const psychologistId = userObj ? userObj.id : null;
-        const { page = 1, limit = 15 } = req.query; // Adiciona paginação
-        const offset = (page - 1) * limit;
+        const parsedPage = Math.max(1, parseInt(req.query.page, 10) || 1);
+        const parsedLimit = Math.min(500, Math.max(1, parseInt(req.query.limit, 10) || 100));
+        const offset = (parsedPage - 1) * parsedLimit;
 
         // 1. Busca lista negra
         const ignoredList = await db.QuestionIgnore.findAll({
@@ -371,13 +372,20 @@ exports.getQuestions = async (req, res) => {
         });
         const ignoredIds = ignoredList.map(item => item.questionId);
 
+        const whereClause = {
+            status: { [Op.in]: ['approved', 'answered'] }
+        };
+        if (ignoredIds.length > 0) {
+            whereClause.id = { [Op.notIn]: ignoredIds };
+        }
+
         // 2. Otimização: Busca em duas etapas para evitar subqueries complexas do Sequelize
         // Etapa A: Encontra os IDs das perguntas corretas com paginação
         const questionIds = await db.Question.findAll({
-            where: { id: { [Op.notIn]: ignoredIds } },
+            where: whereClause,
             attributes: ['id'],
             order: [['createdAt', 'DESC']],
-            limit: parseInt(limit),
+            limit: parsedLimit,
             offset: offset
         });
 

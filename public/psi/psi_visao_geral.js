@@ -759,9 +759,10 @@
                     if (resQna.ok) {
                         const qnaData = await resQna.json();
                         if (qnaData.count > 0) {
+                            const label = qnaData.count === 1 ? 'pergunta da comunidade aguardando sua resposta' : 'perguntas da comunidade aguardando sua resposta';
                             notifications.push({
                                 type: 'interaction', icon: '🙋🏽‍♀️',
-                                text: `Existem <strong>${qnaData.count} novas perguntas</strong> da comunidade aguardando resposta.`,
+                                text: `Existem <strong>${qnaData.count} ${label}</strong>.`,
                                 time: 'Hoje', link: 'psi_comunidade.html'
                             });
                         }
