@@ -45,12 +45,15 @@ export default function AdminVisaoGeralScreen() {
   const router = useRouter();
   const { token, user } = useAuth();
   const [stats, setStats] = useState<any>(null);
-  const [cmoData, setCmoData] = useState<any>(null);
+  const [dreData, setDreData] = useState<any>(null);
   const [cnpjNfSummary, setCnpjNfSummary] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [offlineMode, setOfflineMode] = useState(false);
   const [activeTooltip, setActiveTooltip] = useState<{ title: string; text: string } | null>(null);
+  const inFlightRef = useRef(false);
+  const lastFetchAtRef = useRef(0);
+  const statsRef = useRef<any>(null);
 
   // Animação de rotação para o ícone de atualizar manual
   const spinAnim = useRef(new Animated.Value(0)).current;
@@ -70,77 +73,86 @@ export default function AdminVisaoGeralScreen() {
     outputRange: ['0deg', '360deg'],
   });
 
-  const fetchStats = async (isManual = false) => {
+  const fetchStats = useCallback(async (isManual = false) => {
+    const nowMs = Date.now();
+    if (!isManual) {
+      if (inFlightRef.current) return;
+      if (statsRef.current && nowMs - lastFetchAtRef.current < 15000) return;
+    }
+
+    inFlightRef.current = true;
     if (isManual) {
       startSpinAnimation();
     }
+
+    const brtNow = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Sao_Paulo',
+      year: 'numeric',
+      month: '2-digit',
+    }).format(new Date());
+    const [dreYear, dreMonth] = brtNow.split('-');
+
+    // Dispara DRE em paralelo sem bloquear a renderização inicial dos KPIs
+    api
+      .get('/api/admin/dre', { params: { year: dreYear, month: dreMonth, regime: 'accrual' } })
+      .then((dreRes) => {
+        if (dreRes?.data) {
+          setDreData(dreRes.data);
+          if (dreRes.data.cnpjNf?.summary) {
+            setCnpjNfSummary(dreRes.data.cnpjNf.summary);
+          }
+        }
+      })
+      .catch(() => null);
+
     try {
       setOfflineMode(false);
-      // Busca estatísticas gerais, CMO e resumo NFS-e CNPJ da DRE simultaneamente
-      const brtNow = new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'America/Sao_Paulo',
-        year: 'numeric',
-        month: '2-digit',
-      }).format(new Date());
-      const [dreYear, dreMonth] = brtNow.split('-');
-      const [statsRes, cmoRes, dreRes] = await Promise.all([
-        api.get('/api/admin/stats').catch(err => {
-          console.warn('[Admin] Erro ao buscar /api/admin/stats:', err.message);
-          return null;
-        }),
-        api.get('/api/cmo/dashboard').catch(err => {
-          console.warn('[Admin] Erro ao buscar /api/cmo/dashboard:', err.message);
-          return null;
-        }),
-        api.get('/api/admin/dre', { params: { year: dreYear, month: dreMonth, regime: 'accrual' } }).catch(() => null),
-      ]);
+      const statsRes = await api.get('/api/admin/stats').catch(err => {
+        console.warn('[Admin] Erro ao buscar /api/admin/stats:', err.message);
+        return null;
+      });
 
       if (statsRes?.data) {
+        statsRef.current = statsRes.data;
+        lastFetchAtRef.current = Date.now();
         setStats(statsRes.data);
         setOfflineMode(false);
-      } else if (!stats) {
+      } else if (!statsRef.current) {
         setStats(emptyStats);
         setOfflineMode(true);
-      }
-
-      if (cmoRes?.data) {
-        setCmoData(cmoRes.data);
-      }
-      if (dreRes?.data?.cnpjNf?.summary) {
-        setCnpjNfSummary(dreRes.data.cnpjNf.summary);
       }
     } catch (error) {
       console.error('[Admin] Erro geral ao atualizar dados:', error);
       setOfflineMode(true);
-      if (!stats) setStats(emptyStats);
+      if (!statsRef.current) setStats(emptyStats);
     } finally {
+      inFlightRef.current = false;
       setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
       if (user?.type === 'admin' || user?.isAdmin) {
         fetchStats();
       }
-    }, [token, user?.email, user?.type, user?.isAdmin])
+    }, [fetchStats, token, user?.email, user?.type, user?.isAdmin])
   );
 
   useEffect(() => {
     if (user?.type !== 'admin' && !user?.isAdmin) return;
-    fetchStats();
     // Auto-refresh a cada 60 segundos (igual à web)
     const interval = setInterval(() => {
-      fetchStats();
+      fetchStats(true);
     }, 60000);
     return () => clearInterval(interval);
-  }, [token, user?.email, user?.type, user?.isAdmin]);
+  }, [fetchStats, token, user?.email, user?.type, user?.isAdmin]);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     fetchStats(true);
-  }, []);
+  }, [fetchStats]);
 
   // Formatador de Moeda (BRL)
   const formatCurrency = (value: number) => {
@@ -155,14 +167,68 @@ export default function AdminVisaoGeralScreen() {
     return (value || 0).toLocaleString('pt-BR');
   };
 
-  // Cálculo de Marcos Estratégicos (Breakeven, Saída MEI 70, Pró-labore 120)
+  // Cálculo de Marcos Estratégicos (Breakeven alinhado com a DRE contábil como na Web, Saída MEI 70, Pró-labore 120)
   const currentPaying = parseInt(stats?.psychologists?.paying) || 0;
-  const metaSpend = parseFloat(cmoData?.ads?.meta?.spend) || 0;
-  const googleSpend = parseFloat(cmoData?.ads?.google?.spend) || 0;
-  const totalAds = metaSpend + googleSpend;
-  
-  let breakevenTarget = Math.ceil((totalAds / 99) + 5);
-  if (isNaN(breakevenTarget) || breakevenTarget < 10) breakevenTarget = 10;
+  let breakevenTarget = 10;
+  if (dreData) {
+    const sel = dreData.selectedMonthSummary || {};
+    const prev = dreData.prevMonthSummary || {};
+    const alerts = Array.isArray(dreData.alerts) ? dreData.alerts : [];
+    const arpu =
+      currentPaying > 0 && Number(stats?.mrr || 0) > 0
+        ? Number(stats.mrr) / currentPaying
+        : sel.paidCount > 0 && sel.grossRevenue > 0
+          ? sel.grossRevenue / sel.paidCount
+          : prev.paidCount > 0 && prev.grossRevenue > 0
+            ? prev.grossRevenue / prev.paidCount
+            : 99;
+    const varTaxRate = Number(sel.taxConfig?.variableRate ?? prev.taxConfig?.variableRate ?? 0);
+    const gatewayRate =
+      Number(sel.grossRevenue || 0) > 0
+        ? Number(sel.gatewayFees || 0) / Number(sel.grossRevenue)
+        : Number(prev.grossRevenue || 0) > 0
+          ? Number(prev.gatewayFees || 0) / Number(prev.grossRevenue)
+          : 0.0265;
+    const unitContribution = arpu * Math.max(0.1, 1 - varTaxRate - gatewayRate);
+
+    const selFixedTax = Number(sel.taxConfig?.fixedMonthly ?? 0) + Number(sel.extraDeductionTaxes || 0);
+    const prevFixedTax = Number(prev.taxConfig?.fixedMonthly ?? 0) + Number(prev.extraDeductionTaxes || 0);
+    const fixedTaxMonthly = selFixedTax > 0 ? selFixedTax : prevFixedTax;
+    const directCogsMonthly = Number(sel.directCogs || 0) > 0 ? Number(sel.directCogs) : Number(prev.directCogs || 0);
+    const selFixedOpex = Number(sel.opexPersonnel || 0) + Number(sel.opexAdmin || 0);
+    const prevFixedOpex = Number(prev.opexPersonnel || 0) + Number(prev.opexAdmin || 0);
+    const fixedOpexMonthly = selFixedOpex > 0 ? selFixedOpex : prevFixedOpex;
+    const selNetFin = Math.max(0, Number(sel.financialExpense || 0) - Number(sel.financialIncome || 0));
+    const prevNetFin = Math.max(0, Number(prev.financialExpense || 0) - Number(prev.financialIncome || 0));
+    const netFinMonthly = selNetFin > 0 ? selNetFin : prevNetFin;
+
+    const brtParts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Sao_Paulo',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    })
+      .format(new Date())
+      .split('-')
+      .map(Number);
+    const daysInMonth = new Date(brtParts[0], brtParts[1], 0).getDate();
+    const brtD = brtParts[2];
+    const selMkt = Number(sel.opexMarketing || 0);
+    const prevMkt = Number(prev.opexMarketing || 0);
+    const hasSyncWarn = alerts.some((a: any) => a.code === 'SYNC_WARNING');
+    let marketingMonthly = selMkt;
+    if (selMkt > 0 && brtD < daysInMonth) {
+      marketingMonthly = brtD <= 3 && prevMkt > 0 ? prevMkt : (selMkt / Math.max(1, brtD)) * daysInMonth;
+    } else if (selMkt === 0 && prevMkt > 0 && (brtD <= 3 || hasSyncWarn)) {
+      marketingMonthly = prevMkt;
+    }
+
+    const monthlyCommitments = fixedTaxMonthly + directCogsMonthly + fixedOpexMonthly + marketingMonthly + netFinMonthly;
+    const computed = Math.ceil(monthlyCommitments / unitContribution);
+    if (Number.isFinite(computed) && computed > 0) {
+      breakevenTarget = computed;
+    }
+  }
 
   let netGrowthPerMonth = 0;
   if (stats?.netGrowth90d !== undefined && stats?.netGrowth90d !== null) {

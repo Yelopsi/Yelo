@@ -161,20 +161,46 @@ exports.getDashboardStats = async (req, res) => {
         const totalClicks = parseInt(totalClicksResult?.[0]?.count || 0, 10);
         const overallConversionRate = totalMatches > 0 ? ((totalClicks / totalMatches) * 100).toFixed(1) : 0;
 
-        const activePsis = psychologistStatsResult[0] ? await db.Psychologist.findAll({ attributes: ['email', 'telefone'], raw: true }).catch(()=>[]) : [];
-        const registeredEmails = new Set(activePsis.map(p => p.email ? p.email.toLowerCase().trim() : ''));
-        const registeredPhones = new Set(activePsis.map(p => p.telefone ? p.telefone.replace(/\D/g, '') : ''));
-        
         let validWaitingListCount = 0;
-        for (const entry of waitingListCount) {
-            const entryEmail = entry.email ? entry.email.toLowerCase().trim() : '';
-            const entryPhone = entry.telefone ? entry.telefone.replace(/\D/g, '') : '';
-            
-            if ((entryEmail && registeredEmails.has(entryEmail)) || (entryPhone && entryPhone.length > 8 && registeredPhones.has(entryPhone))) {
-                db.WaitingList.destroy({ where: { id: entry.id } }).catch(()=>{});
-                continue;
+        if (waitingListCount.length > 0) {
+            const candidateEmails = [...new Set(
+                waitingListCount.map(e => (e.email || '').toLowerCase().trim()).filter(Boolean)
+            )];
+            const candidatePhones = [...new Set(
+                waitingListCount.map(e => (e.telefone || '').replace(/\D/g, '')).filter(p => p.length > 8)
+            )];
+
+            const matchConditions = [];
+            const matchReplacements = {};
+            if (candidateEmails.length > 0) {
+                matchConditions.push(`LOWER(TRIM(email)) IN (:emails)`);
+                matchReplacements.emails = candidateEmails;
             }
-            validWaitingListCount++;
+            if (candidatePhones.length > 0) {
+                matchConditions.push(`regexp_replace(COALESCE(telefone, ''), '[^0-9]', '', 'g') IN (:phones)`);
+                matchReplacements.phones = candidatePhones;
+            }
+
+            const matchedPsis = matchConditions.length > 0
+                ? await db.sequelize.query(
+                    `SELECT email, telefone FROM "Psychologists" WHERE "deletedAt" IS NULL AND (${matchConditions.join(' OR ')})`,
+                    { replacements: matchReplacements, type: db.sequelize.QueryTypes.SELECT }
+                ).catch(() => [])
+                : [];
+
+            const registeredEmails = new Set(matchedPsis.map(p => p.email ? p.email.toLowerCase().trim() : ''));
+            const registeredPhones = new Set(matchedPsis.map(p => p.telefone ? p.telefone.replace(/\D/g, '') : ''));
+
+            for (const entry of waitingListCount) {
+                const entryEmail = entry.email ? entry.email.toLowerCase().trim() : '';
+                const entryPhone = entry.telefone ? entry.telefone.replace(/\D/g, '') : '';
+
+                if ((entryEmail && registeredEmails.has(entryEmail)) || (entryPhone && entryPhone.length > 8 && registeredPhones.has(entryPhone))) {
+                    db.WaitingList.destroy({ where: { id: entry.id } }).catch(() => {});
+                    continue;
+                }
+                validWaitingListCount++;
+            }
         }
 
         // --- EASTER EGG: RECORDE DE ASSINANTES PAGANTES ---

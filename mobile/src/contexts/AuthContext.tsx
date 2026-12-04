@@ -91,7 +91,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const storedUserRaw = await SecureStore.getItemAsync('Yelo_user');
       if (!storedToken) return null;
 
-      await clearServerAuthCookie();
+      clearServerAuthCookie().catch(() => { });
 
       const jwtPayload = decodeJwtPayload(storedToken);
       let parsedCurrent: UserData | null = null;
@@ -276,7 +276,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     async function loadStorageData() {
       try {
         // Limpa o cookie nativo logo na inicialização para garantir uso do Bearer token
-        await clearServerAuthCookie();
+        clearServerAuthCookie().catch(() => { });
 
         // Limpa chaves legadas para garantir que contas antigas não apareçam sem terem sido conectadas
         await SecureStore.deleteItemAsync('Yelo_saved_accounts').catch(() => { });
@@ -396,7 +396,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       await SecureStore.setItemAsync('Yelo_token', newToken);
       await SecureStore.setItemAsync('Yelo_user', JSON.stringify(userData));
       api.defaults.headers.common['Authorization'] = `Bearer ${newToken}`;
-      await clearServerAuthCookie();
+      clearServerAuthCookie().catch(() => { });
 
       setToken(newToken);
       setUser(userData);
@@ -444,7 +444,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const switchRole = async (targetRole: 'admin' | 'psychologist'): Promise<string> => {
     if (!user) return '/login';
 
-    await clearServerAuthCookie();
+    clearServerAuthCookie().catch(() => { });
 
     const updatedUser: UserData = {
       ...user,
@@ -480,7 +480,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     await SecureStore.setItemAsync('Yelo_token', target.token);
     await SecureStore.setItemAsync('Yelo_user', JSON.stringify(target.user));
     api.defaults.headers.common['Authorization'] = `Bearer ${target.token}`;
-    await clearServerAuthCookie();
+    clearServerAuthCookie().catch(() => { });
 
     setToken(target.token);
     setUser(target.user);

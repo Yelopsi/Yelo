@@ -79,7 +79,7 @@ api.interceptors.request.use(
     try {
       const reqUrl = config.url || '';
       if (!cookieClearedOnce && !reqUrl.includes('/logout') && !reqUrl.includes('/login')) {
-        await clearServerAuthCookie();
+        clearServerAuthCookie().catch(() => {});
       }
 
       const token = await SecureStore.getItemAsync('Yelo_token');
@@ -113,9 +113,9 @@ api.interceptors.response.use(
       reqUrl.includes('/auth/google')
     ) {
       // O backend define Set-Cookie: token=... ao autenticar.
-      // Removemos imediatamente o cookie do jar nativo para que a troca rápida de contas
-      // use exclusivamente o header Authorization: Bearer <token>.
-      await clearServerAuthCookie();
+      // Limpa em background o cookie do jar nativo sem bloquear a resposta do login,
+      // pois x-yelo-client: mobile + Authorization: Bearer já tem prioridade no middleware.
+      clearServerAuthCookie().catch(() => {});
     }
     return response;
   },
