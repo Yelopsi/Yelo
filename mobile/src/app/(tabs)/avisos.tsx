@@ -28,7 +28,7 @@ interface Announcement {
 }
 
 interface ParsedAvisoTarget {
-  type: 'forum' | 'blog' | 'novidades' | 'none';
+  type: 'forum' | 'blog' | 'novidades' | 'meu_perfil' | 'pacientes' | 'none';
   forumPostId?: number;
   commentId?: number;
   blogPostId?: number;
@@ -241,6 +241,23 @@ export default function AvisosScreen() {
     const content = aviso.content || '';
     const lowerTitle = (aviso.title || '').toLowerCase();
 
+    // 0. Destino direto para Meu Perfil ou Agenda / Pacientes
+    if (content.includes('psi_meu_perfil.html')) {
+      return {
+        type: 'meu_perfil',
+        linkLabel: 'Enviar Vídeo no Meu Perfil ➔',
+        isButton: true,
+      };
+    }
+
+    if (content.includes('psi_pacientes.html')) {
+      return {
+        type: 'pacientes',
+        linkLabel: 'Configurar Horários na Agenda ➔',
+        isButton: true,
+      };
+    }
+
     // 1. Edição semanal / Novidades
     if (
       content.includes('psi_novidades.html') ||
@@ -374,6 +391,16 @@ export default function AvisosScreen() {
   const navigateToTarget = (aviso: Announcement, target: ParsedAvisoTarget) => {
     if (!aviso.read) {
       handleMarkAsRead(aviso.id);
+    }
+
+    if (target.type === 'meu_perfil') {
+      router.navigate('/(tabs)/meu_perfil');
+      return true;
+    }
+
+    if (target.type === 'pacientes') {
+      router.navigate('/(tabs)/pacientes' as any);
+      return true;
     }
 
     if (target.type === 'novidades') {

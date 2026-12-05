@@ -12,6 +12,9 @@ import {
   Alert,
   Linking,
   Image,
+  KeyboardAvoidingView,
+  Keyboard,
+  Platform,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -282,6 +285,47 @@ export default function AdminCRMPsicologosScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+
+  // Teclado & Scroll no campo de busca
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const searchBoxYRef = useRef(0);
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  const scrollSearchIntoView = useCallback(() => {
+    if (searchBoxYRef.current <= 0) return;
+    requestAnimationFrame(() => {
+      scrollViewRef.current?.scrollTo({
+        y: Math.max(0, searchBoxYRef.current - (insets.top + 16)),
+        animated: true,
+      });
+    });
+  }, [insets.top]);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      setKeyboardHeight(e.endCoordinates?.height || 0);
+      if (isSearchFocused) {
+        setTimeout(scrollSearchIntoView, 60);
+      }
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, [isSearchFocused, scrollSearchIntoView]);
+
+  useEffect(() => {
+    if (isSearchFocused || keyboardHeight > 0) {
+      const timer = setTimeout(scrollSearchIntoView, 80);
+      return () => clearTimeout(timer);
+    }
+  }, [psychologists.length, pendingActions.length, loading, isSearchFocused, keyboardHeight, scrollSearchIntoView]);
 
   // Drawer / Visão 360
   const [drawerVisible, setDrawerVisible] = useState(false);
@@ -1136,12 +1180,22 @@ export default function AdminCRMPsicologosScreen() {
       : '--';
 
   return (
-    <View className="flex-1 bg-[#f8fafc]">
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: '#f8fafc' }}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={0}
+    >
       <StatusBar style="dark" />
       <ScrollView
+        ref={scrollViewRef}
         className="flex-1 px-4"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: 150 }}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        contentContainerStyle={{
+          paddingTop: insets.top + 8,
+          paddingBottom: isSearchFocused || keyboardHeight > 0 ? 420 : 150,
+        }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#1B4332" />}
       >
         {/* Barra de Navegação Superior (Voltar ao CRM Hub + Badge Admin) */}
@@ -1886,7 +1940,12 @@ export default function AdminCRMPsicologosScreen() {
         {/* ========================================================= */}
         {/* 6. BUSCA                                                   */}
         {/* ========================================================= */}
-        <View className="mb-3.5">
+        <View
+          className="mb-3.5"
+          onLayout={(e) => {
+            searchBoxYRef.current = e.nativeEvent.layout.y;
+          }}
+        >
           <View
             style={{
               backgroundColor: '#ffffff',
@@ -1894,7 +1953,7 @@ export default function AdminCRMPsicologosScreen() {
               paddingHorizontal: 16,
               paddingVertical: 10,
               borderWidth: 1,
-              borderColor: '#e2e8f0',
+              borderColor: isSearchFocused ? '#1B4332' : '#e2e8f0',
               flexDirection: 'row',
               alignItems: 'center',
             }}
@@ -1905,9 +1964,15 @@ export default function AdminCRMPsicologosScreen() {
               placeholderTextColor="#94a3b8"
               value={searchTerm}
               onChangeText={setSearchTerm}
+              onFocus={() => {
+                setIsSearchFocused(true);
+                setTimeout(scrollSearchIntoView, 120);
+              }}
+              onBlur={() => setIsSearchFocused(false)}
               className="flex-1 ml-2.5 font-sans text-[14px] text-[#1e293b]"
               autoCapitalize="none"
               autoCorrect={false}
+              returnKeyType="search"
             />
             {searchTerm.length > 0 && (
               <TouchableOpacity onPress={() => setSearchTerm('')} className="p-1">
@@ -3294,6 +3359,6 @@ export default function AdminCRMPsicologosScreen() {
           </View>
         </View>
       </Modal>
-    </View>
+    </KeyboardAvoidingView>
   );
 }

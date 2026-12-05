@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, Image, Dimensions } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, Text, TouchableOpacity, ScrollView, Image, Dimensions, Animated } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
@@ -16,26 +16,122 @@ const itemWidth = (width - 40 - (gap * 2)) / 3; // 40 is horizontal padding (20 
 export default function SobrePsisScreen() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [photos, setPhotos] = useState<string[]>([]);
+  const poolRef = useRef<string[]>([]);
+  const visibleSlotsRef = useRef<string[]>([]);
+  const opacitiesRef = useRef<Animated.Value[]>(
+    Array.from({ length: 12 }, () => new Animated.Value(1))
+  );
 
   useEffect(() => {
     let isMounted = true;
-    api.get('/api/psychologists/showcase?limit=50')
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const registerTimer = (fn: () => void, ms: number) => {
+      const id = setTimeout(fn, ms);
+      timers.push(id);
+      return id;
+    };
+
+    api.get('/api/psychologists/showcase?limit=1000')
       .then(res => {
         if (!isMounted || !Array.isArray(res.data)) return;
-        const validPhotos = res.data
-          .filter((p: any) => p && p.fotoUrl && !p.fotoUrl.includes('googleusercontent') && !p.fotoUrl.includes('placehold') && !p.fotoUrl.includes('default-avatar'))
-          .map((p: any) => p.fotoUrl);
-        if (validPhotos.length > 0) {
-          const shuffled = [...validPhotos].sort(() => 0.5 - Math.random());
-          const display: string[] = [];
-          for (let i = 0; i < 12; i++) {
-            display.push(shuffled[i % shuffled.length]);
-          }
-          setPhotos(display);
+        const validPhotos = Array.from(new Set(
+          res.data
+            .filter((p: any) =>
+              p &&
+              p.id !== 0 &&
+              p.id !== 232 &&
+              p.fotoUrl &&
+              p.fotoUrl !== 'null' &&
+              String(p.fotoUrl).trim() !== '' &&
+              !p.fotoUrl.includes('googleusercontent') &&
+              !p.fotoUrl.includes('placehold') &&
+              !p.fotoUrl.includes('placeholder') &&
+              !p.fotoUrl.includes('default-avatar') &&
+              !p.fotoUrl.includes('profile-232')
+            )
+            .map((p: any) => String(p.fotoUrl))
+        ));
+
+        if (validPhotos.length === 0) return;
+
+        const shuffled = [...validPhotos].sort(() => 0.5 - Math.random());
+        const initialDisplay: string[] = [];
+        for (let i = 0; i < 12; i++) {
+          initialDisplay.push(shuffled[i % shuffled.length]);
         }
+        const spreadDisplay = initialDisplay.sort(() => 0.5 - Math.random());
+
+        poolRef.current = shuffled;
+        visibleSlotsRef.current = [...spreadDisplay];
+        setPhotos(spreadDisplay);
+
+        if (validPhotos.length <= 1) return;
+
+        const slotIndices = Array.from({ length: 12 }, (_, i) => i).sort(() => 0.5 - Math.random());
+        slotIndices.forEach((slotIdx, order) => {
+          const runCycle = () => {
+            if (!isMounted) return;
+            const pool = poolRef.current;
+            const currentSlots = visibleSlotsRef.current;
+            const currentUri = currentSlots[slotIdx];
+
+            // Conta aparições atuais na grade visível (espelha a lógica Web)
+            const visibleCounts: Record<string, number> = {};
+            pool.forEach(uri => { visibleCounts[uri] = 0; });
+            currentSlots.forEach(uri => {
+              if (visibleCounts[uri] !== undefined) visibleCounts[uri] += 1;
+            });
+
+            let options = pool.filter(uri => uri !== currentUri);
+            if (options.length === 0) {
+              options = pool;
+            } else {
+              const minAppearances = Math.min(...options.map(uri => visibleCounts[uri] ?? 0));
+              options = options.filter(uri => (visibleCounts[uri] ?? 0) === minAppearances);
+            }
+
+            const nextUri = options[Math.floor(Math.random() * options.length)] || currentUri;
+            Image.prefetch(nextUri).catch(() => {});
+
+            Animated.timing(opacitiesRef.current[slotIdx], {
+              toValue: 0,
+              duration: 900,
+              useNativeDriver: true,
+            }).start(({ finished }) => {
+              if (!isMounted || !finished) return;
+              visibleSlotsRef.current[slotIdx] = nextUri;
+              setPhotos(prev => {
+                const next = [...prev];
+                next[slotIdx] = nextUri;
+                return next;
+              });
+
+              registerTimer(() => {
+                if (!isMounted) return;
+                Animated.timing(opacitiesRef.current[slotIdx], {
+                  toValue: 1,
+                  duration: 900,
+                  useNativeDriver: true,
+                }).start(() => {
+                  if (!isMounted) return;
+                  const nextWait = Math.random() * 12000 + 10000;
+                  registerTimer(runCycle, nextWait);
+                });
+              }, 80);
+            });
+          };
+
+          const initialDelay = order === 0 ? 600 : (order * 2200) + (Math.random() * 900);
+          registerTimer(runCycle, initialDelay);
+        });
       })
       .catch(() => {});
-    return () => { isMounted = false; };
+
+    return () => {
+      isMounted = false;
+      timers.forEach(clearTimeout);
+      opacitiesRef.current.forEach(anim => anim.stopAnimation());
+    };
   }, []);
   return (
     <View style={{ flex: 1, backgroundColor: '#ffffff' }}>
@@ -155,9 +251,9 @@ export default function SobrePsisScreen() {
                     className="rounded-[8px] overflow-hidden bg-[#e0e0e0] shadow-[0_4px_10px_rgba(0,0,0,0.05)]"
                     style={{ width: itemWidth, height: itemWidth }}
                   >
-                    <Image 
+                    <Animated.Image 
                       source={{ uri: photoUri }} 
-                      className="w-full h-full" 
+                      style={{ width: '100%', height: '100%', opacity: opacitiesRef.current[index] }}
                       resizeMode="cover" 
                     />
                   </View>

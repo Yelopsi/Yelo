@@ -775,14 +775,49 @@ async function syncFridayEditionsToAvisos() {
     }
 }
 
+async function syncFeatureAnnouncementsToAvisos() {
+    try {
+        if (!db.Aviso) return;
+
+        const marker = 'data-feature-announcement="reels-video-agenda-publica-2026-12"';
+        const existing = await db.Aviso.findOne({
+            where: {
+                content: { [Op.like]: `%${marker}%` }
+            }
+        });
+
+        const avisoTitle = '🚀 Novidade no Perfil Público: Apresentação em Vídeo (Reels) e Agenda Online';
+        const avisoContent = `Olá, [nome]! Agora o seu perfil público na Yelo conta com dois novos recursos para gerar mais confiança e facilitar o primeiro contato com pacientes:\n\n🎬 Apresentação em Vídeo (Reels): grave ou envie um vídeo curto (recomendado 30s a 60s) apresentando seu trabalho para exibir direto no seu perfil público.\n\n📅 Agenda na Página Pública: os horários disponíveis que você liberar na sua Agenda ficam sincronizados para que o paciente escolha um horário e solicite pré-reserva pelo seu perfil.\n\n<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;"><button type="button" class="aviso-link-direto" data-page="psi_meu_perfil.html" ${marker} onclick="if(window.loadPage) window.loadPage('psi_meu_perfil.html')" style="background: #1B4332; color: #FFEE8C; font-weight: 700; border: none; padding: 8px 18px; border-radius: 50px; cursor: pointer; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(27,67,50,0.15);"><span>Enviar Vídeo no Meu Perfil</span> <span>➔</span></button><button type="button" class="aviso-link-direto" data-page="psi_pacientes.html" onclick="if(window.loadPage) window.loadPage('psi_pacientes.html')" style="background: #F0FDF4; color: #1B4332; font-weight: 700; border: 1px solid #BBF7D0; padding: 8px 18px; border-radius: 50px; cursor: pointer; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 6px;"><span>Configurar Horários na Agenda</span> <span>➔</span></button></div>`;
+
+        if (!existing) {
+            await db.Aviso.create({
+                title: avisoTitle,
+                content: avisoContent,
+                author: 'Equipe Yelo',
+                status: 'published',
+                psychologistId: null,
+                createdAt: new Date()
+            });
+        } else if (existing.title !== avisoTitle || existing.content !== avisoContent) {
+            await existing.update({
+                title: avisoTitle,
+                content: avisoContent
+            });
+        }
+    } catch (err) {
+        console.error('Erro ao sincronizar avisos de novos recursos:', err);
+    }
+}
+
 exports.getAnnouncements = async (req, res) => {
     try {
         const psychologistId = req.psychologist?.id || req.userDecoded?.id || req.user?.id;
         if (db.Aviso) await db.Aviso.sync();
         if (db.AvisoLido) await db.AvisoLido.sync();
 
-        // Sincroniza notificação da edição semanal de sexta-feira
+        // Sincroniza notificação da edição semanal de sexta-feira e avisos de recursos
         await syncFridayEditionsToAvisos();
+        await syncFeatureAnnouncementsToAvisos();
 
         const psiRecord = psychologistId
             ? await db.Psychologist.findByPk(psychologistId, { attributes: ['id', 'createdAt'] })
