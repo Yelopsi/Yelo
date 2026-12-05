@@ -112,18 +112,18 @@ export default function Footer({ topBgColor = '#ffffff' }: FooterProps) {
           <View className="mb-10 items-center">
             <Text className="font-title text-white text-[20px] mb-4">Conecte-se</Text>
             <View className="flex-row justify-center gap-4 mb-8">
-              <TouchableOpacity className="w-11 h-11 rounded-full bg-white/5 border border-white/20 items-center justify-center">
+              <View className="w-11 h-11 rounded-full bg-white/5 border border-white/20 items-center justify-center">
                 <FontAwesome5 name="instagram" size={20} color="white" />
-              </TouchableOpacity>
-              <TouchableOpacity className="w-11 h-11 rounded-full bg-white/5 border border-white/20 items-center justify-center">
+              </View>
+              <View className="w-11 h-11 rounded-full bg-white/5 border border-white/20 items-center justify-center">
                 <FontAwesome5 name="tiktok" size={18} color="white" />
-              </TouchableOpacity>
-              <TouchableOpacity className="w-11 h-11 rounded-full bg-white/5 border border-white/20 items-center justify-center">
+              </View>
+              <View className="w-11 h-11 rounded-full bg-white/5 border border-white/20 items-center justify-center">
                 <FontAwesome5 name="linkedin-in" size={18} color="white" />
-              </TouchableOpacity>
-              <TouchableOpacity className="w-11 h-11 rounded-full bg-white/5 border border-white/20 items-center justify-center">
+              </View>
+              <View className="w-11 h-11 rounded-full bg-white/5 border border-white/20 items-center justify-center">
                 <FontAwesome5 name="spotify" size={20} color="white" />
-              </TouchableOpacity>
+              </View>
             </View>
 
             {/* BAIXE O NOSSO APP */}

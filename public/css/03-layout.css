@@ -148,27 +148,20 @@ header.header-rolagem .btn-solid {
     display: flex;
     align-items: center;
     justify-content: center;
-    text-decoration: none;
     width: 44px;
     height: 44px;
     border-radius: 50%;
     background-color: rgba(255, 255, 255, 0.05);
     border: 1px solid rgba(255, 255, 255, 0.2);
     color: #ffffff;
-    transition: all 0.3s ease;
+    cursor: default;
+    pointer-events: none;
 }
 
 .rodape-social .icon-social-footer svg {
     width: 20px;
     height: 20px;
     fill: currentColor;
-}
-
-.rodape-social .icon-social-footer:hover {
-    background-color: #ffffff;
-    color: var(--verde-escuro);
-    transform: translateY(-3px);
-    box-shadow: 0 5px 15px rgba(0,0,0,0.2);
 }
 
 .rodape-col-newsletter {
