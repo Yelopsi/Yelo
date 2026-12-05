@@ -82,6 +82,7 @@ export default function Footer({ topBgColor = '#ffffff' }: FooterProps) {
               <TouchableOpacity onPress={() => router.push('/faq')}><Text className="font-sans text-[#adb5bd] text-[15px]">FAQ</Text></TouchableOpacity>
               <TouchableOpacity onPress={() => router.push('/blog')}><Text className="font-sans text-[#adb5bd] text-[15px]">Blog</Text></TouchableOpacity>
               <TouchableOpacity onPress={() => router.push('/contato')}><Text className="font-sans text-[#adb5bd] text-[15px]">Contato</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => router.push('/banco_de_talentos')}><Text className="font-sans text-[#adb5bd] text-[15px]">Banco de Talentos</Text></TouchableOpacity>
               <TouchableOpacity onPress={() => Linking.openURL('https://site.cfp.org.br/wp-content/uploads/2012/07/codigo-de-etica-psicologia.pdf')}><Text className="font-sans text-[#adb5bd] text-[15px]">Código de Ética</Text></TouchableOpacity>
             </View>
           </View>

@@ -34,13 +34,75 @@ const FaqItem = ({ question, answer }: { question: string, answer: string }) => 
   );
 };
 
+const COLLAGE_PRANCHETA = require('../../assets/images/yelo_psi_prancheta.jpg');
+const COLLAGE_ATENDIMENTO = require('../../assets/images/yelo_psi_atendimento.jpg');
+const COLLAGE_DESENHO_GESTAO = require('../../assets/images/yelo_desenho_gestao.png');
+const COLLAGE_SESSAO = require('../../assets/images/yelo_psi_sessao.jpg');
+const COLLAGE_CONSULTA = require('../../assets/images/yelo_psi_consulta.jpg');
+const COLLAGE_DESENHO_MATCH = require('../../assets/images/yelo_desenho_match.png');
+
+type DepoimentoPsi = {
+  comment?: string;
+  rating: number;
+  nome: string;
+  fotoUrl?: string | null;
+  abordagem: string;
+};
+
+const DEFAULT_DEPOIMENTOS_PSI: DepoimentoPsi[] = [
+  {
+    comment: 'O suporte é, sem dúvida, um diferencial gigantesco. Recebi orientações super atenciosas de como ajustar a minha biografia para focar na dor do paciente e gerar mais conexão.',
+    nome: 'Marina S.',
+    fotoUrl: null,
+    abordagem: 'TCC',
+    rating: 5,
+  },
+  {
+    comment: 'A plataforma é linda e super intuitiva. Dá pra ver que foi desenhada pra facilitar a nossa vida, sem aquela poluição visual pesada.',
+    nome: 'Camila E.',
+    fotoUrl: null,
+    abordagem: 'Humanista',
+    rating: 5,
+  },
+  {
+    comment: 'Estou começando na clínica agora e as ferramentas de gestão ajudam demais. Ter os 7 dias para testar sem compromisso tira qualquer peso.',
+    nome: 'Felipe L.',
+    fotoUrl: null,
+    abordagem: 'Psicanálise',
+    rating: 5,
+  },
+  {
+    comment: 'Não cobrarem comissão por sessão faz toda a diferença. Adoro!',
+    nome: 'Juliana P.',
+    fotoUrl: null,
+    abordagem: 'Sistêmica',
+    rating: 5,
+  },
+];
+
+const formatRatingTotal = (val: string | number) => {
+  if (typeof val === 'number') return val.toLocaleString('pt-BR');
+  const parsed = Number(val);
+  return !Number.isNaN(parsed) && /^\d+$/.test(String(val)) ? parsed.toLocaleString('pt-BR') : String(val);
+};
+
 export default function ProfissionaisScreen() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isNewPricing, setIsNewPricing] = useState<boolean>(() => isMobileNewPricingActive());
-  const [heroStats, setHeroStats] = useState({
+  const [heroStats, setHeroStats] = useState<{
+    pacientesImpactados: number;
+    totalPsisCadastrados: number;
+    taxaConversao: number;
+    mediaAvaliacao: string;
+    totalAvaliacoesPlataforma: string | number;
+    depoimentosPsi: DepoimentoPsi[];
+  }>({
     pacientesImpactados: 2851,
     totalPsisCadastrados: 523,
-    taxaConversao: 64
+    taxaConversao: 64,
+    mediaAvaliacao: '4.9',
+    totalAvaliacoesPlataforma: '150+',
+    depoimentosPsi: DEFAULT_DEPOIMENTOS_PSI,
   });
 
   useEffect(() => {
@@ -53,7 +115,12 @@ export default function ProfissionaisScreen() {
       setHeroStats((prev) => ({
         pacientesImpactados: Number(res.data.pacientesImpactados) > 0 ? Number(res.data.pacientesImpactados) : prev.pacientesImpactados,
         totalPsisCadastrados: Number(res.data.totalPsisCadastrados) > 0 ? Number(res.data.totalPsisCadastrados) : prev.totalPsisCadastrados,
-        taxaConversao: Number(res.data.taxaConversao) > 0 ? Number(res.data.taxaConversao) : prev.taxaConversao
+        taxaConversao: Number(res.data.taxaConversao) > 0 ? Number(res.data.taxaConversao) : prev.taxaConversao,
+        mediaAvaliacao: res.data.mediaAvaliacao || prev.mediaAvaliacao,
+        totalAvaliacoesPlataforma: res.data.totalAvaliacoesPlataforma ?? prev.totalAvaliacoesPlataforma,
+        depoimentosPsi: Array.isArray(res.data.depoimentosPsi) && res.data.depoimentosPsi.length > 0
+          ? res.data.depoimentosPsi
+          : prev.depoimentosPsi,
       }));
     }).catch(() => {});
     return () => { active = false; };
@@ -151,17 +218,54 @@ export default function ProfissionaisScreen() {
         </View>
 
         {/* ================= 3. JORNADA DO PROFISSIONAL ================= */}
-        <View className="bg-[#fdfaf6] px-[20px] pb-[40px] pt-[20px] items-center">
-          <Text className="font-title text-[#1B4332] text-[32px] text-center mb-[30px] max-w-[600px] leading-[36px]">
-            Do consultório vazio à gestão de alta performance
-          </Text>
-          <View className="max-w-[800px]">
-            <Text className="font-sans text-[#555] text-[17px] leading-7 mb-[20px]">
-              Sabemos que a faculdade nos prepara para a clínica, mas não para o mercado. Muitos psicólogos iniciam sua jornada divididos entre o desejo de ajudar e a burocracia de captar pacientes, cobrar sessões e gerir faltas. A Yelo nasce para eliminar esse ruído.
+        <View className="bg-[#fdfaf6] px-[20px] pb-[48px] pt-[20px] items-center">
+          <View className="w-full max-w-[800px]">
+            <View className="self-start bg-[#E6F4F1] border border-[#1B4332]/15 rounded-full px-3.5 py-1.5 mb-4">
+              <Text className="font-sans font-bold text-[#1B4332] text-[12px] tracking-wide">
+                Nossa Proposta
+              </Text>
+            </View>
+
+            <Text className="font-title text-[#1B4332] text-[30px] mb-[22px] leading-[36px]">
+              Do consultório vazio à gestão de alta performance
             </Text>
-            <Text className="font-sans text-[#555] text-[17px] leading-7">
-              Imagine não precisar mais enviar mensagens de cobrança constrangedoras ou passar horas tentando configurar anúncios no Google. Nós cuidamos da infraestrutura digital para que sua única preocupação seja o acolhimento e o manejo clínico.
-            </Text>
+
+            <View className="bg-[#F8F3ED] p-[24px] rounded-tl-[24px] rounded-tr-[48px] rounded-br-[24px] rounded-bl-[48px] border border-[#1B4332]/10 mb-5">
+              <Text className="font-sans text-[#4a4a4a] text-[16px] leading-6 mb-[14px]">
+                Sabemos que a faculdade nos prepara para a clínica, mas não para o mercado. Muitos psicólogos iniciam sua jornada divididos entre o desejo de ajudar e a burocracia de captar pacientes, cobrar sessões e gerir faltas. A Yelo nasce para eliminar esse ruído.
+              </Text>
+              <Text className="font-sans text-[#4a4a4a] text-[16px] leading-6">
+                Imagine não precisar mais enviar mensagens de cobrança constrangedoras ou passar horas tentando configurar anúncios no Google. Nós cuidamos da infraestrutura digital para que sua única preocupação seja o acolhimento e o manejo clínico.
+              </Text>
+            </View>
+
+            <View className="flex-row flex-wrap gap-2 mb-7">
+              {['Match Inteligente', 'Comunidade & Fórum', 'Gestão Completa'].map((pill) => (
+                <View key={pill} className="bg-white border border-[#1B4332]/15 rounded-full px-3.5 py-1.5">
+                  <Text className="font-sans font-semibold text-[#1B4332] text-[12px]">{pill}</Text>
+                </View>
+              ))}
+            </View>
+
+            {/* Colagem Híbrida 1: Fotos reais + Ilustração Gestão */}
+            <View className="w-full h-[270px] relative items-center justify-center my-2">
+              <View className="absolute top-3 left-2 w-[210px] h-[210px] rounded-full bg-[#FFEE8C]/50" />
+              <View className="absolute bottom-2 right-4 w-[130px] h-[130px] rounded-full bg-[#E6F4F1]" />
+
+              <View className="absolute left-3 top-2 w-[62%] h-[220px] rounded-tl-[120px] rounded-tr-[120px] rounded-bl-[24px] rounded-br-[24px] overflow-hidden border-4 border-white shadow-md">
+                <Image source={COLLAGE_PRANCHETA} className="w-full h-full" resizeMode="cover" />
+              </View>
+
+              <View className="absolute right-3 top-6 w-[38%] h-[116px] rounded-[20px] overflow-hidden border-4 border-white shadow-md">
+                <Image source={COLLAGE_ATENDIMENTO} className="w-full h-full" resizeMode="cover" />
+              </View>
+
+              <Image
+                source={COLLAGE_DESENHO_GESTAO}
+                className="absolute right-4 bottom-1 w-[170px] h-[116px]"
+                resizeMode="contain"
+              />
+            </View>
           </View>
         </View>
 
@@ -179,32 +283,32 @@ export default function ProfissionaisScreen() {
             Não somos apenas um marketplace. Somos um ecossistema pensado para sustentar e alavancar sua carreira clínica.
           </Text>
           
-          <View className="flex-col gap-[30px] w-full max-w-[1100px]">
+          <View className="flex-col gap-[24px] w-full max-w-[1100px]">
             {/* Card 1 */}
-            <View className="bg-white p-[30px] rounded-tl-[24px] rounded-tr-[60px] rounded-bl-[60px] rounded-br-[24px] border border-black/5 shadow-sm shadow-black/5">
-              <View className="w-[60px] h-[60px] bg-white shadow-sm shadow-black/10 rounded-full items-center justify-center mb-[20px]">
-                <Text className="text-[28px]">🎯</Text>
+            <View className="bg-[#F8F3ED] p-[28px] rounded-tl-[24px] rounded-tr-[56px] rounded-bl-[56px] rounded-br-[24px] border border-[#1B4332]/10">
+              <View className="w-[56px] h-[56px] bg-white rounded-full items-center justify-center mb-[18px] border border-[#1B4332]/10">
+                <Feather name="compass" size={24} color="#1B4332" />
               </View>
-              <Text className="font-title text-[#1B4332] text-[22px] mb-[15px]">Match Inteligente</Text>
-              <Text className="font-sans text-[#555] text-[16px] leading-6">Nosso algoritmo conecta você a pacientes que realmente se beneficiam da sua abordagem, aumentando a adesão e reduzindo desistências.</Text>
+              <Text className="font-title text-[#1B4332] text-[22px] mb-[12px]">Match Inteligente</Text>
+              <Text className="font-sans text-[#4a4a4a] text-[16px] leading-6">Nosso algoritmo conecta você a pacientes que realmente se beneficiam da sua abordagem, aumentando a adesão e reduzindo desistências.</Text>
             </View>
 
             {/* Card 2 */}
-            <View className="bg-white p-[30px] rounded-tl-[60px] rounded-tr-[24px] rounded-bl-[24px] rounded-br-[60px] border border-black/5 shadow-sm shadow-black/5">
-              <View className="w-[60px] h-[60px] bg-white shadow-sm shadow-black/10 rounded-full items-center justify-center mb-[20px]">
-                <Text className="text-[28px]">📊</Text>
+            <View className="bg-[#E6F4F1] p-[28px] rounded-tl-[56px] rounded-tr-[24px] rounded-bl-[24px] rounded-br-[56px] border border-[#1B4332]/10">
+              <View className="w-[56px] h-[56px] bg-white rounded-full items-center justify-center mb-[18px] border border-[#1B4332]/10">
+                <Feather name="bar-chart-2" size={24} color="#1B4332" />
               </View>
-              <Text className="font-title text-[#1B4332] text-[22px] mb-[15px]">Gestão Financeira</Text>
-              <Text className="font-sans text-[#555] text-[16px] leading-6">Painel completo de faturamento. Visualize receitas, emita recibos automáticos e receba com segurança, sem cobrar o paciente diretamente.</Text>
+              <Text className="font-title text-[#1B4332] text-[22px] mb-[12px]">Gestão Financeira</Text>
+              <Text className="font-sans text-[#4a4a4a] text-[16px] leading-6">Painel completo de faturamento. Visualize receitas, emita recibos automáticos e receba com segurança, sem cobrar o paciente diretamente.</Text>
             </View>
 
             {/* Card 3 */}
-            <View className="bg-white p-[30px] rounded-tl-[24px] rounded-tr-[60px] rounded-bl-[60px] rounded-br-[24px] border border-black/5 shadow-sm shadow-black/5">
-              <View className="w-[60px] h-[60px] bg-white shadow-sm shadow-black/10 rounded-full items-center justify-center mb-[20px]">
-                <Text className="text-[28px]">🔄</Text>
+            <View className="bg-[#FFF8E1] p-[28px] rounded-tl-[24px] rounded-tr-[56px] rounded-bl-[56px] rounded-br-[24px] border border-[#1B4332]/10">
+              <View className="w-[56px] h-[56px] bg-white rounded-full items-center justify-center mb-[18px] border border-[#1B4332]/10">
+                <Feather name="repeat" size={24} color="#1B4332" />
               </View>
-              <Text className="font-title text-[#1B4332] text-[22px] mb-[15px]">Retenção e Fidelização</Text>
-              <Text className="font-sans text-[#555] text-[16px] leading-6">Sistema de lembretes automáticos via WhatsApp e reagendamento simplificado para reduzir faltas e manter a continuidade do tratamento.</Text>
+              <Text className="font-title text-[#1B4332] text-[22px] mb-[12px]">Retenção e Fidelização</Text>
+              <Text className="font-sans text-[#4a4a4a] text-[16px] leading-6">Sistema de lembretes automáticos via WhatsApp e reagendamento simplificado para reduzir faltas e manter a continuidade do tratamento.</Text>
             </View>
           </View>
         </View>
@@ -218,7 +322,16 @@ export default function ProfissionaisScreen() {
 
         {/* ================= 5. DIFERENCIAIS TÉCNICOS ================= */}
         <View className="bg-[#fdfaf6] pt-[20px] pb-[60px]">
-          <Text className="font-title text-[#1B4332] text-[32px] text-center mb-[40px] px-[20px]">Tecnologia de ponta com ética e segurança</Text>
+          <View className="items-center px-[20px] mb-[32px]">
+            <View className="bg-[#E6F4F1] border border-[#1B4332]/15 rounded-full px-3.5 py-1.5 mb-3">
+              <Text className="font-sans font-bold text-[#1B4332] text-[12px] tracking-wide">
+                Infraestrutura Clínica
+              </Text>
+            </View>
+            <Text className="font-title text-[#1B4332] text-[30px] text-center leading-[36px]">
+              Tecnologia de ponta com ética e segurança
+            </Text>
+          </View>
           
           <ScrollView 
             horizontal 
@@ -227,21 +340,33 @@ export default function ProfissionaisScreen() {
             decelerationRate="fast"
             contentContainerStyle={{ paddingHorizontal: 20 }}
           >
-            <View className="bg-white p-[30px] rounded-[16px] w-[280px] mr-[15px] border border-black/5">
-              <Text className="font-title text-[#1B4332] text-[20px] mb-[15px]">Segurança de Dados (LGPD)</Text>
-              <Text className="font-sans text-[#555] text-[15px] leading-6">Seus dados e os de seus pacientes são protegidos por criptografia de ponta a ponta. Seguimos rigorosamente as normas do CFP e a Lei Geral de Proteção de Dados.</Text>
+            <View className="bg-[#F8F3ED] p-[28px] rounded-tl-[24px] rounded-tr-[48px] rounded-bl-[48px] rounded-br-[24px] w-[280px] mr-[15px] border border-[#1B4332]/10">
+              <View className="w-[46px] h-[46px] rounded-full bg-white items-center justify-center mb-4 border border-[#1B4332]/10">
+                <Feather name="lock" size={20} color="#1B4332" />
+              </View>
+              <Text className="font-title text-[#1B4332] text-[20px] mb-[12px]">Segurança de Dados (LGPD)</Text>
+              <Text className="font-sans text-[#4a4a4a] text-[15px] leading-6">Seus dados e os de seus pacientes são protegidos por criptografia de ponta a ponta. Seguimos rigorosamente as normas do CFP e a Lei Geral de Proteção de Dados.</Text>
             </View>
-            <View className="bg-white p-[30px] rounded-[16px] w-[280px] mr-[15px] border border-black/5">
-              <Text className="font-title text-[#1B4332] text-[20px] mb-[15px]">Visibilidade Nichada</Text>
-              <Text className="font-sans text-[#555] text-[15px] leading-6">Seja encontrado por quem busca sua especialidade. Seja ansiedade, depressão, luto ou terapia de casal, nosso algoritmo direciona o público certo.</Text>
+            <View className="bg-[#E6F4F1] p-[28px] rounded-tl-[48px] rounded-tr-[24px] rounded-bl-[24px] rounded-br-[48px] w-[280px] mr-[15px] border border-[#1B4332]/10">
+              <View className="w-[46px] h-[46px] rounded-full bg-white items-center justify-center mb-4 border border-[#1B4332]/10">
+                <Feather name="eye" size={20} color="#1B4332" />
+              </View>
+              <Text className="font-title text-[#1B4332] text-[20px] mb-[12px]">Visibilidade Nichada</Text>
+              <Text className="font-sans text-[#4a4a4a] text-[15px] leading-6">Seja encontrado por quem busca sua especialidade. Seja ansiedade, depressão, luto ou terapia de casal, nosso algoritmo direciona o público certo.</Text>
             </View>
-            <View className="bg-white p-[30px] rounded-[16px] w-[280px] mr-[15px] border border-black/5">
-              <Text className="font-title text-[#1B4332] text-[20px] mb-[15px]">Autonomia de Agenda</Text>
-              <Text className="font-sans text-[#555] text-[15px] leading-6">Você define seus horários, valores e disponibilidade. A plataforma trabalha para você, não o contrário. Sincronize sua vida pessoal e profissional.</Text>
+            <View className="bg-[#FFF8E1] p-[28px] rounded-tl-[24px] rounded-tr-[48px] rounded-bl-[48px] rounded-br-[24px] w-[280px] mr-[15px] border border-[#1B4332]/10">
+              <View className="w-[46px] h-[46px] rounded-full bg-white items-center justify-center mb-4 border border-[#1B4332]/10">
+                <Feather name="calendar" size={20} color="#1B4332" />
+              </View>
+              <Text className="font-title text-[#1B4332] text-[20px] mb-[12px]">Autonomia de Agenda</Text>
+              <Text className="font-sans text-[#4a4a4a] text-[15px] leading-6">Você define seus horários, valores e disponibilidade. A plataforma trabalha para você, não o contrário. Sincronize sua vida pessoal e profissional.</Text>
             </View>
-            <View className="bg-white p-[30px] rounded-[16px] w-[280px] mr-[15px] border border-black/5">
-              <Text className="font-title text-[#1B4332] text-[20px] mb-[15px]">Relatórios de Desempenho</Text>
-              <Text className="font-sans text-[#555] text-[15px] leading-6">Entenda de onde vêm seus pacientes e qual sua taxa de retenção. Dados reais para você tomar decisões sobre sua carreira.</Text>
+            <View className="bg-[#F2F7F4] p-[28px] rounded-tl-[48px] rounded-tr-[24px] rounded-bl-[24px] rounded-br-[48px] w-[280px] mr-[15px] border border-[#1B4332]/10">
+              <View className="w-[46px] h-[46px] rounded-full bg-white items-center justify-center mb-4 border border-[#1B4332]/10">
+                <Feather name="trending-up" size={20} color="#1B4332" />
+              </View>
+              <Text className="font-title text-[#1B4332] text-[20px] mb-[12px]">Relatórios de Desempenho</Text>
+              <Text className="font-sans text-[#4a4a4a] text-[15px] leading-6">Entenda de onde vêm seus pacientes e qual sua taxa de retenção. Dados reais para você tomar decisões sobre sua carreira.</Text>
             </View>
           </ScrollView>
         </View>
@@ -255,20 +380,46 @@ export default function ProfissionaisScreen() {
 
         {/* ================= 6. MATCH SCIENCE ================= */}
         <View className="bg-white px-[20px] pt-[20px] pb-[60px] items-center">
-          <View className="max-w-[800px]">
-            <Text className="font-title text-[#1B4332] text-[32px] leading-[36px] mb-[25px]">
+          <View className="w-full max-w-[800px]">
+            <View className="self-start bg-[#E6F4F1] border border-[#1B4332]/15 rounded-full px-3.5 py-1.5 mb-4">
+              <Text className="font-sans font-bold text-[#1B4332] text-[12px] tracking-wide">
+                Match Inteligente
+              </Text>
+            </View>
+
+            <Text className="font-title text-[#1B4332] text-[30px] leading-[36px] mb-[20px]">
               Chega de ser apenas mais um em catálogos infinitos.
             </Text>
-            <Text className="font-sans text-[#555] text-[17px] leading-7 mb-[20px]">
-              Em outras plataformas, seu perfil fica perdido numa vitrine interminável. O paciente se sente sobrecarregado com tantas opções, compara apenas preços e frequentemente desiste sem agendar. <Text className="font-bold text-[#333]">Nós invertemos esse jogo.</Text>
+            <Text className="font-sans text-[#555] text-[16px] leading-7 mb-[16px]">
+              Em outras plataformas, seu perfil fica perdido numa vitrine interminável. O paciente se sente sobrecarregado com tantas opções, compara apenas preços e frequentemente desiste sem agendar. <Text className="font-bold text-[#1B4332]">Nós invertemos esse jogo.</Text>
             </Text>
-            <Text className="font-sans text-[#555] text-[17px] leading-7 mb-[25px]">
-              Através do nosso <Text className="font-bold text-[#333]">Questionário de Match Inteligente</Text>, mapeamos a dor exata, as preferências e o perfil clínico de quem busca ajuda. Em vez de uma lista solta de nomes, entregamos recomendações cirúrgicas. Quando seu perfil aparece, o paciente já sente que você é a escolha certa.
+            <Text className="font-sans text-[#555] text-[16px] leading-7 mb-[22px]">
+              Através do nosso <Text className="font-bold text-[#1B4332]">Questionário de Match Inteligente</Text>, mapeamos a dor exata, as preferências e o perfil clínico de quem busca ajuda. Em vez de uma lista solta de nomes, entregamos recomendações cirúrgicas. Quando seu perfil aparece, o paciente já sente que você é a escolha certa.
             </Text>
-            <View className="border-l-[4px] border-[#FFEE8C] pl-[15px] py-[5px]">
-              <Text className="font-sans text-[#333] font-medium text-[17px] leading-7">
+            <View className="bg-[#FFF8E1] border-l-[4px] border-[#1B4332] rounded-r-[20px] px-[18px] py-[16px] mb-6">
+              <Text className="font-sans text-[#1B4332] font-medium text-[15px] leading-6">
                 <Text className="font-bold">O resultado?</Text> Pacientes pré-qualificados, muito mais engajados e prontos para criar vínculo. Menos abandono após a primeira sessão e uma taxa de conversão imbatível para o seu consultório.
               </Text>
+            </View>
+
+            {/* Colagem Híbrida 2: Match Inteligente (espelho invertido) */}
+            <View className="w-full h-[270px] relative items-center justify-center my-2">
+              <View className="absolute bottom-3 left-4 w-[200px] h-[200px] rounded-full bg-[#E6F4F1]" />
+              <View className="absolute top-2 right-4 w-[130px] h-[130px] rounded-full bg-[#FFEE8C]/55" />
+
+              <View className="absolute right-3 top-2 w-[62%] h-[220px] rounded-tl-[120px] rounded-tr-[120px] rounded-bl-[24px] rounded-br-[24px] overflow-hidden border-4 border-white shadow-md">
+                <Image source={COLLAGE_SESSAO} className="w-full h-full" resizeMode="cover" />
+              </View>
+
+              <View className="absolute left-3 top-5 w-[38%] h-[116px] rounded-[20px] overflow-hidden border-4 border-white shadow-md">
+                <Image source={COLLAGE_CONSULTA} className="w-full h-full" resizeMode="cover" />
+              </View>
+
+              <Image
+                source={COLLAGE_DESENHO_MATCH}
+                className="absolute left-4 bottom-1 w-[170px] h-[116px]"
+                resizeMode="contain"
+              />
             </View>
           </View>
         </View>
@@ -282,48 +433,84 @@ export default function ProfissionaisScreen() {
 
         {/* ================= 7. DEPOIMENTOS ================= */}
         <View className="bg-[#fdfaf6] pt-[20px] pb-[60px]">
-          <Text className="font-title text-[#1B4332] text-[32px] text-center mb-[40px] px-[20px]">O que dizem nossos parceiros</Text>
+          <Text className="font-title text-[#1B4332] text-[32px] text-center mb-[14px] px-[20px]">
+            O que dizem nossos parceiros
+          </Text>
+
+          {/* Rating Pill sincronizado com Home */}
+          <View className="flex-row items-center justify-center gap-3 mb-[32px] px-[20px]">
+            <View className="flex-row">
+              <View className="w-7 h-7 rounded-full bg-[#FFF8E1] border-2 border-[#fdfaf6] items-center justify-center -mr-2.5 z-30">
+                <Text className="font-sans font-bold text-[#1B4332] text-[11px]">M</Text>
+              </View>
+              <View className="w-7 h-7 rounded-full bg-[#E6F4F1] border-2 border-[#fdfaf6] items-center justify-center -mr-2.5 z-20">
+                <Text className="font-sans font-bold text-[#1B4332] text-[11px]">C</Text>
+              </View>
+              <View className="w-7 h-7 rounded-full bg-[#F8F3ED] border-2 border-[#fdfaf6] items-center justify-center z-10">
+                <Text className="font-sans font-bold text-[#1B4332] text-[11px]">F</Text>
+              </View>
+            </View>
+            <View>
+              <Text className="text-[#f59e0b] text-[13px] tracking-[1px] leading-none">★★★★★</Text>
+              <Text className="font-sans text-[#555] text-[12px] mt-0.5">
+                <Text className="font-bold text-[#1B4332]">{heroStats.mediaAvaliacao}/5</Text> ({formatRatingTotal(heroStats.totalAvaliacoesPlataforma)} avaliações)
+              </Text>
+            </View>
+          </View>
 
           <ScrollView 
             horizontal 
             showsHorizontalScrollIndicator={false}
-            snapToInterval={330}
+            snapToInterval={320}
             decelerationRate="fast"
             contentContainerStyle={{ paddingHorizontal: 20 }}
           >
-            {/* Card 1 */}
-            <View className="bg-white rounded-tl-[24px] rounded-tr-[60px] rounded-bl-[60px] rounded-br-[24px] w-[310px] p-[30px] mr-[20px] border border-black/5">
-              <Text className="text-[#f59e0b] text-[20px] mb-[10px]">★★★★★</Text>
-              <Text className="font-sans text-[#555] text-[16px] italic leading-6 mb-[20px]">
-                "A Yelo mudou a forma como eu gerencio minha clínica. Os pacientes que chegam pelo match já vêm super alinhados com a minha abordagem."
-              </Text>
-              <View className="flex-row items-center">
-                <View className="w-[45px] h-[45px] rounded-full bg-[#e8f5e9] mr-[12px] overflow-hidden items-center justify-center border-2 border-[#fdfaf6]">
-                  <Text className="text-[#1B4332] font-bold text-[18px]">C</Text>
-                </View>
-                <View>
-                  <Text className="font-bold text-[#1B4332] text-[14px]">Dra. Camila S.</Text>
-                  <Text className="font-sans text-[#888] text-[12px]">Psicóloga Clínica</Text>
-                </View>
-              </View>
-            </View>
+            {heroStats.depoimentosPsi.map((dep, idx) => {
+              const hasComment = Boolean(dep.comment && dep.comment.trim().length > 0);
+              const organicCorner = idx % 2 === 0
+                ? 'rounded-tl-[24px] rounded-tr-[56px] rounded-bl-[56px] rounded-br-[24px]'
+                : 'rounded-tl-[56px] rounded-tr-[24px] rounded-bl-[24px] rounded-br-[56px]';
+              const stars = '★'.repeat(Math.max(1, Math.min(5, dep.rating || 5)));
+              const initial = dep.nome ? dep.nome.trim().charAt(0).toUpperCase() : 'P';
 
-            {/* Card 2 */}
-            <View className="bg-white rounded-tl-[60px] rounded-tr-[24px] rounded-bl-[24px] rounded-br-[60px] w-[310px] p-[30px] mr-[20px] border border-black/5">
-              <Text className="text-[#f59e0b] text-[20px] mb-[10px]">★★★★★</Text>
-              <Text className="font-sans text-[#555] text-[16px] italic leading-6 mb-[20px]">
-                "Finalmente uma plataforma que não me obriga a dar descontos absurdos. Eu defino meu preço e recebo 100%. É dignidade para a profissão!"
-              </Text>
-              <View className="flex-row items-center">
-                <View className="w-[45px] h-[45px] rounded-full bg-[#e8f5e9] mr-[12px] overflow-hidden items-center justify-center border-2 border-[#fdfaf6]">
-                  <Text className="text-[#1B4332] font-bold text-[18px]">R</Text>
+              return (
+                <View
+                  key={`${dep.nome}-${idx}`}
+                  className={`bg-white ${organicCorner} w-[300px] p-[26px] mr-[18px] border border-[#1B4332]/10 justify-between ${!hasComment ? 'items-center' : ''}`}
+                >
+                  <View className={!hasComment ? 'items-center' : ''}>
+                    <Text className={`text-[#f59e0b] ${hasComment ? 'text-[18px] mb-[12px]' : 'text-[22px] mb-[16px]'}`}>
+                      {stars}
+                    </Text>
+                    {hasComment && (
+                      <Text className="font-sans text-[#555] text-[15px] italic leading-6 mb-[20px]">
+                        "{dep.comment!.trim()}"
+                      </Text>
+                    )}
+                  </View>
+
+                  <View className={hasComment ? 'flex-row items-center' : 'items-center gap-2'}>
+                    <View
+                      className={`w-[44px] h-[44px] rounded-full bg-[#e8f5e9] overflow-hidden items-center justify-center border-2 border-[#fdfaf6] ${hasComment ? 'mr-[12px]' : 'mb-1'}`}
+                    >
+                      {dep.fotoUrl ? (
+                        <Image source={{ uri: dep.fotoUrl }} className="w-full h-full" resizeMode="cover" />
+                      ) : (
+                        <Text className="text-[#1B4332] font-bold text-[17px]">{initial}</Text>
+                      )}
+                    </View>
+                    <View className={!hasComment ? 'items-center' : 'flex-1'}>
+                      <Text className="font-bold text-[#1B4332] text-[14px]" numberOfLines={1}>
+                        {dep.nome}
+                      </Text>
+                      <Text className="font-sans text-[#777] text-[12px]" numberOfLines={1}>
+                        {dep.abordagem}
+                      </Text>
+                    </View>
+                  </View>
                 </View>
-                <View>
-                  <Text className="font-bold text-[#1B4332] text-[14px]">Dr. Roberto M.</Text>
-                  <Text className="font-sans text-[#888] text-[12px]">Psicanalista</Text>
-                </View>
-              </View>
-            </View>
+              );
+            })}
           </ScrollView>
         </View>
 
@@ -336,13 +523,22 @@ export default function ProfissionaisScreen() {
 
         {/* ================= 8. FAQ ================= */}
         <View className="bg-white px-[20px] pt-[20px] pb-[60px] items-center">
-          <Text className="font-title text-[#1B4332] text-[32px] text-center mb-[40px]">Perguntas Frequentes</Text>
+          <Text className="font-title text-[#1B4332] text-[32px] text-center mb-[36px]">Perguntas Frequentes</Text>
           <View className="w-full max-w-[800px]">
             <FaqItem question="Como recebo pelos meus atendimentos?" answer="O repasse é feito diretamente na sua conta bancária cadastrada, de forma segura e transparente. Você acompanha todo o fluxo financeiro pelo seu painel exclusivo." />
             <FaqItem question="Posso usar a Yelo mesmo já tendo meu consultório físico?" answer="Com certeza. A Yelo funciona como um braço digital de divulgação e gestão, ideal tanto para quem atende exclusivamente online quanto para quem deseja aumentar o fluxo do consultório presencial." />
             <FaqItem question="Existe período de carência ou fidelidade?" answer="Não. Acreditamos na parceria pela qualidade. Você pode alterar seu plano ou cancelar a qualquer momento, sem letras miúdas." />
             <FaqItem question="A plataforma emite recibos para o paciente?" answer="Sim, o sistema automatiza a geração de documentos, facilitando a vida do paciente para reembolsos e a sua organização contábil." />
           </View>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => router.push('/faq')}
+            className="mt-6 bg-[#F8F3ED] border border-[#1B4332]/15 rounded-full px-6 py-3 flex-row items-center gap-2"
+          >
+            <Text className="font-sans font-bold text-[#1B4332] text-[14px]">
+              Ver todas as perguntas frequentes →
+            </Text>
+          </TouchableOpacity>
         </View>
 
         {/* WAVE 8: FAQ to Planos */}

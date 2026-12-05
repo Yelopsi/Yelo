@@ -34,7 +34,8 @@ export default function MapaSite() {
         { label: 'Para Psicólogos (Plataforma)', route: '/sobre_psis' },
         { label: 'Rede para Psicólogos', route: '/profissionais' },
         { label: 'Dúvidas Frequentes (FAQ)', route: '/faq' },
-        { label: 'Contato', route: '/contato' }
+        { label: 'Contato', route: '/contato' },
+        { label: 'Banco de Talentos', route: '/banco_de_talentos' }
       ]
     },
     {

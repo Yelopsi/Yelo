@@ -8,7 +8,7 @@ const blogController = require('../controllers/blogController');
 const psychologistController = require('../controllers/psychologistController');
 const { verifyTokenLocal } = require('../middlewares/localAuth');
 const pricingLaunch = require('../utils/pricingLaunch');
-const { getProfissionaisHeroMetrics } = require('../utils/profissionaisMetrics');
+const { getProfissionaisHeroMetrics, getPlatformRatingSummary, getProfissionaisTestimonials } = require('../utils/profissionaisMetrics');
 
 // --- REDIRECIONAMENTOS SEO (Blindagem no Topo) ---
 const seoRedirects = {
@@ -91,18 +91,9 @@ async function loadLandingHighlights() {
             return psy.planExpiresAt && new Date(psy.planExpiresAt) > agora;
         }).slice(0, 10);
 
-        const [result] = await db.sequelize.query(`
-            SELECT AVG(CAST("searchParams"->'avaliacao_ux'->>'rating' AS NUMERIC)) as media, COUNT(*) as total 
-            FROM "DemandSearches" WHERE "searchParams"->'avaliacao_ux'->>'rating' IS NOT NULL
-        `, { type: db.sequelize.QueryTypes.SELECT });
-        
-        if (result && result.media) mediaAvaliacao = parseFloat(result.media).toFixed(1);
-        if (result && result.total > 0) {
-            const dataLancamento = new Date('2026-01-01');
-            const diasDeVida = Math.max(0, Math.floor((new Date() - dataLancamento) / (1000 * 60 * 60 * 24)));
-            const avaliacoesPorDia = 3; 
-            totalAvaliacoes = parseInt(result.total) + 1200 + (diasDeVida * avaliacoesPorDia);
-        }
+        const ratingSummary = await getPlatformRatingSummary();
+        mediaAvaliacao = ratingSummary.mediaAvaliacao;
+        totalAvaliacoes = ratingSummary.totalAvaliacoes;
 
         const rows = await db.sequelize.query(`
             SELECT "searchParams" FROM "DemandSearches"
@@ -259,63 +250,18 @@ router.get('/perguntas/:slug', require('../controllers/qnaController').getQuesti
 
 router.get('/profissionais', async (req, res) => {
     console.log("➡️ [DEBUG] Acessou a rota EJS de /profissionais");
-    let depoimentosPsi = [];
-    try {
-        const rows = await db.sequelize.query(`
-            SELECT pr.rating, pr.comment, p.nome, p."fotoUrl", p.abordagens_tecnicas
-            FROM "PlatformReviews" pr
-            JOIN "Psychologists" p ON p.id = pr."psychologistId"
-            WHERE pr."isTestimonial" = true AND pr.comment IS NOT NULL
-            ORDER BY pr."createdAt" DESC LIMIT 10
-        `, { type: db.sequelize.QueryTypes.SELECT });
-
-        if (rows && rows.length > 0) {
-            depoimentosPsi = rows.map(r => {
-                let abordagem = 'Psicologia Clínica';
-                try {
-                    let ab = r.abordagens_tecnicas;
-                    if (typeof ab === 'string' && ab.startsWith('[')) ab = JSON.parse(ab);
-                    if (Array.isArray(ab) && ab.length > 0) abordagem = ab[0];
-                    else if (typeof ab === 'string' && ab.trim() !== '') abordagem = ab;
-                } catch(e) {}
-
-                return {
-                    comment: r.comment,
-                    rating: parseInt(r.rating) || 5,
-                    nome: r.nome ? r.nome.split(' ')[0] + ' ' + (r.nome.split(' ').length > 1 ? r.nome.split(' ')[r.nome.split(' ').length - 1].charAt(0) + '.' : '') : 'Psicólogo(a) Parceiro(a)',
-                    fotoUrl: r.fotoUrl,
-                    abordagem: abordagem
-                };
-            });
-        }
-    } catch(e) {
-        console.error("Erro ao buscar depoimentos de psis:", e);
-    }
-
-    // Se houver menos de 6 avaliações reais no banco, completa com mocks positivos
-    if (depoimentosPsi.length < 6) {
-        const mocks = [
-            { comment: "O suporte é, sem dúvida, um diferencial gigantesco. Recebi orientações super atenciosas de como ajustar a minha biografia para focar na dor do paciente e gerar mais conexão. Você não é tratado como apenas mais um número; a equipe realmente se importa em te ajudar a ter resultados.", nome: "Marina S.", fotoUrl: null, abordagem: "TCC", rating: 5 },
-            { comment: "A plataforma é linda e super intuitiva. Dá pra ver que foi desenhada pra facilitar a nossa vida, sem aquela poluição visual pesada. Achei a proposta excelente e muito fácil de mexer!", nome: "Camila E.", fotoUrl: null, abordagem: "Humanista", rating: 5 },
-            { comment: "Estou começando na clínica agora e as ferramentas de gestão ajudam demais. A calculadora de honorários me deu muita segurança para precificar, e ter os 7 dias para testar sem compromisso tira qualquer peso.", nome: "Felipe L.", fotoUrl: null, abordagem: "Psicanálise", rating: 5 },
-            { comment: "não cobrarem comissão por sessão faz toda a diferença  . Adoro", nome: "Juliana P.", fotoUrl: null, abordagem: "Sistêmica", rating: 5 }
-        ];
-        
-        const neededMocks = 6 - depoimentosPsi.length;
-        depoimentosPsi = [...depoimentosPsi, ...mocks.slice(0, neededMocks)];
-    }
-
-    const {
-        pacientesImpactados,
-        totalPsisCadastrados,
-        taxaConversao
-    } = await getProfissionaisHeroMetrics();
+    const [depoimentosPsi, heroMetrics, ratingSummary] = await Promise.all([
+        getProfissionaisTestimonials(),
+        getProfissionaisHeroMetrics(),
+        getPlatformRatingSummary()
+    ]);
 
     res.render('profissionais', {
         depoimentosPsi,
-        pacientesImpactados,
-        totalPsisCadastrados,
-        taxaConversao
+        pacientesImpactados: heroMetrics.pacientesImpactados,
+        totalPsisCadastrados: heroMetrics.totalPsisCadastrados,
+        taxaConversao: heroMetrics.taxaConversao,
+        totalAvaliacoesPlataforma: ratingSummary.totalAvaliacoes
     });
 });
 router.get('/sobre_psis', async (req, res) => {

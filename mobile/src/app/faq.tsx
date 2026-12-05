@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { View, Text, TouchableOpacity, TextInput, LayoutAnimation, UIManager, Platform, Dimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -9,6 +9,7 @@ import YeloScrollView from '../components/YeloScrollView';
 import PublicHeader from '../components/PublicHeader';
 import Footer from '../components/Footer';
 import PublicBottomNav from '../components/PublicBottomNav';
+import { fetchPublicNewPricingStatus, isMobileNewPricingActive } from '../utils/pricingLaunch';
 
 // Habilita animações fluidas de Layout no Android
 if (Platform.OS === 'android') {
@@ -41,7 +42,11 @@ const faqProfissionais = [
   { q: "Quem pode se cadastrar na Yelo?", a: "A Yelo é exclusiva para psicólogas e psicólogos com CRP ativo no Brasil. A verificação de credenciais é uma etapa obrigatória do nosso processo de cadastro." },
   { q: "Como funciona o processo de cadastro?", a: "Primeiro, você realiza um pré-cadastro. Nosso sistema analisa a demanda atual para o seu perfil profissional. Havendo compatibilidade, você é convidado(a) a concluir o cadastro na plataforma. Caso contrário, seu perfil entra na lista de espera até a abertura de novas vagas compatíveis." },
   { q: "Por que existe uma lista de espera?", a: "A lista de espera evita a saturação de profissionais na plataforma, garantindo que os psicólogos ativos recebam um volume equilibrado de contatos qualificados." },
-  { q: "Quais são os planos e o que cada um oferece?", a: "Oferecemos o Plano Comunidade (gratuito para ferramentas internas de agenda, gestão financeira e Fórum) e o Plano Essencial (que habilita visibilidade no Match Inteligente, página pública personalizada e indicadores avançados)." },
+  {
+    q: "Como funciona a assinatura?",
+    aNewPricing: "Oferecemos o Plano Comunidade (gratuito) para gestão do consultório e participação no fórum, e o Plano Essencial para aparecer nas buscas e receber pacientes — com opções a partir de R$ 99/mês no semestral (6x de R$ 99), R$ 129/mês no trimestral ou R$ 159/mês no mensal, além de 7 dias grátis no cartão e sem comissão sobre suas sessões.",
+    a: "Temos um plano único, em condição especial de lançamento, por apenas R$ 99/mês. Ele garante que o seu perfil fique ativo e disponível para receber pacientes na plataforma, sem limite de cliques ou mensagens e acesso total a todos os recursos."
+  },
   { q: "O que conta como um contato iniciado?", a: "Um contato é contabilizado quando o paciente interage na página do profissional para iniciar conversa no WhatsApp. Esses registros ajudam o psicólogo a acompanhar seu retorno e conversão no painel." },
   { q: "Tenho acesso às respostas do questionário do paciente?", a: "Não. Por razões de privacidade e ética (LGPD), as respostas do questionário são confidenciais e usadas apenas pelo sistema de recomendação da plataforma. O primeiro contato é o momento para você iniciar sua própria avaliação (anamnese)." },
   { q: "A Yelo interfere nos meus honorários, pagamentos ou forma de atender?", a: "Não. Você tem total autonomia sobre seu valor, agenda, abordagem e condução das sessões. Receba 100% do valor da consulta diretamente do paciente, sem pagar taxas ou comissões para a plataforma. Você é livre para cobrar por sessão avulsa, pacotes mensais e escolher a forma de pagamento (PIX, cartão, etc). Utilize nosso painel exclusivo apenas para organizar seus recebimentos e ter previsibilidade financeira." },
@@ -99,6 +104,22 @@ export default function FAQScreen() {
   const router = useRouter();
   const [search, setSearch] = useState('');
   const [isScrolled, setIsScrolled] = useState(false);
+  const [newPricingActive, setNewPricingActive] = useState(() => isMobileNewPricingActive());
+
+  useEffect(() => {
+    let active = true;
+    fetchPublicNewPricingStatus().then((status) => {
+      if (active) setNewPricingActive(status);
+    });
+    return () => { active = false; };
+  }, []);
+
+  const profissionaisList = useMemo(() => {
+    return faqProfissionais.map((item: any) => ({
+      q: item.q,
+      a: newPricingActive && item.aNewPricing ? item.aNewPricing : item.a,
+    }));
+  }, [newPricingActive]);
 
   // Busca Local otimizada
   const filteredPacientes = useMemo(() => {
@@ -108,10 +129,10 @@ export default function FAQScreen() {
   }, [search]);
 
   const filteredProfissionais = useMemo(() => {
-    if (!search) return faqProfissionais;
+    if (!search) return profissionaisList;
     const s = search.toLowerCase();
-    return faqProfissionais.filter(f => f.q.toLowerCase().includes(s) || f.a.toLowerCase().includes(s));
-  }, [search]);
+    return profissionaisList.filter(f => f.q.toLowerCase().includes(s) || f.a.toLowerCase().includes(s));
+  }, [search, profissionaisList]);
 
   return (
     <View style={{ flex: 1, backgroundColor: '#1B4332' }}>
@@ -208,6 +229,7 @@ export default function FAQScreen() {
                 <Text className="font-sans text-[#555] mb-[25px] text-center leading-relaxed">Nossa equipe está pronta para te ajudar. Entre em contato conosco.</Text>
                 <TouchableOpacity 
                   activeOpacity={0.8}
+                  onPress={() => router.push('/contato')}
                   className="bg-[#1B4332] py-[15px] px-[30px] rounded-[50px] shadow-sm"
                 >
                   <Text className="font-black text-white text-[16px]">Fale Conosco</Text>

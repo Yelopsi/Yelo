@@ -157,38 +157,67 @@
             line-height: 1.4;
         }
 
-        /* Seção Benefícios (Grid Orgânico) */
+        /* Seção Benefícios (Grid Orgânico - alinhado à Home) */
         .benefits-section {
-            padding: 60px 20px;
+            padding: 72px 20px;
             background-color: transparent;
+        }
+        .benefits-section .container,
+        .diferenciais-section .container,
+        .jornada-section .container {
+            max-width: 1260px;
         }
 
         .benefits-grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 30px;
-            max-width: 1100px;
+            gap: 32px;
+            max-width: 1200px;
             margin: 50px auto 0;
             justify-content: center;
         }
 
         .benefit-card {
-            background: #fff;
-            padding: 40px 30px;
+            background: #F8F3ED; /* Creme Yelo */
+            padding: 40px 32px;
             border-radius: 24px 60px 24px 60px;
-            box-shadow: 0 5px 20px rgba(0,0,0,0.03);
-            transition: transform 0.3s ease;
-            border: 1px solid rgba(0,0,0,0.03);
-            text-align: left;
+            box-shadow: 0 10px 28px rgba(27, 67, 50, 0.05);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            border: 1.5px solid rgba(27, 67, 50, 0.06);
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
         }
-        .benefit-card:nth-child(2) { border-radius: 60px 24px 60px 24px; }
-        .benefit-card:nth-child(3) { border-radius: 24px 60px 24px 60px; }
+        .benefit-card:nth-child(2) {
+            background: #E6F4F1; /* Verde suave Yelo */
+            border-radius: 60px 24px 60px 24px;
+        }
+        .benefit-card:nth-child(3) {
+            background: #FFF8E1; /* Amarelo suave Yelo */
+            border-radius: 24px 60px 24px 60px;
+        }
 
-        .benefit-card:hover { transform: translateY(-10px); }
+        .benefit-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 16px 34px rgba(27, 67, 50, 0.09);
+        }
 
-        .benefit-icon { font-size: 2.5rem; margin-bottom: 20px; display: inline-block; background: #fff; width: 70px; height: 70px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 5px 15px rgba(0,0,0,0.05); }
-        .benefit-card h3 { font-family: var(--font-titulos); color: #1B4332; margin-bottom: 15px; font-size: 1.4rem; }
-        .benefit-card p { color: #555; line-height: 1.6; }
+        .benefit-icon {
+            margin-bottom: 22px;
+            background: #ffffff;
+            width: 78px;
+            height: 78px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: #1B4332;
+            box-shadow: 0 6px 18px rgba(27, 67, 50, 0.08);
+            flex-shrink: 0;
+        }
+        .benefit-card h3 { font-family: var(--font-titulos); color: #1B4332; margin-bottom: 14px; font-size: 1.45rem; }
+        .benefit-card p { color: #3d4f46; line-height: 1.65; font-size: 1rem; margin: 0; }
 
         /* APP-LIKE PRICING SECTION */
         .app-pricing-section {
@@ -368,28 +397,45 @@
             background-color: var(--off-white);
             text-align: center;
         }
+        .depoimentos-psi-section .container {
+            max-width: 1360px;
+        }
+        .depoimentos-carousel-wrap {
+            position: relative;
+            max-width: 1320px;
+            margin: 36px auto 0;
+        }
+        .depoimentos-nav-btn {
+            display: none;
+        }
         .depoimentos-grid {
             display: flex;
             overflow-x: auto;
             scroll-snap-type: x mandatory;
+            scroll-behavior: smooth;
             -webkit-overflow-scrolling: touch;
             scrollbar-width: none;
-            gap: 30px;
-            max-width: 1000px;
-            margin: 40px auto 0;
-            padding-bottom: 20px;
+            gap: 24px;
+            max-width: 100%;
+            margin: 0;
+            padding: 12px 4px 20px;
+            align-items: stretch;
         }
         .depoimentos-grid::-webkit-scrollbar { display: none; }
         .depoimento-card {
-            flex: 0 0 350px;
+            flex: 0 0 330px;
             scroll-snap-align: center;
             background: #fff;
-            padding: 40px 30px;
+            padding: 32px 26px;
             border-radius: 24px 60px 24px 60px;
             box-shadow: 0 5px 20px rgba(0,0,0,0.03);
             text-align: left;
-            border: 1px solid rgba(0,0,0,0.03);
+            border: 1px solid rgba(0,0,0,0.04);
             position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-sizing: border-box;
         }
         .depoimento-card:nth-child(even) { border-radius: 60px 24px 60px 24px; }
         .depoimento-card::before {
@@ -407,175 +453,506 @@
             display: none;
         }
         .depoimento-card.sem-texto {
-            display: flex;
-            flex-direction: column;
             justify-content: center;
             align-items: center;
+            text-align: center;
         }
-        .depoimento-texto { font-size: 1.05rem; line-height: 1.6; color: #555; margin-top: 15px; margin-bottom: 20px; position: relative; z-index: 1; font-style: italic; }
-        .depoimento-autor { display: flex; align-items: center; gap: 15px; }
-        .depoimento-autor img { width: 50px; height: 50px; border-radius: 50%; object-fit: cover; border: 2px solid #fdfaf6; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
-        .depoimento-autor div { display: flex; flex-direction: column; }
-        .depoimento-autor strong { color: #1B4332; font-size: 1rem; }
-        .depoimento-autor span { color: #888; font-size: 0.85rem; }
+        .depoimento-stars {
+            color: #f59e0b;
+            font-size: 1.15rem;
+            margin-bottom: 10px;
+            position: relative;
+            z-index: 1;
+        }
+        .depoimento-card.sem-texto .depoimento-stars {
+            font-size: 1.55rem;
+            margin-bottom: 16px;
+        }
+        .depoimento-texto { font-size: 1rem; line-height: 1.6; color: #555; margin-top: 8px; margin-bottom: 20px; position: relative; z-index: 1; font-style: italic; flex: 1; }
+        .depoimento-autor { display: flex; align-items: center; gap: 14px; }
+        .depoimento-autor img,
+        .depoimento-avatar-fallback { width: 50px; height: 50px; border-radius: 50%; object-fit: cover; border: 2px solid #fdfaf6; box-shadow: 0 2px 5px rgba(0,0,0,0.05); flex-shrink: 0; }
+        .depoimento-avatar-fallback { background: #e8f5e9; color: #1B4332; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 1.15rem; }
+        .depoimento-autor-info { display: flex; flex-direction: column; min-width: 0; }
+        .depoimento-autor strong { color: #1B4332; font-size: 0.98rem; }
+        .depoimento-autor span { color: #888; font-size: 0.84rem; line-height: 1.35; }
+        .depoimento-card.sem-texto .depoimento-autor {
+            flex-direction: column;
+            gap: 10px;
+            text-align: center;
+        }
+        .depoimento-card.sem-texto .depoimento-autor img,
+        .depoimento-card.sem-texto .depoimento-avatar-fallback {
+            width: 72px;
+            height: 72px;
+            font-size: 1.55rem;
+        }
+        .depoimento-card.sem-texto .depoimento-autor-info {
+            align-items: center;
+            text-align: center;
+        }
+
+        @media (min-width: 992px) {
+            .depoimentos-carousel-wrap {
+                padding: 0 54px;
+            }
+            .depoimentos-grid {
+                gap: 22px;
+                padding: 14px 4px 24px;
+            }
+            .depoimento-card {
+                flex: 0 0 calc((100% - 44px) / 3);
+                min-height: 245px;
+                scroll-snap-align: start;
+                transition: transform 0.25s ease, box-shadow 0.25s ease;
+            }
+            .depoimento-card:hover {
+                transform: translateY(-4px);
+                box-shadow: 0 12px 28px rgba(27, 67, 50, 0.08);
+            }
+            .depoimentos-nav-btn {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                position: absolute;
+                top: 50%;
+                transform: translateY(-50%);
+                width: 42px;
+                height: 42px;
+                border-radius: 50%;
+                background: #ffffff;
+                color: #1B4332;
+                border: 1px solid rgba(27, 67, 50, 0.14);
+                box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+                cursor: pointer;
+                z-index: 5;
+                font-size: 1.35rem;
+                line-height: 1;
+                transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+            }
+            .depoimentos-nav-btn:hover {
+                background: #1B4332;
+                color: #FFEE8C;
+                transform: translateY(-50%) scale(1.06);
+                box-shadow: 0 10px 24px rgba(27, 67, 50, 0.18);
+            }
+            .depoimentos-nav-btn.prev { left: 0; }
+            .depoimentos-nav-btn.next { right: 0; }
+        }
+        @media (min-width: 1240px) {
+            .depoimento-card {
+                flex: 0 0 calc((100% - 66px) / 4);
+            }
+        }
 
         /* --- NOVAS SEÇÕES (Jornada, Diferenciais, Match, FAQ) --- */
-        
-        /* Jornada (Storytelling) */
+        .psi-badge-organico {
+            display: inline-block;
+            background: #E6F4F1;
+            color: #1B4332;
+            padding: 6px 16px;
+            border-radius: 50px;
+            font-weight: 700;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.9px;
+            margin-bottom: 14px;
+        }
+        .psi-rating-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 14px;
+            background: #ffffff;
+            padding: 10px 24px;
+            border-radius: 50px;
+            box-shadow: 0 8px 24px rgba(27, 67, 50, 0.07);
+            border: 1.5px solid #EAE3D9;
+            margin: 8px auto 32px;
+            position: relative;
+            z-index: 2;
+        }
+
+        /* Jornada (Storytelling Orgânico) */
         .jornada-section {
-            padding: 60px 20px;
+            padding: 72px 20px 80px;
             background-color: transparent;
             text-align: center;
             position: relative;
         }
+        .jornada-layout {
+            display: grid;
+            grid-template-columns: 1.05fr 0.95fr;
+            gap: 48px;
+            align-items: center;
+            max-width: 1240px;
+            margin: 34px auto 0;
+        }
         .texto-leitura {
-            max-width: 800px;
-            margin: 40px auto;
-            padding: 40px 50px;
-            background: var(--off-white);
-            border-radius: 20px;
-            border-left: 6px solid #1B4332;
-            font-size: 1.15rem;
-            line-height: 1.8;
-            color: #444;
+            width: 100%;
+            margin: 0;
+            padding: 38px 42px;
+            background: #F8F3ED;
+            border-radius: 28px 60px 28px 60px;
+            border: 1.5px solid #EAE3D9;
+            font-size: 1.1rem;
+            line-height: 1.75;
+            color: #2f4338;
             text-align: left;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.03);
+            box-shadow: 0 12px 32px rgba(27, 67, 50, 0.06);
             position: relative;
+            overflow: hidden;
+            box-sizing: border-box;
         }
-        .texto-leitura::before {
-            content: '"';
-            font-size: 8rem;
-            color: #1B4332;
-            opacity: 0.05;
+        .jornada-visual,
+        .match-collage-wrapper {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .yelo-collage {
+            position: relative;
+            width: 100%;
+            max-width: 550px;
+            aspect-ratio: 4 / 3;
+            margin: 0 auto;
+        }
+        .yelo-collage-blob {
             position: absolute;
-            top: -20px;
-            left: 20px;
-            font-family: serif;
+            pointer-events: none;
+            z-index: 1;
         }
-        .texto-leitura p { margin-bottom: 20px; position: relative; z-index: 2; }
-        .texto-leitura p:last-child { margin-bottom: 0; }
-        .texto-leitura .lead-text {
-            font-size: 1.35rem;
-            color: #1B4332;
-            font-weight: 500;
+        .yelo-collage-dot {
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 4;
+        }
+        .yelo-collage-photo {
+            position: absolute;
+            object-fit: cover;
+            border: 5px solid #ffffff;
+            box-shadow: 0 14px 36px rgba(27, 67, 50, 0.13);
+            z-index: 2;
+        }
+        .yelo-vector-card {
+            position: absolute;
+            background: transparent;
+            border: none;
+            box-shadow: none;
+            z-index: 3;
+            box-sizing: border-box;
+            pointer-events: none;
+        }
+        .yelo-vector-card img {
+            width: 100%;
+            height: auto;
+            display: block;
+            filter: drop-shadow(0 12px 24px rgba(27, 67, 50, 0.14));
         }
 
-        /* Diferenciais (Grid 2x2) */
+        /* Colagem 1: Jornada / Gestão (diagonal superior-esquerdo -> inferior-direito) */
+        .yelo-collage.is-gestao .yelo-collage-blob.top-right {
+            top: -5%;
+            right: -3%;
+            width: 48%;
+        }
+        .yelo-collage.is-gestao .yelo-collage-blob.mint-under {
+            bottom: 1%;
+            left: 10%;
+            width: 34%;
+            height: 16%;
+            background: #4ADE80;
+            border-radius: 999px;
+            transform: rotate(-6deg);
+            opacity: 0.85;
+            z-index: 1;
+        }
+        .yelo-collage.is-gestao .photo-a {
+            top: 4%;
+            left: 0;
+            width: 54%;
+            height: 62%;
+            border-radius: 28px 64px 28px 28px;
+            object-position: center;
+        }
+        .yelo-collage.is-gestao .photo-b {
+            bottom: 4%;
+            right: 0;
+            width: 56%;
+            height: 58%;
+            border-radius: 56px 22px 56px 22px;
+            object-position: center top;
+        }
+        .yelo-collage.is-gestao .yelo-vector-card.is-agenda {
+            bottom: 2%;
+            left: 2%;
+            width: 44%;
+            padding: 0;
+            background: transparent;
+        }
+
+        /* Colagem 2: Match Inteligente (arco principal à direita + retrato topo-esquerda + blob inferior-esquerdo) */
+        .yelo-collage.is-match .yelo-collage-blob.bottom-left {
+            bottom: -4%;
+            left: -2%;
+            width: 44%;
+        }
+        .yelo-collage.is-match .photo-main {
+            top: 10%;
+            right: 0;
+            width: 68%;
+            height: 76%;
+            border-radius: 120px 28px 120px 28px;
+            object-position: center top;
+        }
+        .yelo-collage.is-match .photo-accent {
+            top: 0;
+            left: 4%;
+            width: 42%;
+            height: 46%;
+            border-radius: 50% 50% 24px 50%;
+            object-position: center top;
+        }
+        .yelo-collage.is-match .yelo-vector-card.is-match-ui {
+            bottom: 4%;
+            left: 3%;
+            width: 48%;
+            padding: 0;
+            background: transparent;
+        }
+
+        @media (max-width: 600px) {
+            .yelo-collage {
+                max-width: 420px;
+            }
+        }
+        .texto-leitura::before {
+            content: '“';
+            font-size: 7.5rem;
+            line-height: 1;
+            color: rgba(27, 67, 50, 0.08);
+            position: absolute;
+            top: 4px;
+            right: 28px;
+            font-family: Georgia, serif;
+            pointer-events: none;
+        }
+        .texto-leitura p { margin-bottom: 18px; position: relative; z-index: 2; }
+        .texto-leitura p:last-child { margin-bottom: 0; }
+        .texto-leitura .lead-text {
+            font-size: 1.3rem;
+            color: #1B4332;
+            font-weight: 500;
+            line-height: 1.65;
+        }
+        .jornada-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 26px;
+            position: relative;
+            z-index: 2;
+        }
+        .jornada-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #ffffff;
+            color: #1B4332;
+            padding: 8px 16px;
+            border-radius: 50px;
+            border: 1px solid #EAE3D9;
+            box-shadow: 0 4px 12px rgba(27, 67, 50, 0.04);
+            font-size: 0.88rem;
+            font-weight: 600;
+        }
+        .jornada-pill-dot {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #E6F4F1;
+            color: #1B4332;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            font-weight: 800;
+        }
+
+        /* Diferenciais (Grid Orgânico Horizontal Desktop) */
         .diferenciais-section {
-            padding: 60px 20px;
+            padding: 72px 20px 80px;
             background-color: transparent;
             position: relative;
+            text-align: center;
         }
         .diferenciais-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 30px;
-            max-width: 1000px;
-            margin: 40px auto 0;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 26px;
+            max-width: 1240px;
+            margin: 44px auto 0;
         }
         .diferencial-card {
-            background: #fff;
-            padding: 30px;
-            border-radius: 16px;
-            border: 1px solid rgba(0,0,0,0.05);
-            box-shadow: 0 5px 15px rgba(0,0,0,0.03);
-            transition: transform 0.3s ease;
+            background: #F8F3ED;
+            padding: 34px 28px;
+            border-radius: 24px 56px 24px 56px;
+            border: 1.5px solid rgba(27, 67, 50, 0.07);
+            box-shadow: 0 10px 28px rgba(27, 67, 50, 0.05);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            text-align: left;
+            display: flex;
+            flex-direction: column;
         }
-        .diferencial-card:hover { transform: translateY(-5px); }
-        /* Cards Orgânicos para Diferenciais */
-        .diferencial-card { border-radius: 24px 60px 24px 60px; }
-        .diferencial-card:nth-child(even) { border-radius: 60px 24px 60px 24px; }
-        .diferencial-card:nth-child(3) { border-radius: 24px 60px 24px 60px; }
-        .diferencial-card:nth-child(4) { border-radius: 60px 24px 60px 24px; }
-
+        .diferencial-card:hover {
+            transform: translateY(-7px);
+            box-shadow: 0 16px 34px rgba(27, 67, 50, 0.1);
+        }
+        .diferencial-card:nth-child(2) {
+            background: #E6F4F1;
+            border-radius: 56px 24px 56px 24px;
+        }
+        .diferencial-card:nth-child(3) {
+            background: #FFF8E1;
+            border-radius: 24px 56px 24px 56px;
+        }
+        .diferencial-card:nth-child(4) {
+            background: #F2F7F4;
+            border-radius: 56px 24px 56px 24px;
+        }
+        .diferencial-icon {
+            width: 58px;
+            height: 58px;
+            border-radius: 50%;
+            background: #ffffff;
+            color: #1B4332;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 6px 16px rgba(27, 67, 50, 0.08);
+            margin-bottom: 18px;
+            flex-shrink: 0;
+        }
         .diferencial-card h3 {
             color: #1B4332;
             font-family: var(--font-titulos);
-            margin-bottom: 15px;
-            font-size: 1.3rem;
+            margin: 0 0 12px 0;
+            font-size: 1.28rem;
+            line-height: 1.25;
         }
         .diferencial-card p {
-            color: #666;
-            line-height: 1.6;
-            font-size: 1rem;
+            color: #3d4f46;
+            line-height: 1.62;
+            font-size: 0.97rem;
+            margin: 0;
         }
 
         /* Match Science */
         .match-section {
-            padding: 60px 20px;
+            padding: 72px 20px 84px;
             background-color: transparent;
             position: relative;
             overflow: hidden;
         }
         .match-container {
             display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 60px;
+            grid-template-columns: 1.08fr 0.92fr;
+            gap: 56px;
             align-items: center;
-            max-width: 1100px;
+            max-width: 1220px;
             margin: 0 auto;
             position: relative;
             z-index: 2;
         }
-        .match-collage-wrapper {
-            position: relative;
-            height: 400px;
+        .match-text p {
+            color: #3d4f46;
+            line-height: 1.72;
+            font-size: 1.05rem;
+            margin-bottom: 16px;
         }
-        .match-img {
-            position: absolute;
-            border-radius: 16px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
-            object-fit: cover;
+        .match-callout {
+            background: #FFF8E1;
+            border: 1.5px solid #FDE68A;
+            border-radius: 20px 44px 20px 44px;
+            padding: 20px 24px;
+            margin-top: 22px;
+            font-weight: 500;
+            color: #1B4332;
+            line-height: 1.65;
+            box-shadow: 0 8px 24px rgba(27, 67, 50, 0.05);
         }
-        .match-img.main { width: 60%; height: 70%; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 2; border-radius: 100px 100px 20px 20px; }
-        .match-img.sat1 { width: 35%; height: 40%; top: 0; left: 0; z-index: 1; border-radius: 20px 60px 20px 60px; }
-        .match-img.sat2 { width: 35%; height: 40%; bottom: 0; right: 0; z-index: 3; border-radius: 60px 20px 60px 20px; }
-
         @media (max-width: 992px) {
-            .match-container { grid-template-columns: 1fr; text-align: center; }
-            .match-collage-wrapper { margin-top: 40px; height: 300px; }
+            .jornada-layout,
+            .match-container { grid-template-columns: 1fr; text-align: center; gap: 32px; }
+            .match-text .titulo-secao { text-align: center !important; }
+            .match-callout { text-align: left; }
+            .texto-leitura { padding: 30px 24px; }
         }
 
-        /* FAQ Section */
+        /* FAQ Section (Orgânico - alinhado à Home) */
         .faq-psi-section {
-            padding: 60px 20px;
+            padding: 72px 20px 80px;
             background-color: #ffffff !important;
             position: relative;
+            text-align: center;
         }
-        .acordeao-container { max-width: 800px; margin: 0 auto; text-align: left; }
+        .acordeao-container {
+            max-width: 860px;
+            margin: 36px auto 0;
+            text-align: left;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
         .acordeao-item {
-            background-color: #fff;
-            border-radius: 16px;
-            margin-bottom: 15px;
-            border: 1px solid rgba(0,0,0,0.06);
-            box-shadow: 0 4px 15px rgba(0,0,0,0.04);
+            background-color: #ffffff;
+            border-radius: 24px 40px 24px 40px;
+            margin-bottom: 0;
+            border: 1.5px solid #EAE3D9;
+            box-shadow: 0 10px 28px rgba(27, 67, 50, 0.06);
             overflow: hidden;
-            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
         }
-        .acordeao-item:hover { transform: translateY(-3px); box-shadow: 0 8px 25px rgba(0,0,0,0.08); }
+        .acordeao-item:nth-child(even) {
+            border-radius: 40px 24px 40px 24px;
+        }
+        .acordeao-item:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 14px 32px rgba(27, 67, 50, 0.1);
+            border-color: rgba(27, 67, 50, 0.25);
+        }
 
         .acordeao-titulo {
             width: 100%;
-            padding: 20px;
+            padding: 24px 28px;
             background: none;
             border: none;
             text-align: left;
             font-family: var(--font-titulos);
-            font-size: 1.1rem;
+            font-size: 1.15rem;
             color: #1B4332;
             cursor: pointer;
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 16px;
         }
-        .acordeao-titulo::after { content: '+'; font-size: 1.5rem; font-weight: 300; }
+        .acordeao-titulo::after { content: '+'; font-size: 1.5rem; font-weight: 300; color: #1B4332; transition: transform 0.3s ease; flex-shrink: 0; }
         .acordeao-titulo.ativo::after { transform: rotate(45deg); }
         .acordeao-conteudo {
             max-height: 0;
             overflow: hidden;
-            transition: max-height 0.3s ease;
+            transition: max-height 0.35s ease;
         }
-        .acordeao-conteudo p { padding: 0 20px 20px; color: #555; line-height: 1.6; margin: 0; }
+        .acordeao-conteudo p { padding: 0 28px 24px; color: #555; line-height: 1.65; margin: 0; }
+        .psi-faq-more {
+            display: inline-block;
+            margin-top: 32px;
+            color: #1B4332;
+            font-weight: 700;
+            text-decoration: underline;
+            font-size: 0.98rem;
+        }
 
         /* Wave Dividers */
         .wave-divider {
@@ -599,9 +976,13 @@
 
         /* Responsividade e Ajustes Desktop */
         @media (min-width: 992px) {
-            /* Força 3 colunas lado a lado no desktop */
+            /* Força 3 colunas lado a lado nos benefícios e 4 colunas nos diferenciais */
             .benefits-grid {
                 grid-template-columns: repeat(3, 1fr);
+            }
+            .diferenciais-grid {
+                grid-template-columns: repeat(4, 1fr);
+                max-width: 1320px;
             }
         }
 
@@ -733,50 +1114,60 @@
         <div class="container" style="padding-top: 20px; padding-bottom: 40px; position: relative; z-index: 2;">
             <h2 class="titulo-secao" style="margin-bottom: 10px;">O que dizem nossos parceiros</h2>
             
-            <div style="display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 40px; position: relative; z-index: 2;">
+            <div class="psi-rating-pill">
                 <div style="display: flex; margin-right: -5px;">
                     <div style="width: 32px; height: 32px; border-radius: 50%; border: 2px solid #fdfaf6; margin-right: -12px; z-index: 3; background: #FFF8E1; color: #1B4332; display: flex; align-items: center; justify-content: center; font-size: 0.85rem; font-weight: bold; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">M</div>
                     <div style="width: 32px; height: 32px; border-radius: 50%; border: 2px solid #fdfaf6; margin-right: -12px; z-index: 2; background: #E6F4F1; color: #1B4332; display: flex; align-items: center; justify-content: center; font-size: 0.85rem; font-weight: bold; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">C</div>
                     <div style="width: 32px; height: 32px; border-radius: 50%; border: 2px solid #fdfaf6; z-index: 1; background: #F8F3ED; color: #1B4332; display: flex; align-items: center; justify-content: center; font-size: 0.85rem; font-weight: bold; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">F</div>
                 </div>
+                <%
+                    let avaliacoesCountRaw = typeof totalAvaliacoesPlataforma !== 'undefined' ? totalAvaliacoesPlataforma : null;
+                    let avaliacoesCountDisplay = (typeof avaliacoesCountRaw === 'number' || (typeof avaliacoesCountRaw === 'string' && /^\d+$/.test(avaliacoesCountRaw)))
+                        ? Number(avaliacoesCountRaw).toLocaleString('pt-BR')
+                        : (avaliacoesCountRaw || totalAvaliacoes.toLocaleString('pt-BR'));
+                %>
                 <div style="display: flex; flex-direction: column; align-items: flex-start;">
                     <span style="color: #FFC107; font-size: 1rem; letter-spacing: 1px; line-height: 1;">★★★★★</span>
-                    <span style="color: #555; font-size: 0.85rem; margin-top: 3px;"><strong>4.9/5</strong> (<%= totalAvaliacoes.toLocaleString('pt-BR') %> avaliações)</span>
+                    <span style="color: #374151; font-size: 0.86rem; font-weight: 600; margin-top: 3px;"><strong style="color: #1B4332;">4.9/5</strong> (<%= avaliacoesCountDisplay %> avaliações)</span>
                 </div>
             </div>
 
-            <div class="depoimentos-grid">
-                <% if (typeof depoimentosPsi !== 'undefined' && depoimentosPsi.length > 0) { %>
-                    <% 
-                       let sortedDepoimentos = depoimentosPsi.slice().sort((a, b) => {
-                           let hasTextA = (a.comment && a.comment.trim() !== "") ? 1 : 0;
-                           let hasTextB = (b.comment && b.comment.trim() !== "") ? 1 : 0;
-                           return hasTextB - hasTextA;
-                       });
-                       sortedDepoimentos.forEach(function(dep) { 
-                           let hasText = dep.comment && dep.comment.trim() !== "";
-                    %>
-                        <div class="depoimento-card <%= !hasText ? 'sem-texto' : '' %>">
-                            <div style="color: #f59e0b; font-size: <%= !hasText ? '1.8rem' : '1.2rem' %>; margin-bottom: <%= !hasText ? '20px' : '10px' %>; position: relative; z-index: 1;">
-                                <% for(let i = 0; i < (dep.rating || 5); i++) { %>★<% } %>
-                            </div>
-                            <% if (hasText) { %>
-                                <p class="depoimento-texto">"<%= dep.comment %>"</p>
-                            <% } %>
-                            <div class="depoimento-autor" <%= !hasText ? 'style="flex-direction: column; gap: 10px;"' : '' %>>
-                                <% if (dep.fotoUrl) { %>
-                                    <img src="<%= dep.fotoUrl %>" alt="<%= dep.nome %>" <%= !hasText ? 'style="width: 80px; height: 80px;"' : '' %>>
-                                <% } else { %>
-                                    <div style="width: <%= !hasText ? '80px' : '50px' %>; height: <%= !hasText ? '80px' : '50px' %>; border-radius: 50%; background: #e8f5e9; color: #1B4332; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: <%= !hasText ? '1.8rem' : '1.2rem' %>; border: 2px solid #fdfaf6; box-shadow: 0 2px 5px rgba(0,0,0,0.05);"><%= dep.nome.charAt(0).toUpperCase() %></div>
+            <div class="depoimentos-carousel-wrap">
+                <button type="button" class="depoimentos-nav-btn prev" id="btn-depoimentos-prev" aria-label="Depoimentos anteriores">‹</button>
+                <div class="depoimentos-grid">
+                    <% if (typeof depoimentosPsi !== 'undefined' && depoimentosPsi.length > 0) { %>
+                        <% 
+                           let sortedDepoimentos = depoimentosPsi.slice().sort((a, b) => {
+                               let hasTextA = (a.comment && a.comment.trim() !== "") ? 1 : 0;
+                               let hasTextB = (b.comment && b.comment.trim() !== "") ? 1 : 0;
+                               return hasTextB - hasTextA;
+                           });
+                           sortedDepoimentos.forEach(function(dep) { 
+                               let hasText = dep.comment && dep.comment.trim() !== "";
+                        %>
+                            <div class="depoimento-card <%= !hasText ? 'sem-texto' : '' %>">
+                                <div class="depoimento-stars">
+                                    <% for(let i = 0; i < (dep.rating || 5); i++) { %>★<% } %>
+                                </div>
+                                <% if (hasText) { %>
+                                    <p class="depoimento-texto">"<%= dep.comment %>"</p>
                                 <% } %>
-                                <div <%= !hasText ? 'style="text-align: center;"' : '' %>>
-                                    <strong><%= dep.nome %></strong>
-                                    <span><%= dep.abordagem %></span>
+                                <div class="depoimento-autor">
+                                    <% if (dep.fotoUrl) { %>
+                                        <img src="<%= dep.fotoUrl %>" alt="<%= dep.nome %>">
+                                    <% } else { %>
+                                        <div class="depoimento-avatar-fallback"><%= dep.nome.charAt(0).toUpperCase() %></div>
+                                    <% } %>
+                                    <div class="depoimento-autor-info">
+                                        <strong><%= dep.nome %></strong>
+                                        <span><%= dep.abordagem %></span>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
-                    <% }); %>
-                <% } %>
+                        <% }); %>
+                    <% } %>
+                </div>
+                <button type="button" class="depoimentos-nav-btn next" id="btn-depoimentos-next" aria-label="Próximos depoimentos">›</button>
             </div>
             <div class="mobile-scroll-hint">
                 <div class="scroll-indicator-step"><span class="mouse dark"><span class="wheel"></span></span></div>
@@ -792,10 +1183,40 @@
         <!-- JORNADA DO PROFISSIONAL (Storytelling) -->
         <section class="jornada-section">
             <div class="container" style="position: relative; z-index: 2;">
+                <span class="psi-badge-organico">Nossa Proposta</span>
                 <h2 class="titulo-secao">Do consultório vazio à gestão de alta performance</h2>
-                <div class="texto-leitura">
-                    <p class="lead-text">Sabemos que a faculdade nos prepara para a clínica, mas não para o mercado. Muitos psicólogos iniciam sua jornada divididos entre o desejo de ajudar e a burocracia de captar pacientes, cobrar sessões e gerir faltas. <strong>A Yelo nasce para eliminar esse ruído.</strong></p>
-                    <p>Imagine não precisar mais enviar mensagens de cobrança constrangedoras ou passar horas tentando configurar anúncios no Google. Nós cuidamos da infraestrutura digital para que sua única preocupação seja o acolhimento e o manejo clínico.</p>
+                <div class="jornada-layout">
+                    <div class="texto-leitura">
+                        <p class="lead-text">Sabemos que a faculdade nos prepara para a clínica, mas não para o mercado. Muitos psicólogos iniciam sua jornada divididos entre o desejo de ajudar e a burocracia de captar pacientes, cobrar sessões e gerir faltas. <strong>A Yelo nasce para eliminar esse ruído.</strong></p>
+                        <p>Imagine não precisar mais enviar mensagens de cobrança constrangedoras ou passar horas tentando configurar anúncios no Google. Nós cuidamos da infraestrutura digital para que sua única preocupação seja o acolhimento e o manejo clínico.</p>
+                        <div class="jornada-pills">
+                            <span class="jornada-pill"><span class="jornada-pill-dot">✓</span> 0% de comissão por sessão</span>
+                            <span class="jornada-pill"><span class="jornada-pill-dot">✓</span> Autonomia total de honorários</span>
+                            <span class="jornada-pill"><span class="jornada-pill-dot">✓</span> Agenda e financeiro integrados</span>
+                        </div>
+                    </div>
+                    <div class="jornada-visual">
+                        <div class="yelo-collage is-gestao">
+                            <!-- Blobs orgânicos em #FFEE8C e #1B4332 -->
+                            <svg class="yelo-collage-blob top-right" viewBox="0 0 220 200" fill="none" aria-hidden="true">
+                                <path d="M120 12C168 20 208 62 204 114C200 166 146 196 92 186C38 176 4 128 14 78C24 28 72 4 120 12Z" fill="#FFEE8C"></path>
+                                <path d="M118 46C158 50 190 82 184 122C178 162 134 182 96 172C58 162 40 128 52 90C64 52 78 42 118 46Z" fill="#1B4332"></path>
+                            </svg>
+                            <div class="yelo-collage-blob mint-under" aria-hidden="true"></div>
+                            <span class="yelo-collage-dot" style="top: 10%; left: 58%; width: 12px; height: 12px; background: #4ADE80;"></span>
+                            <span class="yelo-collage-dot" style="bottom: 16%; right: 60%; width: 9px; height: 9px; background: #FFEE8C;"></span>
+                            <span class="yelo-collage-dot" style="top: 68%; right: -2%; width: 16px; height: 16px; background: #1B4332;"></span>
+
+                            <!-- Fotos reais de banco de imagem -->
+                            <img src="/assets/images/yelo_psi_prancheta.jpg" class="yelo-collage-photo photo-a" alt="Psicóloga realizando anotações clínicas em consultório acolhedor">
+                            <img src="/assets/images/yelo_psi_atendimento.jpg" class="yelo-collage-photo photo-b" alt="Atendimento psicológico acolhedor em consultório">
+
+                            <!-- Card ilustrado editorial de agenda e crescimento -->
+                            <div class="yelo-vector-card is-agenda" aria-hidden="true">
+                                <img src="/assets/images/yelo_desenho_gestao.png" alt="">
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
             
@@ -809,21 +1230,27 @@
         <!-- BENEFÍCIOS -->
         <section class="benefits-section">
             <div class="container" style="position: relative; z-index: 2;">
-                <h2 class="titulo-secao">Por que escolher a Yelo?</h2>
+                <h2 class="titulo-secao">Por que escolher a <span style="color: #1B4332;">yelo</span>?</h2>
                 <p class="subtitulo-secao">Não somos apenas um marketplace. Somos um ecossistema pensado para sustentar e alavancar sua carreira clínica.</p>
                 <div class="benefits-grid">
                     <div class="benefit-card">
-                        <span class="benefit-icon">🎯</span>
+                        <span class="benefit-icon" aria-hidden="true">
+                            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1.5" fill="currentColor"></circle></svg>
+                        </span>
                         <h3>Match Inteligente</h3>
                         <p>Nosso algoritmo conecta você a pacientes que realmente se beneficiam da sua abordagem, aumentando a adesão e reduzindo desistências.</p>
                     </div>
                     <div class="benefit-card">
-                        <span class="benefit-icon">📊</span>
+                        <span class="benefit-icon" aria-hidden="true">
+                            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"></path><rect x="7" y="10" width="3" height="7" rx="1"></rect><rect x="12" y="6" width="3" height="11" rx="1"></rect><rect x="17" y="13" width="3" height="4" rx="1"></rect></svg>
+                        </span>
                         <h3>Gestão Financeira</h3>
-                        <p>Painel completo de faturamento. Visualize receitas, emita recibos automáticos e receba com segurança, sem cobrar o paciente diretamente.</p>
+                        <p>Painel completo de faturamento. Visualize receitas, emita recibos automáticos e acompanhe seus ganhos com previsibilidade e zero intermediação.</p>
                     </div>
                     <div class="benefit-card">
-                        <span class="benefit-icon">🔄</span>
+                        <span class="benefit-icon" aria-hidden="true">
+                            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-15.5-6.3L3 8"></path><path d="M3 3v5h5"></path><path d="M3 12a9 9 0 0 0 15.5 6.3L21 16"></path><path d="M16 16h5v5"></path></svg>
+                        </span>
                         <h3>Retenção e Fidelização</h3>
                         <p>Sistema de lembretes automáticos via WhatsApp e reagendamento simplificado para reduzir faltas e manter a continuidade do tratamento.</p>
                     </div>
@@ -842,23 +1269,36 @@
         <!-- DIFERENCIAIS TÉCNICOS -->
         <section class="diferenciais-section">
             <div class="container" style="position: relative; z-index: 2;">
+                <span class="psi-badge-organico">Infraestrutura Clínica</span>
                 <h2 class="titulo-secao">Tecnologia de ponta com ética e segurança</h2>
                 <div class="diferenciais-grid">
                     <div class="diferencial-card">
+                        <span class="diferencial-icon" aria-hidden="true">
+                            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="m9 12 2 2 4-4"></path></svg>
+                        </span>
                         <h3>Segurança de Dados (LGPD)</h3>
                         <p>Seus dados e os de seus pacientes são protegidos por criptografia de ponta a ponta. Seguimos rigorosamente as normas do CFP e a Lei Geral de Proteção de Dados.</p>
                     </div>
                     <div class="diferencial-card">
+                        <span class="diferencial-icon" aria-hidden="true">
+                            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path><path d="M11 8v6"></path><path d="M8 11h6"></path></svg>
+                        </span>
                         <h3>Visibilidade Regional e Nichada</h3>
                         <p>Seja encontrado por quem busca sua especialidade. Seja ansiedade, depressão, luto ou terapia de casal, nosso algoritmo direciona o público certo.</p>
                     </div>
                     <div class="diferencial-card">
+                        <span class="diferencial-icon" aria-hidden="true">
+                            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                        </span>
                         <h3>Autonomia Total de Agenda</h3>
-                        <p>Você define seus horários, valores e disponibilidade. A plataforma trabalha para você, não o contrário. Sincronize sua vida pessoal com a profissional com um clique.</p>
+                        <p>Você define seus horários, valores e disponibilidade. A plataforma trabalha para você, não o contrário. Sincronize sua vida pessoal com a profissional.</p>
                     </div>
                     <div class="diferencial-card">
+                        <span class="diferencial-icon" aria-hidden="true">
+                            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"></path><path d="m19 9-5 5-4-4-3 3"></path></svg>
+                        </span>
                         <h3>Relatórios de Desempenho</h3>
-                        <p>Entenda de onde vêm seus pacientes e qual sua taxa de retenção. Dados reais para você tomar decisões sobre sua carreira.</p>
+                        <p>Entenda de onde vêm seus pacientes e qual sua taxa de conversão. Dados reais para você tomar decisões estratégicas sobre sua carreira.</p>
                     </div>
                 </div>
                 <div class="mobile-scroll-hint">
@@ -876,15 +1316,34 @@
         <section class="match-section">
             <div class="match-container" style="position: relative; z-index: 2;">
                 <div class="match-text">
+                    <span class="psi-badge-organico">Match Inteligente</span>
                     <h2 class="titulo-secao" style="text-align: left; line-height: 1.2;">Chega de ser apenas mais um em catálogos infinitos.</h2>
                     <p>Em outras plataformas, seu perfil fica perdido numa vitrine interminável. O paciente se sente sobrecarregado com tantas opções, compara apenas preços e frequentemente desiste sem agendar. <strong>Nós invertemos esse jogo.</strong></p>
                     <p>Através do nosso <strong>Questionário de Match Inteligente</strong>, mapeamos a dor exata, as preferências e o perfil clínico de quem busca ajuda. Em vez de uma lista solta de nomes, entregamos recomendações cirúrgicas. Quando seu perfil aparece, o paciente já sente que você é a escolha certa.</p>
-                    <p style="border-left: 4px solid var(--cor-Yelo); padding-left: 15px; margin-top: 20px; font-weight: 500; color: #333;"><strong>O resultado?</strong> Pacientes pré-qualificados, muito mais engajados e prontos para criar vínculo. Menos abandono após a primeira sessão e uma taxa de conversão imbatível para o seu consultório.</p>
+                    <div class="match-callout">
+                        <strong>O resultado?</strong> Pacientes pré-qualificados, muito mais engajados e prontos para criar vínculo. Menos abandono após a primeira sessão e uma taxa de conversão imbatível para o seu consultório.
+                    </div>
                 </div>
                 <div class="match-collage-wrapper">
-                    <img src="https://images.pexels.com/photos/3184291/pexels-photo-3184291.jpeg?auto=compress&cs=tinysrgb&w=600" class="match-img main" alt="Conexão humana">
-                    <img src="https://images.pexels.com/photos/3184465/pexels-photo-3184465.jpeg?auto=compress&cs=tinysrgb&w=400" class="match-img sat1" alt="Tecnologia">
-                    <img src="https://images.pexels.com/photos/3183150/pexels-photo-3183150.jpeg?auto=compress&cs=tinysrgb&w=400" class="match-img sat2" alt="Empatia">
+                    <div class="yelo-collage is-match">
+                        <!-- Blob orgânico em posição invertida (canto inferior esquerdo) -->
+                        <svg class="yelo-collage-blob bottom-left" viewBox="0 0 220 200" fill="none" aria-hidden="true">
+                            <path d="M40 34C92 10 174 28 196 84C218 140 166 192 98 188C30 184 2 142 8 92C14 54 18 44 40 34Z" fill="#FFEE8C"></path>
+                            <path d="M58 64C102 44 162 62 174 106C186 150 138 178 90 170C42 162 28 124 38 92C44 74 48 68 58 64Z" fill="#1B4332"></path>
+                        </svg>
+                        <span class="yelo-collage-dot" style="top: 6%; right: 18%; width: 14px; height: 14px; background: #4ADE80;"></span>
+                        <span class="yelo-collage-dot" style="top: 2%; right: 6%; width: 20px; height: 20px; background: #1B4332; border-radius: 6px; transform: rotate(18deg);"></span>
+                        <span class="yelo-collage-dot" style="bottom: 6%; right: 4%; width: 16px; height: 16px; background: #FFEE8C;"></span>
+
+                        <!-- Fotos reais de banco de imagem -->
+                        <img src="/assets/images/yelo_psi_sessao.jpg" class="yelo-collage-photo photo-main" alt="Conexão genuína entre paciente e psicólogo em atendimento">
+                        <img src="/assets/images/yelo_psi_consulta.jpg" class="yelo-collage-photo photo-accent" alt="Atendimento psicológico acolhedor e compatível">
+
+                        <!-- Tablet ilustrado editorial de compatibilidade (estilo Home) -->
+                        <div class="yelo-vector-card is-match-ui" aria-hidden="true">
+                            <img src="/assets/images/yelo_desenho_match.png" alt="">
+                        </div>
+                    </div>
                 </div>
             </div>
             <div class="wave-divider wave-bottom">
@@ -902,8 +1361,8 @@
                     <div class="acordeao-item"><button class="acordeao-titulo">Como recebo pelos meus atendimentos?</button><div class="acordeao-conteudo"><p>O pagamento é feito diretamente a você pelo paciente, da forma que vocês acharem melhor combinar. A Yelo não faz intermediação nem cobra nenhuma taxa, garantindo que você receba 100% do valor pelo seu trabalho!</p></div></div>
                     <div class="acordeao-item"><button class="acordeao-titulo">Posso usar a Yelo mesmo já tendo meu consultório físico?</button><div class="acordeao-conteudo"><p>Com certeza. A Yelo funciona como um braço digital de divulgação e gestão, ideal tanto para quem atende exclusivamente online quanto para quem deseja aumentar o fluxo do consultório presencial.</p></div></div>
                     <div class="acordeao-item"><button class="acordeao-titulo">Existe período de carência ou fidelidade?</button><div class="acordeao-conteudo"><p>Não. Acreditamos na parceria pela qualidade. Você pode alterar seu plano ou cancelar a qualquer momento, sem letras miúdas.</p></div></div>
-                    
                 </div>
+                <a href="/faq" class="psi-faq-more">Ver todas as perguntas frequentes</a>
             </div>
             <div class="wave-divider wave-bottom">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320" preserveAspectRatio="none">
@@ -1011,6 +1470,24 @@
                 depoimentosGrid.addEventListener('mouseenter', () => { isInteracting = true; stopAutoScroll(); });
                 depoimentosGrid.addEventListener('mouseleave', () => { isInteracting = false; startAutoScroll(); });
                 
+                const btnPrevDep = document.getElementById('btn-depoimentos-prev');
+                const btnNextDep = document.getElementById('btn-depoimentos-next');
+                const scrollDepoimentosBy = (dir) => {
+                    const firstCard = depoimentosGrid.querySelector('.depoimento-card');
+                    if (!firstCard) return;
+                    const gap = parseInt(window.getComputedStyle(depoimentosGrid).gap || 22, 10);
+                    const step = (firstCard.offsetWidth + gap) * (window.innerWidth >= 992 ? 2 : 1);
+                    if (dir < 0 && depoimentosGrid.scrollLeft <= 5) {
+                        depoimentosGrid.scrollTo({ left: depoimentosGrid.scrollWidth, behavior: 'smooth' });
+                    } else if (dir > 0 && Math.ceil(depoimentosGrid.scrollLeft + depoimentosGrid.clientWidth) >= depoimentosGrid.scrollWidth - 5) {
+                        depoimentosGrid.scrollTo({ left: 0, behavior: 'smooth' });
+                    } else {
+                        depoimentosGrid.scrollBy({ left: dir * step, behavior: 'smooth' });
+                    }
+                };
+                if (btnPrevDep) btnPrevDep.addEventListener('click', () => { stopAutoScroll(); scrollDepoimentosBy(-1); startAutoScroll(); });
+                if (btnNextDep) btnNextDep.addEventListener('click', () => { stopAutoScroll(); scrollDepoimentosBy(1); startAutoScroll(); });
+
                 startAutoScroll();
                 window.addEventListener('resize', () => { stopAutoScroll(); startAutoScroll(); });
             }

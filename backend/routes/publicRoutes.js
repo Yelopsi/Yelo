@@ -195,18 +195,10 @@ router.get('/home-data', async (req, res) => {
         let depoimentos = [];
 
         try {
-            const [result] = await db.sequelize.query(`
-                SELECT AVG(CAST("searchParams"->'avaliacao_ux'->>'rating' AS NUMERIC)) as media, COUNT(*) as total 
-                FROM "DemandSearches" WHERE "searchParams"->'avaliacao_ux'->>'rating' IS NOT NULL
-            `, { type: db.sequelize.QueryTypes.SELECT });
-            
-            if (result && result.media) mediaAvaliacao = parseFloat(result.media).toFixed(1);
-            if (result && result.total > 0) {
-                const dataLancamento = new Date('2026-01-01');
-                const diasDeVida = Math.max(0, Math.floor((new Date() - dataLancamento) / (1000 * 60 * 60 * 24)));
-                const avaliacoesPorDia = 3; 
-                totalAvaliacoes = `${parseInt(result.total) + 1200 + (diasDeVida * avaliacoesPorDia)}`;
-            }
+            const { getPlatformRatingSummary } = require('../utils/profissionaisMetrics');
+            const ratingSummary = await getPlatformRatingSummary();
+            mediaAvaliacao = ratingSummary.mediaAvaliacao;
+            totalAvaliacoes = `${ratingSummary.totalAvaliacoes}`;
 
             const rows = await db.sequelize.query(`
                 SELECT "searchParams" FROM "DemandSearches"
@@ -311,9 +303,22 @@ router.get('/pricing-status', (req, res) => {
 });
 
 router.get('/profissionais-stats', async (req, res) => {
-    const { getProfissionaisHeroMetrics } = require('../utils/profissionaisMetrics');
-    const stats = await getProfissionaisHeroMetrics();
-    res.json(stats);
+    const {
+        getProfissionaisHeroMetrics,
+        getPlatformRatingSummary,
+        getProfissionaisTestimonials
+    } = require('../utils/profissionaisMetrics');
+    const [stats, ratingSummary, depoimentosPsi] = await Promise.all([
+        getProfissionaisHeroMetrics(),
+        getPlatformRatingSummary(),
+        getProfissionaisTestimonials()
+    ]);
+    res.json({
+        ...stats,
+        mediaAvaliacao: ratingSummary.mediaAvaliacao,
+        totalAvaliacoesPlataforma: ratingSummary.totalAvaliacoes,
+        depoimentosPsi
+    });
 });
 
 router.get('/specialty/:slug', specialtyController.getSpecialtyPageJson);
