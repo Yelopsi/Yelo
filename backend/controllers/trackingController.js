@@ -1,5 +1,6 @@
 const db = require('../models');
 const { resolveActor } = require('../utils/actorClassifier');
+const { isBotRequest } = require('../utils/botDetector');
 
 /**
  * Rota: POST /api/tracking/visit
@@ -7,6 +8,9 @@ const { resolveActor } = require('../utils/actorClassifier');
  */
 exports.registerVisit = async (req, res) => {
     try {
+        if (isBotRequest(req)) {
+            return res.status(200).json({ success: true, ignored: true });
+        }
         const { page, utm_source, utm_medium, utm_campaign } = req.body;
         
         // Cria tabela separada apenas para as páginas de conversão (Landing Pages)
@@ -45,7 +49,13 @@ exports.registerVisit = async (req, res) => {
  */
 exports.registerQuestionnaireStep = async (req, res) => {
     try {
+        if (isBotRequest(req)) {
+            return res.status(200).json({ success: true, ignored: true });
+        }
         const { searchId, step, utms } = req.body;
+        if (!searchId) {
+            return res.status(200).json({ success: true, ignored: true });
+        }
         const actor = resolveActor(req, req.body || {});
         if (!actor.isPatient) {
             return res.status(200).json({ success: true, ignored: true, actorType: actor.actorType });

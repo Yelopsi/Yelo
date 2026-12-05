@@ -414,6 +414,7 @@
 <script nonce="<%= nonce %>">
     document.addEventListener("DOMContentLoaded", () => {
         // Analytics simples (envia sinal de profissional conhecido se existir para evitar poluir funil B2C)
+        if (navigator.webdriver) return;
         const userType = localStorage.getItem('Yelo_user_type') || '';
         const knownPro = localStorage.getItem('yelo_known_pro') || '';
         const visitHeaders = { 'Content-Type': 'application/json' };

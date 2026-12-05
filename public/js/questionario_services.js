@@ -29,6 +29,7 @@ window.QuestionarioService = (function() {
 
     return {
         startSearch: async function() {
+            if (typeof navigator !== 'undefined' && navigator.webdriver) return null;
             try {
                 const { respondentType, rawType, rawKnownPro, headers } = getSessionMeta();
                 const res = await fetch(`${getBaseUrl()}/api/demand/start`, {
@@ -79,7 +80,8 @@ window.QuestionarioService = (function() {
         },
 
         trackStep: function(stepIndex, questionId, searchId) {
-            // Trava para não rastrear psicólogos/admins (logados ou conhecidos) nos pixels e drop-offs do funil B2C
+            // Trava para não rastrear psicólogos/admins (logados ou conhecidos) ou automações no funil B2C
+            if (typeof navigator !== 'undefined' && navigator.webdriver) return;
             const { isNonPatient, headers, rawType, rawKnownPro } = getSessionMeta();
             if (isNonPatient) {
                 return;
@@ -100,6 +102,7 @@ window.QuestionarioService = (function() {
                     fetch(`${getBaseUrl()}/api/tracking/questionario-step`, {
                         method: 'POST',
                         credentials: 'include',
+                        keepalive: true,
                         headers,
                         body: JSON.stringify({
                             searchId: searchId,

@@ -1,5 +1,31 @@
 [
   {
+    "id": "change-git-04814dac",
+    "date": "2026-12-05T02:09:21.000Z",
+    "commit": "04814dac",
+    "author": "Anderson",
+    "title": "Novo: Grade semanal, topbar unificada, resumo lateral e grid de pacientes no desktop (agenda,desktop)",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "grade semanal, topbar unificada, resumo lateral e grid de pacientes no desktop",
+    "description": "Commit registrado no repositório: \"feat(agenda,desktop): grade semanal, topbar unificada, resumo lateral e grid de pacientes no desktop\". Arquivos modificados: backend/.data/system_changelog.json, backend/data/system_changelog.json, public/psi/psi_pacientes.html, security/reports/gate_report.json.",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #04814dac"
+    },
+    "after": {
+      "nova_versao": "grade semanal, topbar unificada, resumo lateral e grid de pacientes no desktop"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/data/system_changelog.json",
+      "public/psi/psi_pacientes.html",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
     "id": "change-git-61ff8be4",
     "date": "2026-12-05T01:58:15.000Z",
     "commit": "61ff8be4",

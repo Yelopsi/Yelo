@@ -24,6 +24,31 @@ document.addEventListener('DOMContentLoaded', () => {
     document.documentElement.style.backgroundRepeat = 'repeat';
 
     let currentSearchId = null; // Guarda o ID do rascunho
+    let startSearchPromise = null; // Garante criação única sob demanda na 1ª interação real
+
+    function ensureSearchStarted() {
+        if (currentSearchId) return Promise.resolve(currentSearchId);
+        if (startSearchPromise) return startSearchPromise;
+        if (typeof navigator !== 'undefined' && navigator.webdriver) return Promise.resolve(null);
+        if (!window.QuestionarioService || typeof window.QuestionarioService.startSearch !== 'function') {
+            return Promise.resolve(null);
+        }
+
+        startSearchPromise = window.QuestionarioService.startSearch()
+            .then(id => {
+                if (id) {
+                    currentSearchId = id;
+                    try {
+                        sessionStorage.setItem('currentSearchId', String(id));
+                        localStorage.setItem('yelo_current_search_id', String(id));
+                    } catch (e) {}
+                }
+                return currentSearchId;
+            })
+            .catch(() => null);
+
+        return startSearchPromise;
+    }
 
     function isTestUser() {
         const type = String(localStorage.getItem('Yelo_user_type') || '').toLowerCase();
@@ -101,12 +126,13 @@ document.addEventListener('DOMContentLoaded', () => {
             demandAnswers.contact_consent = true;
 
             // Adiciona o ID do rascunho para o backend saber qual atualizar
-            if (currentSearchId) {
-                demandAnswers.searchId = currentSearchId;
-                userAnswers.searchId = currentSearchId;
+            const resolvedSearchId = currentSearchId || (startSearchPromise ? await ensureSearchStarted() : null);
+            if (resolvedSearchId) {
+                demandAnswers.searchId = resolvedSearchId;
+                userAnswers.searchId = resolvedSearchId;
                 try {
-                    sessionStorage.setItem('currentSearchId', String(currentSearchId));
-                    localStorage.setItem('yelo_current_search_id', String(currentSearchId));
+                    sessionStorage.setItem('currentSearchId', String(resolvedSearchId));
+                    localStorage.setItem('yelo_current_search_id', String(resolvedSearchId));
                 } catch (e) {}
             }
 
@@ -210,11 +236,16 @@ document.addEventListener('DOMContentLoaded', () => {
         updateProgressBar();
 
         // --- RASTREAMENTO DE FUNIL E DESISTÊNCIAS (Google e Meta) ---
+        // Só rastreia após a 1ª interação real (startSearchPromise iniciada), evitando que bots/bounces gerem registros falsos
         const currentQuestion = questions[currentStep];
-        if (currentQuestion && !isTestUser()) {
-            if (window.QuestionarioService) {
-                window.QuestionarioService.trackStep(currentStep, currentQuestion.id, currentSearchId);
-            }
+        if (currentQuestion && !isTestUser() && startSearchPromise) {
+            const stepIndexSnapshot = currentStep;
+            const stepIdSnapshot = currentQuestion.id;
+            ensureSearchStarted().then(resolvedId => {
+                if (resolvedId && window.QuestionarioService) {
+                    window.QuestionarioService.trackStep(stepIndexSnapshot, stepIdSnapshot, resolvedId);
+                }
+            });
         }
 
         // --- PROTEÇÃO OFFLINE (IMask) ---
@@ -312,6 +343,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (isValid) {
+            ensureSearchStarted();
             collectAnswer();
 
             if (currentQuestion.id === 'temas') {
@@ -458,6 +490,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // --- 3. Ação: Clicar em um Botão de Escolha ---
             if (target.matches('.choice-button')) {
+                ensureSearchStarted();
                 const isMulti = target.classList.contains('multi-choice');
                 if (isMulti) {
                     const grid = target.closest('.options-grid');
@@ -506,11 +539,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
                             try { if (typeof window.gtag === 'function') window.gtag('event', 'desqualificado_idade'); } catch (e) { }
 
-                            if (currentSearchId) {
+                            ensureSearchStarted().then(resolvedId => {
+                                if (!resolvedId) return;
                                 fetch(`${BASE_URL}/api/tracking/disqualify`, {
-                                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ searchId: currentSearchId, reason: 'under_18' })
+                                    method: 'POST',
+                                    keepalive: true,
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ searchId: resolvedId, reason: 'under_18' })
                                 }).catch(() => { });
-                            }
+                            });
 
                             setTimeout(() => { window.location.href = '/menor_de_idade'; }, 300);
                             return; // Encerra a execução para não rolar slide
@@ -549,18 +586,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (document.querySelector(`[data-index="0"]`)) {
             goToSlide(0);
-            // Dispara a criação do rascunho de busca imediatamente (identifica paciente vs psicólogo/admin)
-            if (window.QuestionarioService) {
-                window.QuestionarioService.startSearch().then(id => {
-                    if (id) {
-                        currentSearchId = id;
-                        try {
-                            sessionStorage.setItem('currentSearchId', String(id));
-                            localStorage.setItem('yelo_current_search_id', String(id));
-                        } catch (e) {}
-                    }
-                });
-            }
         } else {
         }
     }

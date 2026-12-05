@@ -1,6 +1,7 @@
 const db = require('../models');
 const { Op } = require('sequelize');
 const { resolveActor } = require('../utils/actorClassifier');
+const { isBotRequest } = require('../utils/botDetector');
 
 const NON_PATIENT_TYPES = new Set([
     'psychologist',
@@ -27,6 +28,9 @@ function resolveRespondentType(req, fallbackBody = {}) {
  */
 exports.startSearch = async (req, res) => {
     try {
+        if (isBotRequest(req)) {
+            return res.status(200).json({ searchId: null, ignored: true, reason: 'bot_or_prefetch' });
+        }
         const body = (req.body && typeof req.body === 'object') ? req.body : {};
         const respondentType = resolveRespondentType(req, body);
 
@@ -169,6 +173,9 @@ exports.getRatings = async (req, res) => {
  */
 exports.recordVisit = async (req, res) => {
     try {
+        if (isBotRequest(req)) {
+            return res.status(200).send('ok');
+        }
         const page = req.body?.page || 'home';
         const actor = resolveActor(req, { ...(req.body || {}), page });
 
