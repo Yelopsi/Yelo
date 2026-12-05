@@ -1,5 +1,31 @@
 [
   {
+    "id": "change-git-b577f05b",
+    "date": "2026-12-05T20:07:30.000Z",
+    "commit": "b577f05b",
+    "author": "Anderson",
+    "title": "Novo: Separar novos recursos para psis de melhorias genericas de plataforma (changelog)",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "separar novos recursos para psis de melhorias genericas de plataforma",
+    "description": "Commit registrado no repositório: \"feat(changelog): separar novos recursos para psis de melhorias genericas de plataforma\". Arquivos modificados: backend/.data/system_changelog.json, backend/data/system_changelog.json, backend/services/changelogSyncService.js, security/reports/gate_report.json.",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #b577f05b"
+    },
+    "after": {
+      "nova_versao": "separar novos recursos para psis de melhorias genericas de plataforma"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/data/system_changelog.json",
+      "backend/services/changelogSyncService.js",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
     "id": "change-git-98ae995d",
     "date": "2026-12-05T19:36:30.000Z",
     "commit": "98ae995d",

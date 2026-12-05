@@ -6,6 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
+import * as SecureStore from 'expo-secure-store';
 import YeloToast from '../../components/YeloToast';
 import { useAuth } from '../../contexts/AuthContext';
 import api from '../../services/api';
@@ -27,20 +28,60 @@ export default function HomeScreen() {
   const [savingPricingNotice, setSavingPricingNotice] = useState(false);
   const [dismissedLegacyBanner, setDismissedLegacyBanner] = useState(false);
 
+  const getLocalPricingAck = async (psiId: number | string) => {
+    const key = `yelo_pricing_notice_jan27_ack_${psiId}`;
+    try {
+      if (Platform.OS === 'web' && typeof localStorage !== 'undefined') {
+        return localStorage.getItem(key) === 'true';
+      }
+      return (await SecureStore.getItemAsync(key)) === 'true';
+    } catch {
+      return false;
+    }
+  };
+
+  const setLocalPricingAck = async (psiId: number | string) => {
+    const key = `yelo_pricing_notice_jan27_ack_${psiId}`;
+    try {
+      if (Platform.OS === 'web' && typeof localStorage !== 'undefined') {
+        localStorage.setItem(key, 'true');
+        return;
+      }
+      await SecureStore.setItemAsync(key, 'true');
+    } catch {}
+  };
+
   const handlePricingNoticeAction = async (action: 'acknowledged' | 'later') => {
     if (savingPricingNotice) return;
     setSavingPricingNotice(true);
     try {
-      await api.post('/api/psychologists/me/pricing-notice-status', { action });
+      let res: any = null;
+      let lastErr: any = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          res = await api.post('/api/psychologists/me/pricing-notice-status', { action });
+          if (res?.data?.pricing_notice_jan27_status === action) break;
+        } catch (e) {
+          lastErr = e;
+        }
+      }
+
+      if (!res?.data || res.data.pricing_notice_jan27_status !== action) {
+        throw lastErr || new Error('Falha ao salvar preferência do comunicado');
+      }
+
+      if (action === 'acknowledged' && psiData?.id) {
+        await setLocalPricingAck(psiData.id);
+      }
+
       setPsiData((prev: any) =>
         prev
           ? {
               ...prev,
               pricing_notice_jan27_status: action,
               pricing_notice_jan27_snooze_until:
-                action === 'later'
-                  ? new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
-                  : null,
+                res.data.pricing_notice_jan27_snooze_until ||
+                (action === 'later' ? new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() : null),
             }
           : prev
       );
@@ -51,7 +92,11 @@ export default function HomeScreen() {
           : 'Tudo bem! Vamos te lembrar novamente mais tarde.'
       );
     } catch (err) {
-      setShowPricingNotice(false);
+      if (action === 'later') {
+        setShowPricingNotice(false);
+      } else {
+        setToastMessage('Não foi possível confirmar no servidor. Tente novamente.');
+      }
     } finally {
       setSavingPricingNotice(false);
     }
@@ -80,6 +125,14 @@ export default function HomeScreen() {
           const snoozeMs = meRes.data.pricing_notice_jan27_snooze_until
             ? new Date(meRes.data.pricing_notice_jan27_snooze_until).getTime()
             : 0;
+          const localAck = meRes.data.id ? await getLocalPricingAck(meRes.data.id) : false;
+
+          if (noticeStatus === 'acknowledged' && meRes.data.id && !localAck) {
+            setLocalPricingAck(meRes.data.id);
+          } else if (localAck && noticeStatus !== 'acknowledged') {
+            api.post('/api/psychologists/me/pricing-notice-status', { action: 'acknowledged' }).catch(() => {});
+          }
+
           const isExemptMe =
             meRes.data.is_exempt === true ||
             String(meRes.data.is_exempt).toLowerCase() === 'true' ||
@@ -95,6 +148,7 @@ export default function HomeScreen() {
             nowMs >= windowStart &&
             nowMs <= windowEnd &&
             noticeStatus !== 'acknowledged' &&
+            !localAck &&
             !(noticeStatus === 'later' && snoozeMs > nowMs)
           ) {
             setShowPricingNotice(true);

@@ -258,6 +258,7 @@ exports.getAuthenticatedPsychologistProfile = async (req, res) => {
         responseData.answerCount = answerCount;
         responseData.reviewCount = reviewCount;
         
+        res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
         res.status(200).json(responseData);
 
     } catch (error) {
@@ -687,17 +688,34 @@ exports.savePricingNoticeStatus = async (req, res) => {
             ? new Date(Date.now() + 24 * 60 * 60 * 1000)
             : null;
 
-        await db.Psychologist.update({
-            pricing_notice_jan27_status: action,
-            pricing_notice_jan27_snooze_until: snoozeUntil
-        }, {
-            where: { id: psychologistId }
-        });
+        const updatedRows = await db.sequelize.query(
+            `UPDATE "Psychologists"
+             SET "pricing_notice_jan27_status" = :action,
+                 "pricing_notice_jan27_snooze_until" = :snoozeUntil,
+                 "updatedAt" = NOW()
+             WHERE "id" = :id AND "deletedAt" IS NULL
+             RETURNING "id", "pricing_notice_jan27_status", "pricing_notice_jan27_snooze_until"`,
+            {
+                replacements: {
+                    action,
+                    snoozeUntil,
+                    id: psychologistId
+                },
+                type: db.sequelize.QueryTypes.SELECT
+            }
+        );
 
+        if (!updatedRows || updatedRows.length === 0) {
+            return res.status(404).json({ error: 'Psicólogo não encontrado para salvar preferência do comunicado.' });
+        }
+
+        const saved = updatedRows[0];
         return res.status(200).json({
             success: true,
-            pricing_notice_jan27_status: action,
-            pricing_notice_jan27_snooze_until: snoozeUntil ? snoozeUntil.toISOString() : null
+            pricing_notice_jan27_status: saved.pricing_notice_jan27_status,
+            pricing_notice_jan27_snooze_until: saved.pricing_notice_jan27_snooze_until
+                ? new Date(saved.pricing_notice_jan27_snooze_until).toISOString()
+                : null
         });
     } catch (error) {
         console.error('Erro ao salvar status do modal de aviso de valores:', error);

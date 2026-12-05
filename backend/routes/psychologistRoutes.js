@@ -95,16 +95,37 @@ router.use((req, res, next) => {
 // garantindo que o frontend carregue normalmente mesmo com tokens corrompidos.
 const safeProtect = async (req, res, next) => {
     try {
-        let token = null;
-        if (req.cookies && req.cookies.token) token = req.cookies.token;
-        else if (req.headers.authorization && req.headers.authorization.startsWith('Bearer ')) {
-            token = req.headers.authorization.split(' ')[1];
+        const isMobileClient = req.headers['x-yelo-client'] === 'mobile';
+        let bearerToken = null;
+        if (req.headers.authorization && req.headers.authorization.startsWith('Bearer ')) {
+            const candidate = req.headers.authorization.split(' ')[1];
+            if (candidate && candidate !== 'cookie_auth_active' && candidate !== 'null' && candidate !== 'undefined') {
+                bearerToken = candidate;
+            }
         }
+        const cookieToken = (req.cookies && req.cookies.token && req.cookies.token !== 'cookie_auth_active')
+            ? req.cookies.token
+            : null;
 
-        if (!token || token === 'null' || token === 'undefined' || token === 'cookie_auth_active') {
+        const tokenCandidates = isMobileClient
+            ? [bearerToken, cookieToken].filter(Boolean)
+            : [cookieToken, bearerToken].filter(Boolean);
+
+        if (tokenCandidates.length === 0) {
             return res.status(401).json({ error: 'Token ausente ou inválido.' });
         }
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+
+        let decoded = null;
+        for (const candidateToken of tokenCandidates) {
+            try {
+                decoded = jwt.verify(candidateToken, process.env.JWT_SECRET);
+                if (decoded) break;
+            } catch (verifyErr) {}
+        }
+
+        if (!decoded) {
+            return res.status(401).json({ error: 'Token inválido ou expirado.' });
+        }
 
         // Busca dados completos do psicólogo no banco (necessário para os controllers)
         let user = null;

@@ -1051,7 +1051,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
             function iniciarModalAvisoValoresJan27(psiData) {
                 const modal = document.getElementById('modal-aviso-valores-jan27');
-                if (!modal) return;
+                if (!modal || modal.dataset.initialized === 'true') return;
+                modal.dataset.initialized = 'true';
 
                 const iconEl = document.getElementById('pricing-notice-icon');
                 const eyebrowEl = document.getElementById('pricing-notice-eyebrow');
@@ -1167,26 +1168,38 @@ document.addEventListener('DOMContentLoaded', function () {
                 };
 
                 const persistStatus = async (action) => {
-                    const token = localStorage.getItem('Yelo_token');
+                    const rawToken = localStorage.getItem('Yelo_token');
+                    const hasBearer = rawToken && rawToken !== 'cookie_auth_active' && rawToken !== 'null' && rawToken !== 'undefined';
                     const base = (typeof window.API_BASE_URL !== 'undefined')
                         ? window.API_BASE_URL
-                        : ((typeof API_BASE_URL !== 'undefined') ? API_BASE_URL : 'http://localhost:3001');
+                        : ((typeof API_BASE_URL !== 'undefined') ? API_BASE_URL : '');
 
-                    if (typeof apiFetch === 'function') {
-                        return apiFetch('/api/psychologists/me/pricing-notice-status', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ action })
-                        });
+                    let lastError = null;
+                    for (let attempt = 0; attempt < 2; attempt++) {
+                        try {
+                            const headers = { 'Content-Type': 'application/json' };
+                            if (hasBearer) headers['Authorization'] = `Bearer ${rawToken}`;
+                            const res = await fetch(`${base}/api/psychologists/me/pricing-notice-status`, {
+                                method: 'POST',
+                                credentials: 'include',
+                                keepalive: true,
+                                headers,
+                                body: JSON.stringify({ action })
+                            });
+                            if (!res.ok) {
+                                const errPayload = await res.json().catch(() => ({}));
+                                throw new Error(errPayload.error || `HTTP ${res.status}`);
+                            }
+                            const data = await res.json().catch(() => ({}));
+                            if (!data || data.pricing_notice_jan27_status !== action) {
+                                throw new Error('Resposta inválida ao salvar status do comunicado');
+                            }
+                            return data;
+                        } catch (err) {
+                            lastError = err;
+                        }
                     }
-                    return fetch(`${base}/api/psychologists/me/pricing-notice-status`, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            ...(token ? { 'Authorization': `Bearer ${token}` } : {})
-                        },
-                        body: JSON.stringify({ action })
-                    });
+                    throw lastError || new Error('Falha ao salvar preferência no servidor.');
                 };
 
                 const closeModal = () => {
@@ -1205,33 +1218,28 @@ document.addEventListener('DOMContentLoaded', function () {
                 // window.abrirPreviewModalMudancaValores('subscriber' | 'non_subscriber')
                 window.abrirPreviewModalMudancaValores = openModal;
 
+                let actionInFlight = false;
                 const handleAction = async (action) => {
+                    if (actionInFlight) return;
+                    actionInFlight = true;
+
                     const targetBtn = action === 'acknowledged' ? btnAck : btnLater;
                     const originalText = targetBtn ? targetBtn.textContent : '';
-                    if (targetBtn) {
-                        targetBtn.disabled = true;
-                        targetBtn.textContent = 'Salvando...';
-                    }
-
-                    if (action === 'acknowledged') {
-                        localStorage.setItem(ACK_STORAGE_KEY, 'true');
-                        if (psiData) psiData.pricing_notice_jan27_status = 'acknowledged';
-                    } else {
-                        sessionStorage.setItem(LATER_SESSION_KEY, '1');
-                        if (psiData) {
-                            psiData.pricing_notice_jan27_status = 'later';
-                            psiData.pricing_notice_jan27_snooze_until = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-                        }
-                    }
+                    if (btnAck) btnAck.disabled = true;
+                    if (btnLater) btnLater.disabled = true;
+                    if (targetBtn) targetBtn.textContent = 'Salvando...';
 
                     try {
-                        await persistStatus(action);
-                    } catch (err) {
-                        console.warn('Não foi possível salvar preferência do aviso de valores no banco:', err);
-                    } finally {
-                        if (targetBtn) {
-                            targetBtn.disabled = false;
-                            targetBtn.textContent = originalText;
+                        const saved = await persistStatus(action);
+                        if (action === 'acknowledged') {
+                            localStorage.setItem(ACK_STORAGE_KEY, 'true');
+                            if (psiData) psiData.pricing_notice_jan27_status = 'acknowledged';
+                        } else {
+                            sessionStorage.setItem(LATER_SESSION_KEY, '1');
+                            if (psiData) {
+                                psiData.pricing_notice_jan27_status = 'later';
+                                psiData.pricing_notice_jan27_snooze_until = saved.pricing_notice_jan27_snooze_until || new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+                            }
                         }
                         closeModal();
                         if (typeof window.showToast === 'function') {
@@ -1242,6 +1250,19 @@ document.addEventListener('DOMContentLoaded', function () {
                                 'success'
                             );
                         }
+                    } catch (err) {
+                        console.warn('Não foi possível salvar preferência do aviso de valores no banco:', err);
+                        if (action === 'later') {
+                            sessionStorage.setItem(LATER_SESSION_KEY, '1');
+                            closeModal();
+                        } else if (typeof window.showToast === 'function') {
+                            window.showToast('Não foi possível confirmar no servidor. Verifique sua conexão e tente novamente.', 'error');
+                        }
+                    } finally {
+                        actionInFlight = false;
+                        if (btnAck) btnAck.disabled = false;
+                        if (btnLater) btnLater.disabled = false;
+                        if (targetBtn) targetBtn.textContent = originalText;
                     }
                 };
 
@@ -1267,8 +1288,17 @@ document.addEventListener('DOMContentLoaded', function () {
                 const snoozeMs = psiData?.pricing_notice_jan27_snooze_until
                     ? new Date(psiData.pricing_notice_jan27_snooze_until).getTime()
                     : 0;
+                const localAck = localStorage.getItem(ACK_STORAGE_KEY) === 'true';
 
-                if (dbStatus === 'acknowledged' || localStorage.getItem(ACK_STORAGE_KEY) === 'true') {
+                if (dbStatus === 'acknowledged') {
+                    if (!localAck) localStorage.setItem(ACK_STORAGE_KEY, 'true');
+                    return;
+                }
+                if (localAck) {
+                    // Auto-repara: navegador já havia confirmado antes, garante gravação global no banco
+                    persistStatus('acknowledged').then(() => {
+                        if (psiData) psiData.pricing_notice_jan27_status = 'acknowledged';
+                    }).catch(() => {});
                     return;
                 }
                 if (sessionStorage.getItem(LATER_SESSION_KEY) === '1') {

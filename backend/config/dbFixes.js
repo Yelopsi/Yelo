@@ -254,7 +254,9 @@ const applyDatabaseFixes = async (db, sequelize) => {
             `ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "tax_regime" VARCHAR(40) DEFAULT 'SIMPLES_NACIONAL';`,
             `ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "auto_recurring_expenses" TEXT;`,
             `ALTER TABLE "Payments" ADD COLUMN IF NOT EXISTS "nfIssuedAt" TIMESTAMPTZ;`,
-            `ALTER TABLE "Payments" ADD COLUMN IF NOT EXISTS "nfNumber" VARCHAR(80);`
+            `ALTER TABLE "Payments" ADD COLUMN IF NOT EXISTS "nfNumber" VARCHAR(80);`,
+            `ALTER TABLE "Psychologists" ADD COLUMN IF NOT EXISTS "pricing_notice_jan27_status" VARCHAR(32);`,
+            `ALTER TABLE "Psychologists" ADD COLUMN IF NOT EXISTS "pricing_notice_jan27_snooze_until" TIMESTAMPTZ;`
         ];
 
         for (const sql of schemaQueries) {
