@@ -812,7 +812,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     durLabel
                 });
             });
-            dayBuckets = Array.from(grouped.values()).slice(0, 14);
+            dayBuckets = Array.from(grouped.values()).slice(0, 7);
         } else {
             let periodosPsi = psi.disponibilidade_periodo;
             if (typeof periodosPsi === 'string') {

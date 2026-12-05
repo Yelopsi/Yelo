@@ -253,7 +253,7 @@ export default function PerfilPublicoScreen() {
         period,
       });
     }
-    return Array.from(grouped.values());
+    return Array.from(grouped.values()).slice(0, 7);
   }, [availabilitySlots]);
 
   useEffect(() => {

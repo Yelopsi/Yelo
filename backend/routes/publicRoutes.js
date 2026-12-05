@@ -139,7 +139,7 @@ router.get('/psychologists/:slug/availability', async (req, res) => {
         }
 
         const now = new Date();
-        const horizon = new Date(now.getTime() + 45 * 24 * 60 * 60 * 1000);
+        const horizon = new Date(now.getTime() + 21 * 24 * 60 * 60 * 1000);
         const allAppointments = await db.Appointment.findAll({
             where: { psychologistId: psychologist.id },
             attributes: ['id', 'start', 'end', 'status', 'recurrence', 'recurrenceUntil', 'recurrenceExceptions', 'seriesId'],
