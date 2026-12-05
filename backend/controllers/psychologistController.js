@@ -296,6 +296,7 @@ exports.updatePsychologistProfile = async (req, res) => {
             razao_social,
             data_nascimento,
             free_session_active, free_session_time, profile_paused, // NOVOS CAMPOS
+            show_public_availability,
             google_business_url, google_place_id, google_reviews_data,
             video_title
         } = req.body;
@@ -457,6 +458,9 @@ exports.updatePsychologistProfile = async (req, res) => {
         if (free_session_active !== undefined) updatePayload.free_session_active = free_session_active === 'true' || free_session_active === true;
         if (free_session_time !== undefined) updatePayload.free_session_time = free_session_time;
         if (profile_paused !== undefined) updatePayload.profile_paused = profile_paused === 'true' || profile_paused === true;
+        if (show_public_availability !== undefined) {
+            updatePayload.show_public_availability = !(show_public_availability === false || show_public_availability === 'false');
+        }
         if (video_title !== undefined) {
             const cleanVideoTitle = typeof video_title === 'string' ? video_title.replace(/[\x00-\x1F\x7F]/g, '').trim().slice(0, 140) : '';
             updatePayload.video_title = cleanVideoTitle || null;
@@ -546,7 +550,8 @@ exports.updatePsychologistProfile = async (req, res) => {
             video_url: psychologist.video_url,
             video_poster_url: psychologist.video_poster_url,
             video_duration: psychologist.video_duration,
-            video_title: psychologist.video_title
+            video_title: psychologist.video_title,
+            show_public_availability: psychologist.show_public_availability !== false
         });
 
     } catch (error) {

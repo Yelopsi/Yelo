@@ -1423,6 +1423,7 @@
                         <%- include('partials/psi_reviews_section', { totalCombinedReviewsCount, hasGoogleReviews, googleData, googleRating, googleTotalCount, psicologo, sortedReviews, sortedGoogleReviews }) %>
                     <% } %>
 
+                    <% if (psicologo.show_public_availability !== false) { %>
                     <!-- SEÇÃO DE AGENDA INTERATIVA (Colapsada por padrão) -->
                     <div id="agenda-section" class="profile-info-card yelo-collapsible is-collapsed">
                         <button type="button" id="agenda-collapse-toggle" class="yelo-collapse-header" aria-expanded="false" aria-controls="agenda-collapse-body">
@@ -1472,6 +1473,7 @@
                             </div>
                         </div>
                     </div>
+                    <% } %>
 
                     <% if (totalCombinedReviewsCount === 0) { %>
                         <%- include('partials/psi_reviews_section', { totalCombinedReviewsCount, hasGoogleReviews, googleData, googleRating, googleTotalCount, psicologo, sortedReviews, sortedGoogleReviews }) %>
@@ -1571,6 +1573,7 @@
 
                         </div>
 
+                        <% if (psicologo.show_public_availability !== false) { %>
                         <!-- Gatilho de Próximo Horário -->
                         <style>
                             @keyframes float-badge {
@@ -1592,6 +1595,7 @@
                             </div>
                             <div id="agenda-sidebar-pills" class="agenda-sidebar-pills"></div>
                         </div>
+                        <% } %>
 
 
 
@@ -1635,6 +1639,7 @@
                 </div>
                 <% } %>
 
+                <% if (psicologo.show_public_availability !== false) { %>
                 <div id="proximo-horario-badge-mobile" style="pointer-events: auto; display: none; align-items: center; justify-content: center; gap: 6px; background: #dcfce7; padding: 5px 12px; border-radius: 50px; border: 1px solid #86efac; text-align: center; animation: float-badge 3s ease-in-out infinite; box-shadow: 0 4px 10px rgba(22, 163, 74, 0.15); transition: transform 0.3s ease-out, opacity 0.3s ease-out; touch-action: pan-y; width: fit-content; max-width: 100%; align-self: center;">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
                     <span style="color: #15803d; font-size: 0.78rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Próximo horário: <span id="proximo-horario-texto-mobile" style="text-decoration: underline;"></span></span>
@@ -1642,6 +1647,7 @@
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                     </button>
                 </div>
+                <% } %>
             </div>
 
             <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; line-height: 1.1;">
@@ -1929,9 +1935,11 @@
 
             <div class="reel-player-overlay-bottom">
                 <div style="display: flex; gap: 10px;">
+                    <% if (psicologo.show_public_availability !== false) { %>
                     <button type="button" id="reel-go-agenda-btn" style="flex: 1; background: #FFEE8C; color: #1B4332; border: none; border-radius: 999px; padding: 12px 14px; font-weight: 800; font-size: 0.9rem; cursor: pointer;">
                         Ver horários livres
                     </button>
+                    <% } %>
                     <a id="btn-agendar-whatsapp-reel" href="#" target="_blank" rel="noopener noreferrer" style="flex: 1; background: #1B4332; color: #ffffff; border: 1.5px solid rgba(255,255,255,0.28); border-radius: 999px; padding: 12px 14px; font-weight: 700; font-size: 0.9rem; text-decoration: none; text-align: center;">
                         Chamar no WhatsApp
                     </a>

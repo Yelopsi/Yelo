@@ -724,6 +724,15 @@ document.addEventListener('DOMContentLoaded', function () {
             window.cleanupPaginaJornada();
         }
 
+        // --- Limpeza de modais/portais movidos para document.body por subpáginas SPA ---
+        if (typeof window.cleanupPacientesAgenda === 'function') {
+            window.cleanupPacientesAgenda();
+            window.cleanupPacientesAgenda = null;
+        }
+        document.querySelectorAll(
+            'body > [data-yelo-page-portal], body > #modal-event-actions, body > #modal-appt-form, body > #modal-calendar-picker, body > #modal-patient-detail, body > #modal-patient-form, body > #modal-cancelamento, body > #qna-answer-modal'
+        ).forEach((el) => el.remove());
+
         // Salva a página atual para persistir após o refresh
         sessionStorage.setItem('yelo_last_psi_page', url);
         // Spinner de carregamento entre páginas

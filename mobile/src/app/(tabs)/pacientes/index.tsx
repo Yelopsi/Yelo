@@ -14,7 +14,8 @@ import {
   Vibration,
   Animated,
   Easing,
-  AppState
+  AppState,
+  Switch
 } from 'react-native';
 import YeloScrollView from '../../../components/YeloScrollView';
 import { Feather } from '@expo/vector-icons';
@@ -145,6 +146,8 @@ export default function PacientesScreen() {
   // Estados de dados da API
   const [patients, setPatients] = useState<any[]>([]);
   const [appointments, setAppointments] = useState<any[]>([]);
+  const [showPublicAvailability, setShowPublicAvailability] = useState(true);
+  const [isSavingPublicAvailability, setIsSavingPublicAvailability] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [nowTick, setNowTick] = useState(() => Date.now());
@@ -395,9 +398,10 @@ export default function PacientesScreen() {
     try {
       if (showSpinner) setIsLoading(true);
       setNowTick(Date.now());
-      const [resPatients, resAppts] = await Promise.all([
+      const [resPatients, resAppts, resMe] = await Promise.all([
         api.get('/api/my-patients').then(r => ({ ok: true, data: r.data })).catch(() => ({ ok: false, data: null })),
-        api.get('/api/appointments?mode=rules').then(r => ({ ok: true, data: r.data })).catch(() => ({ ok: false, data: null }))
+        api.get('/api/appointments?mode=rules').then(r => ({ ok: true, data: r.data })).catch(() => ({ ok: false, data: null })),
+        api.get('/api/psychologists/me').then(r => ({ ok: true, data: r.data })).catch(() => ({ ok: false, data: null }))
       ]);
 
       if (resPatients.ok) {
@@ -405,6 +409,9 @@ export default function PacientesScreen() {
       }
       if (resAppts.ok) {
         setAppointments(Array.isArray(resAppts.data) ? resAppts.data : []);
+      }
+      if (resMe.ok && typeof resMe.data?.show_public_availability === 'boolean') {
+        setShowPublicAvailability(resMe.data.show_public_availability);
       }
 
       if (!resPatients.ok && !resAppts.ok) {
@@ -442,6 +449,26 @@ export default function PacientesScreen() {
       fetchData(false);
     }, [fetchData])
   );
+
+  const handleTogglePublicAvailability = async (nextValue: boolean) => {
+    if (isSavingPublicAvailability) return;
+    const prevValue = showPublicAvailability;
+    setShowPublicAvailability(nextValue);
+    setIsSavingPublicAvailability(true);
+    try {
+      const res = await api.put('/api/psychologists/me', {
+        show_public_availability: nextValue
+      });
+      if (typeof res.data?.show_public_availability === 'boolean') {
+        setShowPublicAvailability(res.data.show_public_availability);
+      }
+    } catch {
+      setShowPublicAvailability(prevValue);
+      Alert.alert('Erro', 'Não foi possível atualizar a exibição dos horários na página pública.');
+    } finally {
+      setIsSavingPublicAvailability(false);
+    }
+  };
 
   // Formatação da data no cabeçalho (ex: "2 De Nov. De 2026")
   const formattedDateTitle = useMemo(() => {
@@ -936,7 +963,30 @@ export default function PacientesScreen() {
         {/* VISÃO 1: AGENDA (TIMELINE INTELIGENTE & MODERNA)             */}
         {/* ============================================================ */}
         {!showPatientsView ? (
-          <View className="mx-4 bg-white rounded-[20px] border border-[#eee] shadow-sm overflow-hidden">
+          <View>
+            {/* TOGGLE DE EXIBIÇÃO DE HORÁRIOS LIVRES NO PERFIL PÚBLICO */}
+            <View className="mx-4 mb-3 bg-white rounded-[16px] border border-[#e2e8f0] px-4 py-3 flex-row items-center justify-between shadow-sm">
+              <View className="flex-1 pr-3">
+                <Text className="font-sans font-bold text-[#1B4332] text-[14px]">
+                  Mostrar horários livres na página pública
+                </Text>
+                <Text className="font-sans text-[#64748b] text-[12px] mt-0.5 leading-4">
+                  {showPublicAvailability
+                    ? 'Horários "Disponível" aparecem no seu perfil público.'
+                    : 'Oculto: pacientes não veem horários livres no seu perfil.'}
+                </Text>
+              </View>
+              <Switch
+                value={showPublicAvailability}
+                onValueChange={handleTogglePublicAvailability}
+                disabled={isSavingPublicAvailability}
+                trackColor={{ false: '#cbd5e1', true: '#1B4332' }}
+                thumbColor="#ffffff"
+                ios_backgroundColor="#cbd5e1"
+              />
+            </View>
+
+            <View className="mx-4 bg-white rounded-[20px] border border-[#eee] shadow-sm overflow-hidden">
             {/* TOOLBAR DA AGENDA: Navegação de Datas + Calendário ao tocar na data */}
             <View
               style={{
@@ -1373,6 +1423,7 @@ export default function PacientesScreen() {
                   Outro horário (24h)
                 </Text>
               </TouchableOpacity>
+            </View>
             </View>
           </View>
         ) : (

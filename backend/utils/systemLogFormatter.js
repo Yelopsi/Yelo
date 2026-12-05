@@ -268,6 +268,26 @@ function interpretLogMessage(log, actorEmail) {
         const stepKey = String(meta.step || (stepMatch ? stepMatch[1] : '')).trim();
         const stepLabel = REMARKETING_STEP_LABELS[stepKey] || (stepKey ? `Etapa ${stepKey}` : 'E-mail automático');
         message = `E-mail automático de remarketing enviado — ${stepLabel}.`;
+    } else if (raw.startsWith('[YELO_EMAIL_QUOTA]')) {
+        category = 'email';
+        categoryLabel = '✉️ E-mail';
+        const priorityMatch = raw.match(/^\[YELO_EMAIL_QUOTA\]\s*(\S+)/i);
+        const priorityKey = (priorityMatch ? priorityMatch[1] : '').toLowerCase();
+        const priorityLabel = priorityKey === 'bulk' ? 'envio em massa' : 'envio prioritário';
+        const subjectText = meta.subject ? String(meta.subject).trim() : '';
+        const domainText = meta.toDomain ? `@${String(meta.toDomain).trim()}` : '';
+        if (subjectText && domainText) {
+            message = `E-mail enviado (${priorityLabel}): "${subjectText}" (${domainText}).`;
+        } else if (subjectText) {
+            message = `E-mail enviado (${priorityLabel}): "${subjectText}".`;
+        } else if (domainText) {
+            message = `E-mail enviado (${priorityLabel}) para ${domainText}.`;
+        } else {
+            message = `E-mail enviado (${priorityLabel}) e contabilizado na cota diária.`;
+        }
+        if (!details && meta.dayBrt) {
+            details = `Controle de cota diária Brevo (${formatDateBr(meta.dayBrt) || meta.dayBrt})`;
+        }
     } else if (raw.startsWith('[EMAIL_FAIL]')) {
         category = 'email';
         categoryLabel = '✉️ E-mail';

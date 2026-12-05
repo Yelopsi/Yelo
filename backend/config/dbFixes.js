@@ -38,7 +38,8 @@ const applyDatabaseFixes = async (db, sequelize) => {
                 google_reviews_data: DataTypes.JSONB, has_seen_gmb_modal: DataTypes.BOOLEAN,
                 video_url: DataTypes.STRING(500), video_poster_url: DataTypes.STRING(500),
                 video_duration: DataTypes.FLOAT, video_public_id: DataTypes.STRING(255),
-                video_title: DataTypes.STRING(140)
+                video_title: DataTypes.STRING(140),
+                show_public_availability: DataTypes.BOOLEAN
             };
             for (const [col, type] of Object.entries(colsToAdd)) {
                 if (!attrs[col]) { attrs[col] = { type }; patched = true; }
@@ -175,7 +176,8 @@ const applyDatabaseFixes = async (db, sequelize) => {
                 ADD COLUMN IF NOT EXISTS "video_poster_url" VARCHAR(500),
                 ADD COLUMN IF NOT EXISTS "video_duration" FLOAT,
                 ADD COLUMN IF NOT EXISTS "video_public_id" VARCHAR(255),
-                ADD COLUMN IF NOT EXISTS "video_title" VARCHAR(140);`,
+                ADD COLUMN IF NOT EXISTS "video_title" VARCHAR(140),
+                ADD COLUMN IF NOT EXISTS "show_public_availability" BOOLEAN DEFAULT TRUE;`,
             `ALTER TABLE "Psychologists" ALTER COLUMN "crp" DROP NOT NULL;`,
             
             // Patients

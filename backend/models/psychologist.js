@@ -284,6 +284,11 @@ module.exports = (sequelize, DataTypes) => {
       type: DataTypes.BOOLEAN,
       defaultValue: false
     },
+    show_public_availability: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: true
+    },
     lifetimeRevenue: {
       type: DataTypes.FLOAT,
       allowNull: true,

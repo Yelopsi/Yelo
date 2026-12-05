@@ -482,9 +482,15 @@ document.addEventListener('DOMContentLoaded', () => {
         // Configura modal de avaliação
         setupReviewModal();
 
-        // Próximo Horário Disponível (A partir de 1h)
-        try {
-            fetch(`${API_BASE_URL}/api/public/psychologists/${encodeURIComponent(psi.slug)}/availability`)
+        // Próximo Horário Disponível (A partir de 1h) — respeita preferência de exibição do psicólogo
+        if (psi.show_public_availability === false) {
+            ['agenda-section', 'agenda-sidebar-preview', 'proximo-horario-badge', 'proximo-horario-badge-mobile', 'reel-go-agenda-btn'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.style.display = 'none';
+            });
+        } else {
+            try {
+                fetch(`${API_BASE_URL}/api/public/psychologists/${encodeURIComponent(psi.slug)}/availability`)
                 .then(res => res.ok ? res.json() : [])
                 .then(slots => {
                     if (!Array.isArray(slots)) return;
@@ -571,8 +577,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 }).catch(() => {
                     setupInteractiveAgenda(psi, []);
                 });
-        } catch (e) {
-            setupInteractiveAgenda(psi, []);
+            } catch (e) {
+                setupInteractiveAgenda(psi, []);
+            }
         }
     }
 
@@ -707,17 +714,22 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (goAgendaBtn) {
-            goAgendaBtn.addEventListener('click', () => {
-                stopReel();
-                const agendaEl = document.getElementById('agenda-section');
-                const agendaToggle = document.getElementById('agenda-collapse-toggle');
-                setSectionCollapsed(agendaEl, agendaToggle, false, 'Ver horários');
-                if (agendaEl) agendaEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            });
+            if (psi.show_public_availability === false) {
+                goAgendaBtn.style.display = 'none';
+            } else {
+                goAgendaBtn.addEventListener('click', () => {
+                    stopReel();
+                    const agendaEl = document.getElementById('agenda-section');
+                    const agendaToggle = document.getElementById('agenda-collapse-toggle');
+                    setSectionCollapsed(agendaEl, agendaToggle, false, 'Ver horários');
+                    if (agendaEl) agendaEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                });
+            }
         }
     }
 
     function setupInteractiveAgenda(psi, rawSlots) {
+        if (psi && psi.show_public_availability === false) return;
         bindCollapsibleSection('agenda-section', 'agenda-collapse-toggle', 'Ver horários');
         const daysStrip = document.getElementById('agenda-days-strip');
         const slotsGrid = document.getElementById('agenda-slots-grid');

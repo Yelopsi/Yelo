@@ -129,10 +129,13 @@ router.get('/psychologists/:slug/availability', async (req, res) => {
         const { slug } = req.params;
         const psychologist = await db.Psychologist.findOne({
             where: { slug: { [Op.iLike]: slug } },
-            attributes: ['id', 'status', 'profile_paused']
+            attributes: ['id', 'status', 'profile_paused', 'show_public_availability']
         });
         if (!psychologist || psychologist.profile_paused) {
             return res.status(404).json({ error: 'Psicólogo não encontrado.' });
+        }
+        if (psychologist.show_public_availability === false) {
+            return res.json([]);
         }
 
         const now = new Date();

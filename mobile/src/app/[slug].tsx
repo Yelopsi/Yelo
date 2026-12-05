@@ -172,7 +172,9 @@ export default function PerfilPublicoScreen() {
         setPsicologo(data);
         setReviews(Array.isArray(data?.reviews) ? data.reviews : []);
 
-        const slots = Array.isArray(availRes?.data) ? availRes.data : [];
+        const slots = data?.show_public_availability === false
+          ? []
+          : (Array.isArray(availRes?.data) ? availRes.data : []);
         setAvailabilitySlots(slots);
 
         const savedName = await SecureStore.getItemAsync('yelo_guest_name');
@@ -533,7 +535,9 @@ export default function PerfilPublicoScreen() {
     </View>
   );
 
-  const renderAgendaSection = () => (
+  const renderAgendaSection = () => {
+    if (psicologo?.show_public_availability === false) return null;
+    return (
     <View
       onLayout={(e) => setAgendaY(e.nativeEvent.layout.y)}
       className="mx-3 bg-white rounded-[22px] p-5 mb-5 border border-[#f0f0f0] shadow-sm"
@@ -722,7 +726,8 @@ export default function PerfilPublicoScreen() {
         </View>
       )}
     </View>
-  );
+    );
+  };
 
   const bottomBannerExtra =
     (psicologo.free_session_active && psicologo.free_session_time ? 40 : 0) +
@@ -991,7 +996,7 @@ export default function PerfilPublicoScreen() {
         {totalCombinedReviewsCount > 0 && renderReviewsSection()}
 
         {/* AGENDA & HORÁRIOS */}
-        {renderAgendaSection()}
+        {psicologo.show_public_availability !== false && renderAgendaSection()}
 
         {/* AVALIAÇÕES ABAIXO DA AGENDA SE ZERADA (MESMA REGRA DA WEB) */}
         {totalCombinedReviewsCount === 0 && renderReviewsSection()}
