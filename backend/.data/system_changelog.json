@@ -1,5 +1,34 @@
 [
   {
+    "id": "change-git-98ae995d",
+    "date": "2026-12-05T19:36:30.000Z",
+    "commit": "98ae995d",
+    "author": "Anderson",
+    "title": "Novo: Adicionar aba de previa identica ao painel do psicologo (psi_novidades) (admin,mobile)",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "adicionar aba de previa identica ao painel do psicologo (psi_novidades)",
+    "description": "Commit registrado no repositório: \"feat(admin,mobile): adicionar aba de previa identica ao painel do psicologo (psi_novidades)\". Arquivos modificados: admin/admin_historico_alteracoes.html, admin/admin_historico_alteracoes.js, backend/.data/system_changelog.json, backend/data/system_changelog.json, backend/services/changelogSyncService.js (+2 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #98ae995d"
+    },
+    "after": {
+      "nova_versao": "adicionar aba de previa identica ao painel do psicologo (psi_novidades)"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "admin/admin_historico_alteracoes.html",
+      "admin/admin_historico_alteracoes.js",
+      "backend/.data/system_changelog.json",
+      "backend/data/system_changelog.json",
+      "backend/services/changelogSyncService.js",
+      "mobile/src/app/(admin)/historico-alteracoes.tsx",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
     "id": "change-git-05b4ce10",
     "date": "2026-12-05T19:26:12.000Z",
     "commit": "05b4ce10",

@@ -130,37 +130,45 @@ function parseGitCommitMessage(rawMessage) {
     return { type, scope, description, raw: rawMessage };
 }
 
-function inferCategoryAndBadge(parsed, files) {
-    const text = `${parsed.type} ${parsed.scope} ${parsed.description} ${files.join(' ')}`.toLowerCase();
+function stripFileAssetsFromText(files = []) {
+    return (Array.isArray(files) ? files : [])
+        .filter(f => !/\.(png|jpg|jpeg|webp|svg|gif)$/i.test(String(f)))
+        .join(' ');
+}
 
-    if (text.includes('billing') || text.includes('asaas') || text.includes('payment') || text.includes('fatura') || text.includes('pagamento')) {
+function inferCategoryAndBadge(parsed, files) {
+    const cleanFiles = stripFileAssetsFromText(files);
+    const titleScopeText = `${parsed.type} ${parsed.scope} ${parsed.description}`.toLowerCase();
+    const fullText = `${titleScopeText} ${cleanFiles}`.toLowerCase();
+
+    if (fullText.includes('billing') || fullText.includes('asaas') || fullText.includes('payment') || fullText.includes('fatura') || fullText.includes('pagamento')) {
         return { category: 'Billing & Asaas', badgeColor: '#10b981' };
     }
-    if (text.includes('crm') || text.includes('whatsapp') || text.includes('mensageria') || text.includes('follow-up')) {
+    if (fullText.includes('crm') || fullText.includes('whatsapp') || fullText.includes('mensageria') || fullText.includes('follow-up')) {
         return { category: 'CRM & Mensageria', badgeColor: '#8b5cf6' };
     }
-    if (text.includes('match') || text.includes('matchengine')) {
+    if (/\bmatch\b|matchengine|matchservice|demandcontroller/i.test(titleScopeText) || fullText.includes('matchservice') || fullText.includes('matchengine')) {
         return { category: 'Motor de Match', badgeColor: '#3b82f6' };
     }
-    if (text.includes('trial') || text.includes('plano') || text.includes('subscription')) {
+    if (fullText.includes('trial') || fullText.includes('plano') || fullText.includes('subscription')) {
         return { category: 'Planos & Trial', badgeColor: '#f59e0b' };
     }
-    if (text.includes('refund') || text.includes('estorno') || text.includes('financeiro')) {
+    if (fullText.includes('refund') || fullText.includes('estorno') || fullText.includes('financeiro')) {
         return { category: 'Financeiro & Estornos', badgeColor: '#ef4444' };
     }
-    if (text.includes('security') || text.includes('gate') || text.includes('sast') || text.includes('idor') || text.includes('bola')) {
+    if (fullText.includes('security') || fullText.includes('gate') || fullText.includes('sast') || fullText.includes('idor') || fullText.includes('bola')) {
         return { category: 'Segurança & Infra', badgeColor: '#64748b' };
     }
-    if (text.includes('auth') || text.includes('jwt') || text.includes('login') || text.includes('token')) {
+    if (fullText.includes('auth') || fullText.includes('jwt') || fullText.includes('login') || fullText.includes('token')) {
         return { category: 'Segurança & Autenticação', badgeColor: '#0ea5e9' };
     }
-    if (text.includes('cache') || text.includes('perf') || text.includes('performance')) {
+    if (fullText.includes('cache') || fullText.includes('perf') || fullText.includes('performance')) {
         return { category: 'Performance & Cache', badgeColor: '#059669' };
     }
-    if (text.includes('analytics') || text.includes('cmo') || text.includes('grafico') || text.includes('chart') || text.includes('metas')) {
+    if (fullText.includes('analytics') || fullText.includes('cmo') || fullText.includes('grafico') || fullText.includes('chart') || fullText.includes('metas')) {
         return { category: 'Analytics & Métricas', badgeColor: '#6366f1' };
     }
-    if (text.includes('admin') || files.some(f => f.startsWith('admin/'))) {
+    if (titleScopeText.includes('admin') || (files || []).some(f => f.startsWith('admin/'))) {
         return { category: 'Admin & Plataforma', badgeColor: '#0284c7' };
     }
 
@@ -560,65 +568,215 @@ function getWeeklyFridayReleaseDate(baseDate = new Date()) {
 }
 
 /**
- * Converte fixes técnicos e ajustes de bugs em melhorias amigáveis de usabilidade
+ * Classifica uma alteração do changelog em:
+ * - psi_feature: nova funcionalidade entregue diretamente para o psicólogo usar
+ * - platform_improvement: ajuste geral de plataforma (Match, visual/cores, performance, site público)
+ * - skip: apenas manutenção de dev/admin/comercial que não deve aparecer ao psicólogo
+ */
+function classifyChangelogEntryForPsi(entry) {
+    if (!entry) return { include: false, track: 'skip', bucket: 'geral' };
+
+    const titleRaw = String(entry.title || '');
+    const summaryRaw = String(entry.summary || '');
+    const rawText = `${titleRaw} ${summaryRaw}`.toLowerCase();
+    const files = Array.isArray(entry.filesChanged) ? entry.filesChanged.map(f => String(f).toLowerCase()) : [];
+
+    const strictlyExcluded = [
+        /\([^)]*\b(admin|cmo|changelog|security|black-friday)\b[^)]*\)/i,
+        /black.?friday/i, /black2x1/i,
+        /google\s*ads/i, /meta\s*ads/i, /tr[aá]fego\s*pago/i,
+        /ltv\b/i, /cac\b/i, /gate\s*report/i, /sincronizar\s*changelog/i,
+        /eas\s*update/i, /security\s*gate/i
+    ];
+    if (strictlyExcluded.some(rx => rx.test(rawText))) {
+        return { include: false, track: 'skip', bucket: 'interno' };
+    }
+
+    const nonMetaFiles = files.filter(f => !f.includes('system_changelog.json') && !f.includes('gate_report.json'));
+    const isAdminOrSecurityOnly = nonMetaFiles.length > 0 && nonMetaFiles.every(f =>
+        f.startsWith('admin/') ||
+        f.startsWith('security/') ||
+        f.startsWith('scripts/') ||
+        f.startsWith('.agent/') ||
+        f.startsWith('.github/')
+    );
+    if (isAdminOrSecurityOnly) {
+        return { include: false, track: 'skip', bucket: 'interno' };
+    }
+
+    const isFeatTitle = /^(novo:|feat\b)/i.test(titleRaw.trim());
+    const touchesPsiUi = files.some(f =>
+        f.startsWith('public/psi/') ||
+        f.startsWith('mobile/src/app/(tabs)/') ||
+        f.startsWith('mobile/src/app/ferramentas/') ||
+        /forumcontroller|blogcontroller|reviewscontroller|gamificationservice|psidashboardcontroller/.test(f)
+    );
+    const looksLikeMaintenanceOrInternalFeat = /\b(alinhar|align|paridade|parity|equipa[r]?|remover|limp|cron|log|cota|brevo|bot|prefetch|fix|correç|corrig|store\s*companion|roadmap|virada\s*2027|legacy|finalize|prepare|banco\s*de\s*talentos|indicadores\s*reais)\b/i.test(rawText);
+    const isConcretePsiFeatureSubject = /\b(grade\s*semanal|reels|video|v[ií]deo|parcelado|agendamento\s*automatico|central\s*de\s*seguran[cç]a|calculadora|gerador|busca\s*r[aá]pida|plano\s*comunidade)\b/i.test(rawText);
+
+    const bucket = inferPsiTopicBucket(entry);
+
+    // Track 1: Nova funcionalidade real inserida para o psicólogo
+    if (isFeatTitle && touchesPsiUi && !looksLikeMaintenanceOrInternalFeat && isConcretePsiFeatureSubject) {
+        return { include: true, track: 'psi_feature', bucket };
+    }
+
+    // Track 2: Melhoria de plataforma (Match, visual/cores, site público, mobile, performance, ajustes no painel psi)
+    const touchesPlatformExperience = files.some(f =>
+        f.startsWith('public/psi/') ||
+        f.startsWith('public/js/') ||
+        f.startsWith('public/css/') ||
+        f.startsWith('views/') ||
+        f.startsWith('mobile/src/app/(tabs)/') ||
+        f.startsWith('mobile/src/app/') ||
+        /matchservice|matchengine|demandcontroller|trackingcontroller|psychologistcontroller|subscriptioncontroller/.test(f)
+    );
+
+    if (touchesPsiUi || touchesPlatformExperience) {
+        return { include: true, track: 'platform_improvement', bucket };
+    }
+
+    return { include: false, track: 'skip', bucket: 'interno' };
+}
+
+/**
+ * Gera texto acolhedor para psicólogos separando:
+ * - psi_feature: mostra claramente a nova funcionalidade inserida
+ * - platform_improvement: mantém genérico no padrão "Melhorias em X para melhorar Y"
  */
 function getFriendlyPsiCopyForFix(entry) {
-    const text = `${entry.title || ''} ${entry.summary || ''} ${entry.category || ''} ${(entry.filesChanged || []).join(' ')}`.toLowerCase();
-    
-    if (text.includes('match') || text.includes('distribui')) {
+    const classification = classifyChangelogEntryForPsi(entry);
+    const text = `${entry.title || ''} ${entry.summary || ''} ${stripFileAssetsFromText(entry.filesChanged || [])}`.toLowerCase();
+    const bucket = classification.bucket;
+
+    if (classification.track === 'psi_feature') {
+        if (bucket === 'agenda' || text.includes('grade semanal')) {
+            return {
+                psiTitle: "Novidade na Agenda: Grade semanal e lista de pacientes",
+                psiCategory: "Consultório & Gestão",
+                impactBadge: "Novo Recurso ✨",
+                psiSummary: "Inserimos uma nova visualização em grade semanal com resumo lateral e grade de pacientes para deixar a organização dos seus atendimentos mais rápida e visual."
+            };
+        }
+        if (bucket === 'perfil' || text.includes('reels')) {
+            return {
+                psiTitle: "Novidade no Perfil Público: Vídeo (Reels) e Agenda Online",
+                psiCategory: "Perfil & Pacientes",
+                impactBadge: "Novo Recurso ✨",
+                psiSummary: "Inserimos espaço para você enviar um vídeo curto de apresentação (Reels) e exibir horários livres da sua agenda diretamente no seu perfil público."
+            };
+        }
+        if (bucket === 'financeiro' || text.includes('parcelado')) {
+            return {
+                psiTitle: "Novidade nos Planos: Mais opções de pagamento no cartão",
+                psiCategory: "Consultório & Gestão",
+                impactBadge: "Novo Recurso ✨",
+                psiSummary: "Adicionamos a opção de escolher entre pagamento à vista (1x) ou parcelado no cartão para assinaturas trimestrais e semestrais."
+            };
+        }
+        if (bucket === 'forum') {
+            return {
+                psiTitle: "Novo recurso no Fórum da Comunidade",
+                psiCategory: "Fórum & Comunidade",
+                impactBadge: "Novo Recurso ✨",
+                psiSummary: "Inserimos novas opções de interação e navegação no Fórum para ampliar as trocas clínicas entre colegas na Yelo."
+            };
+        }
+        if (bucket === 'blog') {
+            return {
+                psiTitle: "Novidade no Blog: Agendamento de publicações",
+                psiCategory: "Consultório & Gestão",
+                impactBadge: "Novo Recurso ✨",
+                psiSummary: "Adicionamos o agendamento automático de conteúdos no Blog para dar mais regularidade e alcance às publicações da comunidade."
+            };
+        }
         return {
-            psiTitle: "Melhorias no algoritmo de match",
+            psiTitle: "Novo recurso disponível no seu painel",
+            psiCategory: "Novidades da Plataforma",
+            impactBadge: "Novo Recurso ✨",
+            psiSummary: "Inserimos uma nova funcionalidade no seu painel profissional para facilitar o acompanhamento da sua rotina clínica."
+        };
+    }
+
+    // Track 2: Melhorias genéricas no padrão "Melhorias em X para melhorar Y"
+    if (bucket === 'match') {
+        return {
+            psiTitle: "Melhorias no Match para conexões mais compatíveis",
             psiCategory: "Match & Pacientes",
             impactBadge: "Otimização ⚡",
-            psiSummary: "Aprimoramos o direcionamento e a distribuição de pacientes para garantir conexões clínicas ainda mais assertivas com sua disponibilidade."
+            psiSummary: "Realizamos melhorias no algoritmo de Match e no direcionamento de buscas para conectar você a pacientes com ainda mais afinidade clínica."
         };
     }
-    if (text.includes('mobile') || text.includes('safari') || text.includes('iphone') || text.includes('android') || text.includes('scroll') || text.includes('touch')) {
+    if (bucket === 'funil') {
         return {
-            psiTitle: "Aprimoramentos na experiência mobile",
-            psiCategory: "Usabilidade & Plataforma",
-            impactBadge: "Usabilidade 🚀",
-            psiSummary: "Ajustes contínuos de navegação, visualização e responsividade para tornar o uso do painel ainda mais rápido e fluido no celular."
+            psiTitle: "Melhorias na captação para gerar contatos mais qualificados",
+            psiCategory: "Match & Pacientes",
+            impactBadge: "Otimização ⚡",
+            psiSummary: "Aprimoramos a filtragem e o fluxo do questionário inicial para melhorar a qualidade dos pacientes direcionados ao seu perfil."
         };
     }
-    if (text.includes('forum') || text.includes('comunidade')) {
+    if (bucket === 'site_vitrine') {
         return {
-            psiTitle: "Ajustes finos no Fórum da Comunidade",
-            psiCategory: "Fórum & Comunidade",
-            impactBadge: "Usabilidade 🚀",
-            psiSummary: "Melhorias contínuas na leitura, formatação e interação entre colegas dentro do fórum."
-        };
-    }
-    if (text.includes('review') || text.includes('avali')) {
-        return {
-            psiTitle: "Aprimoramentos nas avaliações do perfil",
+            psiTitle: "Melhorias nas páginas públicas para atrair mais pacientes",
             psiCategory: "Perfil & Pacientes",
             impactBadge: "Aprimoramento 🚀",
-            psiSummary: "Aprimoramos a experiência e a estabilidade do envio de avaliações e depoimentos no perfil público, garantindo funcionamento fluido e intuitivo para os pacientes em qualquer smartphone."
+            psiSummary: "Atualizamos páginas públicas da Yelo no site e no app para melhorar a clareza, a confiança e a conversão de novos pacientes."
         };
     }
-    if (text.includes('perfil') || text.includes('foto') || text.includes('slug')) {
+    if (bucket === 'agenda') {
         return {
-            psiTitle: "Melhorias visuais no perfil profissional",
-            psiCategory: "Perfil & Pacientes",
-            impactBadge: "Aprimoramento 🚀",
-            psiSummary: "Ajustes na apresentação e no carregamento da sua página pública para os pacientes."
-        };
-    }
-    if (text.includes('crm') || text.includes('whatsapp') || text.includes('paciente') || text.includes('contato')) {
-        return {
-            psiTitle: "Ajustes de usabilidade no consultório",
+            psiTitle: "Melhorias na Agenda para facilitar o controle de horários",
             psiCategory: "Consultório & Gestão",
             impactBadge: "Aprimoramento 🚀",
-            psiSummary: "Aprimoramentos práticos no acompanhamento de contatos e na organização da sua rotina clínica."
+            psiSummary: "Refinamos a organização da sua agenda e exibição de horários para tornar o gerenciamento de sessões mais rápido e prático."
+        };
+    }
+    if (bucket === 'forum') {
+        return {
+            psiTitle: "Melhorias no Fórum para agilizar a troca entre colegas",
+            psiCategory: "Fórum & Comunidade",
+            impactBadge: "Aprimoramento 🚀",
+            psiSummary: "Fizemos ajustes de leitura e interação no Fórum da Comunidade para melhorar sua experiência ao participar das discussões."
+        };
+    }
+    if (bucket === 'reviews') {
+        return {
+            psiTitle: "Melhorias nas avaliações para destacar sua credibilidade",
+            psiCategory: "Perfil & Pacientes",
+            impactBadge: "Aprimoramento 🚀",
+            psiSummary: "Aprimoramos o fluxo e a exibição de avaliações no perfil público para melhorar a confiança de quem busca atendimento."
+        };
+    }
+    if (bucket === 'perfil') {
+        return {
+            psiTitle: "Melhorias no perfil profissional para valorizar seu trabalho",
+            psiCategory: "Perfil & Pacientes",
+            impactBadge: "Aprimoramento 🚀",
+            psiSummary: "Ajustamos elementos visuais e de navegação do seu perfil público para melhorar a apresentação aos pacientes."
+        };
+    }
+    if (bucket === 'visual_mobile' || text.includes('cor') || text.includes('style') || text.includes('layout') || text.includes('ui') || text.includes('mobile')) {
+        return {
+            psiTitle: "Melhorias visuais e mobile para deixar a navegação mais fluida",
+            psiCategory: "Usabilidade & Plataforma",
+            impactBadge: "Melhoria de Usabilidade 📱",
+            psiSummary: "Realizamos ajustes visuais, de cores e responsividade no site e no app para melhorar o conforto e a fluidez de uso."
+        };
+    }
+    if (bucket === 'financeiro') {
+        return {
+            psiTitle: "Melhorias no fluxo de assinatura para trazer mais clareza",
+            psiCategory: "Consultório & Gestão",
+            impactBadge: "Aprimoramento 🚀",
+            psiSummary: "Aprimoramos a visualização e as opções da área financeira/assinatura para melhorar sua autonomia e transparência."
         };
     }
 
     return {
-        psiTitle: "Outros ajustes de usabilidade",
+        psiTitle: "Melhorias gerais para manter a plataforma rápida e estável",
         psiCategory: "Novidades da Plataforma",
         impactBadge: "Melhoria Contínua 🌟",
-        psiSummary: "Ajustes contínuos de estabilidade, usabilidade e navegação para manter sua experiência impecável na Yelo."
+        psiSummary: "Aplicamos melhorias contínuas de desempenho e usabilidade na plataforma para melhorar sua experiência diária na Yelo."
     };
 }
 
@@ -641,22 +799,23 @@ async function generateAiPsiCopy(entry) {
             { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE }
         ];
 
+        const classification = classifyChangelogEntryForPsi(entry);
+        const promptMode = classification.track === 'psi_feature'
+            ? `MODO A — NOVA FUNCIONALIDADE PARA O PSICÓLOGO:
+- Esta alteração inseriu um recurso novo visível ou útil no dia a dia do psicólogo.
+- Deixe claro no título e no texto QUE essa nova funcionalidade foi adicionada e como ela ajuda na rotina do consultório.
+- Use "impactBadge": "Novo Recurso ✨".`
+            : `MODO B — MELHORIA GERAL DE PLATAFORMA (Match, visual, cores, velocidade, site público, usabilidade):
+- NÃO exponha detalhes técnicos de código, nomes de rotas internas, bugs ou correções.
+- Resuma de forma positiva e mais genérica exatamente no padrão "Melhorias em [X] para melhorar [Y]" (ex: "Melhorias no algoritmo de Match para conexões mais compatíveis", "Melhorias visuais e de layout para deixar a navegação mais leve", "Melhorias de velocidade e estabilidade para tornar o sistema mais fluido").
+- Use "impactBadge": "Aprimoramento 🚀", "Otimização ⚡" ou "Melhoria de Usabilidade 📱" (NUNCA "Novo Recurso ✨").`;
+
         const prompt = `Você é o Redator de Produto (UX Writer) da Yelo, uma plataforma voltada a psicólogos clínicos.
-Sua missão é transformar um commit/ajuste técnico em uma NOTA DE ATUALIZAÇÃO amigável, acolhedora e que encante os psicólogos assinantes da plataforma, mostrando que a equipe está constantemente trabalhando e ouvindo os profissionais.
+Sua missão é transformar um commit técnico em uma NOTA DE ATUALIZAÇÃO amigável para os psicólogos assinantes, mostrando que a equipe está sempre trabalhando e evoluindo a plataforma.
 
-REGRA DE OURO 1 (NUNCA DIGA BUG/CORREÇÃO): NUNCA diga que algo era um bug, erro, pane, quebra ou conserto de problema.
-Se a alteração técnica for uma correção de bug ou ajuste de elemento existente, transforme SEMPRE em melhoria positiva, usando títulos acolhedores como:
-- "Outros ajustes de usabilidade"
-- "Melhorias no algoritmo de match"
-- "Aprimoramentos na experiência mobile"
-- "Ajustes finos no Fórum da Comunidade"
-- "Ajustes de usabilidade no consultório"
+${promptMode}
 
-REGRA DE OURO 2 (NÃO FINJA QUE ALGO EXISTENTE É NOVO): 
-- NUNCA trate um ajuste ou melhoria de uma funcionalidade que JÁ EXISTIA como se fosse algo totalmente novo ("Novo Recurso ✨").
-- Por exemplo: avaliações de pacientes, links no fórum, botões ou telas mobile já existiam. Se receberam melhorias ou correções, use o selo "Aprimoramento 🚀" ou "Melhoria de Usabilidade 📱".
-- No resumo, diga "Aprimoramos...", "Refinamos...", "Melhoramos a estabilidade de..." em vez de "Agora você pode...".
-- Reserve o selo "Novo Recurso ✨" ESTRITAMENTE para funcionalidades inéditas criadas do zero.
+REGRA DE OURO (NUNCA DIGA BUG/CORREÇÃO): NUNCA diga que algo estava quebrado, com erro, bug ou defeito. Se era uma correção técnica, trate sempre como aprimoramento ou melhoria de estabilidade.
 
 DADOS TÉCNICOS DA MODIFICAÇÃO:
 - Título técnico: "${entry.title || ''}"
@@ -666,10 +825,10 @@ DADOS TÉCNICOS DA MODIFICAÇÃO:
 - Descrição: "${entry.description || ''}"
 
 DIRETRIZES DO TEXTO PARA OS PSICÓLOGOS:
-1. "psiTitle": Um título cativante, profissional e simples (ex: "Outros ajustes de usabilidade", "Melhorias no algoritmo de match", "Aprimoramentos nas avaliações do perfil"). Máximo 60 caracteres.
-2. "psiSummary": Um parágrafo curto (2 a 3 frases) explicando de forma clara e acolhedora O BENEFÍCIO prático para o psicólogo. Nunca use jargões técnicos de desenvolvedor.
-3. "psiCategory": Escolha a melhor opção entre: "Fórum & Comunidade", "Perfil & Pacientes", "Consultório & Gestão", "Novidades da Plataforma".
-4. "impactBadge": Escolha entre: "Aprimoramento 🚀", "Melhoria de Usabilidade 📱", "Otimização ⚡", "Gestão Clínica 💼", "Inteligência Artificial 🧠", "Melhoria Contínua 🌟" (Use "Novo Recurso ✨" apenas se for algo 100% inédito).
+1. "psiTitle": Título claro e simples com até 65 caracteres.
+2. "psiSummary": Um parágrafo curto (2 frases claras e acolhedoras) destacando o benefício prático. Sem jargões técnicos.
+3. "psiCategory": Escolha entre: "Fórum & Comunidade", "Match & Pacientes", "Perfil & Pacientes", "Consultório & Gestão", "Usabilidade & Plataforma", "Novidades da Plataforma".
+4. "impactBadge": "Novo Recurso ✨", "Aprimoramento 🚀", "Otimização ⚡", "Melhoria de Usabilidade 📱" ou "Melhoria Contínua 🌟".
 
 Responda ESTRITAMENTE em formato JSON puro, sem markdown nem crases:
 {
@@ -702,12 +861,7 @@ Responda ESTRITAMENTE em formato JSON puro, sem markdown nem crases:
         };
     } catch (e) {
         console.warn('Falha na geração com IA do changelog para psicólogos, usando fallback:', e.message);
-        return {
-            psiTitle: (entry.title || '').replace(/^(Novo|Correção|Otimização|Refatoração|Interface|Manutenção):\s*/i, ''),
-            psiSummary: entry.summary || 'Realizamos melhorias na plataforma para aperfeiçoar sua experiência.',
-            psiCategory: 'Novidades da Plataforma',
-            impactBadge: 'Melhoria Contínua 🚀'
-        };
+        return getFriendlyPsiCopyForFix(entry);
     }
 }
 
@@ -778,21 +932,12 @@ function resolvePsiDisplayFields(item) {
         !rawPsiTitle.toLowerCase().startsWith('correção:') &&
         !rawPsiTitle.toLowerCase().startsWith('fix:')
     );
-    const hasEditedRawTitle = Boolean(
-        !rawPsiTitle &&
-        item.title &&
-        !item.title.toLowerCase().startsWith('correção:') &&
-        !item.title.toLowerCase().startsWith('fix:') &&
-        !item.title.toLowerCase().startsWith('novo:') &&
-        !item.title.toLowerCase().startsWith('manutenção:') &&
-        !item.title.toLowerCase().startsWith('refatoração:')
-    );
 
     return {
-        title: hasCustomPsiTitle ? rawPsiTitle : (hasEditedRawTitle ? item.title : fallback.psiTitle),
-        summary: item.psiSummary || (hasCustomPsiTitle ? item.summary : fallback.psiSummary) || item.summary,
-        category: item.psiCategory || (hasCustomPsiTitle ? item.category : fallback.psiCategory) || 'Novidades da Plataforma',
-        impactBadge: item.impactBadge || fallback.impactBadge || 'Melhoria Contínua 🚀'
+        title: hasCustomPsiTitle ? rawPsiTitle : fallback.psiTitle,
+        summary: (hasCustomPsiTitle ? item.psiSummary : null) || fallback.psiSummary || item.summary,
+        category: (hasCustomPsiTitle ? item.psiCategory : null) || fallback.psiCategory || 'Novidades da Plataforma',
+        impactBadge: (hasCustomPsiTitle ? item.impactBadge : null) || fallback.impactBadge || 'Melhoria Contínua 🚀'
     };
 }
 
@@ -926,53 +1071,36 @@ function getPsychologistPreviewEditions(enrichedChanges = null) {
  * Exclui commits puramente internos (admin, cmo, ads, segurança, black-friday, scripts).
  */
 function isUserFacingChangelogEntry(entry) {
-    if (!entry) return false;
-    const rawText = `${entry.title || ''} ${entry.summary || ''} ${entry.description || ''}`.toLowerCase();
-    const files = Array.isArray(entry.filesChanged) ? entry.filesChanged.map(f => String(f).toLowerCase()) : [];
-
-    // Rejeita escopos ou assuntos estritamente internos / comerciais / segurança / infra
-    const internalPatterns = [
-        /\(admin\)/i, /\(cmo\)/i, /\(crm\)/i, /\(changelog\)/i, /\(security\)/i,
-        /\(black-friday\)/i, /black.?friday/i, /black2x1/i, /google\s*ads/i, /meta\s*ads/i,
-        /k[eé]sia/i, /capping/i, /motor\s*v6/i, /tr[aá]fego\s*pago/i, /gate\s*report/i,
-        /sincronizar\s*changelog/i, /dependency/i, /eslint/i, /asaas/i, /ltv/i, /cac\b/i,
-        /recall\s*de\s*churn/i, /helper\s*idempotente/i, /paridade/i, /eas\s*update/i
-    ];
-    if (internalPatterns.some(rx => rx.test(rawText))) {
-        return false;
-    }
-
-    // Só publica novidades Web/Compartilhadas reais percebidas pelo psicólogo (ignora commits só de telas Mobile ainda em dev)
-    const webUserFacingPatterns = [
-        /^public\/psi\//,
-        /^public\/js\//,
-        /^views\//,
-        /blogcontroller/, /forumcontroller/, /forummediatorservice/,
-        /gamificationservice/, /googlebusinessservice/, /reviewscontroller/,
-        /documentvalidator/, /psiauthcontroller/
-    ];
-
-    const hasWebOrSharedUserImpact = files.some(f => webUserFacingPatterns.some(rx => rx.test(f)));
-    const isOnlyMobileOrAdmin = files.length > 0 && files.every(f =>
-        f.startsWith('mobile/') ||
-        f.startsWith('admin/') ||
-        f.startsWith('security/') ||
-        f.includes('system_changelog.json')
-    );
-
-    return hasWebOrSharedUserImpact && !isOnlyMobileOrAdmin;
+    return classifyChangelogEntryForPsi(entry).include;
 }
 
 function inferPsiTopicBucket(entry) {
-    const text = `${entry.title || ''} ${entry.summary || ''} ${(entry.filesChanged || []).join(' ')}`.toLowerCase();
-    if (text.includes('blog')) return 'blog';
-    if (text.includes('forum') || text.includes('fórum')) return 'forum';
+    const cleanFiles = stripFileAssetsFromText(entry.filesChanged || []).toLowerCase();
+    const titleSummary = `${entry.title || ''} ${entry.summary || ''}`.toLowerCase();
+    const text = `${titleSummary} ${cleanFiles}`;
+
+    if (/\/profissionais|\/faq|banco.?de.?talentos|mapa_site|virada\s*2027/.test(titleSummary)) return 'site_vitrine';
+    if (/\bmatch\b|matchservice|matchengine|distribui/.test(titleSummary) || cleanFiles.includes('matchservice') || cleanFiles.includes('matchengine')) return 'match';
+    if (text.includes('demandsearch') || text.includes('funil') || text.includes('botdetector') || text.includes('questionario')) return 'funil';
+    if (titleSummary.includes('reels') || titleSummary.includes('perfil') || /\bslug\b/.test(titleSummary) || cleanFiles.includes('psi_meu_perfil')) return 'perfil';
+    if (/\bagenda\b|psi_pacientes|disponibilidade|pre-reserva|grade semanal/.test(titleSummary) || cleanFiles.includes('psi_pacientes')) return 'agenda';
+    if (titleSummary.includes('blog') || cleanFiles.includes('psi_blog') || cleanFiles.includes('blogcontroller')) return 'blog';
+    if (titleSummary.includes('forum') || titleSummary.includes('fórum') || titleSummary.includes('comunidade')) return 'forum';
     if (text.includes('jornada') || text.includes('gamification') || text.includes('xp')) return 'jornada';
-    if (text.includes('review') || text.includes('avali') || text.includes('google')) return 'reviews';
-    if (text.includes('assinatura') || text.includes('cpf') || text.includes('cnpj')) return 'assinatura';
-    if (text.includes('match')) return 'match';
-    if (text.includes('perfil') || text.includes('slug')) return 'perfil';
+    if (text.includes('review') || text.includes('avali')) return 'reviews';
+    if (text.includes('assinatura') || text.includes('cpf') || text.includes('cnpj') || text.includes('parcelado')) return 'financeiro';
+    if (/views\/profissionais|views\/index|views\/faq/.test(cleanFiles)) return 'site_vitrine';
+    if (text.includes('cor') || text.includes('style') || text.includes('layout') || text.includes('mobile') || text.includes('safari') || text.includes('scroll')) return 'visual_mobile';
     return 'geral';
+}
+
+function sortAutoPublishCandidates(items) {
+    return [...items].sort((a, b) => {
+        const aIsFeat = classifyChangelogEntryForPsi(a).track === 'psi_feature' ? 0 : 1;
+        const bIsFeat = classifyChangelogEntryForPsi(b).track === 'psi_feature' ? 0 : 1;
+        if (aIsFeat !== bIsFeat) return aIsFeat - bIsFeat;
+        return new Date(b.date || 0) - new Date(a.date || 0);
+    });
 }
 
 /**
@@ -996,7 +1124,33 @@ function enrichChangelogList(changes, options = {}) {
         }
     }
 
+    const autoWinnerIds = new Set();
+    const eligibleForAuto = sortAutoPublishCandidates(
+        changes.filter(item => {
+            if (!item || item.publishedToPsi === true || item.publishedToPsi === 'true') return false;
+            if (item.autoPublishBlocked === true || item.psiCurated === true) return false;
+            if (item.date && new Date(item.date) < sinceDate) return false;
+            return isUserFacingChangelogEntry(item);
+        })
+    );
+
+    const simBuckets = new Set(weekBuckets);
+    const simKeys = new Set(publishedKeys);
     let autoCount = 0;
+
+    for (const item of eligibleForAuto) {
+        if (autoCount >= maxNewItems) break;
+        const scheduledMondayDate = item.scheduledMonday || item.scheduledFriday || getWeeklyMondayReleaseDate(new Date(item.date || Date.now()));
+        const monKey = scheduledMondayDate.slice(0, 10);
+        const bucketKey = `${monKey}::${inferPsiTopicBucket(item)}`;
+        const baseCopy = getFriendlyPsiCopyForFix(item);
+        const dedupKey = `${monKey}::${String(baseCopy.psiTitle || '').toLowerCase().trim()}`;
+        if (simBuckets.has(bucketKey) || simKeys.has(dedupKey)) continue;
+        simBuckets.add(bucketKey);
+        simKeys.add(dedupKey);
+        autoWinnerIds.add(String(item.id));
+        autoCount += 1;
+    }
 
     return changes.map(item => {
         if (!item) return item;
@@ -1048,37 +1202,21 @@ function enrichChangelogList(changes, options = {}) {
             };
         }
 
+        if (autoWinnerIds.has(String(item.id))) {
+            return {
+                ...item,
+                willAutoPublishMonday: true,
+                autoPublishReason: 'auto',
+                scheduledMondayDate
+            };
+        }
+
         const monKey = scheduledMondayDate.slice(0, 10);
         const bucketKey = `${monKey}::${inferPsiTopicBucket(item)}`;
-        const baseCopy = getFriendlyPsiCopyForFix(item);
-        const dedupKey = `${monKey}::${String(baseCopy.psiTitle || '').toLowerCase().trim()}`;
-
-        if (weekBuckets.has(bucketKey) || publishedKeys.has(dedupKey)) {
-            return {
-                ...item,
-                willAutoPublishMonday: false,
-                autoPublishReason: 'deduped_topic',
-                scheduledMondayDate
-            };
-        }
-
-        if (autoCount >= maxNewItems) {
-            return {
-                ...item,
-                willAutoPublishMonday: false,
-                autoPublishReason: 'limit_reached',
-                scheduledMondayDate
-            };
-        }
-
-        weekBuckets.add(bucketKey);
-        publishedKeys.add(dedupKey);
-        autoCount += 1;
-
         return {
             ...item,
-            willAutoPublishMonday: true,
-            autoPublishReason: 'auto',
+            willAutoPublishMonday: false,
+            autoPublishReason: weekBuckets.has(bucketKey) || simBuckets.has(bucketKey) ? 'deduped_topic' : 'limit_reached',
             scheduledMondayDate
         };
     });
@@ -1118,11 +1256,13 @@ async function autoCuratePsiChangelog(options = {}) {
         }
     }
 
-    const candidates = changes.filter(item => {
-        if (!item || item.publishedToPsi === true || item.psiCurated === true || item.autoPublishBlocked === true) return false;
-        if (item.date && new Date(item.date) < sinceDate) return false;
-        return isUserFacingChangelogEntry(item);
-    });
+    const candidates = sortAutoPublishCandidates(
+        changes.filter(item => {
+            if (!item || item.publishedToPsi === true || item.psiCurated === true || item.autoPublishBlocked === true) return false;
+            if (item.date && new Date(item.date) < sinceDate) return false;
+            return isUserFacingChangelogEntry(item);
+        })
+    );
 
     const curated = [];
     for (const item of candidates) {
@@ -1200,6 +1340,7 @@ module.exports = {
     getPsychologistChangelog,
     getPsychologistGroupedEditions,
     getPsychologistPreviewEditions,
+    classifyChangelogEntryForPsi,
     isUserFacingChangelogEntry,
     enrichChangelogList,
     autoCuratePsiChangelog,
