@@ -12,7 +12,7 @@ const matchController = require('../controllers/matchController');
 const psiDashboardController = require('../controllers/psiDashboardController');
 const whatsappClickController = require('../controllers/whatsappClickController');
 const { protect, admin } = require('../middlewares/authMiddleware');
-const { uploadProfilePhoto, uploadCrpDocument, magicBytesValidator } = require('../middlewares/upload');
+const { uploadProfilePhoto, uploadCrpDocument, magicBytesValidator, uploadPresentationVideo, videoMagicBytesValidator } = require('../middlewares/upload');
 const { authLimiter, emailSpamLimiter, registerLimiter, matchLimiter, clickLimiter } = require('../middlewares/rateLimiters');
 const PaymentStateService = require('../services/paymentStateService');
 
@@ -198,6 +198,21 @@ router.post('/me/announcements/:avisoId/read', psiDashboardController.markAnnoun
 // Mantive conforme seu código original, mas verifique se o frontend bate com 'profilePhoto'
 router.put('/me/photo', uploadProfilePhoto.single('profilePhoto'), magicBytesValidator, psychologistController.updateProfilePhoto);
 router.post('/me/foto', uploadProfilePhoto.single('foto'), magicBytesValidator, psychologistController.updateProfilePhoto); // Rota alternativa para compatibilidade
+
+// Upload / remoção de vídeo de apresentação estilo Reels
+const handleVideoUploadMiddleware = (req, res, next) => {
+    uploadPresentationVideo.single('video')(req, res, (err) => {
+        if (!err) return next();
+        if (err.code === 'LIMIT_FILE_SIZE') {
+            return res.status(400).json({ error: 'O vídeo excede o limite de 60 MB. Envie um arquivo menor (ideal: 30s a 60s).' });
+        }
+        return res.status(400).json({ error: err.message || 'Erro ao receber o arquivo de vídeo.' });
+    });
+};
+router.get('/me/video-signature', psychologistController.getPresentationVideoSignature);
+router.put('/me/video', psychologistController.savePresentationVideoMetadata);
+router.post('/me/video', handleVideoUploadMiddleware, videoMagicBytesValidator, psychologistController.uploadPresentationVideo);
+router.delete('/me/video', psychologistController.deletePresentationVideo);
 
 // router.put('/me/crp-document', uploadCrpDocument.single('crpDocument'), psychologistController.uploadCrpDocument); // Função não existe no controller
 router.get('/me/qna-unanswered-count', psychologistController.getUnansweredQuestionsCount);

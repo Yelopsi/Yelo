@@ -170,7 +170,7 @@ const FORMACAO_OPCOES = [
   'Doutorado',
   'Pós-Doutorado',
 ];
-const SESSAO_GRATIS_TEMPOS = ['15 minutos', '20 minutos', '30 minutos'];
+const SESSAO_GRATIS_TEMPOS = ['15 minutos', '20 minutos', '30 minutos', '50 minutos'];
 
 export default function MeuPerfilScreen() {
   const router = useRouter();
@@ -183,6 +183,8 @@ export default function MeuPerfilScreen() {
   const [isOptimizingBio, setIsOptimizingBio] = useState(false);
   const [isSyncingGoogle, setIsSyncingGoogle] = useState(false);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [isUploadingVideo, setIsUploadingVideo] = useState(false);
+  const [isDeletingVideo, setIsDeletingVideo] = useState(false);
   const [isSearchingCep, setIsSearchingCep] = useState(false);
 
   // Modal Alterar Senha
@@ -212,6 +214,9 @@ export default function MeuPerfilScreen() {
 
   const { user, updateUser } = useAuth();
   const [fotoUrl, setFotoUrl] = useState<string | null>(null);
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const [videoPosterUrl, setVideoPosterUrl] = useState<string | null>(null);
+  const [videoDuration, setVideoDuration] = useState<number | null>(null);
   const [statusPerfil, setStatusPerfil] = useState<string>('active');
   const [planExpiresAt, setPlanExpiresAt] = useState<string | null>(null);
   const [planoAtual, setPlanoAtual] = useState<string | null>(null);
@@ -243,6 +248,7 @@ export default function MeuPerfilScreen() {
     valor_mensal: '',
     free_session_active: false,
     free_session_time: '',
+    video_title: '',
     formacao_nivel: '',
     formacao_desc: '',
     instagram: '',
@@ -295,6 +301,7 @@ export default function MeuPerfilScreen() {
           valor_mensal: p.valor_mensal_numero ? String(p.valor_mensal_numero) : '',
           free_session_active: p.free_session_active === true,
           free_session_time: p.free_session_time || '',
+          video_title: p.video_title || '',
           formacao_nivel: p.formacao_nivel || '',
           formacao_desc: p.formacao_desc || '',
           instagram: p.instagram_url ? p.instagram_url.replace('@', '').replace(/https?:\/\/(www\.)?instagram\.com\//, '') : '',
@@ -314,6 +321,9 @@ export default function MeuPerfilScreen() {
           profile_paused: p.profile_paused === true,
         });
         setFotoUrl(p.fotoUrl || null);
+        setVideoUrl(p.video_url || null);
+        setVideoPosterUrl(p.video_poster_url || null);
+        setVideoDuration(p.video_duration ? Number(p.video_duration) : null);
         setStatusPerfil(p.status || 'active');
         setPlanoAtual(p.plano || null);
         setPlanExpiresAt(p.planExpiresAt || null);
@@ -477,6 +487,113 @@ export default function MeuPerfilScreen() {
     }
   };
 
+  // Upload de Vídeo de Apresentação (Reels) com compressão 720p nativa do sistema
+  const handlePickAndUploadVideo = async () => {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['videos'],
+        allowsEditing: true,
+        videoMaxDuration: 60,
+        videoExportPreset: ImagePicker.VideoExportPreset.H264_1280x720,
+        videoQuality: ImagePicker.UIImagePickerControllerQualityType.Medium,
+      });
+
+      if (result.canceled || !result.assets || result.assets.length === 0) return;
+
+      const asset = result.assets[0];
+      if (asset.duration && asset.duration > 95000) {
+        Alert.alert('Vídeo muito longo', 'Escolha um vídeo de até 90 segundos (recomendado: 30s a 60s).');
+        return;
+      }
+
+      setIsUploadingVideo(true);
+
+      const sigRes = await api.get('/api/psychologists/me/video-signature');
+      const sig = sigRes.data;
+      if (!sig?.cloudName || !sig?.signature) {
+        throw new Error('Assinatura de upload indisponível.');
+      }
+
+      const cldForm = new FormData();
+      cldForm.append('file', {
+        uri: asset.uri,
+        name: asset.fileName || 'apresentacao.mp4',
+        type: asset.mimeType || 'video/mp4',
+      } as any);
+      cldForm.append('api_key', String(sig.apiKey));
+      cldForm.append('timestamp', String(sig.timestamp));
+      cldForm.append('signature', sig.signature);
+      cldForm.append('folder', sig.folder);
+      cldForm.append('public_id', sig.publicId);
+      cldForm.append('overwrite', String(sig.overwrite || 'true'));
+      cldForm.append('invalidate', String(sig.invalidate || 'true'));
+
+      const cldHttpRes = await fetch(`https://api.cloudinary.com/v1_1/${sig.cloudName}/video/upload`, {
+        method: 'POST',
+        body: cldForm,
+      });
+      const cldData = await cldHttpRes.json();
+      if (!cldHttpRes.ok || !cldData?.secure_url) {
+        throw new Error(cldData?.error?.message || 'Falha no envio do vídeo.');
+      }
+
+      const durationSec = cldData.duration
+        ? Math.round(Number(cldData.duration))
+        : asset.duration
+          ? Math.round(asset.duration / 1000)
+          : undefined;
+
+      const saveRes = await api.put('/api/psychologists/me/video', {
+        public_id: cldData.public_id,
+        video_url: cldData.secure_url,
+        duration: durationSec,
+        video_title: (form.video_title || '').trim(),
+      });
+
+      const saved = saveRes.data;
+      setVideoUrl(saved?.video_url || cldData.secure_url);
+      setVideoPosterUrl(saved?.video_poster_url || null);
+      setVideoDuration(saved?.video_duration ? Number(saved.video_duration) : durationSec || null);
+      if (saved?.video_title !== undefined) {
+        setForm((p) => ({ ...p, video_title: saved.video_title || '' }));
+      }
+      showToast('Vídeo de apresentação publicado! 🎬');
+    } catch (err: any) {
+      Alert.alert('Erro', err?.response?.data?.error || err?.message || 'Não foi possível enviar o vídeo.');
+    } finally {
+      setIsUploadingVideo(false);
+    }
+  };
+
+  const handleDeleteVideo = () => {
+    Alert.alert(
+      'Remover vídeo',
+      'Seu vídeo de apresentação deixará de aparecer no seu perfil público. Deseja remover?',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Remover',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              setIsDeletingVideo(true);
+              await api.delete('/api/psychologists/me/video');
+              setVideoUrl(null);
+              setVideoPosterUrl(null);
+              setVideoDuration(null);
+              setForm((p) => ({ ...p, video_title: '' }));
+              showToast('Vídeo removido do perfil.');
+            } catch (err: any) {
+              Alert.alert('Erro', err?.response?.data?.error || 'Não foi possível remover o vídeo.');
+            } finally {
+              setIsDeletingVideo(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
   // Verifica se assinatura está ativa e dentro da validade (mesma regra da Web em psi_meu_perfil.js)
   const isAtivoEValido = useMemo(() => {
     const hoje = new Date();
@@ -561,6 +678,8 @@ export default function MeuPerfilScreen() {
         }
         payload.free_session_active = form.free_session_active;
         payload.free_session_time = form.free_session_time;
+      } else if (blockKey === 'reels') {
+        payload.video_title = (form.video_title || '').trim();
       } else if (blockKey === 'academic') {
         payload.formacao_nivel = form.formacao_nivel;
         payload.formacao_desc = form.formacao_desc;
@@ -1503,6 +1622,77 @@ export default function MeuPerfilScreen() {
                   </View>
 
                   {renderBlockFooter('professional')}
+                </View>
+              )}
+            </View>
+
+            {/* BLOCO 3B: APRESENTAÇÃO EM VÍDEO (REELS) */}
+            <View style={styles.blockCard}>
+              {renderBlockHeader('reels', 'Apresentação em Vídeo (Reels)')}
+              {activeBlock === 'reels' && (
+                <View style={styles.blockBody}>
+                  <Text style={styles.inputHelperText}>
+                    Grave ou escolha um vídeo curto (30s a 60s) na vertical para gerar conexão antes mesmo da primeira sessão. O aplicativo comprime automaticamente para 720p.
+                  </Text>
+
+                  {videoUrl ? (
+                    <View style={styles.reelsPreviewCard}>
+                      {videoPosterUrl ? (
+                        <Image source={{ uri: videoPosterUrl }} style={styles.reelsPosterImg} resizeMode="cover" />
+                      ) : (
+                        <View style={[styles.reelsPosterImg, { alignItems: 'center', justifyContent: 'center', backgroundColor: '#1B4332' }]}>
+                          <Feather name="video" size={24} color="#FFEE8C" />
+                        </View>
+                      )}
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: '#166534' }}>
+                          ● Vídeo publicado{videoDuration ? ` • ${videoDuration}s` : ''}
+                        </Text>
+                        <Text style={{ fontSize: 13.5, fontWeight: '700', color: '#1E293B', marginTop: 2 }} numberOfLines={2}>
+                          {form.video_title || 'Apresentação pessoal'}
+                        </Text>
+                        <Text style={{ fontSize: 11.5, color: '#64748B', marginTop: 2 }}>
+                          Visível no seu perfil público da Yelo.
+                        </Text>
+                      </View>
+                    </View>
+                  ) : null}
+
+                  {renderInput('reels', 'video_title', 'Título da Apresentação (Opcional)', 'Ex: Como funciona minha sessão', 'default', false, '', undefined, 140, 'Exibido sobre o player no seu perfil público.')}
+
+                  <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
+                    <TouchableOpacity
+                      activeOpacity={0.8}
+                      onPress={handlePickAndUploadVideo}
+                      disabled={isUploadingVideo || isDeletingVideo}
+                      style={styles.btnSyncGoogle}
+                    >
+                      {isUploadingVideo ? (
+                        <ActivityIndicator color="white" size="small" />
+                      ) : (
+                        <Text style={styles.btnSyncGoogleText}>
+                          {videoUrl ? 'Trocar Vídeo 🎬' : 'Enviar Vídeo (Reels) 🎬'}
+                        </Text>
+                      )}
+                    </TouchableOpacity>
+
+                    {videoUrl && (
+                      <TouchableOpacity
+                        activeOpacity={0.8}
+                        onPress={handleDeleteVideo}
+                        disabled={isUploadingVideo || isDeletingVideo}
+                        style={styles.btnDisconnectGoogle}
+                      >
+                        {isDeletingVideo ? (
+                          <ActivityIndicator color="#991B1B" size="small" />
+                        ) : (
+                          <Text style={styles.btnDisconnectGoogleText}>Remover</Text>
+                        )}
+                      </TouchableOpacity>
+                    )}
+                  </View>
+
+                  {renderBlockFooter('reels')}
                 </View>
               )}
             </View>
@@ -2491,6 +2681,24 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
     borderRadius: 14,
     padding: 16,
+  },
+  reelsPreviewCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#F8FAF7',
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+    borderRadius: 14,
+    padding: 12,
+    marginTop: 8,
+    marginBottom: 14,
+  },
+  reelsPosterImg: {
+    width: 58,
+    height: 82,
+    borderRadius: 10,
+    backgroundColor: '#E2E8F0',
   },
 
   // Especialidades & Chips

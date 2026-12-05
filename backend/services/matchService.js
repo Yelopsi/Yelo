@@ -269,13 +269,13 @@ const calculateSimilarity = (psy, preferences = {}, priceRange, referencePrice =
     
     // Se os requisitos mínimos não forem atendidos, limita a pontuação a um valor muito baixo.
     if (!hasActivePlan || !hasPhoto || !hasMinBio) {
-        return { rawMatchScore: Math.min(5, rawMatchScore), explainability };
+        return { rawMatchScore: Math.min(5, rawMatchScore), explainability, matchedTags };
     }
 
-    return { rawMatchScore, explainability };
+    return { rawMatchScore, explainability, matchedTags };
     } catch (err) {
         console.error("🔥 [MATCH ENGINE] Erro no calculateSimilarity:", err.message);
-        return { rawMatchScore: 10, explainability: { positives: [], negatives: [], neutral: [], penalties: [], absoluteBlock: false } };
+        return { rawMatchScore: 10, explainability: { positives: [], negatives: [], neutral: [], penalties: [], absoluteBlock: false }, matchedTags: [] };
     }
 };
 
@@ -484,7 +484,7 @@ exports.calculateMatches = async (preferences = {}) => {
         debugLog.push(`[${Date.now() - startTime}ms] 💯 Calculando pontuação de similaridade para ${allEligiblePsychologists.length} candidatos...`);
         
         let scored = allEligiblePsychologists.map(psy => {
-            const { rawMatchScore, explainability } = calculateSimilarity(psy, preferences, priceRange, refPriceInfo.value);
+            const { rawMatchScore, explainability, matchedTags = [] } = calculateSimilarity(psy, preferences, priceRange, refPriceInfo.value);
             const psyJSON = psy.toJSON ? psy.toJSON() : psy;
             
             const stats = psyStats[psyJSON.id] || { clicks: 0, leads: 0, conversoes: 0 };
@@ -497,6 +497,7 @@ exports.calculateMatches = async (preferences = {}) => {
                 leads30d: stats.leads,
                 conversoes30d: stats.conversoes,
                 rawMatchScore, 
+                matchedTags,
                 matchDetails: [...new Set(explainability.positives)],
                 explainability 
             };
@@ -715,6 +716,8 @@ exports.parsePriceRange = parsePriceRange;
 exports.calculateSimilarity = calculateSimilarity;
 exports.getPlatformReferencePrice = getPlatformReferencePrice;
 exports.isPaidSubscriber = isPaidSubscriber;
+exports.normalizeTheme = normalizeTheme;
+exports.NORMALIZED_MAPA_TEMAS = NORMALIZED_MAPA_TEMAS;
 exports._resetReferencePriceCache = () => {
     cachedReferencePrice = { value: null, source: null, updatedAt: 0 };
 };

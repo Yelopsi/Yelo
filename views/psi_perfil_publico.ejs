@@ -512,6 +512,640 @@
             0% { left: 4px; opacity: 1; }
             100% { left: 14px; opacity: 0; }
         }
+
+        /* ==========================================================================
+           TESTE FRONTEND: VÍDEO ESTILO REELS + AGENDA INTERATIVA
+           ========================================================================== */
+        .hero-photo-container {
+            position: relative;
+        }
+        .hero-photo-container.has-reel {
+            padding: 4px;
+            border: none;
+            background: linear-gradient(135deg, #1B4332 0%, #10b981 55%, #FFEE8C 100%);
+            cursor: pointer;
+            transition: transform 0.25s ease, box-shadow 0.25s ease;
+        }
+        .hero-photo-container.has-reel:hover {
+            transform: scale(1.03);
+            box-shadow: 0 10px 26px rgba(27, 67, 50, 0.22);
+        }
+        .hero-photo-container.has-reel img {
+            border: 3px solid #ffffff;
+        }
+        .hero-reel-pill {
+            position: absolute;
+            bottom: -6px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1B4332;
+            color: #FFEE8C;
+            border: 2px solid #ffffff;
+            border-radius: 999px;
+            padding: 4px 12px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            white-space: nowrap;
+            box-shadow: 0 4px 12px rgba(27, 67, 50, 0.28);
+            cursor: pointer;
+            z-index: 3;
+        }
+
+        /* Card de Apresentação em Vídeo (9:16 Reels) */
+        .reel-showcase-grid {
+            display: grid;
+            grid-template-columns: 210px minmax(0, 1fr);
+            gap: 26px;
+            align-items: center;
+            background: linear-gradient(135deg, #f8faf9 0%, #f0fdf4 100%);
+            border: 1.5px solid #dcfce7;
+            border-radius: 22px;
+            padding: 22px;
+        }
+        .reel-vertical-card {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 9 / 16;
+            border-radius: 20px;
+            overflow: hidden;
+            background: #0f291e;
+            cursor: pointer;
+            box-shadow: 0 14px 32px rgba(27, 67, 50, 0.18);
+            border: 2px solid rgba(255, 255, 255, 0.85);
+            transition: transform 0.25s ease, box-shadow 0.25s ease;
+        }
+        .reel-vertical-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 38px rgba(27, 67, 50, 0.25);
+        }
+        .reel-vertical-poster {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            filter: brightness(0.84);
+            transition: transform 0.6s ease;
+        }
+        .reel-vertical-card:hover .reel-vertical-poster {
+            transform: scale(1.04);
+        }
+        .reel-vertical-scrim {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(180deg, rgba(15, 41, 30, 0.32) 0%, rgba(15, 41, 30, 0.05) 45%, rgba(15, 41, 30, 0.88) 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 12px;
+        }
+        .reel-top-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+        }
+        .reel-badge-live {
+            background: rgba(15, 41, 30, 0.65);
+            backdrop-filter: blur(8px);
+            color: #FFEE8C;
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 4px 9px;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 238, 140, 0.35);
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .reel-duration-pill {
+            background: rgba(0, 0, 0, 0.55);
+            color: #ffffff;
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 999px;
+        }
+        .reel-center-play {
+            width: 54px;
+            height: 54px;
+            border-radius: 50%;
+            background: rgba(255, 238, 140, 0.95);
+            color: #1B4332;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: auto;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+            transition: transform 0.2s ease;
+        }
+        .reel-vertical-card:hover .reel-center-play {
+            transform: scale(1.08);
+        }
+        .reel-bottom-caption {
+            color: #ffffff;
+            text-align: left;
+        }
+        .reel-bottom-caption strong {
+            display: block;
+            font-size: 0.9rem;
+            line-height: 1.25;
+            margin-bottom: 3px;
+        }
+        .reel-bottom-caption span {
+            font-size: 0.75rem;
+            color: rgba(255, 255, 255, 0.85);
+        }
+
+        .reel-chapters-col {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .reel-chapter-item {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 11px 14px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            cursor: pointer;
+            transition: border-color 0.2s, transform 0.2s, background 0.2s;
+            text-align: left;
+            width: 100%;
+        }
+        .reel-chapter-item:hover {
+            border-color: #1B4332;
+            background: #f8fafc;
+            transform: translateX(3px);
+        }
+        .reel-chapter-time {
+            font-size: 0.75rem;
+            font-weight: 800;
+            color: #1B4332;
+            background: #dcfce7;
+            padding: 4px 8px;
+            border-radius: 8px;
+            flex-shrink: 0;
+        }
+        .reel-chapter-text {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #1e293b;
+            flex: 1;
+        }
+
+        /* Modal Player Fullscreen Estilo Reels */
+        .reel-modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(9, 22, 16, 0.9);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            z-index: 210000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .reel-modal-overlay.active {
+            display: flex;
+        }
+        .reel-player-shell {
+            position: relative;
+            width: 100%;
+            max-width: 390px;
+            height: min(86vh, 720px);
+            aspect-ratio: 9 / 16;
+            border-radius: 26px;
+            overflow: hidden;
+            background: #0d2219;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.55);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .reel-player-media {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .reel-preview-kenburns {
+            animation: reelKenBurns 14s ease-in-out infinite alternate;
+        }
+        @keyframes reelKenBurns {
+            0% { transform: scale(1) translateY(0); }
+            100% { transform: scale(1.09) translateY(-10px); }
+        }
+        .reel-player-overlay-top {
+            position: relative;
+            z-index: 3;
+            padding: 14px 16px;
+            background: linear-gradient(180deg, rgba(0, 0, 0, 0.65) 0%, transparent 100%);
+        }
+        .reel-progress-track {
+            width: 100%;
+            height: 3px;
+            background: rgba(255, 255, 255, 0.28);
+            border-radius: 999px;
+            overflow: hidden;
+            margin-bottom: 12px;
+        }
+        .reel-progress-fill {
+            width: 0%;
+            height: 100%;
+            background: #FFEE8C;
+            border-radius: 999px;
+            transition: width 0.2s linear;
+        }
+        .reel-player-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .reel-player-author {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #ffffff;
+            min-width: 0;
+        }
+        .reel-player-author img {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid #FFEE8C;
+        }
+        .reel-player-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .reel-icon-btn {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(255, 255, 255, 0.16);
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            backdrop-filter: blur(6px);
+        }
+        .reel-player-overlay-bottom {
+            position: relative;
+            z-index: 3;
+            padding: 20px 16px 18px;
+            background: linear-gradient(0deg, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.35) 65%, transparent 100%);
+            color: #ffffff;
+        }
+
+        /* ==========================================================================
+           AGENDA INTERATIVA DE HORÁRIOS (TESTE FRONTEND)
+           ========================================================================== */
+        .agenda-header-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 16px;
+        }
+        .agenda-tz-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            color: #166534;
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            font-weight: 700;
+        }
+        .agenda-days-wrap {
+            position: relative;
+            margin-bottom: 14px;
+        }
+        .agenda-days-wrap::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            right: 0;
+            bottom: 6px;
+            width: 24px;
+            pointer-events: none;
+            background: linear-gradient(90deg, rgba(255,255,255,0) 0%, #ffffff 100%);
+        }
+        .agenda-days-strip {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            padding: 2px 20px 6px 2px;
+            scrollbar-width: none;
+        }
+        .agenda-days-strip::-webkit-scrollbar { display: none; }
+        .agenda-day-pill {
+            flex: 0 0 auto;
+            min-width: 74px;
+            padding: 9px 10px;
+            border-radius: 14px;
+            border: 1.5px solid #e2e8f0;
+            background: #f8fafc;
+            color: #334155;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.2s ease;
+        }
+        .agenda-day-pill:hover {
+            border-color: #1B4332;
+            background: #f0fdf4;
+        }
+        .agenda-day-pill.active {
+            background: #1B4332;
+            border-color: #1B4332;
+            color: #ffffff;
+            box-shadow: 0 6px 16px rgba(27, 67, 50, 0.2);
+        }
+        .agenda-day-pill .day-week {
+            display: block;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            font-weight: 700;
+            opacity: 0.8;
+        }
+        .agenda-day-pill .day-num {
+            display: block;
+            font-size: 0.96rem;
+            font-weight: 800;
+            margin: 2px 0;
+        }
+        .agenda-day-pill .day-count {
+            display: block;
+            font-size: 0.68rem;
+            font-weight: 600;
+            color: #15803d;
+        }
+        .agenda-day-pill.active .day-count {
+            color: #FFEE8C;
+        }
+
+        .agenda-period-tabs {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 14px;
+        }
+        .agenda-period-chip {
+            padding: 5px 12px;
+            border-radius: 999px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #475569;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .agenda-period-chip.active {
+            background: #dcfce7;
+            border-color: #16a34a;
+            color: #14532d;
+            font-weight: 700;
+        }
+
+        .agenda-slots-groups {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            margin-bottom: 16px;
+        }
+        .agenda-group-label {
+            font-size: 0.76rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #64748b;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .agenda-slots-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+            gap: 9px;
+        }
+        .agenda-slot-btn {
+            padding: 10px 8px;
+            border-radius: 12px;
+            border: 1.5px solid #cbd5e1;
+            background: #ffffff;
+            color: #1e293b;
+            font-weight: 700;
+            font-size: 0.94rem;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+        }
+        .agenda-slot-btn:hover {
+            border-color: #1B4332;
+            background: #f0fdf4;
+            transform: translateY(-1px);
+        }
+        .agenda-slot-btn.selected {
+            background: #1B4332;
+            border-color: #1B4332;
+            color: #FFEE8C;
+            box-shadow: 0 6px 16px rgba(27, 67, 50, 0.22);
+        }
+        .agenda-slot-btn small {
+            font-size: 0.67rem;
+            font-weight: 600;
+            opacity: 0.78;
+        }
+
+        .agenda-selection-bar {
+            background: #f8fafc;
+            border: 1px dashed #cbd5e1;
+            border-radius: 16px;
+            padding: 13px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            transition: all 0.2s ease;
+        }
+        .agenda-selection-bar.has-selection {
+            background: linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%);
+            border: 1.5px solid #86efac;
+            padding: 15px 16px;
+        }
+        .agenda-selection-bar.is-idle #btn-agendar-whatsapp-slot {
+            display: none !important;
+        }
+        .agenda-selection-bar.is-idle {
+            justify-content: center;
+            text-align: center;
+        }
+        #btn-agendar-whatsapp-slot {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            gap: 8px;
+            padding: 12px 22px;
+            font-size: 0.92rem;
+            white-space: nowrap;
+        }
+        .agenda-sidebar-preview {
+            margin: 14px 0 18px;
+            padding: 12px;
+            border-radius: 14px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            text-align: left;
+        }
+        .agenda-sidebar-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 8px;
+        }
+        .agenda-sidebar-pill {
+            padding: 6px 10px;
+            border-radius: 10px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #1B4332;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.18s ease;
+        }
+        .agenda-sidebar-pill:hover,
+        .agenda-sidebar-pill.selected {
+            background: #1B4332;
+            border-color: #1B4332;
+            color: #FFEE8C;
+        }
+
+        /* Acordeão Colapsável (Vídeo Reels & Agenda) */
+        .yelo-collapse-header {
+            width: 100%;
+            background: transparent;
+            border: none;
+            padding: 0;
+            margin: 0;
+            text-align: left;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .yelo-collapse-actions {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+        .yelo-collapse-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 999px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #1B4332;
+            font-size: 0.8rem;
+            font-weight: 700;
+            transition: all 0.2s ease;
+        }
+        .yelo-collapse-header:hover .yelo-collapse-pill {
+            background: #f0fdf4;
+            border-color: #1B4332;
+        }
+        .yelo-collapse-chevron {
+            transition: transform 0.25s ease;
+        }
+        .yelo-collapsible:not(.is-collapsed) .yelo-collapse-chevron {
+            transform: rotate(180deg);
+        }
+        .yelo-collapse-body {
+            margin-top: 16px;
+        }
+        .yelo-collapsible.is-collapsed .yelo-collapse-body {
+            display: none;
+        }
+        #reels-section.is-collapsed {
+            background: #f8faf9;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 18px;
+            padding: 16px 20px;
+        }
+        #reels-section:not(.is-collapsed) {
+            background: #f8faf9;
+            border: 1.5px solid #dcfce7;
+            border-radius: 22px;
+            padding: 20px;
+        }
+        #agenda-section.is-collapsed {
+            padding-top: 24px !important;
+            padding-bottom: 24px !important;
+        }
+
+        .specialties-grid-2x2 {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 24px;
+        }
+        .specialties-grid-2x2 > div {
+            min-width: 0;
+        }
+        @media (max-width: 768px) {
+            .specialties-grid-2x2 {
+                gap: 18px 14px;
+            }
+            .reel-showcase-grid {
+                grid-template-columns: 1fr;
+                padding: 16px;
+                gap: 18px;
+            }
+            .reel-vertical-card {
+                max-width: 240px;
+                margin: 0 auto;
+            }
+            .reel-player-shell {
+                max-width: 100%;
+                height: 92dvh;
+                border-radius: 20px;
+            }
+            .agenda-selection-bar {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            #btn-agendar-whatsapp-slot {
+                width: 100%;
+                justify-content: center !important;
+            }
+        }
     </style>
 </head>
 <body class="pagina-publica">
@@ -526,9 +1160,27 @@
                     <div class="profile-info-card">
                         
                         <!-- Cabeçalho (Foto, Nome, CRP, Avaliações) -->
+                        <%
+                            const hasPublicReel = Boolean(psicologo.video_url && String(psicologo.video_url).trim());
+                            const reelDurSec = Number(psicologo.video_duration) || 0;
+                            const reelDurText = reelDurSec > 0
+                                ? `${Math.floor(reelDurSec / 60)}:${String(Math.round(reelDurSec) % 60).padStart(2, '0')}`
+                                : 'Reels';
+                            const reelPillText = reelDurSec > 0 ? `Vídeo ${Math.round(reelDurSec)}s` : 'Vídeo';
+                            const resolvedFotoSSR = psicologo.fotoUrl
+                                ? (psicologo.fotoUrl.includes('googleusercontent.com') ? psicologo.fotoUrl.replace(/=s\d+(-c)?$/, '=s800-c') : psicologo.fotoUrl)
+                                : 'https://placehold.co/240x240/e8f5e9/1B4332?text=Psi';
+                            const reelPosterSSR = (psicologo.video_poster_url && String(psicologo.video_poster_url).trim()) || resolvedFotoSSR;
+                        %>
                         <div class="hero-card-modern">
-                            <div class="hero-photo-container">
-                                <img id="psi-photo" src="<%= (psicologo.fotoUrl ? (psicologo.fotoUrl.includes('googleusercontent.com') ? psicologo.fotoUrl.replace(/=s\d+(-c)?$/, '=s800-c') : psicologo.fotoUrl) : 'https://placehold.co/240x240/e8f5e9/1B4332?text=Psi') %>" alt="Foto de <%= psicologo.nome %>">
+                            <div id="hero-reel-trigger" class="hero-photo-container<%= hasPublicReel ? ' has-reel' : '' %>" <% if (hasPublicReel) { %>role="button" tabindex="0" aria-label="Assistir vídeo de apresentação"<% } %>>
+                                <img id="psi-photo" src="<%= resolvedFotoSSR %>" alt="Foto de <%= psicologo.nome %>">
+                                <% if (hasPublicReel) { %>
+                                <span id="hero-reel-pill" class="hero-reel-pill">
+                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                                    <span id="hero-reel-pill-text"><%= reelPillText %></span>
+                                </span>
+                                <% } %>
                             </div>
                             <div class="hero-details-container">
                                 <h1 id="psi-name" class="hero-name-title">
@@ -713,25 +1365,12 @@
                             </div>
                         </div>
 
-                        <!-- Formação Acadêmica -->
-                        <div class="profile-section-modern" id="formacao-section" style="margin-bottom: 40px; display: <%= (psicologo.formacao_nivel || psicologo.formacao_desc) ? 'block' : 'none' %>;">
-                            <h3 class="profile-section-title">Formação Acadêmica</h3>
-                            <p class="profile-section-subtitle">Minha base de conhecimento e especializações.</p>
-                            <div style="display: flex; gap: 15px; align-items: flex-start;">
-                                <div class="education-icon">🎓</div>
-                                <div>
-                                    <strong id="psi-formacao-nivel" style="display: block; font-size: 1.1rem; color: #333; margin-bottom: 5px;"><%= psicologo.formacao_nivel || 'Formação Superior' %></strong>
-                                    <p id="psi-formacao-desc" style="margin: 0; font-size: 0.95rem; color: #666; line-height: 1.6;"><%= psicologo.formacao_desc || 'Sem detalhes adicionais informados.' %></p>
-                                </div>
-                            </div>
-                        </div>
-
                         <!-- Especialidades e Atuação -->
-                        <div class="profile-section-modern" style="margin-bottom: 40px;">
+                        <div class="profile-section-modern" style="margin-bottom: 0;">
                             <h3 class="profile-section-title">Especialidades e Atuação</h3>
                             <p class="profile-section-subtitle">Áreas em que tenho maior experiência e foco de estudo.</p>
                             
-                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 25px;">
+                            <div class="specialties-grid-2x2">
                                 <div>
                                     <span class="tag-category-title">Temas de Atuação</span>
                                     <div id="psi-temas-container" class="practices-container" style="display: flex; flex-wrap: wrap; gap: 8px;"></div>
@@ -766,128 +1405,77 @@
                             </div>
                         </div>
                     </div>
-                    
-                    <!-- SEÇÃO DE AVALIAÇÕES -->
-                    <div id="reviews-section" class="profile-info-card">
-                        <h3 class="profile-section-title" style="font-size: 1.8rem;">Avaliações dos Pacientes <span id="review-count-wrapper" style="<% if (totalCombinedReviewsCount === 0) { %>display: none;<% } %>">(<span id="review-count"><%= totalCombinedReviewsCount %></span>)</span></h3>
-                        <p style="color: #666; font-size: 0.95rem; margin: 0 0 20px 0;">Experiências e relatos de pessoas que acompanhei.</p>
 
-                        <% if (hasGoogleReviews) { %>
-                        <!-- Banner Oficial do Google Meu Negócio -->
-                        <div style="display: flex; align-items: center; justify-content: space-between; background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%); border: 1.5px solid #e2e8f0; border-radius: 14px; padding: 12px 18px; margin-bottom: 20px; flex-wrap: wrap; gap: 10px;">
-                            <div style="display: flex; align-items: center; gap: 12px;">
-                                <div style="width: 38px; height: 38px; border-radius: 10px; background: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,0.06); border: 1px solid #e2e8f0; flex-shrink: 0;">
-                                    <svg width="20" height="20" viewBox="0 0 24 24">
-                                        <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
-                                        <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.34 24 12 24z"/>
-                                        <path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.99 0 12s.45 3.82 1.25 5.42l4.03-3.15z"/>
-                                        <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.34 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/>
-                                    </svg>
-                                </div>
-                                <div>
-                                    <div style="font-weight: 700; color: #1e293b; font-size: 0.95rem; display: flex; align-items: center; gap: 6px;">
-                                        <span><%= googleRating %> de 5 no Google</span>
-                                        <span style="color: #f59e0b; font-size: 0.95rem;">★★★★★</span>
-                                    </div>
-                                    <span style="font-size: 0.82rem; color: #64748b;"><%= googleTotalCount %> avaliações verificadas no Google Meu Negócio</span>
-                                </div>
-                            </div>
-                            <% if (googleData.place_url || psicologo.google_business_url) { %>
-                            <a href="<%= googleData.place_url || psicologo.google_business_url %>" target="_blank" rel="noopener noreferrer" style="font-size: 0.82rem; font-weight: 600; color: #1B4332; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; padding: 6px 14px; background: #fff; border: 1px solid #cbd5e1; border-radius: 20px; transition: background 0.2s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='#fff'">
-                                Ver no Google Maps ↗
-                            </a>
-                            <% } %>
-                        </div>
-                        <% } %>
-                        
-                        <div style="margin-bottom: 20px;">
-                            <button id="btn-open-review-modal" class="btn btn-secundario" style="border-radius: 50px; font-weight: 600; padding: 10px 24px; font-size: 0.95rem;">Escrever Avaliação</button>
-                        </div>
-
-                        <div id="reviews-list-container" style="display: flex; gap: 15px; padding-bottom: 15px;">
-                            <% if (totalCombinedReviewsCount === 0) { %>
-                                <p style="color: #666; font-style: italic; width: 100%;">Este profissional ingressou recentemente. Se você já conhece o trabalho, seja o primeiro a deixar um depoimento!</p>
-                            <% } else { %>
-                                <% 
-                                    // Avaliações da Yelo (com texto primeiro)
-                                    sortedReviews.slice(0, 4).forEach(review => {
-                                        let reviewStars = '';
-                                        for (let i = 1; i <= 5; i++) {
-                                            reviewStars += `<span style="color: ${i <= review.rating ? '#f59e0b' : '#e5e7eb'};">★</span>`;
-                                        }
-                                %>
-                                <article class="review-card" style="background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 16px; padding: 20px; width: 85vw; max-width: 350px; flex-shrink: 0; scroll-snap-align: start; cursor: pointer; transition: background 0.2s; box-sizing: border-box;" onmouseover="this.style.background = '#f0fdf4'" onmouseout="this.style.background = '#f8f9fa'" onclick="document.getElementById('all-reviews-view').style.display='block'; document.body.style.overflow='hidden';">
-                                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px;">
-                                        <h4 style="margin: 0; font-family: var(--font-principal); color: #333; font-size: 1rem;"><%= review.patientName %></h4>
-                                        <div><%- reviewStars %></div>
-                                    </div>
-                                    <% if (review.comment && review.comment.trim()) { %>
-                                        <p style="margin: 0; color: #555; font-style: italic; font-size: 0.95rem; line-height: 1.5;">"<%= review.comment.trim() %>"</p>
-                                    <% } else { %>
-                                        <p style="margin: 0; color: #888; font-style: italic; font-size: 0.85rem; line-height: 1.4;">Avaliação sem comentário por escrito</p>
-                                    <% } %>
-                                </article>
-                                <% }); %>
-
-                                <% 
-                                    // Avaliações do Google Meu Negócio
-                                    if (hasGoogleReviews) {
-                                        sortedGoogleReviews.slice(0, 4).forEach(gRev => {
-                                %>
-                                <article class="review-card" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 16px; padding: 20px; width: 85vw; max-width: 350px; flex-shrink: 0; scroll-snap-align: start; cursor: pointer; transition: background 0.2s; box-sizing: border-box;" onmouseover="this.style.background = '#f0fdf4'" onmouseout="this.style.background = '#f8fafc'" onclick="document.getElementById('all-reviews-view').style.display='block'; document.body.style.overflow='hidden';">
-                                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; gap: 8px;">
-                                        <div style="display: flex; align-items: center; gap: 10px;">
-                                            <% if (gRev.profile_photo_url) { %>
-                                                <img src="<%= gRev.profile_photo_url %>" alt="<%= gRev.author_name %>" style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover;" referrerpolicy="no-referrer">
-                                            <% } else { %>
-                                                <div style="width: 36px; height: 36px; border-radius: 50%; background: #e2e8f0; color: #475569; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.85rem;">
-                                                    <%= (gRev.author_name || 'P')[0].toUpperCase() %>
-                                                </div>
-                                            <% } %>
-                                            <div>
-                                                <h4 style="margin: 0; font-family: var(--font-principal); color: #1e293b; font-size: 0.95rem; font-weight: 600;"><%= gRev.author_name %></h4>
-                                                <span style="font-size: 0.75rem; color: #64748b;"><%= gRev.relative_time_description || 'recentemente' %></span>
-                                            </div>
-                                        </div>
-                                        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 3px;">
-                                            <div style="color: #f59e0b; font-size: 0.85rem;">
-                                                <% for (let i = 1; i <= 5; i++) { %>
-                                                    <span style="color: <%= i <= gRev.rating ? '#f59e0b' : '#cbd5e1' %>;">★</span>
-                                                <% } %>
-                                            </div>
-                                            <span style="font-size: 0.7rem; color: #475569; background: #e2e8f0; padding: 2px 6px; border-radius: 10px; font-weight: 600; display: inline-flex; align-items: center; gap: 3px;">
-                                                <svg width="10" height="10" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.34 24 12 24z"/><path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.99 0 12s.45 3.82 1.25 5.42l4.03-3.15z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.34 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/></svg>
-                                                Google
-                                            </span>
-                                        </div>
-                                    </div>
-                                    <% if (gRev.text && gRev.text.trim()) { %>
-                                        <p style="margin: 0; color: #475569; font-style: italic; font-size: 0.92rem; line-height: 1.5;">"<%= gRev.text %>"</p>
-                                    <% } else { %>
-                                        <p style="margin: 0; color: #888; font-style: italic; font-size: 0.85rem; line-height: 1.4;">Avaliação sem comentário por escrito</p>
-                                    <% } %>
-                                </article>
-                                <% 
-                                        });
-                                    }  
-                                %>
-
-                                <% if (totalCombinedReviewsCount > 5) { %>
-                                <button class="btn-more-reviews" style="display: flex; align-items: center; justify-content: center; min-width: 200px; flex-shrink: 0; scroll-snap-align: start; background: transparent; border: 2px solid var(--verde-escuro); color: var(--verde-escuro); padding: 10px 24px; border-radius: 16px; font-weight: bold; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background = 'rgba(27, 67, 50, 0.05)'" onmouseout="this.style.background = 'transparent'" onclick="document.getElementById('all-reviews-view').style.display='block'; document.body.style.overflow='hidden';">Ver todas as <%= totalCombinedReviewsCount %> avaliações</button>
-                                <% } %>
-                            <% } %>
-                        </div>
-
-                        <!-- Scroll Indicator (Exibido via JS) -->
-                        <div id="reviews-scroll-indicator" class="mobile-scroll-indicator" style="display: none; justify-content: center; margin-top: 5px; margin-bottom: 5px;">
-                            <div class="scroll-indicator-step" style="display: flex; align-items: center; gap: 8px; color: #888; font-size: 0.85rem; font-weight: 500;">
-                                <span class="mouse dark" style="width: 30px; height: 20px; border: 2px solid #888; border-radius: 12px; position: relative; display: inline-block;">
-                                    <span class="wheel" style="width: 8px; height: 4px; background: #888; border-radius: 2px; position: absolute; left: 4px; top: 50%; transform: translateY(-50%); animation: scrollWheelYelo 1.5s infinite;"></span>
-                                </span>
-                                Deslize para ver mais
+                    <!-- Formação Acadêmica -->
+                    <div class="profile-info-card" id="formacao-section" style="display: <%= (psicologo.formacao_nivel || psicologo.formacao_desc) ? 'block' : 'none' %>;">
+                        <h3 class="profile-section-title">Formação Acadêmica</h3>
+                        <p class="profile-section-subtitle">Minha base de conhecimento e especializações.</p>
+                        <div style="display: flex; gap: 15px; align-items: flex-start;">
+                            <div class="education-icon">🎓</div>
+                            <div>
+                                <strong id="psi-formacao-nivel" style="display: block; font-size: 1.1rem; color: #333; margin-bottom: 5px;"><%= psicologo.formacao_nivel || 'Formação Superior' %></strong>
+                                <p id="psi-formacao-desc" style="margin: 0; font-size: 0.95rem; color: #666; line-height: 1.6;"><%= psicologo.formacao_desc || 'Sem detalhes adicionais informados.' %></p>
                             </div>
                         </div>
                     </div>
+
+                    <% if (totalCombinedReviewsCount > 0) { %>
+                        <%- include('partials/psi_reviews_section', { totalCombinedReviewsCount, hasGoogleReviews, googleData, googleRating, googleTotalCount, psicologo, sortedReviews, sortedGoogleReviews }) %>
+                    <% } %>
+
+                    <!-- SEÇÃO DE AGENDA INTERATIVA (Colapsada por padrão) -->
+                    <div id="agenda-section" class="profile-info-card yelo-collapsible is-collapsed">
+                        <button type="button" id="agenda-collapse-toggle" class="yelo-collapse-header" aria-expanded="false" aria-controls="agenda-collapse-body">
+                            <div style="display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 10px;">
+                                <h3 class="profile-section-title" style="font-size: 1.65rem; margin: 0;">Agenda &amp; Horários</h3>
+                                <span class="yelo-collapse-pill">
+                                    <span class="yelo-collapse-label">Ver horários</span>
+                                    <svg class="yelo-collapse-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                            <div style="display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 10px; flex-wrap: wrap; margin-top: 6px;">
+                                <p style="color: #64748b; font-size: 0.92rem; margin: 0; flex: 1; min-width: 210px;">Escolha um dia e horário para pré-reservar direto no WhatsApp.</p>
+                                <span id="agenda-source-badge" class="agenda-tz-pill">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                                    Horário de Brasília
+                                </span>
+                            </div>
+                        </button>
+
+                        <div id="agenda-collapse-body" class="yelo-collapse-body">
+                            <div class="agenda-days-wrap">
+                                <div id="agenda-days-strip" class="agenda-days-strip" role="tablist" aria-label="Dias disponíveis"></div>
+                            </div>
+
+                            <div id="agenda-period-tabs" class="agenda-period-tabs" style="display: none;">
+                                <button type="button" class="agenda-period-chip active" data-period="all">Todos</button>
+                                <button type="button" class="agenda-period-chip" data-period="Manhã">Manhã</button>
+                                <button type="button" class="agenda-period-chip" data-period="Tarde">Tarde</button>
+                                <button type="button" class="agenda-period-chip" data-period="Noite">Noite</button>
+                            </div>
+
+                            <div id="agenda-slots-grid" class="agenda-slots-groups"></div>
+
+                            <div id="agenda-selection-bar" class="agenda-selection-bar is-idle">
+                                <div>
+                                    <div id="agenda-selected-title" style="font-weight: 700; color: #334155; font-size: 0.92rem;">
+                                        Toque em um horário acima para pré-reservar
+                                    </div>
+                                    <div id="agenda-selected-meta" style="font-size: 0.8rem; color: #64748b; margin-top: 2px;">
+                                        Sem cobrança antecipada • Confirmação direto no WhatsApp
+                                    </div>
+                                </div>
+                                <a id="btn-agendar-whatsapp-slot" href="#" class="btn btn-principal" target="_blank" rel="noopener noreferrer">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+                                    <span id="btn-slot-cta-label">Confirmar horário no WhatsApp</span>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <% if (totalCombinedReviewsCount === 0) { %>
+                        <%- include('partials/psi_reviews_section', { totalCombinedReviewsCount, hasGoogleReviews, googleData, googleRating, googleTotalCount, psicologo, sortedReviews, sortedGoogleReviews }) %>
+                    <% } %>
 
                     <!-- Posts Publicados -->
                     <% if (typeof postsAutor !== 'undefined' && postsAutor.length > 0) { %>
@@ -994,6 +1582,15 @@
                         <div id="proximo-horario-badge" style="display: none; align-items: center; justify-content: center; gap: 8px; margin-bottom: 15px; background: #dcfce7; padding: 10px 15px; border-radius: 50px; border: 1px solid #86efac; text-align: center; animation: float-badge 3s ease-in-out infinite; box-shadow: 0 4px 10px rgba(22, 163, 74, 0.15);">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
                             <span style="color: #15803d; font-size: 0.9rem; font-weight: 700;">Próximo horário livre: <span id="proximo-horario-texto" style="text-decoration: underline;"></span></span>
+                        </div>
+
+                        <!-- Prévia Rápida da Agenda na Sidebar -->
+                        <div id="agenda-sidebar-preview" class="agenda-sidebar-preview">
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                                <span style="font-size: 0.78rem; font-weight: 800; color: #1B4332; text-transform: uppercase; letter-spacing: 0.4px;">Próximos horários</span>
+                                <a id="agenda-sidebar-jump" href="#agenda-section" style="font-size: 0.76rem; font-weight: 700; color: #16a34a; text-decoration: none;">Ver agenda completa ↓</a>
+                            </div>
+                            <div id="agenda-sidebar-pills" class="agenda-sidebar-pills"></div>
                         </div>
 
 
@@ -1301,6 +1898,48 @@
             </div>
         </div>
     </div>
+    <!-- MODAL PLAYER ESTILO REELS -->
+    <div id="psi-reel-modal" class="reel-modal-overlay" role="dialog" aria-modal="true" aria-label="Vídeo de apresentação">
+        <div class="reel-player-shell">
+            <video id="reel-video-el" class="reel-player-media" playsinline loop muted style="display: none;"></video>
+            <img id="reel-fallback-img" class="reel-player-media reel-preview-kenburns" src="<%= (psicologo.fotoUrl ? (psicologo.fotoUrl.includes('googleusercontent.com') ? psicologo.fotoUrl.replace(/=s\d+(-c)?$/, '=s800-c') : psicologo.fotoUrl) : 'https://placehold.co/400x700/1B4332/FFEE8C?text=Psi') %>" alt="Apresentação">
+
+            <div class="reel-player-overlay-top">
+                <div class="reel-progress-track">
+                    <div id="reel-progress-fill" class="reel-progress-fill"></div>
+                </div>
+                <div class="reel-player-header">
+                    <div class="reel-player-author">
+                        <img id="reel-modal-avatar" src="<%= (psicologo.fotoUrl ? (psicologo.fotoUrl.includes('googleusercontent.com') ? psicologo.fotoUrl.replace(/=s\d+(-c)?$/, '=s800-c') : psicologo.fotoUrl) : 'https://placehold.co/100x100/1B4332/FFEE8C?text=Psi') %>" alt="<%= psicologo.nome %>">
+                        <div style="min-width: 0;">
+                            <div style="font-weight: 700; font-size: 0.92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"><%= psicologo.nome %></div>
+                            <div style="font-size: 0.74rem; color: #FFEE8C; font-weight: 600;">CRP: <%= psicologo.crp || 'Verificado' %></div>
+                        </div>
+                    </div>
+                    <div class="reel-player-actions">
+                        <button type="button" id="reel-mute-btn" class="reel-icon-btn" aria-label="Ativar ou silenciar áudio" title="Som">
+                            <svg id="reel-mute-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>
+                        </button>
+                        <button type="button" id="reel-close-btn" class="reel-icon-btn" aria-label="Fechar vídeo">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="reel-player-overlay-bottom">
+                <div style="display: flex; gap: 10px;">
+                    <button type="button" id="reel-go-agenda-btn" style="flex: 1; background: #FFEE8C; color: #1B4332; border: none; border-radius: 999px; padding: 12px 14px; font-weight: 800; font-size: 0.9rem; cursor: pointer;">
+                        Ver horários livres
+                    </button>
+                    <a id="btn-agendar-whatsapp-reel" href="#" target="_blank" rel="noopener noreferrer" style="flex: 1; background: #1B4332; color: #ffffff; border: 1.5px solid rgba(255,255,255,0.28); border-radius: 999px; padding: 12px 14px; font-weight: 700; font-size: 0.9rem; text-decoration: none; text-align: center;">
+                        Chamar no WhatsApp
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
 <!-- MODAL DE AVALIAÇÃO -->
     <div id="modal-review" class="custom-modal-overlay" style="display: none; z-index: 200000;">
         <div class="custom-modal-box">

@@ -145,6 +145,9 @@ async function executeMatchSingleFlight(safePreferences, matchHash, patient, isP
                 patientId: patient ? patient.id : null,
                 matchScore: psi.matchScore,
                 source: patient ? 'patient_dashboard' : 'questionnaire',
+                matchTagsJson: Array.isArray(psi.matchedTags) && psi.matchedTags.length > 0
+                    ? JSON.stringify(psi.matchedTags.map(t => String(t || '').trim()).filter(Boolean))
+                    : null,
                 explainability_log: psi.explainability ? JSON.stringify(psi.explainability) : null,
                 ai_justification: psi.matchReasons || null
             }));
@@ -164,14 +167,15 @@ async function executeMatchSingleFlight(safePreferences, matchHash, patient, isP
                             "updatedAt" TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
                         );
                     `).catch(() => {});
-                    await db.sequelize.query(`ALTER TABLE "MatchEvents" ADD COLUMN IF NOT EXISTS "patientId" INTEGER, ADD COLUMN IF NOT EXISTS "source" VARCHAR(255), ADD COLUMN IF NOT EXISTS "matchScore" FLOAT, ADD COLUMN IF NOT EXISTS "explainability_log" JSONB, ADD COLUMN IF NOT EXISTS "ai_justification" TEXT;`).catch(() => {});
+                    await db.sequelize.query(`ALTER TABLE "MatchEvents" ADD COLUMN IF NOT EXISTS "patientId" INTEGER, ADD COLUMN IF NOT EXISTS "matchTags" TEXT[], ADD COLUMN IF NOT EXISTS "source" VARCHAR(255), ADD COLUMN IF NOT EXISTS "matchScore" FLOAT, ADD COLUMN IF NOT EXISTS "explainability_log" JSONB, ADD COLUMN IF NOT EXISTS "ai_justification" TEXT;`).catch(() => {});
                     await db.sequelize.query(`ALTER TABLE "Psychologists" ADD COLUMN IF NOT EXISTS "last_shown_match_at" TIMESTAMP WITH TIME ZONE;`).catch(() => {});
                     matchSchemaChecked = true;
                 }
 
                 for (const event of matchEvents) {
                     await db.sequelize.query(
-                        `INSERT INTO "MatchEvents" ("psychologistId", "patientId", "matchScore", "source", "explainability_log", "ai_justification", "createdAt", "updatedAt") VALUES (:psychologistId, :patientId, :matchScore, :source, :explainability_log, :ai_justification, NOW(), NOW())`,
+                        `INSERT INTO "MatchEvents" ("psychologistId", "patientId", "matchTags", "matchScore", "source", "explainability_log", "ai_justification", "createdAt", "updatedAt")
+                         VALUES (:psychologistId, :patientId, CASE WHEN :matchTagsJson IS NOT NULL THEN ARRAY(SELECT jsonb_array_elements_text(CAST(:matchTagsJson AS jsonb))) ELSE NULL END, :matchScore, :source, :explainability_log, :ai_justification, NOW(), NOW())`,
                         { replacements: event, type: db.sequelize.QueryTypes.INSERT }
                     );
                 }

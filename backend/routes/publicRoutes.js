@@ -9,6 +9,7 @@ const specialtyController = require('../controllers/specialtyController');
 const { emailSpamLimiter, clickLimiter } = require('../middlewares/rateLimiters');
 const { resolveActor } = require('../utils/actorClassifier');
 const pricingLaunch = require('../utils/pricingLaunch');
+const { expandAppointmentsInRange } = require('../utils/recurrenceExpander');
 
 // Rotas de Magic Link de Feedback (PLG)
 router.get('/feedback/:token', whatsappClickController.getPublicFeedbackByToken);
@@ -126,14 +127,62 @@ router.get('/posts', async (req, res) => {
 router.get('/psychologists/:slug/availability', async (req, res) => {
     try {
         const { slug } = req.params;
-        const psychologist = await db.Psychologist.findOne({ where: { slug } });
-        if (!psychologist) return res.status(404).json({ error: 'Psicólogo não encontrado.' });
-        const availableSlots = await db.Appointment.findAll({
-            where: { psychologistId: psychologist.id, status: 'available', start: { [Op.gt]: new Date() } },
-            attributes: ['id', 'start', 'end', 'status'], order: [['start', 'ASC']]
+        const psychologist = await db.Psychologist.findOne({
+            where: { slug: { [Op.iLike]: slug } },
+            attributes: ['id', 'status', 'profile_paused']
         });
+        if (!psychologist || psychologist.profile_paused) {
+            return res.status(404).json({ error: 'Psicólogo não encontrado.' });
+        }
+
+        const now = new Date();
+        const horizon = new Date(now.getTime() + 45 * 24 * 60 * 60 * 1000);
+        const allAppointments = await db.Appointment.findAll({
+            where: { psychologistId: psychologist.id },
+            attributes: ['id', 'start', 'end', 'status', 'recurrence', 'recurrenceUntil', 'recurrenceExceptions', 'seriesId'],
+            order: [['start', 'ASC']]
+        });
+
+        const expanded = expandAppointmentsInRange(allAppointments, now, horizon);
+
+        // Eventos ocupados (sessões agendadas/confirmadas/etc.) removem horários livres sobrepostos
+        const busyIntervals = expanded
+            .filter(item => item.start && !['available', 'cancelled', 'missed', 'absent'].includes(item.status))
+            .map(item => {
+                const startMs = new Date(item.start).getTime();
+                const endMs = item.end ? new Date(item.end).getTime() : startMs + 50 * 60 * 1000;
+                return { startMs, endMs };
+            });
+
+        const seenStarts = new Set();
+        const availableSlots = expanded
+            .filter(item => {
+                if (item.status !== 'available' || !item.start) return false;
+                const slotStartMs = new Date(item.start).getTime();
+                if (!Number.isFinite(slotStartMs) || slotStartMs <= now.getTime()) return false;
+                const slotEndMs = item.end ? new Date(item.end).getTime() : slotStartMs + 50 * 60 * 1000;
+
+                const hasConflict = busyIntervals.some(b => slotStartMs < b.endMs && slotEndMs > b.startMs);
+                if (hasConflict) return false;
+
+                if (seenStarts.has(slotStartMs)) return false;
+                seenStarts.add(slotStartMs);
+                return true;
+            })
+            .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime())
+            .map(slot => ({
+                id: slot.id,
+                start: slot.start,
+                end: slot.end,
+                status: 'available',
+                isRecurring: Boolean(slot.isRecurring)
+            }));
+
         res.json(availableSlots);
-    } catch (error) { res.status(500).json({ error: 'Erro interno ao buscar agenda.' }); }
+    } catch (error) {
+        console.error('Erro em GET /api/public/psychologists/:slug/availability:', error);
+        res.status(500).json({ error: 'Erro interno ao buscar agenda.' });
+    }
 });
 
 router.get('/home-data', async (req, res) => {

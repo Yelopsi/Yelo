@@ -1,5 +1,34 @@
 [
   {
+    "id": "change-git-5c704a33",
+    "date": "2026-12-04T17:07:34.000Z",
+    "commit": "5c704a33",
+    "author": "Anderson",
+    "title": "Otimização: Unblock admin overview render and speed up mobile login (mobile,admin)",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "unblock admin overview render and speed up mobile login",
+    "description": "Commit registrado no repositório: \"perf(mobile,admin): unblock admin overview render and speed up mobile login\". Arquivos modificados: backend/.data/system_changelog.json, backend/controllers/adminDashboardController.js, backend/data/system_changelog.json, mobile/src/app/(admin)/index.tsx, mobile/src/contexts/AuthContext.tsx (+2 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #5c704a33"
+    },
+    "after": {
+      "nova_versao": "unblock admin overview render and speed up mobile login"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/controllers/adminDashboardController.js",
+      "backend/data/system_changelog.json",
+      "mobile/src/app/(admin)/index.tsx",
+      "mobile/src/contexts/AuthContext.tsx",
+      "mobile/src/services/api.ts",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
     "id": "change-git-2852ce74",
     "date": "2026-12-04T16:52:02.000Z",
     "commit": "2852ce74",

@@ -408,7 +408,19 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
 
                     const goToWhatsApp = () => {
-                        window.location.href = whatsappLink;
+                        let finalUrl = whatsappLink;
+                        if (window.__yeloSelectedSlot && finalUrl) {
+                            try {
+                                const parsedUrl = new URL(finalUrl);
+                                const currentText = parsedUrl.searchParams.get('text') || '';
+                                const slotNote = `Tenho interesse no horário de ${window.__yeloSelectedSlot.dayLabel} às ${window.__yeloSelectedSlot.time}.`;
+                                if (!currentText.includes(window.__yeloSelectedSlot.time)) {
+                                    parsedUrl.searchParams.set('text', currentText ? `${currentText} ${slotNote}` : slotNote);
+                                    finalUrl = parsedUrl.toString();
+                                }
+                            } catch (_) {}
+                        }
+                        window.location.href = finalUrl;
                         setTimeout(() => {
                             btnAgendar.innerHTML = originalText;
                             delete btnAgendar.dataset.clicked;
@@ -446,6 +458,11 @@ document.addEventListener('DOMContentLoaded', () => {
         setupZapButton('btn-agendar-whatsapp-mobile');
         setupZapButton('btn-agendar-whatsapp-reviews');
         setupZapButton('btn-agendar-whatsapp-mobile-reviews');
+        setupZapButton('btn-agendar-whatsapp-slot');
+        setupZapButton('btn-agendar-whatsapp-reel');
+
+        // Teste Frontend: Vídeo estilo Reels + Agenda Interativa
+        setupReelsSection(psi);
 
         // Tags de Especialidades e Atuação
         populateTags('psi-temas-container', psi.temas_atuacao);
@@ -465,15 +482,15 @@ document.addEventListener('DOMContentLoaded', () => {
         // Configura modal de avaliação
         setupReviewModal();
 
-        // Próximo Horário Disponível (A partir de 2h)
+        // Próximo Horário Disponível (A partir de 1h)
         try {
-            fetch(`${API_BASE_URL}/api/public/psychologists/${psi.slug}/availability`)
+            fetch(`${API_BASE_URL}/api/public/psychologists/${encodeURIComponent(psi.slug)}/availability`)
                 .then(res => res.ok ? res.json() : [])
                 .then(slots => {
                     if (!Array.isArray(slots)) return;
-                    const nowPlus2h = new Date(Date.now() + 2 * 60 * 60 * 1000);
+                    const nowPlus1h = new Date(Date.now() + 60 * 60 * 1000);
                     const futureSlots = slots
-                        .filter(s => new Date(s.start) > nowPlus2h && s.status === 'available')
+                        .filter(s => new Date(s.start) > nowPlus1h && s.status === 'available')
                         .sort((a, b) => new Date(a.start) - new Date(b.start));
                         
                     if (futureSlots.length > 0) {
@@ -549,8 +566,457 @@ document.addEventListener('DOMContentLoaded', () => {
                             });
                         }
                     }
-                }).catch(() => {});
-        } catch (e) {}
+
+                    setupInteractiveAgenda(psi, slots);
+                }).catch(() => {
+                    setupInteractiveAgenda(psi, []);
+                });
+        } catch (e) {
+            setupInteractiveAgenda(psi, []);
+        }
+    }
+
+    function setSectionCollapsed(sectionEl, toggleBtn, collapsed, collapsedLabel) {
+        if (!sectionEl || !toggleBtn) return;
+        sectionEl.classList.toggle('is-collapsed', collapsed);
+        toggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        const labelEl = toggleBtn.querySelector('.yelo-collapse-label');
+        if (labelEl) {
+            labelEl.textContent = collapsed ? collapsedLabel : 'Ocultar';
+        }
+    }
+
+    function bindCollapsibleSection(sectionId, toggleId, collapsedLabel) {
+        const sectionEl = document.getElementById(sectionId);
+        const toggleBtn = document.getElementById(toggleId);
+        if (!sectionEl || !toggleBtn) return;
+        setSectionCollapsed(sectionEl, toggleBtn, true, collapsedLabel);
+        toggleBtn.addEventListener('click', () => {
+            const willExpand = sectionEl.classList.contains('is-collapsed');
+            setSectionCollapsed(sectionEl, toggleBtn, !willExpand, collapsedLabel);
+        });
+    }
+
+    function setupReelsSection(psi) {
+        const heroTrigger = document.getElementById('hero-reel-trigger');
+        const heroPill = document.getElementById('hero-reel-pill');
+        const heroPillText = document.getElementById('hero-reel-pill-text');
+        const modal = document.getElementById('psi-reel-modal');
+
+        const rawVideoUrl = psi.video_url || psi.reels_url || psi.video_apresentacao_url || '';
+        const hasRealVideo = typeof rawVideoUrl === 'string' && /^https?:\/\//i.test(rawVideoUrl.trim());
+
+        if (!hasRealVideo) {
+            if (heroTrigger) {
+                heroTrigger.classList.remove('has-reel');
+                heroTrigger.removeAttribute('role');
+                heroTrigger.removeAttribute('tabindex');
+            }
+            if (heroPill) heroPill.style.display = 'none';
+            return;
+        }
+
+        if (!modal) return;
+
+        const closeBtn = document.getElementById('reel-close-btn');
+        const muteBtn = document.getElementById('reel-mute-btn');
+        const muteIcon = document.getElementById('reel-mute-icon');
+        const goAgendaBtn = document.getElementById('reel-go-agenda-btn');
+        const videoEl = document.getElementById('reel-video-el');
+        const fallbackImg = document.getElementById('reel-fallback-img');
+        const progressFill = document.getElementById('reel-progress-fill');
+
+        const videoUrl = rawVideoUrl.trim();
+        const durSec = Math.round(Number(psi.video_duration) || 0);
+
+        if (heroPill) heroPill.style.display = '';
+        if (heroPillText) heroPillText.textContent = durSec > 0 ? `Vídeo ${durSec}s` : 'Vídeo';
+        if (heroTrigger) {
+            heroTrigger.classList.add('has-reel');
+            heroTrigger.setAttribute('role', 'button');
+            heroTrigger.setAttribute('tabindex', '0');
+        }
+
+        const updateMuteIcon = (isMuted) => {
+            if (!muteIcon) return;
+            muteIcon.innerHTML = isMuted
+                ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line>'
+                : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>';
+        };
+
+        const stopReel = () => {
+            modal.classList.remove('active');
+            document.body.style.overflow = '';
+            if (videoEl) {
+                videoEl.pause();
+            }
+        };
+
+        const openReel = (startSeconds = 0) => {
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+
+            if (videoEl) {
+                if (fallbackImg) fallbackImg.style.display = 'none';
+                videoEl.style.display = 'block';
+                if (videoEl.src !== videoUrl) {
+                    videoEl.src = videoUrl;
+                }
+                const seekTo = (durSec > 0 && startSeconds >= durSec) ? 0 : startSeconds;
+                try { videoEl.currentTime = seekTo; } catch (_) {}
+                videoEl.muted = false;
+                updateMuteIcon(false);
+                videoEl.play().catch(() => {
+                    videoEl.muted = true;
+                    updateMuteIcon(true);
+                    videoEl.play().catch(() => {});
+                });
+                videoEl.ontimeupdate = () => {
+                    if (videoEl.duration && progressFill) {
+                        progressFill.style.width = `${(videoEl.currentTime / videoEl.duration) * 100}%`;
+                    }
+                };
+            }
+        };
+
+        if (heroTrigger) {
+            heroTrigger.addEventListener('click', () => openReel(0));
+            heroTrigger.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    openReel(0);
+                }
+            });
+        }
+
+        if (closeBtn) closeBtn.addEventListener('click', stopReel);
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) stopReel();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && modal.classList.contains('active')) stopReel();
+        });
+
+        if (muteBtn) {
+            muteBtn.addEventListener('click', () => {
+                if (videoEl) {
+                    videoEl.muted = !videoEl.muted;
+                    updateMuteIcon(videoEl.muted);
+                }
+            });
+        }
+
+        if (goAgendaBtn) {
+            goAgendaBtn.addEventListener('click', () => {
+                stopReel();
+                const agendaEl = document.getElementById('agenda-section');
+                const agendaToggle = document.getElementById('agenda-collapse-toggle');
+                setSectionCollapsed(agendaEl, agendaToggle, false, 'Ver horários');
+                if (agendaEl) agendaEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+        }
+    }
+
+    function setupInteractiveAgenda(psi, rawSlots) {
+        bindCollapsibleSection('agenda-section', 'agenda-collapse-toggle', 'Ver horários');
+        const daysStrip = document.getElementById('agenda-days-strip');
+        const slotsGrid = document.getElementById('agenda-slots-grid');
+        const sidebarPills = document.getElementById('agenda-sidebar-pills');
+        const sourceBadge = document.getElementById('agenda-source-badge');
+        const selectedTitle = document.getElementById('agenda-selected-title');
+        const selectedMeta = document.getElementById('agenda-selected-meta');
+        const slotCtaLabel = document.getElementById('btn-slot-cta-label');
+        const sidebarJump = document.getElementById('agenda-sidebar-jump');
+        const periodTabs = document.querySelectorAll('#agenda-period-tabs .agenda-period-chip');
+
+        if (!daysStrip || !slotsGrid) return;
+
+        if (sidebarJump) {
+            sidebarJump.addEventListener('click', (e) => {
+                e.preventDefault();
+                const agendaEl = document.getElementById('agenda-section');
+                const agendaToggle = document.getElementById('agenda-collapse-toggle');
+                setSectionCollapsed(agendaEl, agendaToggle, false, 'Ver horários');
+                if (agendaEl) agendaEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+        }
+
+        const nowPlus1h = new Date(Date.now() + 60 * 60 * 1000);
+        const realAvailable = Array.isArray(rawSlots)
+            ? rawSlots
+                .filter(s => s && s.status === 'available' && new Date(s.start) > nowPlus1h)
+                .sort((a, b) => new Date(a.start) - new Date(b.start))
+            : [];
+
+        const classifyPeriod = (hour) => {
+            if (hour < 12) return 'Manhã';
+            if (hour < 18) return 'Tarde';
+            return 'Noite';
+        };
+
+        const formatDayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const weekNames = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+        const getFriendlyDayHeader = (d) => {
+            const today = new Date();
+            const tomorrow = new Date(today);
+            tomorrow.setDate(today.getDate() + 1);
+            if (d.toDateString() === today.toDateString()) return { week: 'Hoje', num: d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) };
+            if (d.toDateString() === tomorrow.toDateString()) return { week: 'Amanhã', num: d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) };
+            return { week: weekNames[d.getDay()], num: d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) };
+        };
+
+        let dayBuckets = [];
+        let isRealSchedule = false;
+
+        const defaultSlotSubLabel = (psi.free_session_active && psi.free_session_time)
+            ? `Grátis ${psi.free_session_time.replace(' minutos', 'm')}`
+            : '50 min';
+
+        if (realAvailable.length > 0) {
+            isRealSchedule = true;
+            const grouped = new Map();
+            realAvailable.forEach((slot) => {
+                const startDate = new Date(slot.start);
+                const endDate = slot.end ? new Date(slot.end) : null;
+                const durMins = (endDate && !isNaN(endDate.getTime()))
+                    ? Math.round((endDate.getTime() - startDate.getTime()) / 60000)
+                    : 50;
+                const durLabel = (psi.free_session_active && psi.free_session_time)
+                    ? defaultSlotSubLabel
+                    : (durMins >= 60 && durMins % 60 === 0 ? `${durMins / 60}h` : `${durMins} min`);
+                const key = formatDayKey(startDate);
+                if (!grouped.has(key)) {
+                    const hdr = getFriendlyDayHeader(startDate);
+                    grouped.set(key, { key, week: hdr.week, num: hdr.num, dayLabel: `${hdr.week} (${hdr.num})`, slots: [] });
+                }
+                const hh = String(startDate.getHours()).padStart(2, '0');
+                const mm = String(startDate.getMinutes()).padStart(2, '0');
+                grouped.get(key).slots.push({
+                    id: String(slot.id || `${key}-${hh}${mm}`),
+                    dayKey: key,
+                    time: `${hh}:${mm}`,
+                    period: classifyPeriod(startDate.getHours()),
+                    dayLabel: grouped.get(key).dayLabel,
+                    durLabel
+                });
+            });
+            dayBuckets = Array.from(grouped.values()).slice(0, 14);
+        } else {
+            let periodosPsi = psi.disponibilidade_periodo;
+            if (typeof periodosPsi === 'string') {
+                try { periodosPsi = JSON.parse(periodosPsi); } catch (_) { periodosPsi = []; }
+            }
+            if (!Array.isArray(periodosPsi) || periodosPsi.length === 0) {
+                periodosPsi = ['Manhã', 'Tarde', 'Noite'];
+            }
+            const templateByPeriod = {
+                'Manhã': ['09:00', '10:30'],
+                'Tarde': ['14:00', '15:30', '17:00'],
+                'Noite': ['19:00', '20:30']
+            };
+            const baseDate = new Date();
+            let offset = 1;
+            while (dayBuckets.length < 5 && offset < 12) {
+                const candidate = new Date(baseDate);
+                candidate.setDate(baseDate.getDate() + offset);
+                offset++;
+                if (candidate.getDay() === 0) continue; // Pula domingo na prévia padrão
+                const key = formatDayKey(candidate);
+                const hdr = getFriendlyDayHeader(candidate);
+                const dayLabel = `${hdr.week} (${hdr.num})`;
+                const slots = [];
+                periodosPsi.forEach(per => {
+                    (templateByPeriod[per] || []).forEach((t, idx) => {
+                        if ((candidate.getDate() + idx) % 4 !== 0) {
+                            slots.push({ id: `${key}-${t}`, dayKey: key, time: t, period: per, dayLabel });
+                        }
+                    });
+                });
+                if (slots.length > 0) {
+                    dayBuckets.push({ key, week: hdr.week, num: hdr.num, dayLabel, slots });
+                }
+            }
+        }
+
+        if (sourceBadge) {
+            sourceBadge.textContent = isRealSchedule
+                ? '● Horários em tempo real • Brasília'
+                : 'Horários habituais • Confirmar no WhatsApp';
+        }
+
+        const selectionBar = document.getElementById('agenda-selection-bar');
+        const periodTabsContainer = document.getElementById('agenda-period-tabs');
+        const slotSubLabel = defaultSlotSubLabel;
+
+        let activeDayKey = dayBuckets[0]?.key || '';
+        let activePeriod = 'all';
+        let selectedSlot = null;
+
+        const updateSelectionSummary = () => {
+            if (!selectedTitle || !selectedMeta || !slotCtaLabel) return;
+            if (!selectedSlot) {
+                if (selectionBar) {
+                    selectionBar.classList.add('is-idle');
+                    selectionBar.classList.remove('has-selection');
+                }
+                selectedTitle.textContent = 'Toque em um horário acima para pré-reservar';
+                selectedMeta.textContent = 'Sem cobrança antecipada • Confirmação direto no WhatsApp';
+                slotCtaLabel.textContent = 'Confirmar horário no WhatsApp';
+                return;
+            }
+            if (selectionBar) {
+                selectionBar.classList.remove('is-idle');
+                selectionBar.classList.add('has-selection');
+            }
+            const sessionDetail = psi.free_session_active && psi.free_session_time
+                ? `Inclui conversa inicial grátis (${psi.free_session_time})`
+                : 'Sessão de 50 min • Confirmação direta no WhatsApp';
+            selectedTitle.textContent = `${selectedSlot.dayLabel} às ${selectedSlot.time}`;
+            selectedMeta.textContent = `${selectedSlot.period} • ${sessionDetail}`;
+            slotCtaLabel.textContent = `Pré-reservar ${selectedSlot.time} no WhatsApp`;
+        };
+
+        const selectSlot = (slot) => {
+            if (selectedSlot && selectedSlot.id === slot.id) {
+                selectedSlot = null;
+                window.__yeloSelectedSlot = null;
+            } else {
+                selectedSlot = slot;
+                window.__yeloSelectedSlot = slot;
+            }
+            updateSelectionSummary();
+            renderSlots();
+            renderSidebarPreview();
+        };
+
+        const renderDays = () => {
+            daysStrip.textContent = '';
+            dayBuckets.forEach((day) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `agenda-day-pill${day.key === activeDayKey ? ' active' : ''}`;
+                const weekSpan = document.createElement('span');
+                weekSpan.className = 'day-week';
+                weekSpan.textContent = day.week;
+                const numSpan = document.createElement('span');
+                numSpan.className = 'day-num';
+                numSpan.textContent = day.num;
+                const countSpan = document.createElement('span');
+                countSpan.className = 'day-count';
+                countSpan.textContent = `${day.slots.length} livre${day.slots.length > 1 ? 's' : ''}`;
+                btn.appendChild(weekSpan);
+                btn.appendChild(numSpan);
+                btn.appendChild(countSpan);
+                btn.addEventListener('click', () => {
+                    activeDayKey = day.key;
+                    activePeriod = 'all';
+                    periodTabs.forEach(c => c.classList.toggle('active', c.getAttribute('data-period') === 'all'));
+                    renderDays();
+                    renderSlots();
+                });
+                daysStrip.appendChild(btn);
+            });
+        };
+
+        const renderSlots = () => {
+            slotsGrid.textContent = '';
+            const currentDay = dayBuckets.find(d => d.key === activeDayKey) || dayBuckets[0];
+            if (!currentDay) {
+                if (periodTabsContainer) periodTabsContainer.style.display = 'none';
+                const empty = document.createElement('p');
+                empty.style.cssText = 'color:#64748b; font-size:0.9rem; margin:0;';
+                empty.textContent = 'Consulte horários disponíveis diretamente pelo WhatsApp.';
+                slotsGrid.appendChild(empty);
+                return;
+            }
+
+            const availablePeriods = ['Manhã', 'Tarde', 'Noite'].filter(p => currentDay.slots.some(s => s.period === p));
+            if (periodTabsContainer) {
+                periodTabsContainer.style.display = availablePeriods.length > 1 ? 'flex' : 'none';
+                periodTabs.forEach((chip) => {
+                    const p = chip.getAttribute('data-period');
+                    if (p === 'all' || availablePeriods.includes(p)) {
+                        chip.style.display = '';
+                    } else {
+                        chip.style.display = 'none';
+                    }
+                });
+            }
+
+            const filtered = currentDay.slots.filter(s => activePeriod === 'all' || s.period === activePeriod);
+            if (filtered.length === 0) {
+                const empty = document.createElement('p');
+                empty.style.cssText = 'color:#64748b; font-size:0.88rem; margin: 4px 0;';
+                empty.textContent = 'Nenhum horário neste turno para este dia. Tente outro turno ou dia.';
+                slotsGrid.appendChild(empty);
+                return;
+            }
+
+            const periodsToRender = activePeriod === 'all' ? availablePeriods : [activePeriod];
+            const periodIcons = { 'Manhã': '🌅', 'Tarde': '☀️', 'Noite': '🌙' };
+
+            periodsToRender.forEach((periodName) => {
+                const groupSlots = filtered.filter(s => s.period === periodName);
+                if (groupSlots.length === 0) return;
+
+                const groupWrap = document.createElement('div');
+                const label = document.createElement('div');
+                label.className = 'agenda-group-label';
+                label.textContent = `${periodIcons[periodName] || ''} ${periodName}`.trim();
+                groupWrap.appendChild(label);
+
+                const grid = document.createElement('div');
+                grid.className = 'agenda-slots-grid';
+                groupSlots.forEach((slot) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    const isSelected = selectedSlot && selectedSlot.id === slot.id;
+                    btn.className = `agenda-slot-btn${isSelected ? ' selected' : ''}`;
+                    const timeSpan = document.createElement('span');
+                    timeSpan.textContent = isSelected ? `✓ ${slot.time}` : slot.time;
+                    const metaSmall = document.createElement('small');
+                    metaSmall.textContent = isSelected ? 'Selecionado' : (slot.durLabel || slotSubLabel);
+                    btn.appendChild(timeSpan);
+                    btn.appendChild(metaSmall);
+                    btn.addEventListener('click', () => selectSlot(slot));
+                    grid.appendChild(btn);
+                });
+                groupWrap.appendChild(grid);
+                slotsGrid.appendChild(groupWrap);
+            });
+        };
+
+        const renderSidebarPreview = () => {
+            if (!sidebarPills) return;
+            sidebarPills.textContent = '';
+            const quickSlots = dayBuckets.flatMap(d => d.slots).slice(0, 4);
+            quickSlots.forEach((slot) => {
+                const pill = document.createElement('button');
+                pill.type = 'button';
+                const isSelected = selectedSlot && selectedSlot.id === slot.id;
+                pill.className = `agenda-sidebar-pill${isSelected ? ' selected' : ''}`;
+                pill.textContent = `${slot.dayLabel.split(' ')[0]} ${slot.time}`;
+                pill.addEventListener('click', () => {
+                    activeDayKey = slot.dayKey || slot.id.slice(0, 10);
+                    renderDays();
+                    selectSlot(slot);
+                });
+                sidebarPills.appendChild(pill);
+            });
+        };
+
+        periodTabs.forEach((chip) => {
+            chip.addEventListener('click', () => {
+                activePeriod = chip.getAttribute('data-period') || 'all';
+                periodTabs.forEach(c => c.classList.toggle('active', c === chip));
+                renderSlots();
+            });
+        });
+
+        renderDays();
+        renderSlots();
+        renderSidebarPreview();
+        updateSelectionSummary();
     }
 
     function populateTags(containerId, tagsArray) {

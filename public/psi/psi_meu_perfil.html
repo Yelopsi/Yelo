@@ -104,9 +104,40 @@
     
     .profile-insights-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 25px; margin-bottom: 40px; }
     .insight-card { background: #fff; border-radius: 24px; padding: 25px; border: 1px solid #f0f0f0; box-shadow: 0 4px 20px rgba(0,0,0,0.02); display: flex; flex-direction: column;}
-    .insight-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .insight-card.quality-card { padding: 20px 24px; }
+    .quality-card-toggle {
+        width: 100%; background: transparent; border: none; padding: 0; margin: 0;
+        display: flex; justify-content: space-between; align-items: center; gap: 12px;
+        cursor: pointer; text-align: left; font-family: inherit;
+    }
+    .quality-card-title-group { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .quality-card-title-group h3 { margin: 0; font-size: 1.15rem; color: var(--verde-escuro); font-family: var(--font-titulos); }
+    .quality-card-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    .quality-collapse-chevron { color: #1B4332; transition: transform 0.22s ease; }
+    .quality-card:not(.is-collapsed) .quality-collapse-chevron { transform: rotate(180deg); }
+    .quality-card.is-collapsed .quality-checklist { display: none !important; }
+    .quality-card:not(.is-collapsed) .quality-progress-bg { margin-bottom: 18px; }
+    .quality-card.is-collapsed .quality-progress-bg { margin-bottom: 0; }
+    .insight-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
     .insight-header h3 { margin: 0; font-size: 1.15rem; color: var(--verde-escuro); font-family: var(--font-titulos); }
-    .score-badge { background: var(--verde-escuro); color: var(--cor-Yelo); padding: 6px 14px; border-radius: 20px; font-weight: bold; font-size: 0.95rem; }
+    .score-badge { background: var(--verde-escuro); color: var(--cor-Yelo); padding: 6px 14px; border-radius: 20px; font-weight: bold; font-size: 0.9rem; }
+    #btn-optimize-bio.btn-ai-optimize {
+        border-radius: 999px !important;
+        padding: 8px 18px !important;
+        font-size: 0.86rem !important;
+        font-weight: 700 !important;
+        line-height: 1.25 !important;
+        background: #f0fdf4 !important;
+        color: #1B4332 !important;
+        border: 1.5px solid #1B4332 !important;
+        box-shadow: 0 2px 8px rgba(27, 67, 50, 0.08);
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+    #btn-optimize-bio.btn-ai-optimize:hover:not(:disabled) {
+        background: #dcfce7 !important;
+        transform: translateY(-1px);
+    }
     
     .quality-progress-bg { height: 8px; background: #f1f3f5; border-radius: 4px; margin-bottom: 20px; overflow: hidden; }
     .quality-progress-fill { height: 100%; background: var(--verde-escuro); width: 0%; transition: width 0.8s cubic-bezier(0.16, 1, 0.3, 1); }
@@ -213,12 +244,17 @@
 
 <!-- INSIGHTS DO PERFIL -->
 <div class="profile-insights-grid" style="grid-template-columns: 1fr;">
-    <!-- Card de Preenchimento -->
-    <div class="insight-card quality-card">
-        <div class="insight-header">
-            <h3>Preenchimento do Perfil</h3>
-            <span id="quality-score-badge" class="score-badge">0/100</span>
-        </div>
+    <!-- Card de Preenchimento (Colapsado por padrão) -->
+    <div id="quality-card" class="insight-card quality-card is-collapsed">
+        <button type="button" id="quality-collapse-toggle" class="quality-card-toggle insight-header" aria-expanded="false" aria-controls="quality-checklist">
+            <div class="quality-card-title-group">
+                <h3>Preenchimento do Perfil</h3>
+            </div>
+            <div class="quality-card-actions">
+                <span id="quality-score-badge" class="score-badge">0%</span>
+                <svg class="quality-collapse-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+            </div>
+        </button>
         <div class="quality-progress-bg">
             <div class="quality-progress-fill" id="quality-progress-fill"></div>
         </div>
@@ -389,8 +425,8 @@
                         <div id="bio-editor" style="min-height: 150px; border: none; font-family: var(--font-principal); font-size: 1rem;"></div>
                     </div>
                     <textarea id="bio" name="bio" style="display: none;" required></textarea>
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px;">
-                        <button type="button" id="btn-optimize-bio" class="btn btn-sm" style="display: none; align-items: center; gap: 5px; font-weight: 600; background: #dcfce7; color: #166534; border: 1px solid #bbf7d0;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px;">
+                        <button type="button" id="btn-optimize-bio" class="btn btn-secundario btn-ai-optimize" style="display: none; align-items: center; gap: 6px;">
                             <span class="btn-text">✨ Otimizar com IA</span>
                             <span class="spinner hidden" style="width: 14px; height: 14px; border-width: 2px;"></span>
                         </button>
@@ -445,7 +481,147 @@
                             <option value="15 minutos">15 minutos</option>
                             <option value="20 minutos">20 minutos</option>
                             <option value="30 minutos">30 minutos</option>
+                            <option value="50 minutos">50 minutos</option>
                         </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bloco: Vídeo de Apresentação (Estilo Reels) -->
+        <div class="profile-block" data-block-id="reels-video">
+            <div class="block-header">
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <h4 class="section-title" style="margin: 0;">Vídeo de Apresentação (Reels)</h4>
+                    <span id="reel-profile-status-pill" style="font-size: 0.72rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0;">Opcional • Recomendado</span>
+                </div>
+                <div class="block-actions">
+                    <span class="block-status"></span>
+                    <button type="button" class="btn btn-sm btn-secundario btn-edit">Editar</button>
+                    <button type="button" class="btn btn-sm btn-secundario btn-cancel hidden">Cancelar</button>
+                    <button type="button" class="btn btn-sm btn-principal btn-save hidden">Salvar</button>
+                </div>
+            </div>
+            <div class="block-content">
+                <style>
+                    .reel-upload-layout {
+                        display: grid;
+                        grid-template-columns: 185px 1fr;
+                        gap: 22px;
+                        align-items: start;
+                    }
+                    .reel-upload-frame {
+                        position: relative;
+                        width: 100%;
+                        aspect-ratio: 9 / 16;
+                        border-radius: 18px;
+                        overflow: hidden;
+                        background: #0f291e;
+                        border: 2px dashed #bbf7d0;
+                        display: flex;
+                        flex-direction: column;
+                        align-items: center;
+                        justify-content: center;
+                        text-align: center;
+                        color: #ffffff;
+                    }
+                    .reel-upload-frame.has-video {
+                        border-style: solid;
+                        border-color: #1B4332;
+                        background: #000000;
+                    }
+                    .reel-upload-frame video {
+                        width: 100%;
+                        height: 100%;
+                        object-fit: cover;
+                        display: block;
+                    }
+                    .reel-upload-empty {
+                        padding: 16px 12px;
+                        display: flex;
+                        flex-direction: column;
+                        align-items: center;
+                        gap: 8px;
+                    }
+                    .reel-upload-progress-wrap {
+                        display: none;
+                        margin-top: 12px;
+                        background: #f8fafc;
+                        border: 1px solid #e2e8f0;
+                        border-radius: 12px;
+                        padding: 12px 14px;
+                    }
+                    .reel-upload-progress-track {
+                        width: 100%;
+                        height: 8px;
+                        background: #e2e8f0;
+                        border-radius: 999px;
+                        overflow: hidden;
+                        margin-top: 8px;
+                    }
+                    .reel-upload-progress-fill {
+                        height: 100%;
+                        width: 0%;
+                        background: linear-gradient(90deg, #1B4332, #10b981);
+                        transition: width 0.2s ease;
+                    }
+                    @media (max-width: 720px) {
+                        .reel-upload-layout {
+                            grid-template-columns: 1fr;
+                        }
+                        .reel-upload-frame {
+                            max-width: 210px;
+                            margin: 0 auto;
+                        }
+                    }
+                </style>
+
+                <div class="reel-upload-layout">
+                    <div id="reel-preview-frame" class="reel-upload-frame">
+                        <div id="reel-preview-empty" class="reel-upload-empty">
+                            <span style="width: 44px; height: 44px; border-radius: 50%; background: rgba(255,238,140,0.16); color: #FFEE8C; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">🎬</span>
+                            <strong style="font-size: 0.85rem; color: #FFEE8C;">Formato Reels 9:16</strong>
+                            <span style="font-size: 0.74rem; color: rgba(255,255,255,0.78); line-height: 1.35;">30 a 60s olhando para a câmera geram até 2x mais contatos</span>
+                        </div>
+                        <video id="reel-profile-video-preview" playsinline controls preload="metadata" style="display: none;"></video>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; gap: 14px;">
+                        <p style="margin: 0; color: #475569; font-size: 0.92rem; line-height: 1.55;">
+                            Grave um vídeo curto se apresentando para aparecer no topo do seu perfil público no formato <strong>Reels</strong>. Pacientes sentem mais segurança quando ouvem sua voz antes da 1ª sessão.
+                        </p>
+
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label for="video_title" style="margin-bottom: 2px;">Chamada do Vídeo (Opcional)</label>
+                            <small style="display: block; color: #666; font-size: 0.82rem; margin-bottom: 6px;">Título exibido no card do seu perfil público.</small>
+                            <input type="text" id="video_title" name="video_title" maxlength="120" placeholder="Ex: Olá! Como funciona minha sessão">
+                        </div>
+
+                        <input type="file" id="reel-video-file-input" accept="video/mp4,video/quicktime,video/x-m4v,video/webm" style="display: none;">
+
+                        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                            <button type="button" id="btn-upload-reel-video" class="btn btn-principal" style="border-radius: 999px; padding: 10px 20px; font-size: 0.9rem; display: inline-flex; align-items: center; gap: 8px; cursor: pointer;">
+                                🎥 <span id="btn-upload-reel-label">Enviar vídeo de apresentação</span>
+                            </button>
+                            <button type="button" id="btn-delete-reel-video" class="btn btn-secundario hidden" style="border-radius: 999px; padding: 10px 18px; font-size: 0.88rem; color: #b91c1c; border-color: #fecaca; background: #fef2f2; cursor: pointer;">
+                                🗑️ Remover vídeo
+                            </button>
+                            <span id="reel-video-meta-info" style="font-size: 0.82rem; color: #64748b;">MP4, MOV ou WebM • Otimização automática • Máx. 90s</span>
+                        </div>
+
+                        <div id="reel-upload-progress-wrap" class="reel-upload-progress-wrap">
+                            <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.84rem; font-weight: 600; color: #1B4332;">
+                                <span id="reel-upload-progress-text">Enviando vídeo...</span>
+                                <span id="reel-upload-progress-pct">0%</span>
+                            </div>
+                            <div class="reel-upload-progress-track">
+                                <div id="reel-upload-progress-fill" class="reel-upload-progress-fill"></div>
+                            </div>
+                        </div>
+
+                        <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: 11px 14px; font-size: 0.82rem; color: #166534; line-height: 1.45;">
+                            <strong>Dica rápida de gravação:</strong> apoie o celular na vertical, fique de frente para uma janela (boa luz natural) e fale sobre como você acolhe na 1ª conversa.
+                        </div>
                     </div>
                 </div>
             </div>

@@ -392,7 +392,7 @@
                 }
             }
 
-            ['nome', 'email', 'crp', 'telefone', 'bio', 'slug', 'cep', 'cidade', 'estado', 'rua', 'numero', 'bairro', 'complemento', 'razao_social', 'formacao_desc', 'ano_inicio_experiencia', 'cpf'].forEach(id => {
+            ['nome', 'email', 'crp', 'telefone', 'bio', 'slug', 'cep', 'cidade', 'estado', 'rua', 'numero', 'bairro', 'complemento', 'razao_social', 'formacao_desc', 'ano_inicio_experiencia', 'cpf', 'video_title'].forEach(id => {
                 const el = document.getElementById(id);
                 if (el) {
                     el.value = data[id] || '';
@@ -448,6 +448,8 @@
             if (freeSessionTime) freeSessionTime.value = data.free_session_time || '';
             const profilePaused = document.getElementById('profile_paused');
             if (profilePaused) profilePaused.checked = data.profile_paused === true;
+
+            renderReelVideoPreview(data);
 
             // Multiselects e Selects Nativos
             const multiSelectIds = ['temas_atuacao', 'publico_alvo', 'praticas_inclusivas', 'abordagens_tecnicas', 'genero_identidade', 'modalidade', 'disponibilidade_periodo', 'formacao_nivel'];
@@ -1439,8 +1441,357 @@
         // Inicializa a sincronização do Google
         setupGoogleReviewsSync();
 
+        // Inicializa o uploader do Vídeo de Apresentação (Reels)
+        setupReelVideoUpload();
+
+        // Toggle de colapso do card "Preenchimento do Perfil"
+        const qualityCard = document.getElementById('quality-card');
+        const qualityToggle = document.getElementById('quality-collapse-toggle');
+        if (qualityCard && qualityToggle && qualityToggle.dataset.bound !== 'true') {
+            qualityToggle.dataset.bound = 'true';
+            qualityToggle.addEventListener('click', () => {
+                const isCollapsed = qualityCard.classList.toggle('is-collapsed');
+                qualityToggle.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+            });
+        }
+
         // Dispara a busca dos dados do Card de Desempenho
         fetchPerformanceData();
+    }
+
+    function formatReelDurationLabel(seconds) {
+        const s = Math.max(0, Math.round(Number(seconds) || 0));
+        if (!s) return '';
+        const mins = Math.floor(s / 60);
+        const rem = s % 60;
+        return `${mins}:${String(rem).padStart(2, '0')}`;
+    }
+
+    function renderReelVideoPreview(data) {
+        const frame = document.getElementById('reel-preview-frame');
+        const emptyBox = document.getElementById('reel-preview-empty');
+        const videoEl = document.getElementById('reel-profile-video-preview');
+        const btnDelete = document.getElementById('btn-delete-reel-video');
+        const btnUploadLabel = document.getElementById('btn-upload-reel-label');
+        const metaInfo = document.getElementById('reel-video-meta-info');
+        const statusPill = document.getElementById('reel-profile-status-pill');
+
+        const url = data?.video_url;
+        if (url) {
+            if (frame) frame.classList.add('has-video');
+            if (emptyBox) emptyBox.style.display = 'none';
+            if (videoEl) {
+                videoEl.style.display = 'block';
+                if (videoEl.src !== url) videoEl.src = url;
+                if (data.video_poster_url) videoEl.poster = data.video_poster_url;
+            }
+            if (btnDelete) btnDelete.classList.remove('hidden');
+            if (btnUploadLabel) btnUploadLabel.textContent = 'Substituir vídeo';
+            const durText = formatReelDurationLabel(data.video_duration);
+            if (metaInfo) metaInfo.textContent = durText ? `Publicado no perfil (${durText})` : 'Publicado no seu perfil público';
+            if (statusPill) {
+                statusPill.textContent = durText ? `Ativo • ${durText}` : 'Publicado';
+                statusPill.style.background = '#dcfce7';
+                statusPill.style.color = '#166534';
+                statusPill.style.borderColor = '#bbf7d0';
+            }
+        } else {
+            if (frame) frame.classList.remove('has-video');
+            if (emptyBox) emptyBox.style.display = 'flex';
+            if (videoEl) {
+                videoEl.pause();
+                videoEl.removeAttribute('src');
+                videoEl.removeAttribute('poster');
+                videoEl.style.display = 'none';
+            }
+            if (btnDelete) btnDelete.classList.add('hidden');
+            if (btnUploadLabel) btnUploadLabel.textContent = 'Enviar vídeo de apresentação';
+            if (metaInfo) metaInfo.textContent = 'MP4, MOV ou WebM • Otimização automática • Máx. 90s';
+            if (statusPill) {
+                statusPill.textContent = 'Opcional • Recomendado';
+                statusPill.style.background = '#f1f5f9';
+                statusPill.style.color = '#64748b';
+                statusPill.style.borderColor = '#e2e8f0';
+            }
+        }
+    }
+
+    function readLocalVideoMetadata(file) {
+        return new Promise((resolve) => {
+            try {
+                const tempUrl = URL.createObjectURL(file);
+                const probe = document.createElement('video');
+                probe.preload = 'metadata';
+                probe.onloadedmetadata = () => {
+                    const duration = Number.isFinite(probe.duration) ? probe.duration : null;
+                    const width = Number(probe.videoWidth) || 0;
+                    const height = Number(probe.videoHeight) || 0;
+                    URL.revokeObjectURL(tempUrl);
+                    resolve({ duration, width, height });
+                };
+                probe.onerror = () => {
+                    URL.revokeObjectURL(tempUrl);
+                    resolve({ duration: null, width: 0, height: 0 });
+                };
+                probe.src = tempUrl;
+            } catch (_) {
+                resolve({ duration: null, width: 0, height: 0 });
+            }
+        });
+    }
+
+    function formatBytesMB(bytes) {
+        return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+    }
+
+    async function compressVideoInBrowser(file, meta, onProgress) {
+        if (typeof window.VideoEncoder === 'undefined') {
+            throw new Error('UNSUPPORTED_WEBCODECS');
+        }
+        const mb = await import('https://cdn.jsdelivr.net/npm/mediabunny@1/+esm');
+        const { Input, Output, Conversion, ALL_FORMATS, BlobSource, Mp4OutputFormat, BufferTarget, canEncode } = mb;
+
+        const avcOk = await canEncode('avc');
+        if (!avcOk) throw new Error('UNSUPPORTED_AVC');
+
+        const isVertical = !meta.width || !meta.height || meta.height >= meta.width;
+        const durationSec = Math.max(10, Number(meta.duration) || 60);
+        // Mira em qualidade ótima (~2,4 Mbps em 720p) garantindo arquivo bem abaixo do limite de 60 MB
+        const targetVideoBitrate = Math.min(2_400_000, Math.max(850_000, Math.floor((45 * 1024 * 1024 * 8) / durationSec) - 128_000));
+
+        const videoConfig = {
+            codec: 'avc',
+            bitrate: targetVideoBitrate,
+            forceTranscode: true
+        };
+        if (isVertical) {
+            videoConfig.width = meta.width ? Math.min(meta.width, 720) : 720;
+        } else {
+            videoConfig.height = meta.height ? Math.min(meta.height, 720) : 720;
+        }
+
+        const aacOk = await canEncode('aac').catch(() => false);
+        const opusOk = !aacOk ? await canEncode('opus').catch(() => false) : false;
+
+        const attemptConvert = async (audioCfg) => {
+            const input = new Input({
+                source: new BlobSource(file),
+                formats: ALL_FORMATS
+            });
+            const output = new Output({
+                format: new Mp4OutputFormat(),
+                target: new BufferTarget()
+            });
+            const opts = { input, output, video: videoConfig };
+            if (audioCfg) opts.audio = audioCfg;
+
+            const conversion = await Conversion.init(opts);
+            if (!conversion.isValid) {
+                throw new Error('INVALID_CONVERSION');
+            }
+            conversion.onProgress = (progress) => {
+                if (typeof onProgress === 'function') onProgress(Math.max(0, Math.min(1, Number(progress) || 0)));
+            };
+            await conversion.execute();
+            return new Blob([output.target.buffer], { type: 'video/mp4' });
+        };
+
+        try {
+            const audioCfg = aacOk
+                ? { codec: 'aac', bitrate: 128_000 }
+                : (opusOk ? { codec: 'opus', bitrate: 96_000 } : null);
+            return await attemptConvert(audioCfg);
+        } catch (err) {
+            // Fallback mantendo trilha de áudio original se encoder de áudio do aparelho falhar
+            return await attemptConvert(null);
+        }
+    }
+
+    function uploadBlobDirectToCloudinary(fileOrBlob, filename, signatureData, onProgress) {
+        return new Promise((resolve, reject) => {
+            const formData = new FormData();
+            formData.append('file', fileOrBlob, filename);
+            formData.append('api_key', signatureData.apiKey);
+            formData.append('timestamp', String(signatureData.timestamp));
+            formData.append('signature', signatureData.signature);
+            formData.append('folder', signatureData.folder);
+            formData.append('public_id', signatureData.publicId);
+            formData.append('overwrite', String(signatureData.overwrite || 'true'));
+            formData.append('invalidate', String(signatureData.invalidate || 'true'));
+
+            const xhr = new XMLHttpRequest();
+            xhr.open('POST', `https://api.cloudinary.com/v1_1/${encodeURIComponent(signatureData.cloudName)}/video/upload`, true);
+            xhr.withCredentials = false;
+
+            xhr.upload.onprogress = (ev) => {
+                if (ev.lengthComputable && ev.total > 0 && typeof onProgress === 'function') {
+                    onProgress(ev.loaded / ev.total);
+                }
+            };
+            xhr.onload = () => {
+                let data = {};
+                try { data = JSON.parse(xhr.responseText || '{}'); } catch (_) {}
+                if (xhr.status >= 200 && xhr.status < 300 && data.secure_url) {
+                    resolve(data);
+                } else {
+                    reject(new Error(data?.error?.message || 'Falha no envio para o servidor de mídia.'));
+                }
+            };
+            xhr.onerror = () => reject(new Error('Falha de rede durante o envio do vídeo.'));
+            xhr.send(formData);
+        });
+    }
+
+    function setupReelVideoUpload() {
+        const btnTrigger = document.getElementById('btn-upload-reel-video');
+        const btnDelete = document.getElementById('btn-delete-reel-video');
+        const fileInput = document.getElementById('reel-video-file-input');
+        const progressWrap = document.getElementById('reel-upload-progress-wrap');
+        const progressText = document.getElementById('reel-upload-progress-text');
+        const progressPct = document.getElementById('reel-upload-progress-pct');
+        const progressFill = document.getElementById('reel-upload-progress-fill');
+
+        if (!btnTrigger || !fileInput || btnTrigger.dataset.reelBound === 'true') return;
+        btnTrigger.dataset.reelBound = 'true';
+
+        btnTrigger.addEventListener('click', () => {
+            fileInput.value = '';
+            fileInput.click();
+        });
+
+        fileInput.addEventListener('change', async () => {
+            const rawFile = fileInput.files && fileInput.files[0];
+            if (!rawFile) return;
+
+            const setProgress = (pct, label) => {
+                const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+                if (progressWrap) progressWrap.style.display = 'block';
+                if (progressFill) progressFill.style.width = `${clamped}%`;
+                if (progressPct) progressPct.textContent = `${clamped}%`;
+                if (progressText && label) progressText.textContent = label;
+            };
+
+            const meta = await readLocalVideoMetadata(rawFile);
+            if (meta.duration && meta.duration > 95) {
+                showToast('O vídeo deve ter no máximo 90 segundos para manter carregamento rápido no celular.', 'error');
+                return;
+            }
+
+            btnTrigger.disabled = true;
+            if (btnDelete) btnDelete.disabled = true;
+
+            try {
+                let fileToUpload = rawFile;
+                let uploadName = rawFile.name || 'apresentacao.mp4';
+                const shouldCompress = rawFile.size > 25 * 1024 * 1024 || Math.max(meta.width, meta.height) > 1280;
+
+                if (shouldCompress) {
+                    setProgress(2, `Otimizando vídeo (${formatBytesMB(rawFile.size)}) no aparelho...`);
+                    try {
+                        const compressed = await compressVideoInBrowser(rawFile, meta, (p) => {
+                            setProgress(2 + p * 46, `Comprimindo em 720p HD (${formatBytesMB(rawFile.size)})...`);
+                        });
+                        if (compressed && compressed.size > 0 && compressed.size < rawFile.size) {
+                            fileToUpload = compressed;
+                            uploadName = 'apresentacao-720p.mp4';
+                        }
+                    } catch (compErr) {
+                        console.warn('Compressão local indisponível/ignorada:', compErr?.message);
+                    }
+                }
+
+                if (fileToUpload.size > 98 * 1024 * 1024) {
+                    throw new Error(`Mesmo após a tentativa de otimização o vídeo ficou com ${formatBytesMB(fileToUpload.size)} (limite: 98 MB). Tente gravar em 1080p ou reduzir a duração.`);
+                }
+
+                const sizeLabel = fileToUpload !== rawFile
+                    ? `Otimizado (${formatBytesMB(rawFile.size)} → ${formatBytesMB(fileToUpload.size)}) • Enviando...`
+                    : `Enviando vídeo (${formatBytesMB(fileToUpload.size)})...`;
+                setProgress(shouldCompress ? 50 : 5, sizeLabel);
+
+                // 1. Solicita assinatura segura de upload direto
+                const sigRes = await apiFetch(`${API_BASE_URL}/api/psychologists/me/video-signature`);
+                const sigData = await sigRes.json();
+                if (!sigRes.ok) throw new Error(sigData.error || 'Erro ao preparar upload.');
+
+                // 2. Upload direto para Cloudinary
+                const cldRes = await uploadBlobDirectToCloudinary(fileToUpload, uploadName, sigData, (p) => {
+                    const base = shouldCompress ? 50 : 5;
+                    const span = shouldCompress ? 45 : 90;
+                    setProgress(base + p * span, sizeLabel);
+                });
+
+                // 3. Confirma metadados no backend
+                setProgress(97, 'Finalizando publicação...');
+                const titleVal = (document.getElementById('video_title')?.value || '').trim();
+                const saveRes = await apiFetch(`${API_BASE_URL}/api/psychologists/me/video`, {
+                    method: 'PUT',
+                    body: JSON.stringify({
+                        public_id: cldRes.public_id,
+                        video_url: cldRes.secure_url,
+                        duration: cldRes.duration || (meta.duration ? Math.round(meta.duration) : null),
+                        video_title: titleVal
+                    })
+                });
+                const resData = await saveRes.json();
+                if (!saveRes.ok) throw new Error(resData.error || 'Não foi possível salvar os dados do vídeo.');
+
+                setProgress(100, 'Vídeo publicado!');
+                Object.assign(originalProfileData, {
+                    video_url: resData.video_url,
+                    video_poster_url: resData.video_poster_url,
+                    video_duration: resData.video_duration,
+                    video_title: resData.video_title ?? originalProfileData.video_title
+                });
+                if (psychologistData) Object.assign(psychologistData, originalProfileData);
+                if (window.getPsychologistData && window.setPsychologistData) {
+                    const globalData = window.getPsychologistData();
+                    if (globalData) window.setPsychologistData({ ...globalData, ...originalProfileData });
+                }
+                renderReelVideoPreview(originalProfileData);
+                showToast('Vídeo otimizado e publicado com sucesso!', 'success');
+                setTimeout(() => { if (progressWrap) progressWrap.style.display = 'none'; }, 2000);
+            } catch (err) {
+                if (progressWrap) progressWrap.style.display = 'none';
+                showToast(err.message || 'Não foi possível enviar o vídeo.', 'error');
+            } finally {
+                btnTrigger.disabled = false;
+                if (btnDelete) btnDelete.disabled = false;
+            }
+        });
+
+        if (btnDelete && btnDelete.dataset.reelDeleteBound !== 'true') {
+            btnDelete.dataset.reelDeleteBound = 'true';
+            btnDelete.addEventListener('click', async () => {
+                if (!confirm('Deseja remover o vídeo de apresentação do seu perfil público?')) return;
+                btnDelete.disabled = true;
+                try {
+                    const res = await apiFetch(`${API_BASE_URL}/api/psychologists/me/video`, { method: 'DELETE' });
+                    const resData = await res.json();
+                    if (!res.ok) throw new Error(resData.error || 'Erro ao remover vídeo.');
+
+                    Object.assign(originalProfileData, {
+                        video_url: null,
+                        video_poster_url: null,
+                        video_duration: null,
+                        video_title: null
+                    });
+                    const titleInput = document.getElementById('video_title');
+                    if (titleInput) titleInput.value = '';
+                    if (psychologistData) Object.assign(psychologistData, originalProfileData);
+                    if (window.getPsychologistData && window.setPsychologistData) {
+                        const globalData = window.getPsychologistData();
+                        if (globalData) window.setPsychologistData({ ...globalData, ...originalProfileData });
+                    }
+                    renderReelVideoPreview(originalProfileData);
+                    showToast('Vídeo removido do perfil.', 'success');
+                } catch (err) {
+                    showToast(err.message || 'Erro ao remover vídeo.', 'error');
+                } finally {
+                    btnDelete.disabled = false;
+                }
+            });
+        }
     }
 
     // --- LÓGICA DO BOTÃO DE OTIMIZAR BIO (Separada para clareza) ---

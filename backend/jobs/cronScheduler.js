@@ -2,6 +2,7 @@ const db = require('../models');
 const { Op } = require('sequelize');
 const PaymentStateService = require('../services/paymentStateService');
 const pricingLaunch = require('../utils/pricingLaunch');
+const weeklyPerformanceService = require('../services/weeklyPerformanceService');
 // ============================================================================
 // 0. CONVERSÃO AUTOMÁTICA DE TRIALS TOKENIZADOS (Trimestral / Semestral D+7)
 // ============================================================================
@@ -609,64 +610,54 @@ async function checkFeedbackReminders(now) {
 // ============================================================================
 // 5. ROTINA DE RESUMO SEMANAL DE PERFORMANCE (Sexta-feira)
 // ============================================================================
-async function sendWeeklyPerformanceEmails(now) {
+async function sendWeeklyPerformanceEmails(now = new Date(), { force = false } = {}) {
     console.log("📊 [CRON] Iniciando rotina de Resumo Semanal de Performance...");
     try {
         const emailService = require('../services/emailService');
-        
-        // Buscar todos os psicólogos ativos
-        const activePsis = await db.Psychologist.findAll({
-            where: { status: 'active' }
-        });
+        const { brtDateKey } = weeklyPerformanceService.getBrtScheduleInfo(now);
 
-        if (activePsis.length === 0) {
-            console.log("📊 [CRON] Nenhum psicólogo ativo encontrado para o resumo semanal.");
-            return;
+        if (!force && await weeklyPerformanceService.hasWeeklySummaryRunToday(brtDateKey)) {
+            console.log(`📊 [CRON] Resumo semanal já registrado hoje (${brtDateKey}). Disparo ignorado.`);
+            return { alreadyRan: true, sent: 0, skippedByQuota: 0 };
         }
 
-        const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+        const batch = await weeklyPerformanceService.buildWeeklyPerformanceBatch(now);
+        if (batch.length === 0) {
+            console.log("📊 [CRON] Nenhum psicólogo elegível encontrado para o resumo semanal.");
+            await weeklyPerformanceService.markWeeklySummaryRunToday(brtDateKey, { eligibleCount: 0, sent: 0 });
+            return { alreadyRan: false, sent: 0, skippedByQuota: 0 };
+        }
 
-        for (const psi of activePsis) {
+        if (!force) {
+            await weeklyPerformanceService.markWeeklySummaryRunToday(brtDateKey, { eligibleCount: batch.length });
+        }
+
+        let sentCount = 0;
+        let skippedByQuotaCount = 0;
+
+        for (const item of batch) {
             try {
-                // Contar Matches nos últimos 7 dias
-                const matchesCountResult = await db.sequelize.query(
-                    `SELECT COUNT(*) as count FROM "MatchEvents" WHERE "psychologistId" = :id AND "createdAt" >= :date`,
-                    { replacements: { id: psi.id, date: sevenDaysAgo }, type: db.sequelize.QueryTypes.SELECT }
-                ).catch(() => db.sequelize.query(
-                    `SELECT COUNT(*) as count FROM "MatchEvents" WHERE "PsychologistId" = :id AND "createdAt" >= :date`,
-                    { replacements: { id: psi.id, date: sevenDaysAgo }, type: db.sequelize.QueryTypes.SELECT }
-                )).catch(() => [{ count: 0 }]);
-                const matchesCount = parseInt(matchesCountResult[0].count);
-
-                // Contar Visualizações de Perfil nos últimos 7 dias
-                const profileViewsResult = await db.sequelize.query(
-                    `SELECT COUNT(*) as count FROM "ProfileAppearanceLogs" WHERE "psychologistId" = :id AND "createdAt" >= :date`,
-                    { replacements: { id: psi.id, date: sevenDaysAgo }, type: db.sequelize.QueryTypes.SELECT }
-                ).catch(() => [{ count: 0 }]);
-                const profileViewsCount = parseInt(profileViewsResult[0].count);
-
-                // Obter o tema principal (mockado baseado nos temas_atuacao ou null)
-                let topTheme = null;
-                if (psi.temas_atuacao) {
-                    let temasArr = [];
-                    if (Array.isArray(psi.temas_atuacao)) {
-                        temasArr = psi.temas_atuacao;
-                    } else if (typeof psi.temas_atuacao === 'string') {
-                        temasArr = psi.temas_atuacao.split(',');
-                    }
-                    if (temasArr.length > 0) {
-                        topTheme = temasArr[0].trim ? temasArr[0].trim() : temasArr[0];
-                    }
+                const res = await emailService.sendWeeklyPerformanceEmail(
+                    item.psi,
+                    item.matchesCount,
+                    item.profileViewsCount,
+                    item.topTheme
+                );
+                if (res && res.skippedByQuota) {
+                    skippedByQuotaCount += batch.length - (sentCount + skippedByQuotaCount);
+                    console.warn(`⚠️ [CRON] Cota Brevo atingida durante o resumo semanal (${sentCount} enviados, ${skippedByQuotaCount} pulados).`);
+                    break;
                 }
-
-                await emailService.sendWeeklyPerformanceEmail(psi, matchesCount, profileViewsCount, topTheme);
+                sentCount += 1;
             } catch (err) {
-                console.error(`❌ [CRON] Erro ao enviar resumo semanal para ${psi.email}:`, err.message);
+                console.error(`❌ [CRON] Erro ao enviar resumo semanal para ${item.psi.email}:`, err.message);
             }
         }
-        console.log(`✅ [CRON] Resumo Semanal de Performance enviado para ${activePsis.length} psicólogos.`);
+        console.log(`✅ [CRON] Resumo Semanal de Performance: ${sentCount} enviados de ${batch.length} elegíveis (${skippedByQuotaCount} pulados por cota).`);
+        return { alreadyRan: false, sent: sentCount, skippedByQuota: skippedByQuotaCount, eligible: batch.length };
     } catch (e) {
         console.error("❌ [CRON] Erro geral no cron de resumo semanal:", e.message);
+        return { error: e.message, sent: 0, skippedByQuota: 0 };
     }
 }
 
@@ -830,10 +821,10 @@ const startCronJobs = () => {
             await runIntegrityAudit();
         }
 
-        // NOVO: RESUMO SEMANAL DE PERFORMANCE (Roda toda sexta-feira às 10h)
-        const currentDayOfWeek = now.getDay(); // 0 = Domingo, 5 = Sexta-feira
-        if (currentDayOfWeek === 5 && currentBrtHour === 10 && currentDay !== lastWeeklySummaryDay) {
-            lastWeeklySummaryDay = currentDay;
+        // NOVO: RESUMO SEMANAL DE PERFORMANCE (Roda toda sexta-feira às 10h BRT)
+        const brtSchedule = weeklyPerformanceService.getBrtScheduleInfo(now);
+        if (brtSchedule.isFriday && brtSchedule.brtHour === 10 && brtSchedule.brtDateKey !== lastWeeklySummaryDay) {
+            lastWeeklySummaryDay = brtSchedule.brtDateKey;
             await sendWeeklyPerformanceEmails(now);
         }
 

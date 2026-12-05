@@ -296,7 +296,8 @@ exports.updatePsychologistProfile = async (req, res) => {
             razao_social,
             data_nascimento,
             free_session_active, free_session_time, profile_paused, // NOVOS CAMPOS
-            google_business_url, google_place_id, google_reviews_data
+            google_business_url, google_place_id, google_reviews_data,
+            video_title
         } = req.body;
 
         // --- FALLBACK PARA CAMPOS LEGADOS (Especialidades/Temas) ---
@@ -456,6 +457,10 @@ exports.updatePsychologistProfile = async (req, res) => {
         if (free_session_active !== undefined) updatePayload.free_session_active = free_session_active === 'true' || free_session_active === true;
         if (free_session_time !== undefined) updatePayload.free_session_time = free_session_time;
         if (profile_paused !== undefined) updatePayload.profile_paused = profile_paused === 'true' || profile_paused === true;
+        if (video_title !== undefined) {
+            const cleanVideoTitle = typeof video_title === 'string' ? video_title.replace(/[\x00-\x1F\x7F]/g, '').trim().slice(0, 140) : '';
+            updatePayload.video_title = cleanVideoTitle || null;
+        }
 
         // Passamos os Arrays JS diretamente. O Sequelize fará a serialização correta para JSONB.
         if (temas_atuacao !== undefined) updatePayload.temas_atuacao = temas_atuacao;
@@ -537,7 +542,11 @@ exports.updatePsychologistProfile = async (req, res) => {
             fotoUrl: psychologist.fotoUrl,
             google_business_url: psychologist.google_business_url,
             google_place_id: psychologist.google_place_id,
-            google_reviews_data: psychologist.google_reviews_data
+            google_reviews_data: psychologist.google_reviews_data,
+            video_url: psychologist.video_url,
+            video_poster_url: psychologist.video_poster_url,
+            video_duration: psychologist.video_duration,
+            video_title: psychologist.video_title
         });
 
     } catch (error) {
@@ -854,6 +863,243 @@ exports.updateProfilePhoto = async (req, res) => {
             return res.status(400).json({ error: 'Formato ou conteúdo de arquivo de imagem inválido.' });
         }
         res.status(500).json({ error: 'Erro interno no servidor ao fazer upload da foto.' });
+    }
+};
+
+// ----------------------------------------------------------------------
+// Rota: GET /api/psychologists/me/video-signature (Upload Direto Assinado Cloudinary)
+// ----------------------------------------------------------------------
+exports.getPresentationVideoSignature = async (req, res) => {
+    try {
+        if (!req.psychologist || !req.psychologist.id) {
+            return res.status(401).json({ error: 'Não autorizado.' });
+        }
+        const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+        const apiKey = process.env.CLOUDINARY_API_KEY;
+        const apiSecret = process.env.CLOUDINARY_API_SECRET;
+        if (!cloudName || !apiKey || !apiSecret) {
+            return res.status(500).json({ error: 'Serviço de mídia não configurado.' });
+        }
+
+        const timestamp = Math.round(Date.now() / 1000);
+        const folder = 'yelo/reels';
+        const publicId = `reel-${req.psychologist.id}`;
+
+        const paramsToSign = {
+            folder,
+            invalidate: 'true',
+            overwrite: 'true',
+            public_id: publicId,
+            timestamp
+        };
+        const signature = cloudinary.utils.api_sign_request(paramsToSign, apiSecret);
+
+        return res.status(200).json({
+            cloudName,
+            apiKey,
+            signature,
+            timestamp,
+            folder,
+            publicId,
+            overwrite: 'true',
+            invalidate: 'true'
+        });
+    } catch (error) {
+        console.error('Erro ao gerar assinatura de vídeo:', error);
+        return res.status(500).json({ error: 'Erro ao preparar upload do vídeo.' });
+    }
+};
+
+// ----------------------------------------------------------------------
+// Rota: PUT /api/psychologists/me/video (Confirma metadados pós-upload direto)
+// ----------------------------------------------------------------------
+exports.savePresentationVideoMetadata = async (req, res) => {
+    try {
+        if (!req.psychologist || !req.psychologist.id) {
+            return res.status(401).json({ error: 'Não autorizado.' });
+        }
+
+        const psychologistToUpdate = await db.Psychologist.findByPk(req.psychologist.id);
+        if (!psychologistToUpdate) {
+            return res.status(404).json({ error: 'Psicólogo não encontrado.' });
+        }
+
+        const { public_id, video_url, duration, video_title } = req.body || {};
+        const expectedPublicId = `yelo/reels/reel-${psychologistToUpdate.id}`;
+        const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+
+        if (public_id !== expectedPublicId) {
+            return res.status(400).json({ error: 'Identificador de vídeo inválido para esta conta.' });
+        }
+        if (typeof video_url !== 'string' || !video_url.startsWith(`https://res.cloudinary.com/${cloudName}/video/upload/`)) {
+            return res.status(400).json({ error: 'URL de vídeo inválida.' });
+        }
+
+        const parsedDuration = Number(duration) || null;
+        if (parsedDuration && parsedDuration > 95) {
+            await cloudinary.uploader.destroy(expectedPublicId, { resource_type: 'video', invalidate: true }).catch(() => {});
+            return res.status(400).json({ error: 'O vídeo deve ter no máximo 90 segundos (ideal para conversão: 30s a 60s).' });
+        }
+
+        const optimizedDeliveryUrl = cloudinary.url(expectedPublicId, {
+            resource_type: 'video',
+            format: 'mp4',
+            secure: true,
+            transformation: [
+                { width: 720, height: 1280, crop: 'limit' },
+                { quality: 'auto:good' },
+                { video_codec: 'auto' }
+            ]
+        });
+
+        const posterUrl = cloudinary.url(expectedPublicId, {
+            resource_type: 'video',
+            format: 'jpg',
+            secure: true,
+            transformation: [
+                { start_offset: parsedDuration && parsedDuration >= 2 ? '1' : '0', width: 720, height: 1280, crop: 'limit', quality: 'auto:good' }
+            ]
+        });
+
+        const cleanTitle = typeof video_title === 'string'
+            ? video_title.replace(/[\x00-\x1F\x7F]/g, '').trim().slice(0, 140)
+            : psychologistToUpdate.video_title;
+
+        await psychologistToUpdate.update({
+            video_url: optimizedDeliveryUrl || video_url,
+            video_poster_url: posterUrl,
+            video_duration: parsedDuration ? Math.round(parsedDuration) : null,
+            video_public_id: expectedPublicId,
+            video_title: cleanTitle || null
+        });
+
+        return res.status(200).json({
+            message: 'Vídeo de apresentação salvo com sucesso!',
+            video_url: optimizedDeliveryUrl || video_url,
+            video_poster_url: posterUrl,
+            video_duration: parsedDuration ? Math.round(parsedDuration) : null,
+            video_title: cleanTitle || null
+        });
+    } catch (error) {
+        console.error('Erro ao salvar metadados do vídeo:', error);
+        return res.status(500).json({ error: 'Erro interno ao finalizar publicação do vídeo.' });
+    }
+};
+
+// ----------------------------------------------------------------------
+// Rota: POST /api/psychologists/me/video (Apresentação estilo Reels - Fallback Server)
+// ----------------------------------------------------------------------
+exports.uploadPresentationVideo = async (req, res) => {
+    const tempPath = req.file?.path;
+    try {
+        if (!req.psychologist || !req.psychologist.id) {
+            return res.status(401).json({ error: 'Não autorizado, psicólogo não identificado.' });
+        }
+        if (!tempPath) {
+            return res.status(400).json({ error: 'Nenhum arquivo de vídeo foi enviado.' });
+        }
+
+        const psychologistToUpdate = await db.Psychologist.findByPk(req.psychologist.id);
+        if (!psychologistToUpdate) {
+            return res.status(404).json({ error: 'Psicólogo não encontrado no banco de dados.' });
+        }
+
+        const publicId = `reel-${psychologistToUpdate.id}`;
+        const uploadResult = await cloudinary.uploader.upload(tempPath, {
+            resource_type: 'video',
+            folder: 'yelo/reels',
+            public_id: publicId,
+            overwrite: true,
+            invalidate: true,
+            transformation: [
+                { width: 720, height: 1280, crop: 'limit' },
+                { quality: 'auto:good' },
+                { fetch_format: 'mp4' }
+            ]
+        });
+
+        const parsedDuration = Number(uploadResult.duration) || Number(req.body?.duration) || null;
+        if (parsedDuration && parsedDuration > 95) {
+            await cloudinary.uploader.destroy(uploadResult.public_id, { resource_type: 'video', invalidate: true }).catch(() => {});
+            return res.status(400).json({ error: 'O vídeo deve ter no máximo 90 segundos. O ideal para conversão é entre 30s e 60s.' });
+        }
+
+        const posterUrl = cloudinary.url(uploadResult.public_id, {
+            resource_type: 'video',
+            format: 'jpg',
+            secure: true,
+            transformation: [
+                { start_offset: parsedDuration && parsedDuration >= 2 ? '1' : '0', width: 720, height: 1280, crop: 'limit', quality: 'auto:good' }
+            ]
+        });
+
+        const cleanTitle = typeof req.body?.video_title === 'string'
+            ? req.body.video_title.replace(/[\x00-\x1F\x7F]/g, '').trim().slice(0, 140)
+            : psychologistToUpdate.video_title;
+
+        await psychologistToUpdate.update({
+            video_url: uploadResult.secure_url,
+            video_poster_url: posterUrl,
+            video_duration: parsedDuration ? Math.round(parsedDuration) : null,
+            video_public_id: uploadResult.public_id,
+            video_title: cleanTitle || null
+        });
+
+        return res.status(200).json({
+            message: 'Vídeo de apresentação salvo com sucesso!',
+            video_url: uploadResult.secure_url,
+            video_poster_url: posterUrl,
+            video_duration: parsedDuration ? Math.round(parsedDuration) : null,
+            video_title: cleanTitle || null
+        });
+    } catch (error) {
+        console.error('Erro no upload de vídeo de apresentação:', error);
+        return res.status(500).json({ error: 'Erro interno ao processar o vídeo. Tente um arquivo MP4/MOV menor.' });
+    } finally {
+        if (tempPath) {
+            await fs.unlink(tempPath).catch(() => {});
+        }
+    }
+};
+
+// ----------------------------------------------------------------------
+// Rota: DELETE /api/psychologists/me/video
+// ----------------------------------------------------------------------
+exports.deletePresentationVideo = async (req, res) => {
+    try {
+        if (!req.psychologist || !req.psychologist.id) {
+            return res.status(401).json({ error: 'Não autorizado.' });
+        }
+
+        const psychologistToUpdate = await db.Psychologist.findByPk(req.psychologist.id);
+        if (!psychologistToUpdate) {
+            return res.status(404).json({ error: 'Psicólogo não encontrado.' });
+        }
+
+        const publicId = psychologistToUpdate.video_public_id || `yelo/reels/reel-${psychologistToUpdate.id}`;
+        await cloudinary.uploader.destroy(publicId, { resource_type: 'video', invalidate: true }).catch((err) => {
+            console.warn('Aviso ao remover vídeo no Cloudinary:', err?.message);
+        });
+
+        await psychologistToUpdate.update({
+            video_url: null,
+            video_poster_url: null,
+            video_duration: null,
+            video_public_id: null,
+            video_title: null
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: 'Vídeo de apresentação removido com sucesso.',
+            video_url: null,
+            video_poster_url: null,
+            video_duration: null,
+            video_title: null
+        });
+    } catch (error) {
+        console.error('Erro ao excluir vídeo de apresentação:', error);
+        return res.status(500).json({ error: 'Erro interno ao remover o vídeo.' });
     }
 };
 

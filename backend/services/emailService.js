@@ -388,6 +388,13 @@ const emailCtaBtn = (url, label) => `
 `;
 exports.emailCtaBtn = emailCtaBtn;
 
+const escapeHtml = (str) => String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
 const getPsiFirstName = (userOrName) => {
     const raw = typeof userOrName === 'string' ? userOrName : (userOrName?.nome || '');
     if (!raw) return 'Profissional';
@@ -1068,10 +1075,24 @@ exports.sendFeedbackRequestEmail = async (user, guestName) => {
 
 exports.sendWeeklyPerformanceEmail = async (user, matchesCount, profileViewsCount, topTheme) => {
     const title = 'Veja como o seu perfil repercutiu nesta semana ✨';
-    const psiName = getPsiFirstName(user);
-    const destaqueText = topTheme 
-        ? `Seu consultório esteve em destaque em buscas por <strong>${topTheme}</strong>.` 
-        : `Seu consultório esteve em evidência nas buscas qualificadas da nossa rede.`;
+    const psiName = escapeHtml(getPsiFirstName(user));
+    const safeMatches = Math.max(0, parseInt(matchesCount || 0, 10) || 0);
+    const safeViews = Math.max(0, parseInt(profileViewsCount || 0, 10) || 0);
+    const hasActivity = safeMatches > 0 || safeViews > 0;
+    const safeTheme = topTheme ? escapeHtml(topTheme) : '';
+
+    let destaqueText;
+    if (hasActivity && safeTheme) {
+        destaqueText = `Seu consultório esteve em destaque em buscas por <strong>${safeTheme}</strong>.`;
+    } else if (hasActivity) {
+        destaqueText = `Seu consultório esteve em evidência nas buscas qualificadas da nossa rede nesta semana.`;
+    } else {
+        destaqueText = `Seu perfil segue ativo nas buscas da plataforma. Manter seus temas e horários atualizados amplia seu alcance nas próximas indicações.`;
+    }
+
+    const tipText = safeViews > 0
+        ? `Você teve visualizações nesta semana: responder a perguntas de pacientes ou colegas no Fórum constrói autoridade instantânea e deixa o seu perfil em evidência para toda a comunidade.`
+        : `Responder a perguntas de pacientes ou colegas no Fórum e manter sua apresentação e agenda atualizadas aumenta a relevância do seu perfil para novas recomendações.`;
 
     const content = `
         <p>Olá, <strong>${psiName}</strong>, tudo bem?</p>
@@ -1082,13 +1103,13 @@ exports.sendWeeklyPerformanceEmail = async (user, matchesCount, profileViewsCoun
             <tr class="kpi-row">
                 <td class="kpi-col" width="48%" valign="top" style="background-color: #F8FAF7; border: 1px solid #E2EADF; border-radius: 14px; padding: 16px 18px; vertical-align: top; box-sizing: border-box;">
                     <span style="font-size: 11px; font-weight: 700; color: #166534; text-transform: uppercase; letter-spacing: 0.5px;">🎯 Matches Inteligentes</span>
-                    <div style="font-size: 28px; font-weight: 800; color: #1B4332; margin: 6px 0 2px 0; font-family: -apple-system, BlinkMacSystemFont, sans-serif;">${matchesCount}</div>
+                    <div style="font-size: 28px; font-weight: 800; color: #1B4332; margin: 6px 0 2px 0; font-family: -apple-system, BlinkMacSystemFont, sans-serif;">${safeMatches}</div>
                     <p style="margin: 0; font-size: 12px; color: #64748B; line-height: 1.4;">Pacientes cujo momento clínico combinou com sua abordagem.</p>
                 </td>
                 <td class="kpi-spacer" width="4%" style="width: 4%; font-size: 0; line-height: 0;">&nbsp;</td>
                 <td class="kpi-col" width="48%" valign="top" style="background-color: #F8FAF7; border: 1px solid #E2EADF; border-radius: 14px; padding: 16px 18px; vertical-align: top; box-sizing: border-box;">
                     <span style="font-size: 11px; font-weight: 700; color: #166534; text-transform: uppercase; letter-spacing: 0.5px;">👀 Visualizações</span>
-                    <div style="font-size: 28px; font-weight: 800; color: #1B4332; margin: 6px 0 2px 0; font-family: -apple-system, BlinkMacSystemFont, sans-serif;">${profileViewsCount}</div>
+                    <div style="font-size: 28px; font-weight: 800; color: #1B4332; margin: 6px 0 2px 0; font-family: -apple-system, BlinkMacSystemFont, sans-serif;">${safeViews}</div>
                     <p style="margin: 0; font-size: 12px; color: #64748B; line-height: 1.4;">Visitas completas à sua biografia, formação e horários.</p>
                 </td>
             </tr>
@@ -1101,11 +1122,11 @@ exports.sendWeeklyPerformanceEmail = async (user, matchesCount, profileViewsCoun
         </div>
 
         <p style="font-weight: 600; color: #1B4332; margin-bottom: 8px;">Dica para impulsionar suas conexões:</p>
-        <p>Se você teve boas visualizações, responder a perguntas de pacientes ou colegas no Fórum constrói autoridade instantânea e deixa o seu perfil em evidência para toda a comunidade.</p>
+        <p>${tipText}</p>
         
         ${emailCtaBtn(`${process.env.FRONTEND_URL || 'https://www.yelopsi.com.br'}/psi/psi_dashboard?page=psi_forum.html`, 'Acessar Meu Hub de Evolução')}
     `;
-    await sendEmail(user.email, '📊 Veja o desempenho do seu perfil na Yelo nesta semana!', getBaseTemplate(title, content, { 
+    return await sendEmail(user.email, '📊 Veja o desempenho do seu perfil na Yelo nesta semana!', getBaseTemplate(title, content, { 
         tagText: '● Relatório Semanal',
         toEmail: user.email
     }), { priority: 'bulk' });

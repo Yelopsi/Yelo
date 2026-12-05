@@ -455,6 +455,31 @@
         padding: 0 4px;
     }
 
+    @media (max-width: 640px) {
+        .novidades-page-controls {
+            flex-wrap: nowrap;
+            max-width: 100%;
+            overflow-x: auto;
+            scrollbar-width: none;
+            gap: 5px;
+            padding: 2px 4px;
+        }
+        .novidades-page-controls::-webkit-scrollbar {
+            display: none;
+        }
+        .novidades-page-btn,
+        .novidades-page-num {
+            height: 34px;
+            min-width: 34px;
+            padding: 0 10px;
+            font-size: 0.82rem;
+            flex-shrink: 0;
+        }
+        .novidades-nav-label {
+            display: none;
+        }
+    }
+
     @media (max-width: 768px) {
         .novidades-badge-desktop-only {
             display: none !important;
@@ -695,7 +720,7 @@
 
         let html = `<div class="novidades-page-info">Edição ${currentPage} de ${totalPages} • ${badgeLabel}${dateLabel ? ` (${dateLabel})` : ''}</div>`;
         html += `<div class="novidades-page-controls">`;
-        html += `<button type="button" class="novidades-page-btn" data-page="${currentPage - 1}" ${currentPage <= 1 ? 'disabled' : ''}>← Mais recente</button>`;
+        html += `<button type="button" class="novidades-page-btn" data-page="${currentPage - 1}" aria-label="Edição mais recente" title="Mais recente" ${currentPage <= 1 ? 'disabled' : ''}>←<span class="novidades-nav-label">&nbsp;Mais recente</span></button>`;
 
         pageItems.forEach(item => {
             if (item === '...') {
@@ -705,7 +730,7 @@
             }
         });
 
-        html += `<button type="button" class="novidades-page-btn" data-page="${currentPage + 1}" ${currentPage >= totalPages ? 'disabled' : ''}>Mais antiga →</button>`;
+        html += `<button type="button" class="novidades-page-btn" data-page="${currentPage + 1}" aria-label="Edição mais antiga" title="Mais antiga" ${currentPage >= totalPages ? 'disabled' : ''}><span class="novidades-nav-label">Mais antiga&nbsp;</span>→</button>`;
         html += `</div>`;
 
         pagEl.innerHTML = html;

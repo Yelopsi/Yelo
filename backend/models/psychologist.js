@@ -511,6 +511,31 @@ module.exports = (sequelize, DataTypes) => {
         type: DataTypes.DATE,
         allowNull: true,
         defaultValue: null
+    },
+    video_url: {
+        type: DataTypes.STRING(500),
+        allowNull: true,
+        defaultValue: null
+    },
+    video_poster_url: {
+        type: DataTypes.STRING(500),
+        allowNull: true,
+        defaultValue: null
+    },
+    video_duration: {
+        type: DataTypes.FLOAT,
+        allowNull: true,
+        defaultValue: null
+    },
+    video_public_id: {
+        type: DataTypes.STRING(255),
+        allowNull: true,
+        defaultValue: null
+    },
+    video_title: {
+        type: DataTypes.STRING(140),
+        allowNull: true,
+        defaultValue: null
     }
   }, {
     sequelize,
