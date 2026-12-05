@@ -25,7 +25,29 @@ import * as ImagePicker from 'expo-image-picker';
 import api, { getBaseUrl } from '../../services/api';
 import YeloToast from '../../components/YeloToast';
 import YeloRichEditor, { YeloRichEditorRef } from '../../components/YeloRichEditor';
+import NativeTimePicker from '../../components/NativeTimePicker';
+import { Calendar, LocaleConfig } from 'react-native-calendars';
 import { WebView } from 'react-native-webview';
+
+if (!LocaleConfig.locales['pt-br']) {
+  LocaleConfig.locales['pt-br'] = {
+    monthNames: [
+      'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+      'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
+    ],
+    monthNamesShort: [
+      'Jan.', 'Fev.', 'Mar.', 'Abr.', 'Mai.', 'Jun.',
+      'Jul.', 'Ago.', 'Set.', 'Out.', 'Nov.', 'Dez.',
+    ],
+    dayNames: [
+      'Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira',
+      'Quinta-feira', 'Sexta-feira', 'Sábado',
+    ],
+    dayNamesShort: ['Dom.', 'Seg.', 'Ter.', 'Qua.', 'Qui.', 'Sex.', 'Sáb.'],
+    today: 'Hoje',
+  };
+}
+LocaleConfig.defaultLocale = 'pt-br';
 
 const ARTICLES_LIMIT = 3;
 
@@ -71,12 +93,33 @@ export default function BlogScreen() {
   // Estados do Modal de Criação / Edição
   const [modalVisible, setModalVisible] = useState(false);
   const [editingPostId, setEditingPostId] = useState<number | null>(null);
-  const [editingPostIsDraft, setEditingPostIsDraft] = useState(false);
+  const [editingPostStatus, setEditingPostStatus] = useState<'published' | 'scheduled' | 'draft' | null>(null);
+  const [modalActionTitle, setModalActionTitle] = useState<string>('Novo Post');
   const [publishingPostId, setPublishingPostId] = useState<number | null>(null);
-  const [quota, setQuota] = useState<{ canPublishToday: boolean; nextPublishDateBr: string | null; draftCount: number }>({
+  const [activeFilter, setActiveFilter] = useState<'all' | 'published' | 'scheduled' | 'draft'>('all');
+  const [publishMode, setPublishMode] = useState<'now' | 'scheduled' | 'draft'>('now');
+  const [scheduleYmd, setScheduleYmd] = useState<string>('');
+  const [scheduleTime, setScheduleTime] = useState<string>('09:00');
+  const [activeQuickSlot, setActiveQuickSlot] = useState<string | null>(null);
+  const [showDatePickerModal, setShowDatePickerModal] = useState(false);
+  const [quota, setQuota] = useState<{
+    loaded: boolean;
+    canPublishToday: boolean;
+    nextPublishDateBr: string | null;
+    draftCount: number;
+    scheduledCount: number;
+    publishedCount: number;
+    totalCount: number;
+    scheduledDates: string[];
+  }>({
+    loaded: false,
     canPublishToday: true,
     nextPublishDateBr: null,
     draftCount: 0,
+    scheduledCount: 0,
+    publishedCount: 0,
+    totalCount: 0,
+    scheduledDates: [],
   });
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
@@ -153,6 +196,74 @@ export default function BlogScreen() {
     return `${base}${clean}`;
   };
 
+  // Helpers de data BRT para agendamento
+  const getBrtYmd = (dateInput: Date | string = new Date()) => {
+    const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+    if (Number.isNaN(d.getTime())) return '';
+    try {
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Sao_Paulo',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(d);
+    } catch {
+      return d.toISOString().slice(0, 10);
+    }
+  };
+
+  const addDaysBrtYmd = (days = 1) => {
+    const base = getBrtYmd(new Date());
+    const [y, m, d] = base.split('-').map(Number);
+    const target = new Date(Date.UTC(y, m - 1, d + days, 12, 0, 0));
+    return getBrtYmd(target);
+  };
+
+  const getNextMondayBrtYmd = () => {
+    const base = getBrtYmd(new Date());
+    const [y, m, d] = base.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+    const day = dt.getUTCDay();
+    const diff = day === 1 ? 7 : ((8 - day) % 7 || 7);
+    dt.setUTCDate(dt.getUTCDate() + diff);
+    return getBrtYmd(dt);
+  };
+
+  const formatScheduleBr = (ymd?: string, hm = '09:00') => {
+    if (!ymd || !ymd.includes('-')) return '';
+    const [y, m, d] = ymd.split('-');
+    return `${d}/${m}/${y} às ${hm || '09:00'}`;
+  };
+
+  const formatScheduleShortBr = (ymd?: string, hm = '09:00') => {
+    if (!ymd || !ymd.includes('-')) return '';
+    const [, m, d] = ymd.split('-');
+    return `${d}/${m} às ${hm || '09:00'}`;
+  };
+
+  const formatYmdSlash = (ymd?: string) => {
+    if (!ymd || !ymd.includes('-')) return '--/--/----';
+    const [y, m, d] = ymd.split('-');
+    return `${d}/${m}/${y}`;
+  };
+
+  const getPostScheduleIso = (post?: Post | null) => post?.scheduledFor || post?.scheduled_for || null;
+
+  const formatPostScheduleLabel = (post?: Post | null) => {
+    const raw = getPostScheduleIso(post);
+    if (!raw) return quota.nextPublishDateBr || 'amanhã';
+    const dt = new Date(raw);
+    if (Number.isNaN(dt.getTime())) return quota.nextPublishDateBr || 'amanhã';
+    const ymd = getBrtYmd(dt);
+    const hm = dt.toLocaleTimeString('pt-BR', {
+      timeZone: 'America/Sao_Paulo',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
+    return formatScheduleBr(ymd, hm);
+  };
+
   // Helper para data formatada por extenso em português
   const formatDate = (dateStr?: string) => {
     if (!dateStr) return '';
@@ -189,27 +300,42 @@ export default function BlogScreen() {
     setSugestoes(FALLBACK_SUGESTOES.slice(0, 3));
   };
 
-  // Carregar cota diária editorial (1 post por dia + rascunhos salvos)
+  // Carregar cota diária editorial (1 post por dia + contadores reais por status)
   const fetchQuota = async () => {
     try {
       const res = await api.get('/api/psychologists/me/posts/quota');
       if (res.data) {
+        const draftCount = Number(res.data.draftCount || 0);
         setQuota({
+          loaded: true,
           canPublishToday: res.data.canPublishToday !== false,
           nextPublishDateBr: res.data.nextPublishDateBr || null,
-          draftCount: Number(res.data.draftCount || 0),
+          draftCount,
+          scheduledCount: Number(res.data.scheduledCount || 0),
+          publishedCount: Number(res.data.publishedCount || 0),
+          totalCount: Number(res.data.totalCount || 0),
+          scheduledDates: Array.isArray(res.data.scheduledDates) ? res.data.scheduledDates : [],
         });
+        if (draftCount === 0) {
+          setActiveFilter((prev) => (prev === 'draft' ? 'all' : prev));
+        }
       }
     } catch (_) {}
   };
 
   // Carregar posts paginados
-  const fetchPosts = async (page = 1, append = false) => {
+  const fetchPosts = async (
+    page = 1,
+    append = false,
+    filterOverride?: 'all' | 'published' | 'scheduled' | 'draft'
+  ) => {
     try {
       if (!append) setIsLoading(true);
       else setIsLoadingMore(true);
 
-      const res = await api.get(`/api/psychologists/me/posts?page=${page}&limit=${ARTICLES_LIMIT}`);
+      const filterToUse = filterOverride || activeFilter;
+      const statusParam = filterToUse && filterToUse !== 'all' ? `&status=${encodeURIComponent(filterToUse)}` : '';
+      const res = await api.get(`/api/psychologists/me/posts?page=${page}&limit=${ARTICLES_LIMIT}${statusParam}`);
       const data: Post[] = Array.isArray(res.data) ? res.data : [];
 
       setHasMore(data.length === ARTICLES_LIMIT);
@@ -233,28 +359,39 @@ export default function BlogScreen() {
   };
 
   useEffect(() => {
-    fetchPosts(1, false);
+    fetchPosts(1, false, 'all');
     fetchQuota();
     fetchSugestoes();
   }, []);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
-    fetchPosts(1, false);
+    fetchPosts(1, false, activeFilter);
     fetchQuota();
     fetchSugestoes();
-  }, []);
+  }, [activeFilter]);
+
+  const handleSelectFilter = (nextFilter: 'all' | 'published' | 'scheduled' | 'draft') => {
+    setActiveFilter(nextFilter);
+    setCurrentPage(1);
+    fetchPosts(1, false, nextFilter);
+  };
 
   const handleLoadMore = () => {
     if (!isLoadingMore && hasMore) {
-      fetchPosts(currentPage + 1, true);
+      fetchPosts(currentPage + 1, true, activeFilter);
     }
   };
 
   // Abrir Modal para Novo Post
-  const handleOpenNewPost = (suggestedTitle?: string) => {
+  const handleOpenNewPost = (suggestedTitle?: string, forceSchedule = false) => {
     setEditingPostId(null);
-    setEditingPostIsDraft(false);
+    setEditingPostStatus(null);
+    setModalActionTitle('Novo Post');
+    setPublishMode(forceSchedule || !quota.canPublishToday ? 'scheduled' : 'now');
+    setScheduleYmd(addDaysBrtYmd(1));
+    setScheduleTime('09:00');
+    setActiveQuickSlot('tomorrow-09');
     setTitle(suggestedTitle || '');
     setContent('');
     setImageUri(null);
@@ -269,10 +406,38 @@ export default function BlogScreen() {
     }, 50);
   };
 
-  // Abrir Modal para Edição
-  const handleOpenEditPost = (post: Post) => {
+  // Abrir Modal para Edição ou Reagendamento
+  const handleOpenEditPost = (post: Post, forceScheduleMode = false) => {
+    const status = (post.status || 'published') as 'published' | 'scheduled' | 'draft';
+    const isScheduled = status === 'scheduled';
+    const isDraft = status === 'draft';
     setEditingPostId(post.id);
-    setEditingPostIsDraft(post.status === 'draft' || post.status === 'scheduled');
+    setEditingPostStatus(status);
+    setModalActionTitle(
+      forceScheduleMode ? (isScheduled ? 'Reagendar Post' : 'Agendar Post') : 'Editar Post'
+    );
+
+    const rawSched = getPostScheduleIso(post);
+    if (isScheduled && rawSched && !Number.isNaN(new Date(rawSched).getTime())) {
+      const dt = new Date(rawSched);
+      setScheduleYmd(getBrtYmd(dt));
+      setScheduleTime(
+        dt.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hour12: false })
+      );
+    } else {
+      setScheduleYmd(addDaysBrtYmd(1));
+      setScheduleTime('09:00');
+    }
+    setActiveQuickSlot(null);
+
+    if (forceScheduleMode || isScheduled) {
+      setPublishMode('scheduled');
+    } else if (isDraft) {
+      setPublishMode(quota.canPublishToday ? 'now' : 'draft');
+    } else {
+      setPublishMode('now');
+    }
+
     setTitle(post.titulo || '');
     setContent(post.conteudo || '');
     setImageUri(null);
@@ -348,7 +513,58 @@ export default function BlogScreen() {
     }
   };
 
-  // Salvar Post (Criação ou Atualização)
+  const getScheduleValidation = () => {
+    const ymd = scheduleYmd;
+    const hm = scheduleTime || '09:00';
+    if (!ymd) {
+      return { valid: false, level: 'error' as const, message: 'Selecione uma data para agendar a publicação.' };
+    }
+    const targetIso = `${ymd}T${hm}:00-03:00`;
+    const targetMs = new Date(targetIso).getTime();
+    if (Number.isNaN(targetMs) || targetMs <= Date.now()) {
+      return { valid: false, level: 'error' as const, message: 'Escolha uma data e horário futuros (Horário de Brasília).' };
+    }
+    const todayYmd = getBrtYmd(new Date());
+    if (!quota.canPublishToday && ymd <= todayYmd) {
+      return {
+        valid: false,
+        level: 'warning' as const,
+        message: '⚠️ Sua cota diária de hoje já foi usada. Escolha a partir de amanhã para publicar.',
+      };
+    }
+
+    const editingPost = posts.find((p) => p.id === editingPostId);
+    const editingPostYmd =
+      editingPost?.status === 'scheduled' && getPostScheduleIso(editingPost)
+        ? getBrtYmd(getPostScheduleIso(editingPost) as string)
+        : null;
+
+    const conflictPost = posts.find((p) => {
+      if (p.id === editingPostId || p.status !== 'scheduled') return false;
+      const raw = getPostScheduleIso(p);
+      return raw ? getBrtYmd(raw) === ymd : false;
+    });
+    const hasQuotaConflict = quota.scheduledDates.includes(ymd) && ymd !== editingPostYmd;
+
+    if (conflictPost || hasQuotaConflict) {
+      const brDate = formatYmdSlash(ymd);
+      return {
+        valid: true,
+        level: 'warning' as const,
+        message: conflictPost
+          ? `⚠️ Você já tem o post "${conflictPost.titulo}" agendado para ${brDate}. Como o limite é 1 post/dia, escolha outra data.`
+          : `⚠️ Você já tem outro post agendado para ${brDate}. Como o limite é 1 post/dia, escolha outra data.`,
+      };
+    }
+
+    return {
+      valid: true,
+      level: 'ok' as const,
+      message: `✅ Tudo certo! O post entrará no ar automaticamente em ${formatScheduleBr(ymd, hm)} (Horário de Brasília).`,
+    };
+  };
+
+  // Salvar Post (Criação, Agendamento ou Atualização)
   const handleSavePost = async () => {
     if (!title.trim()) {
       Alert.alert('Aviso', 'Por favor, informe o título do post.');
@@ -365,12 +581,33 @@ export default function BlogScreen() {
       return;
     }
 
+    const effectiveMode =
+      editingPostStatus === 'published'
+        ? 'now'
+        : !quota.canPublishToday && publishMode === 'now'
+          ? 'scheduled'
+          : publishMode;
+
+    if (editingPostStatus !== 'published' && effectiveMode === 'scheduled') {
+      const check = getScheduleValidation();
+      if (!check.valid) {
+        Alert.alert('Data inválida', check.message);
+        return;
+      }
+    }
+
     try {
       setIsSubmitting(true);
 
       const formData = new FormData();
       formData.append('titulo', title.trim());
       formData.append('conteudo', finalContent.trim());
+      if (editingPostStatus !== 'published') {
+        formData.append('desired_mode', effectiveMode);
+        if (effectiveMode === 'scheduled' && scheduleYmd) {
+          formData.append('scheduled_for', new Date(`${scheduleYmd}T${scheduleTime || '09:00'}:00-03:00`).toISOString());
+        }
+      }
 
       if (imageUri) {
         const filename = imageName || imageUri.split('/').pop() || 'capa.jpg';
@@ -389,24 +626,37 @@ export default function BlogScreen() {
         formData.append('imagem_url', '');
       }
 
+      let targetFilterAfterSave = activeFilter;
+
       if (editingPostId) {
-        await api.put(`/api/psychologists/me/posts/${editingPostId}`, formData, {
+        const putRes = await api.put(`/api/psychologists/me/posts/${editingPostId}`, formData, {
           headers: { 'Content-Type': 'multipart/form-data' },
         });
-        showToast('Seu post foi atualizado com sucesso! 🎉');
+        const updatedStatus = putRes.data?.post?.status;
+        if (updatedStatus === 'scheduled') {
+          showToast(`🗓️ Post agendado para ${formatScheduleShortBr(scheduleYmd, scheduleTime)}!`);
+          targetFilterAfterSave = 'scheduled';
+          setActiveFilter('scheduled');
+        } else if (updatedStatus === 'published' && editingPostStatus !== 'published') {
+          showToast('🚀 Post publicado com sucesso no Blog Yelo!');
+        } else {
+          showToast('Seu post foi atualizado com sucesso! 🎉');
+        }
       } else {
         const postRes = await api.post('/api/psychologists/me/posts', formData, {
           headers: { 'Content-Type': 'multipart/form-data' },
         });
-        if (postRes.data?.savedAsDraft || postRes.data?.status === 'draft') {
-          showToast(`Post salvo como rascunho! Volte em ${postRes.data.availableFromBr || 'amanhã'} para publicar. 📝`);
+        if (postRes.data?.scheduled || postRes.data?.status === 'scheduled') {
+          showToast(`🗓️ Post agendado para ${formatScheduleShortBr(scheduleYmd, scheduleTime)}!`);
+          targetFilterAfterSave = 'scheduled';
+          setActiveFilter('scheduled');
         } else {
           showToast('Post publicado com sucesso no Blog Yelo! 🚀');
         }
       }
 
       setModalVisible(false);
-      fetchPosts(1, false);
+      fetchPosts(1, false, targetFilterAfterSave);
       fetchQuota();
     } catch (e: any) {
       if (!e?.response) {
@@ -568,20 +818,61 @@ export default function BlogScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* AVISO PRÉVIO DE COTA DIÁRIA / RASCUNHOS PRONTOS */}
-          {!quota.canPublishToday ? (
-            <View style={styles.dailyLimitBanner}>
-              <Text style={styles.dailyLimitBannerText}>
-                📝 Você já publicou seu artigo de hoje! O limite é de 1 publicação por dia. Se quiser escrever agora, seu novo post ficará salvo aqui como rascunho para você acessar e publicar a partir de {quota.nextPublishDateBr || 'amanhã'}.
-              </Text>
-            </View>
-          ) : quota.draftCount > 0 ? (
-            <View style={styles.draftReadyBanner}>
-              <Text style={styles.draftReadyBannerText}>
-                🚀 Você tem {quota.draftCount} {quota.draftCount === 1 ? 'post salvo aguardando publicação' : 'posts salvos aguardando publicação'}! Toque em "Publicar agora" no artigo desejado para colocá-lo no ar hoje.
-              </Text>
-            </View>
-          ) : null}
+          {/* FILTROS SEGMENTADOS ESTILO APP */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterTrack}
+            style={{ marginBottom: 16 }}
+          >
+            {(
+              [
+                { key: 'all', label: 'Todos', count: quota.loaded ? quota.totalCount : posts.length },
+                {
+                  key: 'published',
+                  label: 'Publicados',
+                  count: quota.loaded
+                    ? quota.publishedCount
+                    : posts.filter((p) => p.status !== 'draft' && p.status !== 'scheduled').length,
+                },
+                {
+                  key: 'scheduled',
+                  label: '🗓️ Agendados',
+                  count: quota.loaded
+                    ? quota.scheduledCount
+                    : posts.filter((p) => p.status === 'scheduled').length,
+                },
+                ...(quota.draftCount > 0 || posts.some((p) => p.status === 'draft')
+                  ? [
+                      {
+                        key: 'draft' as const,
+                        label: 'Rascunhos',
+                        count: quota.loaded ? quota.draftCount : posts.filter((p) => p.status === 'draft').length,
+                      },
+                    ]
+                  : []),
+              ] as const
+            ).map((tab) => {
+              const isActive = activeFilter === tab.key;
+              return (
+                <TouchableOpacity
+                  key={tab.key}
+                  onPress={() => handleSelectFilter(tab.key)}
+                  activeOpacity={0.85}
+                  style={[styles.filterPill, isActive && styles.filterPillActive]}
+                >
+                  <Text style={[styles.filterPillText, isActive && styles.filterPillTextActive]} numberOfLines={1}>
+                    {tab.label}
+                  </Text>
+                  <View style={[styles.filterCountBadge, isActive && styles.filterCountBadgeActive]}>
+                    <Text style={[styles.filterCountText, isActive && styles.filterCountTextActive]}>
+                      {tab.count}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
 
           {/* LISTA DE POSTS */}
           {isLoading && !refreshing ? (
@@ -591,24 +882,39 @@ export default function BlogScreen() {
             </View>
           ) : posts.length === 0 ? (
             <View style={styles.emptyBox}>
-              <Text style={{ fontSize: 44, marginBottom: 12 }}>📝</Text>
-              <Text style={styles.emptyTitle}>Você ainda não tem posts publicados.</Text>
+              <Text style={{ fontSize: 44, marginBottom: 12 }}>
+                {activeFilter === 'scheduled' ? '🗓️' : '📝'}
+              </Text>
+              <Text style={styles.emptyTitle}>
+                {activeFilter === 'scheduled'
+                  ? 'Nenhum post agendado ainda.'
+                  : activeFilter === 'draft'
+                    ? 'Nenhum rascunho salvo.'
+                    : 'Você ainda não tem posts publicados.'}
+              </Text>
               <Text style={styles.emptySubtitle}>
-                Compartilhar ideias e reflexões ajuda visitantes a conhecerem como você pensa e trabalha.
+                {activeFilter === 'scheduled'
+                  ? 'Programe seus próximos artigos com antecedência para manter seu blog ativo todos os dias.'
+                  : 'Compartilhar ideias e reflexões ajuda visitantes a conhecerem como você pensa e trabalha.'}
               </Text>
               <TouchableOpacity
-                onPress={() => handleOpenNewPost()}
+                onPress={() => handleOpenNewPost(undefined, activeFilter === 'scheduled')}
                 style={styles.btnEmptyCreate}
                 activeOpacity={0.85}
               >
-                <Text style={styles.btnEmptyCreateText}>+ Escrever Primeiro Post</Text>
+                <Text style={styles.btnEmptyCreateText}>
+                  {activeFilter === 'scheduled' ? '🗓️ Agendar Primeiro Post' : '+ Escrever Primeiro Post'}
+                </Text>
               </TouchableOpacity>
             </View>
           ) : (
             posts.map(post => {
               const fullImageUrl = resolveImageUrl(post.imagem_url);
-              const isDraft = post.status === 'draft' || post.status === 'scheduled';
+              const isScheduled = post.status === 'scheduled';
+              const isDraftOnly = post.status === 'draft';
+              const isUnpublished = isDraftOnly || isScheduled;
               const nextBr = quota.nextPublishDateBr || 'amanhã';
+              const scheduledLabel = formatPostScheduleLabel(post);
               const dataFormatada = formatDate(post.createdAt || post.created_at);
               const excerpt = stripHtml(post.conteudo);
 
@@ -619,15 +925,21 @@ export default function BlogScreen() {
                   activeOpacity={0.92}
                   style={styles.postCard}
                 >
-                  {isDraft && (
+                  {isScheduled ? (
+                    <View style={styles.scheduledPill}>
+                      <Text style={styles.scheduledPillText}>
+                        🗓️ Agendado para {scheduledLabel}
+                      </Text>
+                    </View>
+                  ) : isDraftOnly ? (
                     <View style={quota.canPublishToday ? styles.draftReadyPill : styles.scheduledPill}>
                       <Text style={quota.canPublishToday ? styles.draftReadyPillText : styles.scheduledPillText}>
                         {quota.canPublishToday
                           ? '📝 Rascunho salvo • Pronto para publicar'
-                          : `📝 Salvo para publicar depois • Libera em ${nextBr}`}
+                          : `📝 Salvo como rascunho • Libera em ${nextBr}`}
                       </Text>
                     </View>
-                  )}
+                  ) : null}
 
                   {/* Capa do Post (se houver) */}
                   {fullImageUrl ? (
@@ -652,16 +964,18 @@ export default function BlogScreen() {
 
                   {/* Metadados: Data e Curtidas */}
                   <View style={styles.postMetaRow}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
                       <Text style={styles.postDate}>
-                        {isDraft
-                          ? (quota.canPublishToday
-                              ? '✨ Disponível para publicação hoje'
-                              : `⏳ Aguardando sua publicação a partir de ${nextBr}`)
-                          : `📅 ${dataFormatada}`}
+                        {isScheduled
+                          ? `⏰ Publicação automática em ${scheduledLabel}`
+                          : isDraftOnly
+                            ? (quota.canPublishToday
+                                ? '✨ Disponível para publicação hoje'
+                                : `⏳ Aguardando sua publicação a partir de ${nextBr}`)
+                            : `📅 ${dataFormatada}`}
                       </Text>
                     </View>
-                    {!isDraft && (
+                    {!isUnpublished && (
                       <View style={styles.postLikes}>
                         <Feather name="heart" size={14} color="#e63946" />
                         <Text style={styles.postLikesText}>{post.curtidas || 0}</Text>
@@ -669,9 +983,9 @@ export default function BlogScreen() {
                     )}
                   </View>
 
-                  {/* Grupo de Ações: Publicar (se rascunho), Editar e Excluir */}
+                  {/* Grupo de Ações: Publicar, Reagendar/Agendar, Editar e Excluir */}
                   <View style={styles.postActionsGroup}>
-                    {isDraft && (
+                    {isUnpublished && (
                       <TouchableOpacity
                         onPress={() => handlePublishDraft(post)}
                         disabled={publishingPostId === post.id}
@@ -681,20 +995,35 @@ export default function BlogScreen() {
                         {publishingPostId === post.id ? (
                           <ActivityIndicator size="small" color="#ffffff" />
                         ) : (
-                          <Text style={quota.canPublishToday ? styles.btnAcaoPublicarText : styles.btnAcaoPublicarLockedText}>
-                            {quota.canPublishToday ? '🚀 Publicar agora' : `⏳ Em ${nextBr}`}
+                          <Text
+                            numberOfLines={1}
+                            style={quota.canPublishToday ? styles.btnAcaoPublicarText : styles.btnAcaoPublicarLockedText}
+                          >
+                            {quota.canPublishToday ? '🚀 Publicar agora' : `⏳ Libera em ${nextBr}`}
                           </Text>
                         )}
                       </TouchableOpacity>
                     )}
 
+                    {isUnpublished && (
+                      <TouchableOpacity
+                        onPress={() => handleOpenEditPost(post, true)}
+                        style={styles.btnAcaoReagendar}
+                        activeOpacity={0.8}
+                      >
+                        <Text numberOfLines={1} style={styles.btnAcaoReagendarText}>
+                          {isScheduled ? '🗓️ Reagendar' : '🗓️ Agendar'}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+
                     <TouchableOpacity
-                      onPress={() => handleOpenEditPost(post)}
+                      onPress={() => handleOpenEditPost(post, false)}
                       style={styles.btnAcaoEditar}
                       activeOpacity={0.8}
                     >
                       <Feather name="edit-2" size={13} color="#166534" />
-                      <Text style={styles.btnAcaoEditarText}>Editar</Text>
+                      <Text numberOfLines={1} style={styles.btnAcaoEditarText}>Editar</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -703,7 +1032,7 @@ export default function BlogScreen() {
                       activeOpacity={0.8}
                     >
                       <Feather name="trash-2" size={13} color="#b91c1c" />
-                      <Text style={styles.btnAcaoExcluirText}>Excluir</Text>
+                      <Text numberOfLines={1} style={styles.btnAcaoExcluirText}>Excluir</Text>
                     </TouchableOpacity>
                   </View>
                 </TouchableOpacity>
@@ -764,9 +1093,7 @@ export default function BlogScreen() {
                     <Text style={{ fontSize: 18 }}>📝</Text>
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.modalHeaderTitle}>
-                      {editingPostId ? 'Editar Post' : 'Novo Post'}
-                    </Text>
+                    <Text style={styles.modalHeaderTitle}>{modalActionTitle}</Text>
                     <Text style={styles.modalHeaderSubtitle} numberOfLines={1}>
                       Compartilhe com naturalidade sua visão clínica.
                     </Text>
@@ -793,23 +1120,8 @@ export default function BlogScreen() {
               keyboardDismissMode="interactive"
               showsVerticalScrollIndicator={false}
               style={{ flexGrow: 0, flexShrink: 1 }}
-              contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 12 }}
+              contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 14 }}
             >
-              {(!editingPostId && !quota.canPublishToday) ? (
-                <View style={styles.modalScheduleBanner}>
-                  <Text style={styles.modalScheduleBannerText}>
-                    📝 Você já publicou seu artigo de hoje e não poderá publicar outro hoje. Se escrever agora, ele ficará salvo como rascunho para você acessar e publicar a partir de {quota.nextPublishDateBr || 'amanhã'}.
-                  </Text>
-                </View>
-              ) : (editingPostId && editingPostIsDraft) ? (
-                <View style={quota.canPublishToday ? styles.draftReadyBanner : styles.modalScheduleBanner}>
-                  <Text style={quota.canPublishToday ? styles.draftReadyBannerText : styles.modalScheduleBannerText}>
-                    {quota.canPublishToday
-                      ? '📝 Este artigo está salvo como rascunho. Após salvar suas alterações, toque em "Publicar agora" na lista para colocá-lo no Blog.'
-                      : `📝 Este artigo está salvo como rascunho. Acesse novamente a partir de ${quota.nextPublishDateBr || 'amanhã'} e toque em "Publicar agora" para colocá-lo no Blog.`}
-                  </Text>
-                </View>
-              ) : null}
 
               {/* Campo: Título do Post */}
               <View style={styles.formGroup}>
@@ -1034,63 +1346,227 @@ export default function BlogScreen() {
                         formScrollRef.current?.scrollToEnd({ animated: true });
                       }, 100);
                     }}
-                    minHeight={250}
+                    minHeight={220}
                   />
                 </View>
+
+                {/* Botão IA sem pílula (somente texto + emoji à direita, abaixo do editor) */}
+                <View style={styles.aiTextActionRow}>
+                  <TouchableOpacity
+                    onPress={handleOptimizeAI}
+                    disabled={isOptimizing}
+                    activeOpacity={0.7}
+                    style={styles.aiTextActionBtn}
+                  >
+                    {isOptimizing ? (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                        <ActivityIndicator size="small" color="#166534" />
+                        <Text style={styles.aiTextActionLabel}>Revisando...</Text>
+                      </View>
+                    ) : (
+                      <Text style={styles.aiTextActionLabel}>✨ Revisar Ortografia (IA)</Text>
+                    )}
+                  </TouchableOpacity>
+                </View>
               </View>
+
+              {/* BLOCO: PROGRAMAÇÃO DE PUBLICAÇÃO */}
+              {editingPostStatus !== 'published' && (() => {
+                const isLegacyDraftEdit = editingPostStatus === 'draft';
+                const isScheduleOnlyToday = !quota.canPublishToday && !isLegacyDraftEdit;
+                const validation = publishMode === 'scheduled' ? getScheduleValidation() : null;
+
+                return (
+                  <View style={styles.publishBox}>
+                    <Text style={styles.publishBoxTitle}>
+                      {isScheduleOnlyToday ? '🗓️ Agendar publicação automática' : 'Quando publicar?'}
+                    </Text>
+                    <Text style={styles.publishBoxSub}>
+                      {isScheduleOnlyToday
+                        ? `Você já publicou hoje (1 post/dia). Escolha abaixo uma data a partir de ${quota.nextPublishDateBr || 'amanhã'} para publicar automaticamente.`
+                        : 'Você pode publicar até 1 post por dia. Publique agora ou agende para outra data.'}
+                    </Text>
+
+                    {!isScheduleOnlyToday && (
+                      <View style={{ gap: 8, marginTop: 10 }}>
+                        {quota.canPublishToday && (
+                          <TouchableOpacity
+                            onPress={() => setPublishMode('now')}
+                            activeOpacity={0.85}
+                            style={[styles.modeCard, publishMode === 'now' && styles.modeCardActiveNow]}
+                          >
+                            <Text style={{ fontSize: 18 }}>🚀</Text>
+                            <View style={{ flex: 1 }}>
+                              <Text style={styles.modeCardTitle}>Publicar agora</Text>
+                              <Text style={styles.modeCardSub}>Entra no ar imediatamente</Text>
+                            </View>
+                          </TouchableOpacity>
+                        )}
+
+                        <TouchableOpacity
+                          onPress={() => setPublishMode('scheduled')}
+                          activeOpacity={0.85}
+                          style={[styles.modeCard, publishMode === 'scheduled' && styles.modeCardActiveSched]}
+                        >
+                          <Text style={{ fontSize: 18 }}>🗓️</Text>
+                          <View style={{ flex: 1 }}>
+                            <Text
+                              style={[
+                                styles.modeCardTitle,
+                                publishMode === 'scheduled' && { color: '#92400e' },
+                              ]}
+                            >
+                              Agendar data
+                            </Text>
+                            <Text style={styles.modeCardSub}>Publicação automática</Text>
+                          </View>
+                        </TouchableOpacity>
+
+                        {isLegacyDraftEdit && (
+                          <TouchableOpacity
+                            onPress={() => setPublishMode('draft')}
+                            activeOpacity={0.85}
+                            style={[styles.modeCard, publishMode === 'draft' && styles.modeCardActiveNow]}
+                          >
+                            <Text style={{ fontSize: 18 }}>📝</Text>
+                            <View style={{ flex: 1 }}>
+                              <Text style={styles.modeCardTitle}>Manter rascunho</Text>
+                              <Text style={styles.modeCardSub}>Salvar alterações sem agendar</Text>
+                            </View>
+                          </TouchableOpacity>
+                        )}
+                      </View>
+                    )}
+
+                    {(publishMode === 'scheduled' || isScheduleOnlyToday) && (
+                      <View style={styles.schedulePanel}>
+                        <Text style={styles.quickSlotsLabel}>Sugestões rápidas:</Text>
+                        <ScrollView
+                          horizontal
+                          showsHorizontalScrollIndicator={false}
+                          contentContainerStyle={{ gap: 8, paddingVertical: 2 }}
+                          style={{ marginBottom: 12 }}
+                        >
+                          {[
+                            { id: 'tomorrow-09', label: 'Amanhã às 09:00', getYmd: () => addDaysBrtYmd(1) },
+                            { id: 'plus2-09', label: 'Em 2 dias às 09:00', getYmd: () => addDaysBrtYmd(2) },
+                            { id: 'next-mon-09', label: 'Próx. segunda às 09:00', getYmd: () => getNextMondayBrtYmd() },
+                          ].map((slot) => {
+                            const isSelected = activeQuickSlot === slot.id;
+                            return (
+                              <TouchableOpacity
+                                key={slot.id}
+                                onPress={() => {
+                                  setScheduleYmd(slot.getYmd());
+                                  setScheduleTime('09:00');
+                                  setActiveQuickSlot(slot.id);
+                                }}
+                                activeOpacity={0.8}
+                                style={[styles.quickSlotChip, isSelected && styles.quickSlotChipActive]}
+                              >
+                                <Text style={[styles.quickSlotText, isSelected && styles.quickSlotTextActive]} numberOfLines={1}>
+                                  {slot.label}
+                                </Text>
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </ScrollView>
+
+                        {/* DATA E HORÁRIO LADO A LADO */}
+                        <View style={styles.scheduleInputsRow}>
+                          <View style={{ flex: 1.35, minWidth: 0 }}>
+                            <Text style={styles.scheduleFieldLabel} numberOfLines={1}>
+                              DATA DA PUBLICAÇÃO *
+                            </Text>
+                            <TouchableOpacity
+                              onPress={() => setShowDatePickerModal(true)}
+                              activeOpacity={0.8}
+                              style={styles.scheduleDateBtn}
+                            >
+                              <Feather name="calendar" size={15} color="#1B4332" />
+                              <Text style={styles.scheduleDateBtnText} numberOfLines={1}>
+                                {formatYmdSlash(scheduleYmd)}
+                              </Text>
+                            </TouchableOpacity>
+                          </View>
+
+                          <View style={{ flex: 0.95, minWidth: 0 }}>
+                            <Text style={styles.scheduleFieldLabel} numberOfLines={1}>
+                              HORÁRIO (BRT) *
+                            </Text>
+                            <NativeTimePicker
+                              time={scheduleTime}
+                              onChangeTime={(hhmm) => {
+                                setScheduleTime(hhmm);
+                                setActiveQuickSlot(null);
+                              }}
+                              label=""
+                              style={{ width: '100%' }}
+                            />
+                          </View>
+                        </View>
+
+                        {validation && (
+                          <View
+                            style={[
+                              styles.scheduleFeedbackBox,
+                              validation.level === 'warning' && styles.scheduleFeedbackWarn,
+                              validation.level === 'error' && styles.scheduleFeedbackError,
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.scheduleFeedbackText,
+                                validation.level === 'warning' && { color: '#92400e' },
+                                validation.level === 'error' && { color: '#b91c1c' },
+                              ]}
+                            >
+                              {validation.message}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                    )}
+                  </View>
+                );
+              })()}
             </ScrollView>
 
-            {/* Ações do Rodapé: FIXAS NA BASE DO MODAL EM LINHA ÚNICA */}
+            {/* Ações do Rodapé: Cancelar + Publicar / Agendar */}
             <View style={styles.modalFooterPinned}>
-              {/* Botão IA na Esquerda */}
               <TouchableOpacity
-                onPress={handleOptimizeAI}
-                disabled={isOptimizing}
-                style={styles.btnIaOptimize}
-                activeOpacity={0.8}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setModalVisible(false);
+                }}
+                style={[styles.btnCancelModal, { flex: 1, alignItems: 'center' }]}
+                activeOpacity={0.75}
               >
-                {isOptimizing ? (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    <ActivityIndicator size="small" color="#166534" />
-                    <Text style={styles.btnIaOptimizeText}>Revisando...</Text>
-                  </View>
-                ) : (
-                  <Text style={styles.btnIaOptimizeText}>✨ Revisar IA</Text>
-                )}
+                <Text style={styles.btnCancelModalText} numberOfLines={1}>Cancelar</Text>
               </TouchableOpacity>
 
-              {/* Botões Cancelar e Publicar na Direita */}
-              <View style={styles.modalRightButtonsRow}>
-                <TouchableOpacity
-                  onPress={() => {
-                    Keyboard.dismiss();
-                    setModalVisible(false);
-                  }}
-                  style={styles.btnCancelModal}
-                  activeOpacity={0.75}
-                >
-                  <Text style={styles.btnCancelModalText}>Cancelar</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={handleSavePost}
-                  disabled={isSubmitting}
-                  style={styles.btnSaveModal}
-                  activeOpacity={0.85}
-                >
-                  {isSubmitting ? (
-                    <ActivityIndicator size="small" color="#ffffff" />
-                  ) : (
-                    <Text style={styles.btnSaveModalText}>
-                      {editingPostId
-                        ? 'Salvar'
-                        : !quota.canPublishToday
-                          ? 'Salvar Rascunho'
-                          : 'Publicar Post'}
-                    </Text>
-                  )}
-                </TouchableOpacity>
-              </View>
+              <TouchableOpacity
+                onPress={handleSavePost}
+                disabled={isSubmitting}
+                style={[styles.btnSaveModal, { flex: 1.5, alignItems: 'center' }]}
+                activeOpacity={0.85}
+              >
+                {isSubmitting ? (
+                  <ActivityIndicator size="small" color="#ffffff" />
+                ) : (
+                  <Text style={styles.btnSaveModalText} numberOfLines={1}>
+                    {editingPostStatus === 'published'
+                      ? 'Salvar Alterações'
+                      : publishMode === 'scheduled' || !quota.canPublishToday
+                        ? scheduleYmd
+                          ? `🗓️ Agendar (${formatScheduleShortBr(scheduleYmd, scheduleTime)})`
+                          : '🗓️ Agendar Post'
+                        : publishMode === 'draft'
+                          ? '💾 Salvar Rascunho'
+                          : '🚀 Publicar Post'}
+                  </Text>
+                )}
+              </TouchableOpacity>
             </View>
           </Animated.View>
         </View>
@@ -1142,11 +1618,13 @@ export default function BlogScreen() {
               {/* Data & Curtidas */}
               <View style={styles.previewMetaRow}>
                 <Text style={styles.previewDate}>
-                  {(previewPost.status === 'draft' || previewPost.status === 'scheduled')
-                    ? (quota.canPublishToday
-                        ? '📝 Rascunho salvo • Pronto para publicar hoje'
-                        : `📝 Rascunho salvo • Libera em ${quota.nextPublishDateBr || 'amanhã'}`)
-                    : `📅 ${formatDate(previewPost.createdAt || previewPost.created_at)}`}
+                  {previewPost.status === 'scheduled'
+                    ? `🗓️ Agendado para ${formatPostScheduleLabel(previewPost)}`
+                    : previewPost.status === 'draft'
+                      ? (quota.canPublishToday
+                          ? '📝 Rascunho salvo • Pronto para publicar hoje'
+                          : `📝 Rascunho salvo • Libera em ${quota.nextPublishDateBr || 'amanhã'}`)
+                      : `📅 ${formatDate(previewPost.createdAt || previewPost.created_at)}`}
                 </Text>
                 {!(previewPost.status === 'draft' || previewPost.status === 'scheduled') && (
                   <View style={styles.postLikes}>
@@ -1206,7 +1684,7 @@ export default function BlogScreen() {
 
               {/* Ações Rápidas */}
               {(previewPost.status === 'draft' || previewPost.status === 'scheduled') && (
-                <View style={{ marginTop: 24 }}>
+                <View style={{ marginTop: 24, gap: 10 }}>
                   <TouchableOpacity
                     onPress={() => handlePublishDraft(previewPost)}
                     disabled={publishingPostId === previewPost.id}
@@ -1222,6 +1700,19 @@ export default function BlogScreen() {
                           : `⏳ Disponível para publicar em ${quota.nextPublishDateBr || 'amanhã'}`}
                       </Text>
                     )}
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => {
+                      const postToReschedule = previewPost;
+                      setPreviewPost(null);
+                      handleOpenEditPost(postToReschedule, true);
+                    }}
+                    style={[styles.btnAcaoReagendar, { paddingVertical: 12, justifyContent: 'center' }]}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={[styles.btnAcaoReagendarText, { fontSize: 13.5 }]}>
+                      {previewPost.status === 'scheduled' ? '🗓️ Reagendar Publicação' : '🗓️ Agendar Publicação'}
+                    </Text>
                   </TouchableOpacity>
                 </View>
               )}
@@ -1250,6 +1741,66 @@ export default function BlogScreen() {
               </View>
             </ScrollView>
           )}
+        </View>
+      </Modal>
+
+      {/* MODAL: SELETOR DE DATA PARA AGENDAMENTO */}
+      <Modal
+        visible={showDatePickerModal}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setShowDatePickerModal(false)}
+      >
+        <View style={styles.calendarOverlay}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowDatePickerModal(false)} />
+          <View style={styles.calendarCard}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+              <View>
+                <Text style={{ fontSize: 17, fontWeight: 'bold', color: '#1B4332' }}>Escolher Data</Text>
+                <Text style={{ fontSize: 12, color: '#6b7280' }}>Pontos amarelos indicam dias já agendados</Text>
+              </View>
+              <TouchableOpacity onPress={() => setShowDatePickerModal(false)} style={styles.modalCloseButton}>
+                <Feather name="x" size={18} color="#666666" />
+              </TouchableOpacity>
+            </View>
+
+            <Calendar
+              current={scheduleYmd || addDaysBrtYmd(1)}
+              minDate={quota.canPublishToday ? getBrtYmd(new Date()) : addDaysBrtYmd(1)}
+              markedDates={(() => {
+                const marks: Record<string, any> = {};
+                quota.scheduledDates.forEach((d) => {
+                  marks[d] = { marked: true, dotColor: '#d97706' };
+                });
+                if (scheduleYmd) {
+                  marks[scheduleYmd] = {
+                    ...(marks[scheduleYmd] || {}),
+                    selected: true,
+                    selectedColor: '#1B4332',
+                    selectedTextColor: '#ffffff',
+                  };
+                }
+                return marks;
+              })()}
+              onDayPress={(day: any) => {
+                setScheduleYmd(day.dateString);
+                setActiveQuickSlot(null);
+                setShowDatePickerModal(false);
+              }}
+              theme={{
+                backgroundColor: '#ffffff',
+                calendarBackground: '#ffffff',
+                selectedDayBackgroundColor: '#1B4332',
+                selectedDayTextColor: '#ffffff',
+                todayTextColor: '#1B4332',
+                dayTextColor: '#1f2937',
+                textDisabledColor: '#d1d5db',
+                arrowColor: '#1B4332',
+                monthTextColor: '#1B4332',
+                textMonthFontWeight: '700',
+              }}
+            />
+          </View>
         </View>
       </Modal>
 
@@ -1919,6 +2470,244 @@ const styles = StyleSheet.create({
     color: '#1f2937',
     minHeight: 140,
     lineHeight: 22,
+  },
+
+  // FILTROS SEGMENTADOS ESTILO APP
+  filterTrack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f1f3f5',
+    padding: 4,
+    borderRadius: 999,
+    gap: 4,
+    minWidth: '100%',
+  },
+  filterPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: 'transparent',
+  },
+  filterPillActive: {
+    backgroundColor: '#ffffff',
+    shadowColor: '#000',
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 2,
+  },
+  filterPillText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#64748b',
+  },
+  filterPillTextActive: {
+    color: '#1B4332',
+    fontWeight: '700',
+  },
+  filterCountBadge: {
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 5,
+    borderRadius: 9,
+    backgroundColor: 'rgba(100,116,139,0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterCountBadgeActive: {
+    backgroundColor: '#e8f5e9',
+  },
+  filterCountText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  filterCountTextActive: {
+    color: '#1B4332',
+  },
+  btnAcaoReagendar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#fffbeb',
+    borderWidth: 1,
+    borderColor: '#fde68a',
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 50,
+  },
+  btnAcaoReagendarText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#b45309',
+  },
+  aiTextActionRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    marginTop: 8,
+  },
+  aiTextActionBtn: {
+    paddingVertical: 4,
+    paddingHorizontal: 2,
+  },
+  aiTextActionLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#166534',
+  },
+  publishBox: {
+    backgroundColor: '#fdfaf6',
+    borderWidth: 1,
+    borderColor: '#e6e2d8',
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 8,
+  },
+  publishBoxTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    color: '#1B4332',
+    letterSpacing: 0.4,
+    marginBottom: 2,
+  },
+  publishBoxSub: {
+    fontSize: 12.5,
+    color: '#6b7280',
+    lineHeight: 17,
+  },
+  modeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: '#e5e7eb',
+    backgroundColor: '#ffffff',
+  },
+  modeCardActiveNow: {
+    borderColor: '#1B4332',
+    backgroundColor: '#f0fdf4',
+  },
+  modeCardActiveSched: {
+    borderColor: '#d97706',
+    backgroundColor: '#fffbeb',
+  },
+  modeCardTitle: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#1B4332',
+  },
+  modeCardSub: {
+    fontSize: 11.5,
+    color: '#6b7280',
+    marginTop: 1,
+  },
+  schedulePanel: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#e5dec9',
+  },
+  quickSlotsLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#6b7280',
+    marginBottom: 6,
+  },
+  quickSlotChip: {
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#fde68a',
+    borderRadius: 50,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  quickSlotChipActive: {
+    backgroundColor: '#fef3c7',
+    borderColor: '#d97706',
+  },
+  quickSlotText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#92400e',
+  },
+  quickSlotTextActive: {
+    color: '#78350f',
+  },
+  scheduleInputsRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 10,
+  },
+  scheduleFieldLabel: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#4b5563',
+    marginBottom: 5,
+    letterSpacing: 0.3,
+  },
+  scheduleDateBtn: {
+    height: 46,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#d1d5db',
+    borderRadius: 12,
+    paddingHorizontal: 10,
+  },
+  scheduleDateBtnText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1f2937',
+  },
+  scheduleFeedbackBox: {
+    marginTop: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 10,
+    backgroundColor: '#f0fdf4',
+    borderWidth: 1,
+    borderColor: '#bbf7d0',
+  },
+  scheduleFeedbackWarn: {
+    backgroundColor: '#fffbeb',
+    borderColor: '#fde68a',
+  },
+  scheduleFeedbackError: {
+    backgroundColor: '#fef2f2',
+    borderColor: '#fecaca',
+  },
+  scheduleFeedbackText: {
+    fontSize: 12.5,
+    lineHeight: 17,
+    color: '#166534',
+  },
+  calendarOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+  },
+  calendarCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 22,
+    padding: 18,
+    shadowColor: '#000',
+    shadowOpacity: 0.18,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 8,
   },
 
   // RODAPÉ FIXO NA BASE: LINHA ÚNICA SEM QUEBRA (SEMPRE VISÍVEL)

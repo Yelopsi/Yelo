@@ -809,6 +809,16 @@ const startCronJobs = () => {
             console.error('Erro no processador de webhooks:', e.message);
         }
 
+        // 1B. PUBLICADOR AUTOMÁTICO DE POSTS AGENDADOS DO BLOG (Roda a cada minuto)
+        try {
+            const { publishDueScheduledPosts } = require('../controllers/blogController');
+            if (typeof publishDueScheduledPosts === 'function') {
+                await publishDueScheduledPosts(now);
+            }
+        } catch (e) {
+            console.error('Erro no publicador de posts agendados do blog:', e.message);
+        }
+
         // 2. RESUMO DIÁRIO (Verifica a cada minuto)
         if (currentHM !== lastSummaryMinute) {
             lastSummaryMinute = currentHM;

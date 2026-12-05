@@ -1,5 +1,37 @@
 [
   {
+    "id": "change-git-6c78524f",
+    "date": "2026-12-05T16:15:07.000Z",
+    "commit": "6c78524f",
+    "author": "Anderson",
+    "title": "Correção: Filtrar bots/prefetch no funil e iniciar DemandSearch apenas na 1a interacao real (funnel,tracking)",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "filtrar bots/prefetch no funil e iniciar DemandSearch apenas na 1a interacao real",
+    "description": "Commit registrado no repositório: \"fix(funnel,tracking): filtrar bots/prefetch no funil e iniciar DemandSearch apenas na 1a interacao real\". Arquivos modificados: backend/.data/system_changelog.json, backend/controllers/demandController.js, backend/controllers/trackingController.js, backend/data/system_changelog.json, backend/utils/botDetector.js (+5 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #6c78524f"
+    },
+    "after": {
+      "nova_versao": "filtrar bots/prefetch no funil e iniciar DemandSearch apenas na 1a interacao real"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/controllers/demandController.js",
+      "backend/controllers/trackingController.js",
+      "backend/data/system_changelog.json",
+      "backend/utils/botDetector.js",
+      "public/js/questionario.js",
+      "public/js/questionario_services.js",
+      "security/reports/gate_report.json",
+      "views/partials/footer.ejs",
+      "views/questionario.ejs"
+    ]
+  },
+  {
     "id": "change-git-04814dac",
     "date": "2026-12-05T02:09:21.000Z",
     "commit": "04814dac",

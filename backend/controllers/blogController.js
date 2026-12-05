@@ -56,6 +56,20 @@ const getBrtDateYmd = (date = new Date()) => {
     }
 };
 
+const getBrtHm = (date = new Date()) => {
+    const d = date instanceof Date ? date : new Date(date);
+    try {
+        return new Intl.DateTimeFormat('pt-BR', {
+            timeZone: 'America/Sao_Paulo',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false
+        }).format(d);
+    } catch (_) {
+        return '09:00';
+    }
+};
+
 const addDaysBrtYmd = (baseDate = new Date(), days = 1) => {
     const baseYmd = getBrtDateYmd(baseDate);
     const [y, m, d] = baseYmd.split('-').map(Number);
@@ -66,6 +80,12 @@ const addDaysBrtYmd = (baseDate = new Date(), days = 1) => {
 
 const buildBrtPublishDate = (ymd) => new Date(`${ymd}T03:00:00.000Z`);
 
+const formatDateBrFromYmd = (ymd) => {
+    if (!ymd || !String(ymd).includes('-')) return '';
+    const [y, m, d] = String(ymd).split('-');
+    return `${d}/${m}/${y}`;
+};
+
 const formatDateBrFromDate = (dateInput) => {
     if (!dateInput) return null;
     const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
@@ -73,57 +93,78 @@ const formatDateBrFromDate = (dateInput) => {
     try {
         return d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
     } catch (_) {
-        const ymd = getBrtDateYmd(d);
-        const [y, m, day] = ymd.split('-');
-        return `${day}/${m}/${y}`;
+        return formatDateBrFromYmd(getBrtDateYmd(d));
     }
 };
 
+async function findScheduledConflictOnBrtDate(userId, targetYmd, excludePostId = null) {
+    const Op = getOp();
+    const where = {
+        psychologistId: userId,
+        status: 'scheduled'
+    };
+    if (excludePostId) {
+        where.id = { [Op.ne]: excludePostId };
+    }
+    const scheduledPosts = await Post.findAll({
+        where,
+        attributes: ['id', 'titulo', 'scheduledFor']
+    });
+    return scheduledPosts.find((p) => p.scheduledFor && getBrtDateYmd(p.scheduledFor) === targetYmd) || null;
+}
+
 async function getDailyPublishQuota(userId, isEditorialExempt = false, now = new Date()) {
     const Op = getOp();
-
-    if (isEditorialExempt) {
-        const draftCount = await Post.count({
-            where: {
-                psychologistId: userId,
-                status: { [Op.in]: UNPUBLISHED_STATUSES }
-            }
-        });
-        return {
-            canPublishToday: true,
-            isEditorialExempt: true,
-            postsPublishedToday: 0,
-            draftCount,
-            nextPublishDate: null,
-            nextPublishDateIso: null,
-            nextPublishDateBr: null
-        };
-    }
-
     const startOfDayBRT = gamificationService.getStartOfDayBRT(now);
 
-    const [postsPublishedToday, draftCount] = await Promise.all([
+    const [postsPublishedToday, publishedCount, draftCount, scheduledPosts] = await Promise.all([
+        isEditorialExempt
+            ? Promise.resolve(0)
+            : Post.count({
+                where: {
+                    psychologistId: userId,
+                    status: 'published',
+                    createdAt: { [Op.gte]: startOfDayBRT }
+                }
+            }),
         Post.count({
             where: {
                 psychologistId: userId,
-                status: 'published',
-                createdAt: { [Op.gte]: startOfDayBRT }
+                status: 'published'
             }
         }),
         Post.count({
             where: {
                 psychologistId: userId,
-                status: { [Op.in]: UNPUBLISHED_STATUSES }
+                status: 'draft'
             }
+        }),
+        Post.findAll({
+            where: {
+                psychologistId: userId,
+                status: 'scheduled'
+            },
+            attributes: ['id', 'titulo', 'scheduledFor'],
+            order: [['scheduledFor', 'ASC']]
         })
     ]);
 
-    if (postsPublishedToday === 0) {
+    const scheduledCount = scheduledPosts.length;
+    const scheduledDates = Array.from(
+        new Set(scheduledPosts.map((p) => (p.scheduledFor ? getBrtDateYmd(p.scheduledFor) : null)).filter(Boolean))
+    );
+    const totalCount = publishedCount + draftCount + scheduledCount;
+
+    if (isEditorialExempt || postsPublishedToday === 0) {
         return {
             canPublishToday: true,
-            isEditorialExempt: false,
+            isEditorialExempt: Boolean(isEditorialExempt),
             postsPublishedToday: 0,
+            publishedCount,
             draftCount,
+            scheduledCount,
+            totalCount,
+            scheduledDates,
             nextPublishDate: null,
             nextPublishDateIso: null,
             nextPublishDateBr: null
@@ -136,11 +177,116 @@ async function getDailyPublishQuota(userId, isEditorialExempt = false, now = new
         canPublishToday: false,
         isEditorialExempt: false,
         postsPublishedToday,
+        publishedCount,
         draftCount,
+        scheduledCount,
+        totalCount,
+        scheduledDates,
         nextPublishDate,
         nextPublishDateIso: tomorrowYmd,
         nextPublishDateBr: formatDateBrFromDate(nextPublishDate)
     };
+}
+
+function parseRequestedSchedule(rawVal) {
+    if (!rawVal) return null;
+    const d = new Date(rawVal);
+    if (Number.isNaN(d.getTime())) return null;
+    return d;
+}
+
+function serializePostForOwner(post) {
+    const pData = post.toJSON ? post.toJSON() : { ...post };
+    if (typeof pData.tags === 'string') {
+        try { pData.tags = JSON.parse(pData.tags); } catch (e) { pData.tags = []; }
+    }
+    if (!Array.isArray(pData.tags)) pData.tags = [];
+    pData.status = pData.status || 'published';
+    const sched = pData.scheduledFor || pData.scheduled_for || null;
+    pData.scheduledFor = sched;
+    pData.scheduled_for = sched;
+    return pData;
+}
+
+let isPublishingScheduledPosts = false;
+async function publishDueScheduledPosts(now = new Date()) {
+    if (isPublishingScheduledPosts) return { processed: 0, published: 0 };
+    isPublishingScheduledPosts = true;
+    let published = 0;
+    let rescheduled = 0;
+
+    try {
+        const Op = getOp();
+        const duePosts = await Post.findAll({
+            where: {
+                status: 'scheduled',
+                scheduledFor: { [Op.lte]: now }
+            },
+            order: [['scheduledFor', 'ASC']],
+            limit: 50
+        });
+
+        for (const post of duePosts) {
+            try {
+                const psi = Psychologist
+                    ? await Psychologist.findByPk(post.psychologistId, { attributes: ['id', 'status', 'isAdmin'] }).catch(() => null)
+                    : null;
+                if (psi && psi.status === 'pending') {
+                    continue;
+                }
+
+                const isEditorialExempt = Boolean(psi?.isAdmin || psi?.status === 'content_creator');
+                const quota = await getDailyPublishQuota(post.psychologistId, isEditorialExempt, now);
+
+                if (!quota.canPublishToday) {
+                    // Cota de hoje já foi usada manualmente; reprograma para o próximo dia livre no mesmo horário BRT
+                    const occupied = new Set(quota.scheduledDates || []);
+                    let daysAhead = 1;
+                    let candidateYmd = addDaysBrtYmd(now, daysAhead);
+                    while (occupied.has(candidateYmd) && daysAhead < 60) {
+                        daysAhead++;
+                        candidateYmd = addDaysBrtYmd(now, daysAhead);
+                    }
+                    const hm = getBrtHm(post.scheduledFor || now);
+                    const nextDate = new Date(`${candidateYmd}T${hm}:00-03:00`);
+                    await Post.update(
+                        { scheduledFor: nextDate, updatedAt: now },
+                        { where: { id: post.id, status: 'scheduled' } }
+                    );
+                    rescheduled++;
+                    continue;
+                }
+
+                const [affectedCount] = await Post.update(
+                    { status: 'published', scheduledFor: null, createdAt: now, updatedAt: now },
+                    { where: { id: post.id, status: 'scheduled' } }
+                );
+
+                if (affectedCount === 1) {
+                    published++;
+                    try {
+                        const notificationService = require('../services/notificationService');
+                        notificationService.notifyNewPost(post, 'blog').catch((err) => {
+                            console.error('Notification hook error (scheduled publish):', err);
+                        });
+                    } catch (_) {}
+                    gamificationService.processAction(post.psychologistId, 'blog_post', { postId: post.id }).catch((err) => {
+                        console.error('Gamification hook error (scheduled publish):', err);
+                    });
+                    console.log(`✅ [CRON BLOG] Post agendado ID ${post.id} (Psi ${post.psychologistId}) publicado automaticamente.`);
+                }
+            } catch (postErr) {
+                console.error(`⚠️ [CRON BLOG] Falha ao processar post agendado ID ${post.id}:`, postErr.message);
+            }
+        }
+
+        return { processed: duePosts.length, published, rescheduled };
+    } catch (error) {
+        console.error('❌ [CRON BLOG] Erro em publishDueScheduledPosts:', error.message);
+        return { processed: 0, published, rescheduled, error: error.message };
+    } finally {
+        isPublishingScheduledPosts = false;
+    }
 }
 
 module.exports = {
@@ -166,35 +312,34 @@ module.exports = {
 
     listarMeusPosts: async (req, res) => {
         try {
-            const { page = 1, limit = 10 } = req.query;
-            const offset = (parseInt(page, 10) - 1) * parseInt(limit, 10);
+            const { page = 1, limit = 10, status: statusFilter } = req.query;
+            const parsedLimit = Math.max(1, parseInt(limit, 10) || 10);
+            const parsedPage = Math.max(1, parseInt(page, 10) || 1);
+            const offset = (parsedPage - 1) * parsedLimit;
             
-            // [CORREÇÃO] Obtém o ID corretamente (suporta req.psychologist do middleware)
             const userId = req.psychologist?.id || req.user?.id || req.userId;
 
+            const where = { psychologistId: userId };
+            if (statusFilter && ['published', 'scheduled', 'draft'].includes(String(statusFilter))) {
+                where.status = String(statusFilter);
+            }
+
             const order = (db.sequelize && typeof db.sequelize.literal === 'function')
-                ? [[db.sequelize.literal("CASE WHEN status = 'published' THEN 1 ELSE 0 END"), 'ASC'], ['createdAt', 'DESC']]
+                ? [
+                    [db.sequelize.literal("CASE WHEN status = 'scheduled' THEN 0 WHEN status = 'draft' THEN 1 ELSE 2 END"), 'ASC'],
+                    ['scheduledFor', 'ASC'],
+                    ['createdAt', 'DESC']
+                ]
                 : [['createdAt', 'DESC']];
 
-            // Uso padrão do Sequelize (O modelo Post.js já mapeia created_at para createdAt)
             const posts = await Post.findAll({
-                where: { psychologistId: userId },
+                where,
                 order,
-                limit: parseInt(limit, 10),
-                offset: offset
+                limit: parsedLimit,
+                offset
             });
             
-            // Garante que a coluna tags seja enviada como Array e normaliza status de rascunhos salvos
-            const formattedPosts = posts.map(p => {
-                const pData = p.toJSON ? p.toJSON() : { ...p };
-                if (typeof pData.tags === 'string') {
-                    try { pData.tags = JSON.parse(pData.tags); } catch(e) { pData.tags = []; }
-                }
-                if (!Array.isArray(pData.tags)) pData.tags = [];
-                pData.status = isUnpublishedStatus(pData.status) ? 'draft' : (pData.status || 'published');
-                pData.scheduledFor = null;
-                return pData;
-            });
+            const formattedPosts = posts.map(serializePostForOwner);
             return res.json(formattedPosts);
         } catch (error) {
             console.error("Erro ao listar posts:", error);
@@ -204,19 +349,17 @@ module.exports = {
 
     criarPost: async (req, res) => {
         try {
-            let { titulo, conteudo, imagem_url } = req.body;
+            let { titulo, conteudo, imagem_url, desired_mode, scheduled_for, scheduledFor, scheduled_at } = req.body;
             if (!titulo || !conteudo) {
                 if (req.file) try { await fs.unlink(req.file.path); } catch(e){}
                 return res.status(400).json({ error: "Título/Conteúdo obrigatórios." });
             }
 
-            // [NOVO] Bloqueio para perfis pendentes
             if (req.psychologist?.status === 'pending' || req.user?.status === 'pending') {
                 if (req.file) try { await fs.unlink(req.file.path); } catch(e){}
                 return res.status(403).json({ error: "Você precisa preencher seu CPF no perfil para publicar no blog." });
             }
 
-            // Validação editorial: mínimo de 300 caracteres úteis no corpo do artigo
             const plainContent = String(conteudo)
                 .replace(/<[^>]*>?/gm, ' ')
                 .replace(/&nbsp;/gi, ' ')
@@ -228,12 +371,46 @@ module.exports = {
             }
 
             const userId = req.psychologist?.id || req.user?.id || req.userId;
-
-            // Ritmo editorial: 1 publicação por dia (fuso de Brasília); se já publicou hoje, salva como rascunho para o psi publicar manualmente depois
             const isEditorialExempt = Boolean(req.psychologist?.isAdmin || req.user?.isAdmin || req.psychologist?.status === 'content_creator');
             const quota = await getDailyPublishQuota(userId, isEditorialExempt, new Date());
-            const isDraft = !quota.canPublishToday;
-            const postStatus = isDraft ? 'draft' : 'published';
+
+            const rawScheduled = scheduled_for || scheduledFor || scheduled_at;
+            const wantsScheduled = desired_mode === 'scheduled' || (!quota.canPublishToday);
+            let postStatus = 'published';
+            let scheduledDate = null;
+
+            if (wantsScheduled) {
+                scheduledDate = parseRequestedSchedule(rawScheduled);
+                if (!scheduledDate || scheduledDate.getTime() <= Date.now()) {
+                    if (req.file) try { await fs.unlink(req.file.path); } catch(e){}
+                    const msg = !quota.canPublishToday
+                        ? `Você já publicou seu post de hoje (limite de 1 por dia). Escolha uma data futura a partir de ${quota.nextPublishDateBr || 'amanhã'} para agendamento automático.`
+                        : 'Escolha uma data e horário futuros para agendar a publicação.';
+                    return res.status(400).json({ error: msg });
+                }
+
+                const todayYmd = getBrtDateYmd(new Date());
+                const scheduledYmd = getBrtDateYmd(scheduledDate);
+
+                if (!quota.canPublishToday && !isEditorialExempt && scheduledYmd <= todayYmd) {
+                    if (req.file) try { await fs.unlink(req.file.path); } catch(e){}
+                    return res.status(400).json({
+                        error: `Você já publicou seu post de hoje. Agende a partir de ${quota.nextPublishDateBr || 'amanhã'}.`
+                    });
+                }
+
+                if (!isEditorialExempt) {
+                    const conflict = await findScheduledConflictOnBrtDate(userId, scheduledYmd);
+                    if (conflict) {
+                        if (req.file) try { await fs.unlink(req.file.path); } catch(e){}
+                        return res.status(409).json({
+                            error: `Você já tem o post "${conflict.titulo}" agendado para ${formatDateBrFromYmd(scheduledYmd)}. Como o limite é 1 post por dia, escolha outra data.`
+                        });
+                    }
+                }
+
+                postStatus = 'scheduled';
+            }
 
             let finalImageUrl = imagem_url;
 
@@ -279,7 +456,7 @@ module.exports = {
                 slug: finalSlug,
                 psychologistId: userId,
                 status: postStatus,
-                scheduledFor: null
+                scheduledFor: scheduledDate
             });
 
             // --- GERAÇÃO AUTOMÁTICA DE SEO COM IA (Gemini) ---
@@ -300,16 +477,17 @@ module.exports = {
                 console.error("Falha ao contatar seoService.generateSEO:", err.message);
             });
 
-            const novoPostJson = novoPost.toJSON ? novoPost.toJSON() : { ...novoPost };
+            const novoPostJson = serializePostForOwner(novoPost);
 
-            if (isDraft) {
+            if (postStatus === 'scheduled') {
                 return res.status(201).json({
                     ...novoPostJson,
-                    status: 'draft',
-                    savedAsDraft: true,
-                    scheduled: false,
-                    availableFromBr: quota.nextPublishDateBr,
-                    message: `Seu artigo foi salvo como rascunho! Acesse novamente a partir de ${quota.nextPublishDateBr || 'amanhã'} para publicá-lo no Blog.`
+                    status: 'scheduled',
+                    savedAsDraft: false,
+                    scheduled: true,
+                    scheduledFor: scheduledDate,
+                    scheduled_for: scheduledDate,
+                    message: `Post agendado para ${formatDateBrFromDate(scheduledDate)}!`
                 });
             }
 
@@ -335,7 +513,7 @@ module.exports = {
     atualizarPost: async (req, res) => {
         try {
             const { id } = req.params;
-            const { titulo, conteudo, imagem_url } = req.body;
+            const { titulo, conteudo, imagem_url, desired_mode, scheduled_for, scheduledFor, scheduled_at } = req.body;
             const userId = req.psychologist?.id || req.user?.id || req.userId;
             
             const post = await Post.findOne({ where: { id, psychologistId: userId } });
@@ -343,6 +521,73 @@ module.exports = {
             if (!post) {
                 try { if (req.file) await fs.unlink(req.file.path); } catch (e) {}
                 return res.status(404).json({ error: "Não encontrado ou sem permissão." });
+            }
+
+            if (!titulo || !conteudo) {
+                try { if (req.file) await fs.unlink(req.file.path); } catch (e) {}
+                return res.status(400).json({ error: "Título/Conteúdo obrigatórios." });
+            }
+
+            const isEditorialExempt = Boolean(req.psychologist?.isAdmin || req.user?.isAdmin || req.psychologist?.status === 'content_creator');
+            const wasUnpublished = isUnpublishedStatus(post.status);
+            let nextStatus = post.status || 'published';
+            let nextScheduledFor = post.scheduledFor || null;
+            let publishedNowFromUnpublished = false;
+
+            if (wasUnpublished) {
+                const rawScheduled = scheduled_for || scheduledFor || scheduled_at;
+                const mode = desired_mode || (post.status === 'scheduled' ? 'scheduled' : 'draft');
+                const quota = await getDailyPublishQuota(userId, isEditorialExempt, new Date());
+
+                if (mode === 'now') {
+                    const plainContent = String(conteudo)
+                        .replace(/<[^>]*>?/gm, ' ')
+                        .replace(/&nbsp;/gi, ' ')
+                        .replace(/\s+/g, ' ')
+                        .trim();
+                    if (plainContent.length < 300) {
+                        try { if (req.file) await fs.unlink(req.file.path); } catch (e) {}
+                        return res.status(400).json({ error: "Escreva um artigo com pelo menos 300 caracteres de conteúdo para publicar no blog." });
+                    }
+                    if (!quota.canPublishToday) {
+                        try { if (req.file) await fs.unlink(req.file.path); } catch (e) {}
+                        return res.status(429).json({
+                            error: `Você já publicou seu post de hoje. Agende para a partir de ${quota.nextPublishDateBr || 'amanhã'}.`
+                        });
+                    }
+                    nextStatus = 'published';
+                    nextScheduledFor = null;
+                    publishedNowFromUnpublished = true;
+                } else if (mode === 'scheduled') {
+                    const scheduledDate = parseRequestedSchedule(rawScheduled || post.scheduledFor);
+                    if (!scheduledDate || scheduledDate.getTime() <= Date.now()) {
+                        try { if (req.file) await fs.unlink(req.file.path); } catch (e) {}
+                        return res.status(400).json({ error: 'Escolha uma data e horário futuros para agendar a publicação.' });
+                    }
+                    const todayYmd = getBrtDateYmd(new Date());
+                    const scheduledYmd = getBrtDateYmd(scheduledDate);
+                    if (!quota.canPublishToday && !isEditorialExempt && scheduledYmd <= todayYmd) {
+                        try { if (req.file) await fs.unlink(req.file.path); } catch (e) {}
+                        return res.status(400).json({
+                            error: `Você já publicou seu post de hoje. Agende a partir de ${quota.nextPublishDateBr || 'amanhã'}.`
+                        });
+                    }
+                    if (!isEditorialExempt) {
+                        const conflict = await findScheduledConflictOnBrtDate(userId, scheduledYmd, post.id);
+                        if (conflict) {
+                            try { if (req.file) await fs.unlink(req.file.path); } catch (e) {}
+                            return res.status(409).json({
+                                error: `Você já tem o post "${conflict.titulo}" agendado para ${formatDateBrFromYmd(scheduledYmd)}. Como o limite é 1 post por dia, escolha outra data.`
+                            });
+                        }
+                    }
+                    nextStatus = 'scheduled';
+                    nextScheduledFor = scheduledDate;
+                } else if (post.status === 'draft') {
+                    // Preserva edição em rascunhos legados existentes
+                    nextStatus = 'draft';
+                    nextScheduledFor = null;
+                }
             }
 
             let finalImageUrl = imagem_url;
@@ -383,7 +628,20 @@ module.exports = {
                 counter++;
             }
 
-            await post.update({ titulo, conteudo, imagem_url: finalImageUrl, slug: finalSlug });
+            const updateData = {
+                titulo,
+                conteudo,
+                imagem_url: finalImageUrl,
+                slug: finalSlug,
+                status: nextStatus,
+                scheduledFor: nextScheduledFor
+            };
+            if (publishedNowFromUnpublished) {
+                const now = new Date();
+                updateData.createdAt = now;
+                updateData.updatedAt = now;
+            }
+            await post.update(updateData);
 
             // --- REGERA O SEO COM IA (Em segundo plano) ---
             seoService.generateSEO(conteudo, titulo).then(async (seoData) => {
@@ -402,8 +660,14 @@ module.exports = {
             }).catch(err => {
                 console.error("Falha ao contatar seoService.generateSEO (update):", err.message);
             });
+
+            if (publishedNowFromUnpublished) {
+                const notificationService = require('../services/notificationService');
+                notificationService.notifyNewPost(post, 'blog').catch(err => console.error("Notification hook error (blog update->publish):", err));
+                gamificationService.processAction(userId, 'blog_post', { postId: post.id }).catch(err => console.error("Gamification hook error (blog update->publish):", err));
+            }
             
-            res.json({ message: "Atualizado!", post });
+            res.json({ message: "Atualizado!", post: serializePostForOwner(post) });
         } catch (error) {
             try { if (req.file) await fs.unlink(req.file.path); } catch (e) {}
             res.status(500).json({ error: "Erro ao atualizar." });
@@ -681,5 +945,7 @@ module.exports = {
             console.error("Erro ao dar like:", error);
             res.status(500).json({ error: "Erro ao processar like." });
         }
-    }
+    },
+
+    publishDueScheduledPosts
 };
