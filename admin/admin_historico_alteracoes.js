@@ -132,32 +132,57 @@
             'Analytics & Métricas'
         ];
 
-        // Mapeia todas as categorias presentes nas alterações
-        const catCounts = { all: allChanges.length };
+        // Conta estados de publicação + categorias presentes
+        const catCounts = {
+            all: allChanges.length,
+            'auto-psi': 0,
+            'authorized-psi': 0,
+            'pending-psi': 0
+        };
         const foundCats = new Set();
 
         allChanges.forEach(item => {
+            const isPub = item.publishedToPsi === true || item.publishedToPsi === 'true';
+            const isAuto = !isPub && Boolean(item.willAutoPublishMonday);
+            if (isPub) catCounts['authorized-psi'] += 1;
+            else if (isAuto) catCounts['auto-psi'] += 1;
+            else catCounts['pending-psi'] += 1;
+
             if (item.category) {
                 catCounts[item.category] = (catCounts[item.category] || 0) + 1;
                 foundCats.add(item.category);
             }
         });
 
-        // Junta categorias ordenando as que têm itens primeiro
-        const allCategoryList = ['all', ...Array.from(new Set([...defaultCats, ...Array.from(foundCats)]))];
+        const specialFilterStyles = {
+            'auto-psi': { label: '🤖 Vão Auto (Segunda)', baseStyle: 'background: #e0f2fe; color: #0369a1; border-color: #bae6fd; font-weight: 700;' },
+            'authorized-psi': { label: '✅ Autorizadas (Segunda)', baseStyle: 'background: #ecfdf5; color: #047857; border-color: #a7f3d0; font-weight: 700;' },
+            'pending-psi': { label: '⛔ Não vão auto', baseStyle: 'background: #fffbeb; color: #b45309; border-color: #fde68a; font-weight: 700;' }
+        };
+
+        // Junta filtros de status + categorias
+        const allCategoryList = [
+            'all',
+            'auto-psi',
+            'authorized-psi',
+            'pending-psi',
+            ...Array.from(new Set([...defaultCats, ...Array.from(foundCats)]))
+        ];
 
         groupEl.innerHTML = allCategoryList.map(cat => {
             const count = catCounts[cat] || 0;
-            const label = cat === 'all' ? 'Todas' : cat;
+            const special = specialFilterStyles[cat];
+            const label = cat === 'all' ? 'Todas' : (special ? special.label : cat);
             const isActive = currentFilter === cat ? 'active' : '';
+            const extraStyle = special && !isActive ? `style="${special.baseStyle}"` : '';
 
-            // Não exibe pílulas sem nenhum item, a menos que seja 'all' ou a atualmente ativa
-            if (cat !== 'all' && count === 0 && currentFilter !== cat) {
+            // Não exibe pílulas de categoria sem nenhum item (status especiais e 'all' sempre aparecem)
+            if (cat !== 'all' && !special && count === 0 && currentFilter !== cat) {
                 return '';
             }
 
             return `
-                <button class="cat-pill ${isActive}" data-cat="${cat}">
+                <button class="cat-pill ${isActive}" data-cat="${cat}" ${extraStyle}>
                     ${label} ${count > 0 ? `<span style="opacity: 0.75; font-size: 0.75rem; margin-left: 4px;">(${count})</span>` : ''}
                 </button>
             `;
@@ -166,10 +191,9 @@
         // Reatacha listeners das pílulas
         groupEl.querySelectorAll('.cat-pill').forEach(btn => {
             btn.addEventListener('click', () => {
-                groupEl.querySelectorAll('.cat-pill').forEach(b => b.classList.remove('active'));
-                btn.classList.add('active');
                 currentFilter = btn.getAttribute('data-cat');
                 currentPage = 1; // Reseta para a página 1 ao filtrar
+                renderCategoryPills();
                 renderTimeline();
             });
         });
@@ -277,10 +301,15 @@
 
         let filtered = allChanges.filter(item => {
             let matchesCat = true;
-            if (currentFilter === 'pending-psi') {
-                matchesCat = !(item.publishedToPsi === true || item.publishedToPsi === 'true');
+            const isPub = item.publishedToPsi === true || item.publishedToPsi === 'true';
+            const isAuto = !isPub && Boolean(item.willAutoPublishMonday);
+
+            if (currentFilter === 'auto-psi') {
+                matchesCat = isAuto;
+            } else if (currentFilter === 'pending-psi') {
+                matchesCat = !isPub && !isAuto;
             } else if (currentFilter === 'authorized-psi') {
-                matchesCat = (item.publishedToPsi === true || item.publishedToPsi === 'true');
+                matchesCat = isPub;
             } else if (currentFilter !== 'all') {
                 matchesCat = item.category === currentFilter;
             }
@@ -353,9 +382,74 @@
             }
 
             const isPublished = item.publishedToPsi === true || item.publishedToPsi === 'true';
+            const isAutoMonday = !isPublished && Boolean(item.willAutoPublishMonday);
+            const isCancelled = !isPublished && item.autoPublishReason === 'cancelled';
+
+            let mondayLabel = 'Segunda-feira';
+            const rawMon = item.scheduledMondayDate || item.scheduledMonday || item.scheduledFriday;
+            if (rawMon) {
+                const parsedMon = new Date(rawMon);
+                if (!isNaN(parsedMon.getTime())) {
+                    mondayLabel = `Seg ${parsedMon.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}`;
+                }
+            }
+
+            const reasonHints = {
+                cancelled: 'Envio automático cancelado manualmente por você.',
+                deduped_topic: 'Outro item mais recente desse mesmo tema já cobre a semana.',
+                internal_or_non_psi: 'Alteração interna (admin, infra, mobile dev ou comercial) — não vai sozinha aos psicólogos.',
+                outside_window: 'Fora da janela automática dos últimos 21 dias.',
+                limit_reached: 'Limite semanal de itens automáticos atingido.',
+                curated_skipped: 'Ignorada na curadoria automática.'
+            };
+            const nonAutoTitle = reasonHints[item.autoPublishReason] || 'Não entra no envio automático; clique em Autorizar para publicar manualmente.';
+
+            let statusBadgeHtml = '';
+            let actionButtonHtml = '';
+            let cardBorderStyle = '';
+
+            if (isPublished) {
+                statusBadgeHtml = `
+                    <span style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-size: 0.72rem; font-weight: 700; padding: 3px 9px; border-radius: 50px; display: inline-flex; align-items: center; gap: 4px;">
+                        <span>✅</span> Autorizada (${mondayLabel})
+                    </span>
+                `;
+                actionButtonHtml = `
+                    <button class="btn-card-toggle-psi" onclick="window.togglePsiChangelog('${item.id}', 'cancel', this);" title="Cancelar publicação desta alteração para os psicólogos" style="background: #fff1f2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 20px; font-size: 0.75rem; font-weight: 700; padding: 4px 10px; cursor: pointer; transition: all 0.2s;">
+                        ✕ Cancelar Envio
+                    </button>
+                `;
+            } else if (isAutoMonday) {
+                cardBorderStyle = 'style="border-left: 4px solid #0284c7;"';
+                statusBadgeHtml = `
+                    <span title="Entrará automaticamente no compilado enviado aos psicólogos na próxima segunda-feira." style="background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; font-size: 0.72rem; font-weight: 700; padding: 3px 9px; border-radius: 50px; display: inline-flex; align-items: center; gap: 4px;">
+                        <span>🤖</span> Vai Auto (${mondayLabel})
+                    </span>
+                `;
+                actionButtonHtml = `
+                    <button class="btn-card-toggle-psi" onclick="window.togglePsiChangelog('${item.id}', 'cancel', this);" title="Cancelar o envio automático na próxima segunda-feira" style="background: #fff1f2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 20px; font-size: 0.75rem; font-weight: 700; padding: 4px 10px; cursor: pointer; transition: all 0.2s;">
+                        🚫 Cancelar Envio
+                    </button>
+                `;
+            } else {
+                statusBadgeHtml = isCancelled ? `
+                    <span title="${nonAutoTitle}" style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; font-size: 0.72rem; font-weight: 700; padding: 3px 9px; border-radius: 50px; display: inline-flex; align-items: center; gap: 4px;">
+                        <span>⏸️</span> Envio Cancelado
+                    </span>
+                ` : `
+                    <span title="${nonAutoTitle}" style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-size: 0.72rem; font-weight: 700; padding: 3px 9px; border-radius: 50px; display: inline-flex; align-items: center; gap: 4px;">
+                        <span>⛔</span> Não vai automaticamente
+                    </span>
+                `;
+                actionButtonHtml = `
+                    <button class="btn-card-toggle-psi" onclick="window.togglePsiChangelog('${item.id}', 'authorize', this);" title="Autorizar lançamento manual para a próxima segunda-feira" style="background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; border-radius: 20px; font-size: 0.75rem; font-weight: 700; padding: 4px 10px; cursor: pointer; transition: all 0.2s;">
+                        🚀 Autorizar p/ Segunda
+                    </button>
+                `;
+            }
 
             return `
-                <div class="timeline-card" data-id="${item.id}" onclick="window.openChangeDetail('${item.id}')">
+                <div class="timeline-card" ${cardBorderStyle} data-id="${item.id}" onclick="window.openChangeDetail('${item.id}')">
                     <div class="timeline-dot" style="border-color: ${badgeColor};"></div>
                     
                     <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 8px;">
@@ -367,15 +461,7 @@
                                 ${item.status || 'Em Produção'}
                             </span>
                             ${item.commit ? `<span style="font-family: monospace; font-size: 0.75rem; background: #f1f5f9; color: #475569; padding: 2px 7px; border-radius: 6px; border: 1px solid #e2e8f0;">#${item.commit}</span>` : ''}
-                            ${isPublished ? `
-                                <span style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 50px; display: inline-flex; align-items: center; gap: 4px;">
-                                    <span>✅</span> Autorizado (Sexta-feira)
-                                </span>
-                            ` : `
-                                <span style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 50px; display: inline-flex; align-items: center; gap: 4px;">
-                                    <span>⏳</span> Pendente de Autorização
-                                </span>
-                            `}
+                            ${statusBadgeHtml}
                         </div>
                         
                         <div style="display: flex; align-items: center; gap: 10px; margin-left: auto;">
@@ -383,11 +469,9 @@
                                 🕒 ${formattedDate}
                             </div>
 
-                            <!-- BOTÕES DE AÇÃO: EDITAR TEXTO E AUTORIZAR/DESAUTORIZAR -->
+                            <!-- BOTÕES DE AÇÃO: CANCELAR ENVIO AUTOMÁTICO OU AUTORIZAR P/ SEGUNDA -->
                             <div style="display: flex; gap: 6px; align-items: center;" onclick="event.stopPropagation();">
-                                <button class="btn-card-toggle-psi" onclick="window.togglePsiChangelog('${item.id}', this);" title="${isPublished ? 'Remover autorização' : 'Autorizar lançamento para a próxima sexta-feira'}" style="background: ${isPublished ? '#fff1f2' : '#f0fdf4'}; color: ${isPublished ? '#b91c1c' : '#15803d'}; border: 1px solid ${isPublished ? '#fecaca' : '#bbf7d0'}; border-radius: 20px; font-size: 0.75rem; font-weight: 700; padding: 4px 10px; cursor: pointer; transition: all 0.2s;">
-                                    ${isPublished ? '✕ Desautorizar' : '🚀 Autorizar p/ Sexta'}
-                                </button>
+                                ${actionButtonHtml}
                                 <button class="btn-card-edit" onclick="window.openEditChangeModal('${item.id}');" title="Editar texto e detalhes para psicólogos" style="background: #f8fafc; color: #1B4332; border: 1px solid #cbd5e1; border-radius: 20px; font-size: 0.75rem; font-weight: 700; padding: 4px 10px; cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 4px;">
                                     ✏️ Editar Texto
                                 </button>
@@ -696,7 +780,15 @@
         modal.style.pointerEvents = 'auto';
     };
 
-    window.togglePsiChangelog = async function(changeId, btnElement = null) {
+    window.togglePsiChangelog = async function(changeId, actionOrBtn = null, maybeBtn = null) {
+        let action = null;
+        let btnElement = maybeBtn;
+        if (typeof actionOrBtn === 'string') {
+            action = actionOrBtn;
+        } else if (actionOrBtn && typeof actionOrBtn === 'object') {
+            btnElement = actionOrBtn;
+        }
+
         if (btnElement && btnElement.disabled) return;
         if (btnElement) {
             btnElement.disabled = true;
@@ -719,7 +811,8 @@
                 try {
                     res = await fetch(`/api/admin/system-changelog/${changeId}/toggle-psi`, {
                         method: 'POST',
-                        headers
+                        headers,
+                        body: JSON.stringify(action ? { action } : {})
                     });
 
                     if (res && res.status === 503 && attempt < 2) {
@@ -743,19 +836,10 @@
 
             const data = await res.json();
 
-            // Atualiza localmente
-            const item = allChanges.find(c => String(c.id) === String(changeId));
-            if (item) {
-                item.publishedToPsi = data.publishedToPsi;
-                if (data.entry) {
-                    Object.assign(item, data.entry);
-                }
-            }
-
-            // Invalida cache de sessão
+            // Invalida cache de sessão e recarrega para refletir fila automática atualizada
             try { sessionStorage.removeItem('yelo_changelog_cache'); } catch(e) {}
+            await fetchChangelog(true);
 
-            renderTimeline();
             if (window.showToast) {
                 window.showToast(data.message || 'Status atualizado com sucesso!', 'success');
             }

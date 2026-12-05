@@ -77,29 +77,54 @@ export default function AdminHistoricoAlteracoesScreen() {
     }
   };
 
-  const handleTogglePsiVisibility = async (item: any) => {
+  const handleTogglePsiVisibility = async (item: any, action: 'authorize' | 'cancel') => {
     try {
-      const res = await api.post(`/api/admin/system-changelog/${item.id}/toggle-psi`);
-      const newStatus = res.data?.visibleToPsychologists;
-      setToastMessage(newStatus ? 'Agora visível para psicólogos em "Novidades"!' : 'Ocultado dos psicólogos.');
+      const res = await api.post(`/api/admin/system-changelog/${item.id}/toggle-psi`, { action });
+      setToastMessage(
+        res.data?.message ||
+        (action === 'authorize'
+          ? 'Alteração autorizada para a segunda-feira!'
+          : 'Envio cancelado para os psicólogos.')
+      );
       setToastType('success');
-      
-      setChanges(prev => prev.map(c => c.id === item.id ? { ...c, visibleToPsychologists: newStatus } : c));
+      fetchChangelog();
     } catch (err: any) {
-      Alert.alert('Erro', 'Não foi possível alterar a visibilidade.');
+      Alert.alert('Erro', 'Não foi possível atualizar a publicação desta alteração.');
     }
   };
 
   // Filtros
-  const categories = ['all', ...Array.from(new Set(changes.map(c => c.category).filter(Boolean)))];
+  const categories = [
+    'all',
+    'auto-psi',
+    'authorized-psi',
+    'pending-psi',
+    ...Array.from(new Set(changes.map(c => c.category).filter(Boolean)))
+  ];
+
+  const getCategoryOptionLabel = (cat: string) => {
+    if (cat === 'all') return 'Todas as Categorias';
+    if (cat === 'auto-psi') return '🤖 Vão Auto (Segunda)';
+    if (cat === 'authorized-psi') return '✅ Autorizadas (Segunda)';
+    if (cat === 'pending-psi') return '⛔ Não vão auto';
+    return cat;
+  };
 
   const filteredChanges = changes.filter(item => {
     const matchesSearch = !searchQuery ||
       item.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      item.psiTitle?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       item.summary?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       item.category?.toLowerCase().includes(searchQuery.toLowerCase());
 
-    const matchesCategory = categoryFilter === 'all' || item.category === categoryFilter;
+    const isPub = item.publishedToPsi === true || item.publishedToPsi === 'true';
+    const isAuto = !isPub && Boolean(item.willAutoPublishMonday);
+
+    let matchesCategory = true;
+    if (categoryFilter === 'auto-psi') matchesCategory = isAuto;
+    else if (categoryFilter === 'authorized-psi') matchesCategory = isPub;
+    else if (categoryFilter === 'pending-psi') matchesCategory = !isPub && !isAuto;
+    else if (categoryFilter !== 'all') matchesCategory = item.category === categoryFilter;
 
     return matchesSearch && matchesCategory;
   });
@@ -120,7 +145,8 @@ export default function AdminHistoricoAlteracoesScreen() {
     );
   }
 
-  const visibleCount = changes.filter(c => c.visibleToPsychologists).length;
+  const visibleCount = changes.filter(c => c.publishedToPsi === true || c.publishedToPsi === 'true').length;
+  const autoCount = changes.filter(c => !(c.publishedToPsi === true || c.publishedToPsi === 'true') && Boolean(c.willAutoPublishMonday)).length;
 
   return (
     <View className="flex-1 bg-[#f8fafc]">
@@ -173,8 +199,8 @@ export default function AdminHistoricoAlteracoesScreen() {
           </View>
 
           <View className="flex-1 bg-white p-3.5 rounded-[18px] border border-[#bbf7d0] shadow-xs">
-            <Text className="font-sans text-[11px] text-[#16a34a] font-semibold uppercase">Visível no App</Text>
-            <Text className="font-title text-[#16a34a] text-[20px] mt-0.5">{visibleCount}</Text>
+            <Text className="font-sans text-[11px] text-[#16a34a] font-semibold uppercase">Seg (Autoriz.)</Text>
+            <Text className="font-title text-[#16a34a] text-[20px] mt-0.5">{visibleCount} (+{autoCount} auto)</Text>
           </View>
 
           <View className="flex-1 bg-white p-3.5 rounded-[18px] border border-[#bfdbfe] shadow-xs">
@@ -238,7 +264,7 @@ export default function AdminHistoricoAlteracoesScreen() {
             <NativeSelectMenu
               title="Filtrar por Categoria"
               options={categories.map(cat => ({
-                label: cat === 'all' ? 'Todas as Categorias' : cat,
+                label: getCategoryOptionLabel(cat),
                 value: cat,
               }))}
               selectedValue={categoryFilter}
@@ -277,7 +303,7 @@ export default function AdminHistoricoAlteracoesScreen() {
                     }}
                     numberOfLines={1}
                   >
-                    {categoryFilter === 'all' ? 'Todas as Categorias' : categoryFilter}
+                    {getCategoryOptionLabel(categoryFilter)}
                   </Text>
                 </View>
                 <Feather name="chevron-down" size={16} color="#1B4332" />
@@ -296,17 +322,33 @@ export default function AdminHistoricoAlteracoesScreen() {
               </View>
             ) : (
               filteredChanges.map((item: any) => {
-                const isPsiVisible = item.visibleToPsychologists;
+                const isPublished = item.publishedToPsi === true || item.publishedToPsi === 'true';
+                const isAutoMonday = !isPublished && Boolean(item.willAutoPublishMonday);
+                const isCancelled = !isPublished && item.autoPublishReason === 'cancelled';
                 const dateDisplay = item.date ? new Date(item.date).toLocaleDateString('pt-BR') : 'Data não informada';
+
+                const rawMon = item.scheduledMondayDate || item.scheduledMonday || item.scheduledFriday;
+                let mondayShort = 'Segunda';
+                if (rawMon) {
+                  const dMon = new Date(rawMon);
+                  if (!isNaN(dMon.getTime())) {
+                    mondayShort = `Seg ${dMon.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}`;
+                  }
+                }
+
+                const canCancel = isPublished || isAutoMonday;
 
                 return (
                   <View 
                     key={item.id} 
-                    className="bg-white rounded-[20px] border border-[#e2e8f0] p-4 shadow-xs"
+                    className={`bg-white rounded-[20px] border p-4 shadow-xs ${
+                      isAutoMonday ? 'border-[#bae6fd]' : 'border-[#e2e8f0]'
+                    }`}
+                    style={isAutoMonday ? { borderLeftWidth: 4, borderLeftColor: '#0284c7' } : undefined}
                   >
                     {/* Header do Card */}
                     <View className="flex-row items-center justify-between gap-2 mb-2">
-                      <View className="flex-row items-center gap-2 flex-wrap flex-1">
+                      <View className="flex-row items-center gap-1.5 flex-wrap flex-1">
                         <View className="bg-[#f1f5f9] px-2.5 py-0.5 rounded-full">
                           <Text className="font-sans font-bold text-[#475569] text-[10px]">
                             {dateDisplay}
@@ -325,27 +367,53 @@ export default function AdminHistoricoAlteracoesScreen() {
                             </Text>
                           </View>
                         ) : null}
+
+                        {isPublished ? (
+                          <View className="bg-[#ecfdf5] border border-[#a7f3d0] px-2 py-0.5 rounded-full">
+                            <Text className="font-sans font-bold text-[#047857] text-[10px]">
+                              ✅ Autorizada ({mondayShort})
+                            </Text>
+                          </View>
+                        ) : isAutoMonday ? (
+                          <View className="bg-[#e0f2fe] border border-[#bae6fd] px-2 py-0.5 rounded-full">
+                            <Text className="font-sans font-bold text-[#0369a1] text-[10px]">
+                              🤖 Vai Auto ({mondayShort})
+                            </Text>
+                          </View>
+                        ) : isCancelled ? (
+                          <View className="bg-[#f1f5f9] border border-[#cbd5e1] px-2 py-0.5 rounded-full">
+                            <Text className="font-sans font-bold text-[#475569] text-[10px]">
+                              ⏸️ Envio Cancelado
+                            </Text>
+                          </View>
+                        ) : (
+                          <View className="bg-[#fffbeb] border border-[#fde68a] px-2 py-0.5 rounded-full">
+                            <Text className="font-sans font-bold text-[#b45309] text-[10px]">
+                              ⛔ Não vai auto
+                            </Text>
+                          </View>
+                        )}
                       </View>
 
-                      {/* Botão de Visibilidade do Psicólogo */}
+                      {/* Botão Cancelar (se vai auto/já autorizada) ou Autorizar (se não vai) */}
                       <TouchableOpacity
-                        onPress={() => handleTogglePsiVisibility(item)}
+                        onPress={() => handleTogglePsiVisibility(item, canCancel ? 'cancel' : 'authorize')}
                         className={`flex-row items-center gap-1 px-2.5 py-1 rounded-full border ${
-                          isPsiVisible 
-                            ? 'bg-[#ecfdf5] border-[#a7f3d0]' 
-                            : 'bg-[#f8fafc] border-[#cbd5e1]'
+                          canCancel
+                            ? 'bg-[#fff1f2] border-[#fecaca]'
+                            : 'bg-[#f0fdf4] border-[#bbf7d0]'
                         }`}
                         activeOpacity={0.7}
                       >
-                        <Feather 
-                          name={isPsiVisible ? "eye" : "eye-off"} 
-                          size={11} 
-                          color={isPsiVisible ? "#059669" : "#94a3b8"} 
+                        <Feather
+                          name={canCancel ? 'x-circle' : 'send'}
+                          size={11}
+                          color={canCancel ? '#b91c1c' : '#15803d'}
                         />
                         <Text className={`font-sans font-bold text-[10px] ${
-                          isPsiVisible ? 'text-[#059669]' : 'text-[#94a3b8]'
+                          canCancel ? 'text-[#b91c1c]' : 'text-[#15803d]'
                         }`}>
-                          {isPsiVisible ? 'Visível no App' : 'Oculto'}
+                          {canCancel ? 'Cancelar Envio' : 'Autorizar (Seg)'}
                         </Text>
                       </TouchableOpacity>
                     </View>

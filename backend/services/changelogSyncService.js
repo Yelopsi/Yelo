@@ -68,8 +68,14 @@ function syncFromDatabaseIfAvailable() {
                             localChanges.forEach(item => {
                                 const dbItem = dbMap.get(String(item.id));
                                 const dbIsNewer = dbItem?.updatedAt && (!item.updatedAt || new Date(dbItem.updatedAt) > new Date(item.updatedAt));
-                                if (dbItem && dbItem.publishedToPsi !== undefined && dbItem.publishedToPsi !== item.publishedToPsi && (dbIsNewer || item.publishedToPsi === undefined)) {
-                                    item.publishedToPsi = dbItem.publishedToPsi;
+                                const hasSyncDiff = dbItem && (
+                                    (dbItem.publishedToPsi !== undefined && dbItem.publishedToPsi !== item.publishedToPsi) ||
+                                    (dbItem.autoPublishBlocked !== undefined && dbItem.autoPublishBlocked !== item.autoPublishBlocked)
+                                );
+                                if (hasSyncDiff && (dbIsNewer || item.publishedToPsi === undefined)) {
+                                    if (dbItem.publishedToPsi !== undefined) item.publishedToPsi = dbItem.publishedToPsi;
+                                    if (dbItem.autoPublishBlocked !== undefined) item.autoPublishBlocked = dbItem.autoPublishBlocked;
+                                    if (dbItem.psiCurated !== undefined) item.psiCurated = dbItem.psiCurated;
                                     if (dbItem.scheduledMonday) item.scheduledMonday = dbItem.scheduledMonday;
                                     if (dbItem.scheduledFriday) item.scheduledFriday = dbItem.scheduledFriday;
                                     if (dbItem.psiTitle) item.psiTitle = dbItem.psiTitle;
@@ -351,9 +357,11 @@ function getCachedOrFreshChangelog() {
         });
     } catch (e) {}
 
+    const enrichedChanges = enrichChangelogList(changes);
+
     cachedData = {
         success: true,
-        changes,
+        changes: enrichedChanges,
         recentCommits
     };
     cachedETag = currentETag;
@@ -382,6 +390,7 @@ function updateChangelogEntry(id, updates = {}) {
     }
 
     const current = changes[index];
+    const nextPublishedToPsi = updates.publishedToPsi !== undefined ? Boolean(updates.publishedToPsi) : Boolean(current.publishedToPsi);
     const updated = {
         ...current,
         title: updates.title !== undefined ? String(updates.title).trim() : current.title,
@@ -393,7 +402,10 @@ function updateChangelogEntry(id, updates = {}) {
         after: updates.after !== undefined ? updates.after : current.after,
         badgeColor: updates.badgeColor || current.badgeColor || '#1B4332',
         // Campos de exibição pública para Psicólogos
-        publishedToPsi: updates.publishedToPsi !== undefined ? Boolean(updates.publishedToPsi) : Boolean(current.publishedToPsi),
+        publishedToPsi: nextPublishedToPsi,
+        autoPublishBlocked: nextPublishedToPsi ? false : (current.publishedToPsi && updates.publishedToPsi === false ? true : Boolean(current.autoPublishBlocked)),
+        psiCurated: nextPublishedToPsi ? current.psiCurated : (current.publishedToPsi && updates.publishedToPsi === false ? true : current.psiCurated),
+        scheduledMonday: nextPublishedToPsi ? (current.scheduledMonday || current.scheduledFriday || getWeeklyMondayReleaseDate()) : current.scheduledMonday,
         psiTitle: updates.psiTitle !== undefined ? (updates.psiTitle ? String(updates.psiTitle).trim() : null) : (current.psiTitle || null),
         psiSummary: updates.psiSummary !== undefined ? (updates.psiSummary ? String(updates.psiSummary).trim() : null) : (current.psiSummary || null),
         psiCategory: updates.psiCategory !== undefined ? (updates.psiCategory ? String(updates.psiCategory).trim() : null) : (current.psiCategory || null),
@@ -414,7 +426,7 @@ function updateChangelogEntry(id, updates = {}) {
     cachedData = null;
     cachedETag = null;
 
-    return updated;
+    return enrichChangelogList(changes).find(c => String(c.id) === String(id)) || updated;
 }
 
 /**
@@ -453,9 +465,11 @@ function deleteChangelogEntry(id) {
 }
 
 /**
- * Alterna a visibilidade do item para os psicólogos (publicar/ocultar)
+ * Alterna ou define explicitamente a publicação/envio de segunda-feira do item para os psicólogos.
+ * @param {string} id
+ * @param {boolean|string|null} actionOrForce - 'authorize' | 'cancel' | boolean | null
  */
-function togglePsiVisibility(id, forceValue = null) {
+function togglePsiVisibility(id, actionOrForce = null) {
     let changes = [];
     if (fs.existsSync(CHANGELOG_PATH)) {
         try {
@@ -468,14 +482,26 @@ function togglePsiVisibility(id, forceValue = null) {
     const item = changes.find(c => String(c.id) === String(id));
     if (!item) return null;
 
-    const newValue = forceValue !== null ? Boolean(forceValue) : !item.publishedToPsi;
-    item.publishedToPsi = newValue;
+    let action = null;
+    if (actionOrForce === 'authorize' || actionOrForce === true) {
+        action = 'authorize';
+    } else if (actionOrForce === 'cancel' || actionOrForce === false) {
+        action = 'cancel';
+    } else {
+        const enrichedCurrent = enrichChangelogList(changes).find(c => String(c.id) === String(id));
+        const currentlyPublishedOrAuto = Boolean(item.publishedToPsi) || Boolean(enrichedCurrent && enrichedCurrent.willAutoPublishMonday);
+        action = currentlyPublishedOrAuto ? 'cancel' : 'authorize';
+    }
+
     item.updatedAt = new Date().toISOString();
 
-    if (newValue) {
-        // Ao autorizar, agenda para a segunda-feira de lançamento (ou hoje se for segunda)
+    if (action === 'authorize') {
+        item.publishedToPsi = true;
+        item.autoPublishBlocked = false;
+        const mondayRelease = getWeeklyMondayReleaseDate();
         if (!item.scheduledMonday && !item.scheduledFriday) {
-            item.scheduledMonday = getWeeklyMondayReleaseDate();
+            item.scheduledMonday = mondayRelease;
+            item.scheduledFriday = mondayRelease;
         }
         item.authorizedAt = new Date().toISOString();
 
@@ -487,6 +513,12 @@ function togglePsiVisibility(id, forceValue = null) {
             item.psiCategory = item.psiCategory || friendly.psiCategory;
             item.impactBadge = item.impactBadge || friendly.impactBadge;
         }
+    } else {
+        item.publishedToPsi = false;
+        item.autoPublishBlocked = true;
+        item.psiCurated = true;
+        delete item.scheduledMonday;
+        delete item.scheduledFriday;
     }
 
     try {
@@ -499,7 +531,7 @@ function togglePsiVisibility(id, forceValue = null) {
     cachedData = null;
     cachedETag = null;
 
-    return item;
+    return enrichChangelogList(changes).find(c => String(c.id) === String(id)) || item;
 }
 
 /**
@@ -861,6 +893,115 @@ function inferPsiTopicBucket(entry) {
 }
 
 /**
+ * Calcula, sem alterar o arquivo, quais itens entrarão automaticamente na próxima segunda-feira
+ * e o motivo de elegibilidade/bloqueio de cada alteração no histórico administrativo.
+ */
+function enrichChangelogList(changes, options = {}) {
+    if (!Array.isArray(changes)) return [];
+    const sinceDate = options.sinceDate ? new Date(options.sinceDate) : new Date(Date.now() - 21 * 24 * 60 * 60 * 1000);
+    const maxNewItems = Number(options.maxNewItems || 10);
+
+    const publishedKeys = new Set();
+    const weekBuckets = new Set();
+
+    for (const c of changes) {
+        if (c && (c.publishedToPsi === true || c.publishedToPsi === 'true')) {
+            const monKey = String(c.scheduledMonday || c.scheduledFriday || c.date || '').slice(0, 10);
+            const titleKey = (c.psiTitle || c.title || '').toLowerCase().trim();
+            publishedKeys.add(`${monKey}::${titleKey}`);
+            weekBuckets.add(`${monKey}::${inferPsiTopicBucket(c)}`);
+        }
+    }
+
+    let autoCount = 0;
+
+    return changes.map(item => {
+        if (!item) return item;
+        const isPublished = item.publishedToPsi === true || item.publishedToPsi === 'true';
+        const scheduledMondayDate = item.scheduledMonday || item.scheduledFriday || getWeeklyMondayReleaseDate(new Date(item.date || Date.now()));
+
+        if (isPublished) {
+            return {
+                ...item,
+                willAutoPublishMonday: false,
+                autoPublishReason: 'published',
+                scheduledMondayDate
+            };
+        }
+
+        if (item.autoPublishBlocked === true) {
+            return {
+                ...item,
+                willAutoPublishMonday: false,
+                autoPublishReason: 'cancelled',
+                scheduledMondayDate
+            };
+        }
+
+        if (item.psiCurated === true) {
+            return {
+                ...item,
+                willAutoPublishMonday: false,
+                autoPublishReason: 'curated_skipped',
+                scheduledMondayDate
+            };
+        }
+
+        if (item.date && new Date(item.date) < sinceDate) {
+            return {
+                ...item,
+                willAutoPublishMonday: false,
+                autoPublishReason: 'outside_window',
+                scheduledMondayDate
+            };
+        }
+
+        if (!isUserFacingChangelogEntry(item)) {
+            return {
+                ...item,
+                willAutoPublishMonday: false,
+                autoPublishReason: 'internal_or_non_psi',
+                scheduledMondayDate
+            };
+        }
+
+        const monKey = scheduledMondayDate.slice(0, 10);
+        const bucketKey = `${monKey}::${inferPsiTopicBucket(item)}`;
+        const baseCopy = getFriendlyPsiCopyForFix(item);
+        const dedupKey = `${monKey}::${String(baseCopy.psiTitle || '').toLowerCase().trim()}`;
+
+        if (weekBuckets.has(bucketKey) || publishedKeys.has(dedupKey)) {
+            return {
+                ...item,
+                willAutoPublishMonday: false,
+                autoPublishReason: 'deduped_topic',
+                scheduledMondayDate
+            };
+        }
+
+        if (autoCount >= maxNewItems) {
+            return {
+                ...item,
+                willAutoPublishMonday: false,
+                autoPublishReason: 'limit_reached',
+                scheduledMondayDate
+            };
+        }
+
+        weekBuckets.add(bucketKey);
+        publishedKeys.add(dedupKey);
+        autoCount += 1;
+
+        return {
+            ...item,
+            willAutoPublishMonday: true,
+            autoPublishReason: 'auto',
+            scheduledMondayDate
+        };
+    });
+}
+
+/**
  * Curadoria automática semanal de novidades para psicólogos:
  * - Seleciona melhorias recentes relevantes aos profissionais (sem itens internos/admin)
  * - Agrupa temas repetidos na mesma semana (Segunda-feira)
@@ -895,7 +1036,7 @@ async function autoCuratePsiChangelog(options = {}) {
     }
 
     const candidates = changes.filter(item => {
-        if (!item || item.publishedToPsi === true || item.psiCurated === true) return false;
+        if (!item || item.publishedToPsi === true || item.psiCurated === true || item.autoPublishBlocked === true) return false;
         if (item.date && new Date(item.date) < sinceDate) return false;
         return isUserFacingChangelogEntry(item);
     });
@@ -976,6 +1117,7 @@ module.exports = {
     getPsychologistChangelog,
     getPsychologistGroupedEditions,
     isUserFacingChangelogEntry,
+    enrichChangelogList,
     autoCuratePsiChangelog,
     saveChangelogFile,
     CHANGELOG_PATH

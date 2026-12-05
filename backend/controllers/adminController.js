@@ -2548,16 +2548,25 @@ exports.togglePsiChangelogVisibility = async (req, res) => {
     try {
         const { togglePsiVisibility } = require('../services/changelogSyncService');
         const { id } = req.params;
-        const forceValue = req.body && typeof req.body.publishedToPsi === 'boolean' ? req.body.publishedToPsi : null;
-        const updated = togglePsiVisibility(id, forceValue);
+        let actionOrForce = null;
+        if (req.body && (req.body.action === 'authorize' || req.body.action === 'cancel')) {
+            actionOrForce = req.body.action;
+        } else if (req.body && typeof req.body.publishedToPsi === 'boolean') {
+            actionOrForce = req.body.publishedToPsi;
+        }
+        const updated = togglePsiVisibility(id, actionOrForce);
         if (!updated) {
             return res.status(404).json({ error: 'Item não encontrado.' });
         }
         res.json({ 
             success: true, 
             publishedToPsi: updated.publishedToPsi,
+            autoPublishBlocked: Boolean(updated.autoPublishBlocked),
+            willAutoPublishMonday: Boolean(updated.willAutoPublishMonday),
             entry: updated,
-            message: updated.publishedToPsi ? 'Item publicado para psicólogos!' : 'Item ocultado dos psicólogos.'
+            message: updated.publishedToPsi
+                ? 'Alteração autorizada para as novidades de segunda-feira!'
+                : 'Envio cancelado para os psicólogos.'
         });
     } catch (err) {
         console.error("Erro ao alternar visibilidade para psicólogos:", err);
