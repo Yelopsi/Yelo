@@ -1,5 +1,36 @@
 [
   {
+    "id": "change-git-ace5f580",
+    "date": "2026-12-05T20:27:53.000Z",
+    "commit": "ace5f580",
+    "author": "Anderson",
+    "title": "Correção: Garantir persistencia global do 'Ok, entendi' do aviso de valores entre navegadores e dispositivos (psi,mobile,auth)",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "garantir persistencia global do 'Ok, entendi' do aviso de valores entre navegadores e dispositivos",
+    "description": "Commit registrado no repositório: \"fix(psi,mobile,auth): garantir persistencia global do 'Ok, entendi' do aviso de valores entre navegadores e dispositivos\". Arquivos modificados: backend/.data/system_changelog.json, backend/config/dbFixes.js, backend/controllers/psychologistController.js, backend/data/system_changelog.json, backend/routes/psychologistRoutes.js (+4 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #ace5f580"
+    },
+    "after": {
+      "nova_versao": "garantir persistencia global do 'Ok, entendi' do aviso de valores entre navegadores e dispositivos"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/config/dbFixes.js",
+      "backend/controllers/psychologistController.js",
+      "backend/data/system_changelog.json",
+      "backend/routes/psychologistRoutes.js",
+      "mobile/src/app/(tabs)/index.tsx",
+      "public/psi/psi_dashboard.html",
+      "public/psi/psi_dashboard.js",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
     "id": "change-git-b577f05b",
     "date": "2026-12-05T20:07:30.000Z",
     "commit": "b577f05b",

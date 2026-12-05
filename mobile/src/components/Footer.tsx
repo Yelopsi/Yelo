@@ -76,26 +76,25 @@ export default function Footer({ topBgColor = '#ffffff' }: FooterProps) {
             <Text className="font-title text-white text-[20px] mb-4">Plataforma</Text>
             <View className="flex-row flex-wrap justify-center gap-x-6 gap-y-4">
               <TouchableOpacity onPress={() => router.push('/')}><Text className="font-sans text-[#adb5bd] text-[15px]">Início</Text></TouchableOpacity>
-              <TouchableOpacity onPress={() => router.push('/sobre_psis')}><Text className="font-sans text-[#adb5bd] text-[15px]">Sobre</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => router.push('/sobre_psis')}><Text className="font-sans text-[#adb5bd] text-[15px]">Nossos Psicólogos</Text></TouchableOpacity>
               <TouchableOpacity onPress={() => router.push('/perguntas')}><Text className="font-sans text-[#adb5bd] text-[15px]">Pergunte</Text></TouchableOpacity>
               <TouchableOpacity onPress={() => router.push('/profissionais')}><Text className="font-sans text-[#adb5bd] text-[15px]">Para Profissionais</Text></TouchableOpacity>
-              <TouchableOpacity onPress={() => router.push('/faq')}><Text className="font-sans text-[#adb5bd] text-[15px]">FAQ</Text></TouchableOpacity>
               <TouchableOpacity onPress={() => router.push('/blog')}><Text className="font-sans text-[#adb5bd] text-[15px]">Blog</Text></TouchableOpacity>
-              <TouchableOpacity onPress={() => router.push('/contato')}><Text className="font-sans text-[#adb5bd] text-[15px]">Contato</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => router.push('/faq')}><Text className="font-sans text-[#adb5bd] text-[15px]">FAQ</Text></TouchableOpacity>
               <TouchableOpacity onPress={() => router.push('/banco_de_talentos')}><Text className="font-sans text-[#adb5bd] text-[15px]">Banco de Talentos</Text></TouchableOpacity>
-              <TouchableOpacity onPress={() => Linking.openURL('https://site.cfp.org.br/wp-content/uploads/2012/07/codigo-de-etica-psicologia.pdf')}><Text className="font-sans text-[#adb5bd] text-[15px]">Código de Ética</Text></TouchableOpacity>
             </View>
           </View>
 
           {/* BLOCO 3: RECURSOS GRATUITOS */}
           <View className="mb-10 items-center">
-            <Text className="font-title text-white text-[20px] mb-4">Recursos Gratuitos</Text>
-            <View className="flex-row flex-wrap justify-center gap-x-6 gap-y-4 mb-4">
-              <TouchableOpacity onPress={() => router.push('/ferramentas/sos-ansiedade')}><Text className="font-sans text-[#adb5bd] text-[15px]">SOS Ansiedade</Text></TouchableOpacity>
+            <Text className="font-title text-white text-[20px] mb-4">Recursos gratuitos</Text>
+            <View className="flex-row flex-wrap justify-center gap-x-6 gap-y-4 mb-5">
               <TouchableOpacity onPress={() => router.push('/ferramentas/teste-terapia')}><Text className="font-sans text-[#adb5bd] text-[15px]">Terapia Ideal</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => router.push('/ferramentas/sos-ansiedade')}><Text className="font-sans text-[#adb5bd] text-[15px]">SOS Ansiedade</Text></TouchableOpacity>
               <TouchableOpacity onPress={() => router.push('/ferramentas/roda-da-vida')}><Text className="font-sans text-[#adb5bd] text-[15px]">Roda da Vida</Text></TouchableOpacity>
               <TouchableOpacity onPress={() => router.push('/ferramentas/calculadora-psi')}><Text className="font-sans text-[#adb5bd] text-[15px]">Calc. Honorários</Text></TouchableOpacity>
               <TouchableOpacity onPress={() => router.push('/ferramentas/gerador-bio')}><Text className="font-sans text-[#adb5bd] text-[15px]">Gerador de Bio</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => Linking.openURL('https://site.cfp.org.br/wp-content/uploads/2012/07/codigo_etica.pdf')}><Text className="font-sans text-[#adb5bd] text-[15px]">Código de Ética</Text></TouchableOpacity>
             </View>
 
             {/* Botão Apoio à Mulher */}
@@ -176,6 +175,7 @@ export default function Footer({ topBgColor = '#ffffff' }: FooterProps) {
               <TouchableOpacity onPress={() => router.push('/termos')}><Text className="font-sans text-[#adb5bd] text-[13px]">Termos de Uso</Text></TouchableOpacity>
               <TouchableOpacity onPress={() => router.push('/privacidade')}><Text className="font-sans text-[#adb5bd] text-[13px]">Privacidade</Text></TouchableOpacity>
               <TouchableOpacity onPress={() => router.push('/mapa_site')}><Text className="font-sans text-[#adb5bd] text-[13px]">Mapa do Site</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => router.push('/contato')}><Text className="font-sans text-[#adb5bd] text-[13px]">Contato</Text></TouchableOpacity>
             </View>
 
             <Text className="font-sans text-white/60 text-[13px] text-center">

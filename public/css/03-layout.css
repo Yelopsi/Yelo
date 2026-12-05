@@ -107,26 +107,26 @@ header.header-rolagem .btn-solid {
     margin: 0 auto;
     display: flex;
     flex-direction: column;
-    gap: 50px;
+    gap: 36px;
 }
 
 .rodape-grid {
     display: grid;
     grid-template-columns: 1fr;
-    gap: 40px;
+    gap: 36px;
 }
 
 .rodape-col-newsletter,
 .rodape-col-social {
     display: flex;
     flex-direction: column;
-    gap: 15px;
+    gap: 14px;
 }
 
 .rodape-col-links {
     display: flex;
     flex-direction: column;
-    gap: 15px;
+    gap: 14px;
     align-items: center;
     text-align: center;
 }
@@ -134,8 +134,14 @@ header.header-rolagem .btn-solid {
 .rodape-titulo {
     font-family: var(--font-titulos);
     color: white;
-    font-size: 1.3rem;
-    margin: 0 0 10px 0;
+    font-size: 1.2rem;
+    font-weight: 700;
+    margin: 0 0 6px 0;
+}
+
+.rodape-titulo-sub {
+    font-size: 1.05rem;
+    margin-top: 6px;
 }
 
 .rodape-social {
@@ -145,39 +151,57 @@ header.header-rolagem .btn-solid {
 }
 
 .rodape-social .icon-social-footer {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    justify-content: center;
+    gap: 10px;
     text-decoration: none;
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    background-color: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    color: #ffffff;
-    transition: all 0.3s ease;
+    color: #adb5bd;
+    font-size: 0.95rem;
+    transition: color 0.25s ease;
 }
 
-.rodape-social .icon-social-footer svg {
-    width: 20px;
-    height: 20px;
+.rodape-social .social-icon-circle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background-color: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+    transition: all 0.25s ease;
+    flex-shrink: 0;
+}
+
+.rodape-social .social-icon-circle svg {
+    width: 16px;
+    height: 16px;
     fill: currentColor;
 }
 
 .rodape-social .icon-social-footer:hover {
+    color: var(--cor-Yelo);
+}
+
+.rodape-social .icon-social-footer:hover .social-icon-circle {
     background-color: #ffffff;
+    border-color: #ffffff;
     color: var(--verde-escuro);
-    transform: translateY(-3px);
+    transform: translateY(-2px);
     box-shadow: 0 5px 15px rgba(0,0,0,0.2);
 }
 
-.rodape-col-newsletter {
+.rodape-newsletter {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
     text-align: left;
 }
 
-.rodape-newsletter p {
-    color: rgba(255, 255, 255, 0.7);
-    margin-bottom: 20px;
+.rodape-newsletter-texto p {
+    color: rgba(255, 255, 255, 0.72);
+    margin: 0;
     line-height: 1.5;
     font-size: 0.95rem;
 }
@@ -285,8 +309,37 @@ header.header-rolagem .btn-solid {
     box-shadow: 0 6px 20px rgba(139, 92, 246, 0.5);
 }
 
-@media (min-width: 768px) {
-    .li-apoio-mulher { margin-top: 10px; }
+.rodape-iniciativas {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 14px;
+    padding: 18px 22px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.rodape-iniciativas-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.rodape-iniciativas-eyebrow {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.55);
+}
+
+.rodape-iniciativas-desc {
+    margin: 0;
+    font-size: 0.9rem;
+    color: rgba(255, 255, 255, 0.78);
+    line-height: 1.45;
 }
 
 .rodape-divisor {
@@ -302,28 +355,37 @@ header.header-rolagem .btn-solid {
     flex-direction: column;
     align-items: center;
     text-align: center;
-    gap: 20px;
-    padding-top: 20px;
+    gap: 14px;
+    padding-top: 4px;
+}
+
+.rodape-base-linha {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
 }
 
 .rodape-bloco-rt p,
-.rodape-copyright p {
-    font-size: 0.85rem;
-    margin: 0 0 5px 0;
-    color: rgba(255, 255, 255, 0.6);
+.rodape-base-meta p {
+    font-size: 0.82rem;
+    margin: 0;
+    color: rgba(255, 255, 255, 0.58);
     line-height: 1.5;
 }
 
 .rodape-bloco-rt strong {
     color: #ffffff;
-    font-size: 0.95rem;
+    font-size: 0.9rem;
 }
 
 .rodape-links-legais {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 15px;
+    align-items: center;
+    gap: 10px;
 }
 
 .rodape-links-legais a {
@@ -331,6 +393,15 @@ header.header-rolagem .btn-solid {
     text-decoration: none;
     font-size: 0.85rem;
     transition: color 0.3s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.rodape-links-legais a:not(:last-child)::after {
+    content: "·";
+    color: rgba(255, 255, 255, 0.32);
+    pointer-events: none;
 }
 
 .rodape-links-legais a:hover { color: var(--cor-Yelo); }
@@ -408,9 +479,27 @@ header.header-rolagem .btn-solid {
     header:not(.header-rolagem) .botoes-acao .btn-outline:hover { background-color: rgba(255, 255, 255, 0.1) !important; }
     header.header-rolagem .botoes-acao .btn-outline { border: 2px solid var(--verde-escuro) !important; color: var(--verde-escuro) !important; }
 
-    /* Organização em Grid no Desktop */
+    /* Organização em Grid no Desktop (Fique por dentro em cima; 3 colunas abaixo) */
+    .rodape-newsletter {
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: center;
+        gap: 48px;
+    }
+
+    .rodape-newsletter-texto {
+        max-width: 520px;
+    }
+
+    .rodape-newsletter-form {
+        width: 100%;
+        max-width: 440px;
+        flex-shrink: 0;
+    }
+
     .rodape-grid {
-        grid-template-columns: 1.5fr 1fr 1fr 1.2fr;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 48px;
         align-items: start;
     }
     
@@ -418,6 +507,21 @@ header.header-rolagem .btn-solid {
     .rodape-col-links,
     .rodape-col-social {
         min-width: 0; /* FUNDAMENTAL: Impede o vazamento invisível que quebra o Grid */
+        align-items: flex-start;
+        text-align: left;
+    }
+
+    .rodape-social {
+        flex-direction: column;
+        gap: 11px;
+    }
+
+    .rodape-iniciativas {
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: center;
+        text-align: left;
+        padding: 18px 24px;
     }
     
     .newsletter-input-group {
@@ -446,34 +550,59 @@ header.header-rolagem .btn-solid {
         padding: 10px 20px;
         flex-shrink: 0;
     }
-.rodape-base {
+    .rodape-base {
+        align-items: stretch;
+        text-align: left;
+        gap: 12px;
+    }
+
+    .rodape-base-linha {
         flex-direction: row;
         justify-content: space-between;
-        align-items: flex-start;
-        text-align: left;
+        align-items: center;
     }
-    
-    .rodape-bloco-rt { text-align: left; }
-    .rodape-links-legais { justify-content: center; }
-    .rodape-copyright { text-align: right; }
+
+    .rodape-links-legais { justify-content: flex-start; }
+    .rodape-bloco-rt, .rodape-legal-copy { text-align: right; }
 
 }
 
 @media (min-width: 768px) and (max-width: 991px) {
     .rodape-grid {
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(3, 1fr);
+        gap: 24px;
+        align-items: start;
     }
-    .rodape-base {
-        flex-direction: row;
-        justify-content: space-between;
+    .rodape-col-links,
+    .rodape-col-social {
         align-items: flex-start;
         text-align: left;
     }
+    .rodape-social {
+        flex-direction: column;
+        gap: 10px;
+    }
+    .rodape-iniciativas {
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: center;
+        text-align: left;
+    }
+    .rodape-base {
+        align-items: stretch;
+        text-align: left;
+    }
+    .rodape-base-linha {
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: center;
+    }
+    .rodape-links-legais { justify-content: flex-start; }
 }
 
 /* --- RODAPÉ MOBILE (Centralização e Links em Linha) --- */
 @media (max-width: 767px) {
-    .rodape-col-newsletter {
+    .rodape-newsletter {
         text-align: center;
         align-items: center;
     }
@@ -494,5 +623,16 @@ header.header-rolagem .btn-solid {
     }
     .rodape-social, .app-download-row {
         justify-content: center;
+    }
+    .rodape-social .social-icon-circle {
+        width: 44px;
+        height: 44px;
+    }
+    .rodape-social .social-icon-circle svg {
+        width: 20px;
+        height: 20px;
+    }
+    .rodape-social .social-label {
+        display: none;
     }
 }
