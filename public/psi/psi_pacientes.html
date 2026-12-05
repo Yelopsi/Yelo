@@ -3,7 +3,7 @@
        MINHA AGENDA & PACIENTES — UX ALINHADA AO APP MOBILE (YELO)
        ============================================================ */
     .yelo-agenda-root {
-        max-width: 1120px;
+        max-width: 1260px;
         margin: 0 auto;
         padding-bottom: 90px;
         font-family: var(--font-principal);
@@ -151,9 +151,314 @@
     /* Layout Desktop + Mobile */
     .agenda-desktop-grid {
         display: grid;
-        grid-template-columns: 1fr 310px;
-        gap: 20px;
+        grid-template-columns: 1fr;
+        gap: 14px;
         align-items: start;
+    }
+
+    .desktop-view-switcher {
+        display: none;
+        background: #f1f5f9;
+        padding: 3px;
+        border-radius: 999px;
+        gap: 2px;
+        border: 1px solid #e2e8f0;
+    }
+
+    .desktop-view-btn {
+        border: none;
+        background: transparent;
+        color: #475569;
+        font-size: 0.78rem;
+        font-weight: 700;
+        padding: 6px 13px;
+        border-radius: 999px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+
+    .desktop-view-btn.active {
+        background: #ffffff;
+        color: #1B4332;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+
+    /* Grade Semanal Desktop */
+    .desktop-week-wrap {
+        width: 100%;
+        overflow-x: auto;
+    }
+
+    .desktop-week-grid {
+        display: grid;
+        grid-template-columns: 56px repeat(7, minmax(105px, 1fr));
+        min-width: 780px;
+    }
+
+    .desktop-week-corner {
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        border-right: 1px solid #f1f5f9;
+        padding: 10px 4px;
+        font-size: 0.68rem;
+        font-weight: 700;
+        color: #94a3b8;
+        text-align: center;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .desktop-week-day-hdr {
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        border-right: 1px solid #f1f5f9;
+        padding: 9px 6px;
+        text-align: center;
+        cursor: pointer;
+        border-top: none;
+        border-left: none;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        transition: background 0.14s ease;
+    }
+
+    .desktop-week-day-hdr:last-child {
+        border-right: none;
+    }
+
+    .desktop-week-day-hdr:hover {
+        background: #f0fdf4;
+    }
+
+    .desktop-week-day-hdr.is-selected {
+        background: #f0fdf4;
+        box-shadow: inset 0 -2px 0 #1B4332;
+    }
+
+    .desktop-week-wd {
+        font-size: 0.68rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: #64748b;
+    }
+
+    .desktop-week-num {
+        width: 28px;
+        height: 28px;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-family: var(--font-titulos);
+        font-size: 0.9rem;
+        font-weight: 700;
+        color: #1e293b;
+    }
+
+    .desktop-week-day-hdr.is-today .desktop-week-num {
+        background: #1B4332;
+        color: #ffffff;
+    }
+
+    .desktop-week-day-hdr.is-today .desktop-week-wd {
+        color: #1B4332;
+    }
+
+    .desktop-week-hour-cell {
+        border-bottom: 1px solid #f1f5f9;
+        border-right: 1px solid #f1f5f9;
+        padding: 8px 6px;
+        font-size: 0.74rem;
+        font-weight: 600;
+        color: #94a3b8;
+        text-align: center;
+        background: #fcfdfd;
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+    }
+
+    .desktop-week-hour-cell.off-peak {
+        color: #1B4332;
+        background: #f8fafc;
+    }
+
+    .desktop-week-slot-cell {
+        border-bottom: 1px solid #f1f5f9;
+        border-right: 1px solid #f1f5f9;
+        padding: 4px;
+        min-height: 54px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        position: relative;
+        background: #ffffff;
+        transition: background 0.12s ease;
+    }
+
+    .desktop-week-slot-cell:nth-child(8n) {
+        border-right: none;
+    }
+
+    .desktop-week-slot-cell.off-peak {
+        background: #fafcfb;
+    }
+
+    .desktop-week-slot-cell.is-today-col {
+        background: rgba(240, 253, 244, 0.35);
+    }
+
+    .desktop-week-cell-add {
+        flex: 1;
+        width: 100%;
+        min-height: 42px;
+        border: 1px dashed transparent;
+        border-radius: 9px;
+        background: transparent;
+        color: transparent;
+        font-size: 0.75rem;
+        font-weight: 700;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.14s ease;
+    }
+
+    .desktop-week-slot-cell:hover .desktop-week-cell-add {
+        background: #f0fdf4;
+        border-color: #bbf7d0;
+        color: #1B4332;
+    }
+
+    .desktop-week-evt {
+        width: 100%;
+        border-radius: 8px;
+        padding: 5px 7px;
+        text-align: left;
+        border: none;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .desktop-week-evt:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 3px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    .desktop-week-evt-title {
+        font-size: 0.74rem;
+        font-weight: 700;
+        line-height: 1.2;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .desktop-week-evt-time {
+        font-size: 0.66rem;
+        font-weight: 600;
+        line-height: 1.1;
+    }
+
+    /* Slot vazio desktop com acao rapida na linha (Visao Dia) */
+    .desktop-empty-slot-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+    }
+
+    .desktop-empty-slot-main {
+        flex: 1;
+        height: 36px;
+        border-radius: 10px;
+        border: 1px dashed transparent;
+        background: transparent;
+        color: #94a3b8;
+        font-size: 0.8rem;
+        font-weight: 500;
+        text-align: left;
+        padding: 0 12px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .app-timeline-row:hover .desktop-empty-slot-main {
+        background: #f8fafc;
+        border-color: #dbe3ea;
+        color: #475569;
+    }
+
+    .desktop-empty-slot-main:hover {
+        background: #f0fdf4 !important;
+        border-color: #1B4332 !important;
+        color: #1B4332 !important;
+    }
+
+    .desktop-empty-slot-free {
+        opacity: 0;
+        height: 32px;
+        padding: 0 11px;
+        border-radius: 999px;
+        border: 1px solid #bbf7d0;
+        background: #f0fdf4;
+        color: #1B4332;
+        font-size: 0.74rem;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: opacity 0.15s ease, background 0.15s ease;
+    }
+
+    .app-timeline-row:hover .desktop-empty-slot-free,
+    .desktop-empty-slot-free:focus-visible {
+        opacity: 1;
+    }
+
+    .desktop-empty-slot-free:hover {
+        background: #dcfce7;
+    }
+
+    .sidebar-week-stats {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-bottom: 12px;
+    }
+
+    .sidebar-stat-box {
+        background: #ffffff;
+        border: 1px solid #dcfce7;
+        border-radius: 12px;
+        padding: 9px 10px;
+        text-align: center;
+    }
+
+    .sidebar-stat-box strong {
+        display: block;
+        font-family: var(--font-titulos);
+        font-size: 1.25rem;
+        color: #1B4332;
+        line-height: 1.1;
+    }
+
+    .sidebar-stat-box span {
+        display: block;
+        font-size: 0.69rem;
+        font-weight: 600;
+        color: #64748b;
+        margin-top: 2px;
     }
 
     .agenda-surface-card {
@@ -951,9 +1256,103 @@
         transition: all 0.14s ease;
     }
 
+    @media (min-width: 1025px) {
+        .agenda-hero-header {
+            padding: 18px 24px;
+            margin-bottom: 16px;
+        }
+        .agenda-desktop-grid {
+            grid-template-columns: minmax(0, 1fr) 310px;
+            grid-template-rows: auto 1fr;
+            column-gap: 20px;
+            row-gap: 14px;
+        }
+        .agenda-surface-card {
+            grid-column: 1;
+            grid-row: 1 / span 2;
+        }
+        .agenda-visibility-card {
+            grid-column: 2;
+            grid-row: 1;
+            margin-bottom: 0;
+            padding: 14px 16px;
+            border-radius: 18px;
+        }
+        .agenda-desktop-sidebar {
+            grid-column: 2;
+            grid-row: 2;
+        }
+        .agenda-surface-topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 14px 20px;
+            border-bottom: 1px solid #f1f5f9;
+            flex-wrap: wrap;
+        }
+        .app-agenda-toolbar {
+            padding: 0;
+            border-bottom: none;
+            gap: 8px;
+        }
+        .app-primary-actions-row {
+            display: flex;
+            align-items: center;
+            padding: 0;
+            gap: 8px;
+        }
+        .app-pill-btn-outline,
+        .app-pill-btn-solid {
+            height: 36px;
+            padding: 0 15px;
+            font-size: 0.84rem;
+        }
+        .desktop-view-switcher {
+            display: inline-flex;
+        }
+        .app-legend-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 20px;
+            margin-top: 0;
+            text-align: left;
+            gap: 12px;
+        }
+        .app-legend-items {
+            justify-content: flex-start;
+        }
+        .app-timeline-hint {
+            margin: 0;
+        }
+        .app-timeline-row {
+            min-height: 48px;
+            padding: 5px 20px;
+        }
+        .patients-list-grid-desktop {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+        }
+        .patient-row-card {
+            border: 1px solid #eef2f6;
+            background: #fafbfc;
+            padding: 14px 16px;
+            border-radius: 16px;
+        }
+        .patient-row-card:hover {
+            border-color: #cce5d4;
+            background: #f0fdf4;
+        }
+    }
+
     @media (max-width: 1024px) {
         .agenda-desktop-grid {
             grid-template-columns: 1fr;
+        }
+        .agenda-visibility-card {
+            margin-bottom: 0;
         }
         .agenda-desktop-sidebar {
             display: none;
@@ -1014,46 +1413,53 @@
         </div>
     </div>
 
-    <!-- VISÃO 1: AGENDA (TIMELINE INTELIGENTE + MINI CALENDÁRIO NO DESKTOP) -->
+    <!-- VISÃO 1: AGENDA (TIMELINE INTELIGENTE + GRADE SEMANAL E MINI CALENDÁRIO NO DESKTOP) -->
     <div id="view-agenda-section">
-        <div class="agenda-visibility-card">
-            <div class="agenda-visibility-info">
-                <span class="agenda-visibility-title">🌐 Mostrar horários livres na página pública</span>
-                <span class="agenda-visibility-desc" id="agenda-visibility-desc">Quando ativado, seus horários marcados como "Disponível" aparecem no seu perfil público.</span>
-            </div>
-            <label class="yelo-toggle-switch" aria-label="Mostrar horários livres na página pública">
-                <input type="checkbox" id="toggle-public-availability" checked>
-                <span class="yelo-toggle-slider"></span>
-            </label>
-        </div>
         <div class="agenda-desktop-grid">
+            <!-- VISIBILIDADE PÚBLICA (Topo no Mobile, Topo da Sidebar no Desktop) -->
+            <div class="agenda-visibility-card">
+                <div class="agenda-visibility-info">
+                    <span class="agenda-visibility-title">🌐 Mostrar horários livres na página pública</span>
+                    <span class="agenda-visibility-desc" id="agenda-visibility-desc">Quando ativado, seus horários marcados como "Disponível" aparecem no seu perfil público.</span>
+                </div>
+                <label class="yelo-toggle-switch" aria-label="Mostrar horários livres na página pública">
+                    <input type="checkbox" id="toggle-public-availability" checked>
+                    <span class="yelo-toggle-slider"></span>
+                </label>
+            </div>
+
             <!-- COLUNA PRINCIPAL: TIMELINE -->
             <div class="agenda-surface-card">
-                <!-- TOOLBAR -->
-                <div class="app-agenda-toolbar">
-                    <div class="app-nav-cluster">
-                        <button type="button" id="btn-prev-day" class="app-circle-nav-btn" aria-label="Dia anterior">❮</button>
-                        <button type="button" id="btn-next-day" class="app-circle-nav-btn" aria-label="Próximo dia">❯</button>
-                        <button type="button" id="btn-today-day" class="app-today-pill">Hoje</button>
+                <!-- TOPBAR UNIFICADA NO DESKTOP (TOOLBAR + AÇÕES RÁPIDAS) -->
+                <div class="agenda-surface-topbar">
+                    <div class="app-agenda-toolbar">
+                        <div class="app-nav-cluster">
+                            <button type="button" id="btn-prev-day" class="app-circle-nav-btn" aria-label="Período anterior">❮</button>
+                            <button type="button" id="btn-next-day" class="app-circle-nav-btn" aria-label="Próximo período">❯</button>
+                            <button type="button" id="btn-today-day" class="app-today-pill">Hoje</button>
+                        </div>
+
+                        <button type="button" id="btn-open-calendar-picker" class="app-date-picker-pill">
+                            <span>📅</span>
+                            <span id="formatted-date-title">--</span>
+                            <span style="font-size: 0.78rem;">▾</span>
+                        </button>
                     </div>
 
-                    <button type="button" id="btn-open-calendar-picker" class="app-date-picker-pill">
-                        <span>📅</span>
-                        <span id="formatted-date-title">--</span>
-                        <span style="font-size: 0.78rem;">▾</span>
-                    </button>
-                </div>
-
-                <!-- BOTÕES 50% / 50%: PACIENTES & + AGENDAR -->
-                <div class="app-primary-actions-row">
-                    <button type="button" id="btn-switch-to-patients" class="app-pill-btn-outline">
-                        <span>Pacientes</span>
-                        <span class="app-count-chip" id="patients-count-pill">0</span>
-                    </button>
-                    <button type="button" id="btn-open-new-appt" class="app-pill-btn-solid">
-                        <span style="font-size: 1.15rem; line-height: 1;">+</span>
-                        <span>Agendar</span>
-                    </button>
+                    <div class="app-primary-actions-row">
+                        <div class="desktop-view-switcher" id="desktop-view-switcher" role="group" aria-label="Modo de visualização">
+                            <button type="button" class="desktop-view-btn active" data-view-mode="week">Semana</button>
+                            <button type="button" class="desktop-view-btn" data-view-mode="day">Dia</button>
+                        </div>
+                        <button type="button" id="btn-switch-to-patients" class="app-pill-btn-outline">
+                            <span>Pacientes</span>
+                            <span class="app-count-chip" id="patients-count-pill">0</span>
+                        </button>
+                        <button type="button" id="btn-open-new-appt" class="app-pill-btn-solid">
+                            <span style="font-size: 1.05rem; line-height: 1;">+</span>
+                            <span>Agendar</span>
+                        </button>
+                    </div>
                 </div>
 
                 <!-- PRÓXIMOS ATENDIMENTOS -->
@@ -1125,12 +1531,22 @@
                 </div>
 
                 <div class="mini-cal-card" style="background: #f0fdf4; border-color: #bbf7d0;">
-                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
-                        <span style="font-size: 1.1rem;">💡</span>
-                        <strong style="color: #1B4332; font-size: 0.92rem;">Atraia novos pacientes!</strong>
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px;">
+                        <span style="font-size: 1.05rem;">📊</span>
+                        <strong style="color: #1B4332; font-size: 0.92rem;">Resumo da semana</strong>
                     </div>
-                    <p style="margin: 0 0 12px 0; color: #166534; font-size: 0.83rem; line-height: 1.48;">
-                        Todo <strong>Horário Disponível</strong> criado aqui (único ou recorrente) aparece em tempo real na agenda do seu perfil público para pré-reserva no WhatsApp.
+                    <div class="sidebar-week-stats">
+                        <div class="sidebar-stat-box">
+                            <strong id="sidebar-week-sessions-count">0</strong>
+                            <span>Consultas</span>
+                        </div>
+                        <div class="sidebar-stat-box">
+                            <strong id="sidebar-week-avail-count">0</strong>
+                            <span>Horários livres</span>
+                        </div>
+                    </div>
+                    <p style="margin: 0 0 12px 0; color: #166534; font-size: 0.8rem; line-height: 1.45;">
+                        Horários <strong>Disponíveis</strong> aparecem no seu perfil público quando o controle acima estiver ativo.
                     </p>
                     <button type="button" id="btn-sidebar-add-free" style="width: 100%; background: #1B4332; color: #ffffff; border: none; border-radius: 999px; padding: 9px 14px; font-weight: 700; font-size: 0.84rem; cursor: pointer;">
                         + Abrir Horário Livre
@@ -1166,7 +1582,7 @@
                 </select>
             </div>
 
-            <div id="patients-list-container"></div>
+            <div id="patients-list-container" class="patients-list-grid-desktop"></div>
         </div>
     </div>
 </div>
@@ -1623,11 +2039,18 @@
     // ============================================================
     // ESTADO DA PÁGINA
     // ============================================================
+    let savedDesktopMode = 'week';
+    try {
+        const storedMode = localStorage.getItem('yelo_agenda_desktop_mode');
+        if (storedMode === 'day' || storedMode === 'week') savedDesktopMode = storedMode;
+    } catch (_) {}
+
     const state = {
         patients: [],
         appointments: [],
         showPublicAvailability: true,
         isSavingPublicAvailability: false,
+        desktopViewMode: savedDesktopMode,
         selectedDate: new Date(),
         calendarFocusDate: new Date(),
         view24h: false,
@@ -1640,6 +2063,27 @@
         detailPatient: null
     };
 
+    function isDesktopViewport() {
+        return window.innerWidth >= 1025;
+    }
+
+    function isDesktopWeekView() {
+        return isDesktopViewport() && state.desktopViewMode === 'week';
+    }
+
+    function getWeekDays(refDate) {
+        const base = new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate());
+        const sunday = new Date(base);
+        sunday.setDate(base.getDate() - base.getDay());
+        const days = [];
+        for (let i = 0; i < 7; i++) {
+            const day = new Date(sunday);
+            day.setDate(sunday.getDate() + i);
+            days.push(day);
+        }
+        return days;
+    }
+
     // Move modais para body para evitar clipping/zoom em SPA sem duplicar entre navegações
     const PACIENTES_MODAL_IDS = ['modal-event-actions', 'modal-appt-form', 'modal-calendar-picker', 'modal-patient-detail', 'modal-patient-form'];
     PACIENTES_MODAL_IDS.forEach(id => {
@@ -1651,7 +2095,25 @@
         if (modalInMain.parentNode !== document.body) document.body.appendChild(modalInMain);
     });
 
+    let lastIsDesktop = isDesktopViewport();
+    const handleAgendaResize = () => {
+        const nowDesktop = isDesktopViewport();
+        if (nowDesktop !== lastIsDesktop) {
+            lastIsDesktop = nowDesktop;
+            renderAll();
+        }
+    };
+    if (window.__yeloAgendaResizeHandler) {
+        window.removeEventListener('resize', window.__yeloAgendaResizeHandler);
+    }
+    window.__yeloAgendaResizeHandler = handleAgendaResize;
+    window.addEventListener('resize', handleAgendaResize);
+
     window.cleanupPacientesAgenda = function() {
+        if (window.__yeloAgendaResizeHandler) {
+            window.removeEventListener('resize', window.__yeloAgendaResizeHandler);
+            window.__yeloAgendaResizeHandler = null;
+        }
         PACIENTES_MODAL_IDS.forEach(id => {
             document.querySelectorAll(`body > #${id}, body > [data-yelo-page-portal="psi_pacientes.html"]`).forEach(el => {
                 el.classList.remove('open');
@@ -1715,22 +2177,53 @@
 
     function renderToolbarAndSyncBadge() {
         const d = state.selectedDate;
-        const formattedTitle = `${d.getDate()} De ${MONTHS_SHORT[d.getMonth()]} De ${d.getFullYear()}`;
+        const weekMode = isDesktopWeekView();
+        const weekDays = getWeekDays(d);
+
+        document.querySelectorAll('#desktop-view-switcher .desktop-view-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.getAttribute('data-view-mode') === state.desktopViewMode);
+        });
+
+        const formattedTitle = weekMode
+            ? `${weekDays[0].getDate()} ${MONTHS_SHORT[weekDays[0].getMonth()]} – ${weekDays[6].getDate()} ${MONTHS_SHORT[weekDays[6].getMonth()]} ${weekDays[6].getFullYear()}`
+            : `${d.getDate()} De ${MONTHS_SHORT[d.getMonth()]} De ${d.getFullYear()}`;
         const titleEl = document.getElementById('formatted-date-title');
         if (titleEl) titleEl.textContent = formattedTitle;
 
         const todayBtn = document.getElementById('btn-today-day');
-        if (todayBtn) todayBtn.classList.toggle('is-today', isSameLocalDay(d, new Date()));
+        const todayRef = new Date();
+        if (todayBtn) {
+            const isTodayOrThisWeek = weekMode
+                ? weekDays.some(wd => isSameLocalDay(wd, todayRef))
+                : isSameLocalDay(d, todayRef);
+            todayBtn.classList.toggle('is-today', isTodayOrThisWeek);
+        }
 
         const dayHeader = document.getElementById('day-header-title');
         if (dayHeader) {
-            dayHeader.textContent = `${DAYS_FULL[d.getDay()]}, ${d.getDate()} DE ${MONTHS_FULL[d.getMonth()]}`;
+            dayHeader.textContent = weekMode
+                ? `SEMANA DE ${String(weekDays[0].getDate()).padStart(2, '0')} ${MONTHS_SHORT[weekDays[0].getMonth()].toUpperCase()} A ${String(weekDays[6].getDate()).padStart(2, '0')} ${MONTHS_SHORT[weekDays[6].getMonth()].toUpperCase()}`
+                : `${DAYS_FULL[d.getDay()]}, ${d.getDate()} DE ${MONTHS_FULL[d.getMonth()]}`;
         }
 
         const countChip = document.getElementById('patients-count-pill');
         if (countChip) {
             const activeCount = state.patients.filter(p => (p.status || 'ativo') === 'ativo').length;
             countChip.textContent = String(activeCount || state.patients.length);
+        }
+
+        // Resumo semanal para o card lateral no Desktop
+        const wStart = new Date(weekDays[0].getFullYear(), weekDays[0].getMonth(), weekDays[0].getDate(), 0, 0, 0, 0);
+        const wEnd = new Date(weekDays[6].getFullYear(), weekDays[6].getMonth(), weekDays[6].getDate(), 23, 59, 59, 999);
+        const weekExpanded = expandAppointmentsInLocalRange(state.appointments, wStart, wEnd)
+            .filter(a => a.status && a.status !== 'cancelled');
+        const weekSessionsEl = document.getElementById('sidebar-week-sessions-count');
+        const weekAvailEl = document.getElementById('sidebar-week-avail-count');
+        if (weekSessionsEl) {
+            weekSessionsEl.textContent = String(weekExpanded.filter(a => a.status !== 'available').length);
+        }
+        if (weekAvailEl) {
+            weekAvailEl.textContent = String(weekExpanded.filter(a => a.status === 'available').length);
         }
 
         const now = new Date();
@@ -1829,19 +2322,12 @@
         });
     }
 
-    function renderTimeline() {
-        const container = document.getElementById('app-timeline-rows');
-        const offpeakTop = document.getElementById('offpeak-top-bar');
-        const earlyBadge = document.getElementById('early-events-badge');
-        const lateBadge = document.getElementById('late-events-badge');
-        const earlyBtn = document.getElementById('btn-toggle-early');
-        const lateBtn = document.getElementById('btn-toggle-late');
-        const earlyLabel = document.getElementById('early-toggle-label');
-        const lateLabel = document.getElementById('late-toggle-label');
-        if (!container) return;
+    function renderWeekTimeline(container, patientsMap) {
+        const weekDays = getWeekDays(state.selectedDate);
+        const wStart = new Date(weekDays[0].getFullYear(), weekDays[0].getMonth(), weekDays[0].getDate(), 0, 0, 0, 0);
+        const wEnd = new Date(weekDays[6].getFullYear(), weekDays[6].getMonth(), weekDays[6].getDate(), 23, 59, 59, 999);
 
-        const patientsMap = getPatientsMap();
-        const dayAppointments = expandAppointmentsForLocalDay(state.appointments, state.selectedDate)
+        const weekAppointments = expandAppointmentsInLocalRange(state.appointments, wStart, wEnd)
             .filter(a => a.start && a.status !== 'cancelled')
             .map(a => {
                 if (a.status === 'available') return a;
@@ -1851,10 +2337,120 @@
             .sort((a, b) => new Date(a.start) - new Date(b.start));
 
         const hintEl = document.getElementById('app-timeline-hint');
-        if (hintEl) hintEl.style.display = dayAppointments.length > 0 ? 'block' : 'none';
+        if (hintEl) {
+            hintEl.style.display = 'block';
+            hintEl.textContent = weekAppointments.length > 0
+                ? 'Clique em um horário para editar ou gerenciar • passe o mouse para agendar'
+                : 'Passe o mouse em qualquer horário da semana para agendar';
+        }
 
-        const earlyCount = dayAppointments.filter(a => new Date(a.start).getHours() < 8).length;
-        const lateCount = dayAppointments.filter(a => new Date(a.start).getHours() > 21).length;
+        const earlyCount = weekAppointments.filter(a => new Date(a.start).getHours() < 8).length;
+        const lateCount = weekAppointments.filter(a => new Date(a.start).getHours() > 21).length;
+        updateOffpeakControls(earlyCount, lateCount);
+
+        const hoursSet = buildVisibleHoursSet(weekAppointments);
+        const sortedHours = Array.from(hoursSet).sort((a, b) => a - b);
+
+        const todayRef = new Date();
+        const wrap = document.createElement('div');
+        wrap.className = 'desktop-week-wrap';
+
+        const grid = document.createElement('div');
+        grid.className = 'desktop-week-grid';
+
+        const corner = document.createElement('div');
+        corner.className = 'desktop-week-corner';
+        corner.textContent = 'Hora';
+        grid.appendChild(corner);
+
+        weekDays.forEach(dayDt => {
+            const isToday = isSameLocalDay(dayDt, todayRef);
+            const isSel = isSameLocalDay(dayDt, state.selectedDate);
+            const hdrBtn = document.createElement('button');
+            hdrBtn.type = 'button';
+            hdrBtn.className = `desktop-week-day-hdr${isToday ? ' is-today' : ''}${isSel ? ' is-selected' : ''}`;
+            hdrBtn.title = 'Selecionar este dia';
+            hdrBtn.innerHTML = `
+                <span class="desktop-week-wd">${escapeText(DAYS_SHORT[dayDt.getDay()])}</span>
+                <span class="desktop-week-num">${dayDt.getDate()}</span>
+            `;
+            hdrBtn.addEventListener('click', () => {
+                state.selectedDate = new Date(dayDt);
+                state.calendarFocusDate = new Date(dayDt);
+                renderAll();
+            });
+            grid.appendChild(hdrBtn);
+        });
+
+        const byDayHour = new Map();
+        weekAppointments.forEach(evt => {
+            const s = new Date(evt.start);
+            const key = `${toLocalISODate(s)}_${s.getHours()}`;
+            if (!byDayHour.has(key)) byDayHour.set(key, []);
+            byDayHour.get(key).push(evt);
+        });
+
+        sortedHours.forEach(h => {
+            const hourLabel = `${String(h).padStart(2, '0')}:00`;
+            const isOffPeak = h < 8 || h > 21;
+
+            const hourCell = document.createElement('div');
+            hourCell.className = `desktop-week-hour-cell${isOffPeak ? ' off-peak' : ''}`;
+            hourCell.textContent = hourLabel;
+            grid.appendChild(hourCell);
+
+            weekDays.forEach(dayDt => {
+                const iso = toLocalISODate(dayDt);
+                const cellEvts = byDayHour.get(`${iso}_${h}`) || [];
+                const isTodayCol = isSameLocalDay(dayDt, todayRef);
+
+                const cell = document.createElement('div');
+                cell.className = `desktop-week-slot-cell${isOffPeak ? ' off-peak' : ''}${isTodayCol ? ' is-today-col' : ''}`;
+
+                if (cellEvts.length === 0) {
+                    const addBtn = document.createElement('button');
+                    addBtn.type = 'button';
+                    addBtn.className = 'desktop-week-cell-add';
+                    addBtn.title = `Agendar em ${DAYS_SHORT[dayDt.getDay()]} ${dayDt.getDate()}/${dayDt.getMonth() + 1} às ${hourLabel}`;
+                    addBtn.textContent = '+';
+                    addBtn.addEventListener('click', () => openApptModal({ mode: 'new', type: 'session', date: dayDt, time: hourLabel }));
+                    cell.appendChild(addBtn);
+                } else {
+                    cellEvts.forEach(evt => {
+                        const startDt = new Date(evt.start);
+                        const pal = getPillPalette(evt.status);
+                        const recTag = (evt.isRecurring || isRecurringRuleRow(evt)) ? ' 🔁' : '';
+                        const evtBtn = document.createElement('button');
+                        evtBtn.type = 'button';
+                        evtBtn.className = 'desktop-week-evt';
+                        evtBtn.style.background = pal.bg;
+                        evtBtn.style.color = pal.text;
+                        evtBtn.style.border = pal.border;
+                        evtBtn.innerHTML = `
+                            <span class="desktop-week-evt-title">${escapeText((evt.title || 'Agendamento') + recTag)}</span>
+                            <span class="desktop-week-evt-time" style="color: ${pal.sub};">${escapeText(formatHHMM(startDt))}</span>
+                        `;
+                        evtBtn.addEventListener('click', () => openEventActionSheet(evt));
+                        cell.appendChild(evtBtn);
+                    });
+                }
+                grid.appendChild(cell);
+            });
+        });
+
+        wrap.appendChild(grid);
+        container.innerHTML = '';
+        container.appendChild(wrap);
+    }
+
+    function updateOffpeakControls(earlyCount, lateCount) {
+        const offpeakTop = document.getElementById('offpeak-top-bar');
+        const earlyBadge = document.getElementById('early-events-badge');
+        const lateBadge = document.getElementById('late-events-badge');
+        const earlyBtn = document.getElementById('btn-toggle-early');
+        const lateBtn = document.getElementById('btn-toggle-late');
+        const earlyLabel = document.getElementById('early-toggle-label');
+        const lateLabel = document.getElementById('late-toggle-label');
 
         if (offpeakTop) offpeakTop.style.display = state.view24h ? 'none' : 'flex';
         if (earlyBtn) earlyBtn.classList.toggle('active', state.showEarlyHours);
@@ -1873,7 +2469,9 @@
             lateBadge.style.display = (lateCount > 0 && !state.showLateHours) ? 'inline-block' : 'none';
             lateBadge.textContent = String(lateCount);
         }
+    }
 
+    function buildVisibleHoursSet(appointmentsList) {
         const hoursSet = new Set();
         if (state.view24h) {
             for (let h = 0; h <= 23; h++) hoursSet.add(h);
@@ -1882,10 +2480,44 @@
             for (let h = 8; h <= 21; h++) hoursSet.add(h);
             if (state.showLateHours) { hoursSet.add(22); hoursSet.add(23); }
         }
-        dayAppointments.forEach(a => hoursSet.add(new Date(a.start).getHours()));
+        appointmentsList.forEach(a => hoursSet.add(new Date(a.start).getHours()));
+        return hoursSet;
+    }
 
-        const sortedHours = Array.from(hoursSet).sort((a, b) => a - b);
+    function renderTimeline() {
+        const container = document.getElementById('app-timeline-rows');
+        if (!container) return;
+
+        const patientsMap = getPatientsMap();
+        if (isDesktopWeekView()) {
+            renderWeekTimeline(container, patientsMap);
+            return;
+        }
+
+        const dayAppointments = expandAppointmentsForLocalDay(state.appointments, state.selectedDate)
+            .filter(a => a.start && a.status !== 'cancelled')
+            .map(a => {
+                if (a.status === 'available') return a;
+                const linkedP = a.patientId != null ? patientsMap.get(String(a.patientId)) : null;
+                return linkedP?.nome ? { ...a, title: linkedP.nome } : a;
+            })
+            .sort((a, b) => new Date(a.start) - new Date(b.start));
+
+        const hintEl = document.getElementById('app-timeline-hint');
+        if (hintEl) {
+            hintEl.style.display = dayAppointments.length > 0 ? 'block' : 'none';
+            hintEl.textContent = isDesktopViewport()
+                ? 'Clique em um horário para gerenciar, editar ou excluir'
+                : 'Toque em um horário para gerenciar, editar ou excluir';
+        }
+
+        const earlyCount = dayAppointments.filter(a => new Date(a.start).getHours() < 8).length;
+        const lateCount = dayAppointments.filter(a => new Date(a.start).getHours() > 21).length;
+        updateOffpeakControls(earlyCount, lateCount);
+
+        const sortedHours = Array.from(buildVisibleHoursSet(dayAppointments)).sort((a, b) => a - b);
         container.innerHTML = '';
+        const desktopMode = isDesktopViewport();
 
         sortedHours.forEach(h => {
             const hourLabel = `${String(h).padStart(2, '0')}:00`;
@@ -1904,12 +2536,33 @@
             contentCol.className = 'app-timeline-content';
 
             if (evtsInHour.length === 0) {
-                const emptyBtn = document.createElement('button');
-                emptyBtn.type = 'button';
-                emptyBtn.className = 'app-slot-empty-btn';
-                emptyBtn.textContent = '+ Toque para agendar';
-                emptyBtn.addEventListener('click', () => openApptModal({ mode: 'new', type: 'session', time: hourLabel }));
-                contentCol.appendChild(emptyBtn);
+                if (desktopMode) {
+                    const emptyRow = document.createElement('div');
+                    emptyRow.className = 'desktop-empty-slot-row';
+
+                    const mainBtn = document.createElement('button');
+                    mainBtn.type = 'button';
+                    mainBtn.className = 'desktop-empty-slot-main';
+                    mainBtn.innerHTML = `<span>+ Agendar às ${hourLabel}</span>`;
+                    mainBtn.addEventListener('click', () => openApptModal({ mode: 'new', type: 'session', time: hourLabel }));
+
+                    const freeBtn = document.createElement('button');
+                    freeBtn.type = 'button';
+                    freeBtn.className = 'desktop-empty-slot-free';
+                    freeBtn.textContent = '+ Horário livre';
+                    freeBtn.addEventListener('click', () => openApptModal({ mode: 'new', type: 'available', time: hourLabel }));
+
+                    emptyRow.appendChild(mainBtn);
+                    emptyRow.appendChild(freeBtn);
+                    contentCol.appendChild(emptyRow);
+                } else {
+                    const emptyBtn = document.createElement('button');
+                    emptyBtn.type = 'button';
+                    emptyBtn.className = 'app-slot-empty-btn';
+                    emptyBtn.textContent = '+ Toque para agendar';
+                    emptyBtn.addEventListener('click', () => openApptModal({ mode: 'new', type: 'session', time: hourLabel }));
+                    contentCol.appendChild(emptyBtn);
+                }
             } else {
                 evtsInHour.forEach(evt => {
                     const startDt = new Date(evt.start);
@@ -2196,7 +2849,7 @@
         });
     }
 
-    function openApptModal({ mode = 'new', type = 'session', time = '14:00', event = null } = {}) {
+    function openApptModal({ mode = 'new', type = 'session', date = null, time = '14:00', event = null } = {}) {
         const modal = document.getElementById('modal-appt-form');
         const scopeBox = document.getElementById('edit-recurring-scope-box');
         const submitBtn = document.getElementById('btn-submit-appt');
@@ -2231,7 +2884,7 @@
             state.editingAppt = null;
             icon.textContent = '📅';
             heading.textContent = 'Agendar Horário';
-            dateInput.value = toLocalISODate(state.selectedDate);
+            dateInput.value = toLocalISODate(date || state.selectedDate);
             timeInput.value = time || '14:00';
             recSelect.value = 'none';
             setApptModalType(type);
@@ -2511,19 +3164,31 @@
     // EVENT LISTENERS
     // ============================================================
     document.getElementById('btn-prev-day').addEventListener('click', () => {
+        const step = isDesktopWeekView() ? 7 : 1;
         const d = new Date(state.selectedDate);
-        d.setDate(d.getDate() - 1);
+        d.setDate(d.getDate() - step);
         state.selectedDate = d;
         state.calendarFocusDate = new Date(d);
         renderAll();
     });
 
     document.getElementById('btn-next-day').addEventListener('click', () => {
+        const step = isDesktopWeekView() ? 7 : 1;
         const d = new Date(state.selectedDate);
-        d.setDate(d.getDate() + 1);
+        d.setDate(d.getDate() + step);
         state.selectedDate = d;
         state.calendarFocusDate = new Date(d);
         renderAll();
+    });
+
+    document.querySelectorAll('#desktop-view-switcher .desktop-view-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const nextMode = btn.getAttribute('data-view-mode');
+            if (nextMode !== 'day' && nextMode !== 'week') return;
+            state.desktopViewMode = nextMode;
+            try { localStorage.setItem('yelo_agenda_desktop_mode', nextMode); } catch (_) {}
+            renderAll();
+        });
     });
 
     const goTodayHandler = () => {

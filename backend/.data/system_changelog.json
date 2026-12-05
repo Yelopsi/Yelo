@@ -1,5 +1,175 @@
 [
   {
+    "id": "change-git-61ff8be4",
+    "date": "2026-12-05T01:58:15.000Z",
+    "commit": "61ff8be4",
+    "author": "Anderson",
+    "title": "Novo: Limitar exibicao de agenda publica a 7 dias disponiveis na web e no app (agenda,perfil)",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "limitar exibicao de agenda publica a 7 dias disponiveis na web e no app",
+    "description": "Commit registrado no repositório: \"feat(agenda,perfil): limitar exibicao de agenda publica a 7 dias disponiveis na web e no app\". Arquivos modificados: backend/routes/publicRoutes.js, mobile/src/app/[slug].tsx, public/js/psi_perfil_publico.js, security/reports/gate_report.json.",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #61ff8be4"
+    },
+    "after": {
+      "nova_versao": "limitar exibicao de agenda publica a 7 dias disponiveis na web e no app"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/routes/publicRoutes.js",
+      "mobile/src/app/[slug].tsx",
+      "public/js/psi_perfil_publico.js",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
+    "id": "change-git-0feb39f9",
+    "date": "2026-12-05T01:52:00.000Z",
+    "commit": "0feb39f9",
+    "author": "Anderson",
+    "title": "Novo: Toggle de horarios livres na pagina publica, traducao de log de cota Brevo e limpeza de modais SPA (agenda,logs,spa)",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "toggle de horarios livres na pagina publica, traducao de log de cota Brevo e limpeza de modais SPA",
+    "description": "Commit registrado no repositório: \"feat(agenda,logs,spa): toggle de horarios livres na pagina publica, traducao de log de cota Brevo e limpeza de modais SPA\". Arquivos modificados: backend/config/dbFixes.js, backend/controllers/psychologistController.js, backend/migrations/20261204224000-add-show-public-availability-to-psychologists.js, backend/models/psychologist.js, backend/routes/publicRoutes.js (+8 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #0feb39f9"
+    },
+    "after": {
+      "nova_versao": "toggle de horarios livres na pagina publica, traducao de log de cota Brevo e limpeza de modais SPA"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/config/dbFixes.js",
+      "backend/controllers/psychologistController.js",
+      "backend/migrations/20261204224000-add-show-public-availability-to-psychologists.js",
+      "backend/models/psychologist.js",
+      "backend/routes/publicRoutes.js",
+      "backend/utils/systemLogFormatter.js",
+      "mobile/src/app/(tabs)/pacientes/index.tsx",
+      "mobile/src/app/[slug].tsx",
+      "public/js/psi_perfil_publico.js",
+      "public/psi/psi_dashboard.js",
+      "public/psi/psi_pacientes.html",
+      "security/reports/gate_report.json",
+      "views/psi_perfil_publico.ejs"
+    ]
+  },
+  {
+    "id": "change-git-c83408e2",
+    "date": "2026-12-05T01:17:01.000Z",
+    "commit": "c83408e2",
+    "author": "Anderson",
+    "title": "Novo: Equiparar perfil publico [slug] com Reels/agenda, remover Sair da bottom nav, limpar Ajustes, paginacao 1 linha e alinhar hubs (app,web)",
+    "category": "CRM & Mensageria",
+    "badgeColor": "#8b5cf6",
+    "status": "Em Produção",
+    "summary": "equiparar perfil publico [slug] com Reels/agenda, remover Sair da bottom nav, limpar Ajustes, paginacao 1 linha e alinhar hubs",
+    "description": "Commit registrado no repositório: \"feat(app,web): equiparar perfil publico [slug] com Reels/agenda, remover Sair da bottom nav, limpar Ajustes, paginacao 1 linha e alinhar hubs\". Arquivos modificados: admin/admin_configuracoes_hub.html, admin/admin_crm_hub.html, admin/admin_dados_hub.html, mobile/src/app/(admin)/ajustes.tsx, mobile/src/app/(paciente)/ajustes.tsx (+10 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #c83408e2"
+    },
+    "after": {
+      "nova_versao": "equiparar perfil publico [slug] com Reels/agenda, remover Sair da bottom nav, limpar Ajustes, paginacao 1 linha e alinhar hubs"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "admin/admin_configuracoes_hub.html",
+      "admin/admin_crm_hub.html",
+      "admin/admin_dados_hub.html",
+      "mobile/src/app/(admin)/ajustes.tsx",
+      "mobile/src/app/(paciente)/ajustes.tsx",
+      "mobile/src/app/(tabs)/_layout.tsx",
+      "mobile/src/app/(tabs)/ajustes.tsx",
+      "mobile/src/app/(tabs)/novidades.tsx",
+      "mobile/src/app/[slug].tsx",
+      "mobile/src/components/ProfileSwitcherModal.tsx",
+      "public/psi/psi_ajustes_hub.html",
+      "public/psi/psi_clinica_hub.html",
+      "public/psi/psi_dashboard.html",
+      "public/psi/psi_evolucao_hub.html",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
+    "id": "change-git-283349bc",
+    "date": "2026-12-05T00:52:30.000Z",
+    "commit": "283349bc",
+    "author": "Anderson",
+    "title": "Novo: Aviso de video Reels e agenda publica, busca CRM sem teclado cobrir e mosaico dinamico (avisos,mobile)",
+    "category": "CRM & Mensageria",
+    "badgeColor": "#8b5cf6",
+    "status": "Em Produção",
+    "summary": "aviso de video Reels e agenda publica, busca CRM sem teclado cobrir e mosaico dinamico",
+    "description": "Commit registrado no repositório: \"feat(avisos,mobile): aviso de video Reels e agenda publica, busca CRM sem teclado cobrir e mosaico dinamico\". Arquivos modificados: backend/controllers/psiDashboardController.js, mobile/src/app/(admin)/crm-modulo/psicologos.tsx, mobile/src/app/(tabs)/avisos.tsx, mobile/src/app/sobre_psis.tsx.",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #283349bc"
+    },
+    "after": {
+      "nova_versao": "aviso de video Reels e agenda publica, busca CRM sem teclado cobrir e mosaico dinamico"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/controllers/psiDashboardController.js",
+      "mobile/src/app/(admin)/crm-modulo/psicologos.tsx",
+      "mobile/src/app/(tabs)/avisos.tsx",
+      "mobile/src/app/sobre_psis.tsx"
+    ]
+  },
+  {
+    "id": "change-git-2be6170c",
+    "date": "2026-12-05T00:44:36.000Z",
+    "commit": "2be6170c",
+    "author": "Anderson",
+    "title": "Novo: Reels video upload, web/app parity, agenda sync, and real weekly summary (perfil,agenda,reels,email,mobile)",
+    "category": "Motor de Match",
+    "badgeColor": "#3b82f6",
+    "status": "Em Produção",
+    "summary": "reels video upload, web/app parity, agenda sync, and real weekly summary",
+    "description": "Commit registrado no repositório: \"feat(perfil,agenda,reels,email,mobile): reels video upload, web/app parity, agenda sync, and real weekly summary\". Arquivos modificados: backend/.data/system_changelog.json, backend/config/dbFixes.js, backend/controllers/matchController.js, backend/controllers/psychologistController.js, backend/data/system_changelog.json (+19 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #2be6170c"
+    },
+    "after": {
+      "nova_versao": "reels video upload, web/app parity, agenda sync, and real weekly summary"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/config/dbFixes.js",
+      "backend/controllers/matchController.js",
+      "backend/controllers/psychologistController.js",
+      "backend/data/system_changelog.json",
+      "backend/jobs/cronScheduler.js",
+      "backend/middlewares/securityMiddleware.js",
+      "backend/middlewares/upload.js",
+      "backend/migrations/20261204200000-add-reels-video-to-psychologists.js",
+      "backend/models/psychologist.js",
+      "backend/routes/psychologistRoutes.js",
+      "backend/routes/publicRoutes.js",
+      "backend/services/emailService.js",
+      "backend/services/matchService.js",
+      "backend/services/weeklyPerformanceService.js",
+      "mobile/src/app/(tabs)/meu_perfil.tsx",
+      "public/js/psi_perfil_publico.js",
+      "public/psi/psi_meu_perfil.html",
+      "public/psi/psi_meu_perfil.js",
+      "public/psi/psi_novidades.html",
+      "public/psi/psi_pacientes.html",
+      "security/reports/gate_report.json",
+      "views/partials/psi_reviews_section.ejs",
+      "views/psi_perfil_publico.ejs"
+    ]
+  },
+  {
     "id": "change-git-5c704a33",
     "date": "2026-12-04T17:07:34.000Z",
     "commit": "5c704a33",
