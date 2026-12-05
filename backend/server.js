@@ -65,6 +65,7 @@ const errorHandler = require('./middlewares/errorHandler');
 // Gerenciador Central de Rotas
 const setupRoutes = require('./routes');
 const compression = require('compression');
+const pricingLaunch = require('./utils/pricingLaunch');
 
 const { publicLimiter, authLimiter, expensiveLimiter, webhookLimiter } = require('./middlewares/rateLimiter');
 
@@ -90,6 +91,10 @@ app.use(helmet({
   frameguard: false // Gerenciado via frame-ancestors na nossa CSP
 }));
 app.use(cspMiddleware);
+app.use((req, res, next) => {
+    res.locals.isNewPricingActive = pricingLaunch.isNewPricingActive();
+    next();
+});
 
 let isDbSynced = process.env.NODE_ENV === 'test';
 app.use((req, res, next) => {
@@ -205,6 +210,9 @@ app.get('/menor_de_idade', (req, res) => res.render('menor_de_idade'));
 
 // Rota para a página de contato renderizando o EJS
 app.get('/contato', (req, res) => res.render('contato'));
+
+// Rota para a página de banco de talentos renderizando o EJS
+app.get('/banco-de-talentos', (req, res) => res.render('banco_talentos'));
 
 // Rota para a página de ajuda renderizando o EJS
 app.get('/ajuda', (req, res) => res.render('ajuda'));

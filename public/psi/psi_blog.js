@@ -908,13 +908,19 @@
             
             const psiData = typeof window.getPsychologistData === 'function' ? window.getPsychologistData() : null;
             if (psiData && psiData.status === 'pending') {
+                const isNewPricing = typeof window.isYeloNewPricingActive === 'function'
+                    ? window.isYeloNewPricingActive(psiData)
+                    : Date.now() >= Date.parse('2027-01-01T00:00:00-03:00');
+                const pendingMsg = isNewPricing
+                    ? "Complete o seu perfil na aba 'Perfil Público' para liberar publicações no Blog!"
+                    : "Preencha o seu CPF na aba 'Perfil Público' para ativar os seus 7 dias de teste e publicar no Blog!";
                 if (typeof window.loadPage === 'function') {
                     window.loadPage('psi_meu_perfil.html');
                 }
                 if (typeof window.showToast === 'function') {
-                    window.showToast("Preencha o seu CPF na aba 'Perfil Público' para ativar os seus 7 dias de teste e publicar no Blog!", 'error');
+                    window.showToast(pendingMsg, 'error');
                 } else {
-                    alert("Preencha o seu CPF na aba 'Perfil Público' para ativar os seus 7 dias de teste e publicar no Blog!");
+                    alert(pendingMsg);
                 }
                 return;
             }

@@ -4,6 +4,7 @@ const { Op } = require('sequelize');
 
 const gamificationService = require('../services/gamificationService');
 const emailService = require('../services/emailService'); // Importação do serviço de e-mail
+const pricingLaunch = require('../utils/pricingLaunch');
 
 const FOUNDER_PIN_EMAIL = 'pix@yelopsi.com.br';
 
@@ -465,7 +466,11 @@ Responda ESTRITAMENTE em formato JSON puro, sem crases ou markdown:
 exports.createPost = async (req, res) => {
     try {
         if (req.user.status === 'pending') {
-            return res.status(403).json({ error: 'Você precisa preencher seu CPF no perfil para liberar os 7 dias de teste e interagir no Fórum.' });
+            return res.status(403).json({
+                error: pricingLaunch.isNewPricingActive()
+                    ? 'Complete o seu perfil na aba Perfil Público para liberar a interação no Fórum.'
+                    : 'Você precisa preencher seu CPF no perfil para liberar os 7 dias de teste e interagir no Fórum.'
+            });
         }
         const { title, content, category, isAnonymous, forcePublish } = req.body;
 
@@ -717,7 +722,11 @@ exports.getComments = async (req, res) => {
 exports.createComment = async (req, res) => {
     try {
         if (req.user.status === 'pending') {
-            return res.status(403).json({ error: 'Você precisa preencher seu CPF no perfil para liberar os 7 dias de teste e interagir no Fórum.' });
+            return res.status(403).json({
+                error: pricingLaunch.isNewPricingActive()
+                    ? 'Complete o seu perfil na aba Perfil Público para liberar a interação no Fórum.'
+                    : 'Você precisa preencher seu CPF no perfil para liberar os 7 dias de teste e interagir no Fórum.'
+            });
         }
 
         const post = await ForumPost.findByPk(req.params.id); // BOLA-Safe: Validação de post público da comunidade

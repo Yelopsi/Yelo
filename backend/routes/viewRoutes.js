@@ -7,6 +7,7 @@ const fs = require('fs');
 const blogController = require('../controllers/blogController');
 const psychologistController = require('../controllers/psychologistController');
 const { verifyTokenLocal } = require('../middlewares/localAuth');
+const pricingLaunch = require('../utils/pricingLaunch');
 
 // --- REDIRECIONAMENTOS SEO (Blindagem no Topo) ---
 const seoRedirects = {
@@ -14,9 +15,11 @@ const seoRedirects = {
     '/perguntas': '/comunidade', '/questionario.html': '/questionario',
     '/perguntas.html': '/comunidade', '/privacidade.html': '/privacidade', '/termos.html': '/termos', '/contato.html': '/contato',
     '/patient/patient_dashboard.html': '/patient/patient_dashboard',
-    '/sobre.html': '/sobre', '/faq.html': '/faq', '/blog.html': '/blog'
+    '/sobre.html': '/sobre', '/faq.html': '/faq', '/blog.html': '/blog',
+    '/trabalhe-conosco': '/banco-de-talentos', '/carreiras': '/banco-de-talentos'
 };
 router.use((req, res, next) => {
+    res.locals.isNewPricingActive = pricingLaunch.isNewPricingActive();
     const checkPath = req.path.length > 1 && req.path.endsWith('/') ? req.path.slice(0, -1) : req.path;
     if (seoRedirects[checkPath]) return res.redirect(301, seoRedirects[checkPath]);
     next();
@@ -371,6 +374,7 @@ router.post('/api/public/feedback', psychologistController.saveExitSurvey);
 router.get('/privacidade', (req, res) => res.render('privacidade'));
 router.get('/termos', (req, res) => res.render('termos'));
 router.get('/contato', (req, res) => res.render('contato'));
+router.get('/banco-de-talentos', (req, res) => res.render('banco_talentos'));
 
 // --- REDIRECIONAMENTO DE ASSINATURA & PLANOS ---
 router.get(['/assinatura', '/planos'], (req, res) => res.redirect('/psi/psi_dashboard.html?page=psi_assinatura.html'));

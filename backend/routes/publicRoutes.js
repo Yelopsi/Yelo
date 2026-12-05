@@ -256,6 +256,53 @@ router.post('/contato', emailSpamLimiter, async (req, res) => {
         res.json({ success: true, message: 'Mensagem enviada com sucesso!' });
     } catch (error) { res.status(500).json({ success: false, error: 'Erro interno ao enviar a mensagem.' }); }
 });
+
+router.post('/banco-talentos', emailSpamLimiter, async (req, res) => {
+    try {
+        const escapeHtml = (str) => String(str == null ? '' : str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+
+        const nome = String(req.body?.nome || '').trim();
+        const email = String(req.body?.email || '').trim();
+        const telefone = String(req.body?.telefone || '').trim();
+        const area = String(req.body?.area || '').trim();
+        const perfilUrl = String(req.body?.perfilUrl || '').trim();
+        const resumo = String(req.body?.resumo || '').trim();
+        const consent = Boolean(req.body?.consent);
+
+        if (!nome || !email || !area || !perfilUrl || !consent) {
+            return res.status(400).json({ success: false, error: 'Preencha todos os campos obrigatórios e aceite o termo de contato.' });
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            return res.status(400).json({ success: false, error: 'Informe um e-mail válido.' });
+        }
+        if (!/^https?:\/\//i.test(perfilUrl)) {
+            return res.status(400).json({ success: false, error: 'Informe uma URL válida começando com http:// ou https://' });
+        }
+
+        const emailService = require('../services/emailService');
+        const emailDestino = process.env.EMAIL_SUPPORT || 'oi@yelopsi.com.br';
+        const conteudoHtml = [
+            `<p><strong>Nome:</strong> ${escapeHtml(nome)}</p>`,
+            `<p><strong>E-mail:</strong> ${escapeHtml(email)}</p>`,
+            `<p><strong>WhatsApp:</strong> ${escapeHtml(telefone || 'Não informado')}</p>`,
+            `<p><strong>Área de interesse:</strong> ${escapeHtml(area)}</p>`,
+            `<p><strong>LinkedIn / Portfólio:</strong> <a href="${escapeHtml(perfilUrl)}">${escapeHtml(perfilUrl)}</a></p>`,
+            `<hr>`,
+            `<p><strong>Apresentação:</strong><br>${escapeHtml(resumo || 'Não informada').replace(/\n/g, '<br>')}</p>`
+        ].join('');
+
+        await emailService.sendEmail(emailDestino, `Banco de Talentos Yelo: ${area} — ${nome}`, conteudoHtml);
+        return res.json({ success: true, message: 'Cadastro enviado para o Banco de Talentos!' });
+    } catch (error) {
+        console.error('Erro ao registrar cadastro no banco de talentos:', error);
+        return res.status(500).json({ success: false, error: 'Erro interno ao enviar cadastro.' });
+    }
+});
 router.get('/pricing-status', (req, res) => {
     res.json({
         isNewPricingActive: pricingLaunch.isNewPricingActive(),

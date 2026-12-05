@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, Image, Dimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -8,6 +8,7 @@ import YeloScrollView from '../components/YeloScrollView';
 import Footer from '../components/Footer';
 import PublicBottomNav from '../components/PublicBottomNav';
 import PublicHeader from '../components/PublicHeader';
+import { fetchPublicNewPricingStatus, isMobileNewPricingActive } from '../utils/pricingLaunch';
 
 const { width } = Dimensions.get('window');
 
@@ -34,6 +35,16 @@ const FaqItem = ({ question, answer }: { question: string, answer: string }) => 
 
 export default function ProfissionaisScreen() {
   const [isScrolled, setIsScrolled] = useState(false);
+  const [isNewPricing, setIsNewPricing] = useState<boolean>(() => isMobileNewPricingActive());
+
+  useEffect(() => {
+    let active = true;
+    fetchPublicNewPricingStatus().then((val) => {
+      if (active) setIsNewPricing(val);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+
   return (
     <View style={{ flex: 1, backgroundColor: '#1B4332' }}>
       <SafeAreaView style={{ flex: 1, backgroundColor: isScrolled ? '#ffffff' : '#1B4332' }} edges={['top']}>
@@ -53,8 +64,14 @@ export default function ProfissionaisScreen() {
               <Text className="text-[20px]">🚀</Text>
             </View>
             <View className="flex-1">
-              <Text className="text-[#FFEE8C] font-title text-[16px] mb-[4px]">Plataforma em Fase de Lançamento</Text>
-              <Text className="text-white/90 font-sans text-[14px] leading-5">Aproveite condições exclusivas e destaque-se como um dos primeiros profissionais na Yelo.</Text>
+              <Text className="text-[#FFEE8C] font-title text-[16px] mb-[4px]">
+                {isNewPricing ? 'Plano Comunidade Grátis + Essencial' : 'Plataforma em Fase de Lançamento'}
+              </Text>
+              <Text className="text-white/90 font-sans text-[14px] leading-5">
+                {isNewPricing
+                  ? 'Use a gestão gratuitamente sem cartão ou ative o Plano Essencial com 7 dias grátis para receber pacientes.'
+                  : 'Aproveite condições exclusivas e destaque-se como um dos primeiros profissionais na Yelo.'}
+              </Text>
             </View>
           </View>
 
@@ -323,53 +340,110 @@ export default function ProfissionaisScreen() {
             decelerationRate="fast"
             contentContainerStyle={{ paddingHorizontal: 20 }}
           >
-            {/* Essencial */}
-            <View className="bg-white rounded-[24px] w-[310px] p-[30px] mr-[20px] flex-col">
-              <Text className="font-title text-[#333] text-[24px] mb-[10px]">Essencial</Text>
-              <Text className="font-title text-[#1B4332] text-[18px] mb-[20px] opacity-80">Disponível na plataforma</Text>
-              <View className="flex-col gap-[15px] mb-[30px] flex-grow">
-                <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">Perfil verificado</Text></View>
-                <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">Match Inteligente</Text></View>
-                <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">Página Pública</Text></View>
-                <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">Acesso ao Fórum</Text></View>
-              </View>
-              <TouchableOpacity onPress={() => router.push('/psi_questionario')} className="border-2 border-[#1B4332] rounded-[50px] py-[14px] items-center">
-                <Text className="font-sans font-bold text-[#1B4332] text-[16px]">Começar na Yelo</Text>
-              </TouchableOpacity>
-            </View>
+            {isNewPricing ? (
+              <>
+                {/* Comunidade (Grátis) */}
+                <View className="bg-white rounded-[24px] w-[310px] p-[30px] mr-[20px] flex-col">
+                  <Text className="font-title text-[#333] text-[24px] mb-[6px]">Comunidade</Text>
+                  <Text className="font-title text-[#1B4332] text-[20px] mb-[4px]">Grátis</Text>
+                  <Text className="font-sans text-[#64748b] text-[13px] mb-[20px]">Sem cartão de crédito</Text>
+                  <View className="flex-col gap-[15px] mb-[30px] flex-grow">
+                    <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">Agenda e Pacientes</Text></View>
+                    <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">Gestão Financeira</Text></View>
+                    <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">Fórum e Comunidade</Text></View>
+                    <View className="flex-row items-center"><Text className="font-bold text-[#94a3b8] text-[16px] mr-[10px]">–</Text><Text className="font-sans text-[#64748b]">Sem destaque nas buscas</Text></View>
+                  </View>
+                  <TouchableOpacity onPress={() => router.push('/psi_questionario')} className="border-2 border-[#1B4332] rounded-[50px] py-[14px] items-center">
+                    <Text className="font-sans font-bold text-[#1B4332] text-[16px]">Começar grátis</Text>
+                  </TouchableOpacity>
+                </View>
 
-            {/* Clínico (Premium) */}
-            <View className="bg-white rounded-[24px] w-[310px] p-[30px] mr-[20px] border-[3px] border-[#FFEE8C] relative flex-col">
-              <View className="absolute top-[-16px] self-center bg-[#FFEE8C] px-[20px] py-[6px] rounded-[50px] shadow-sm shadow-[#FFEE8C]/40">
-                <Text className="text-[#1B4332] font-bold text-[13px] uppercase">Mais Popular</Text>
-              </View>
-              <Text className="font-title text-[#333] text-[24px] mb-[10px] mt-[10px]">Clínico</Text>
-              <Text className="font-title text-[#1B4332] text-[18px] mb-[20px] opacity-80">Disponível na plataforma</Text>
-              <View className="flex-col gap-[15px] mb-[30px] flex-grow">
-                <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">Perfil destacado</Text></View>
-                <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">Intervisão e Workshops</Text></View>
-                <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">Indicadores de Conversão</Text></View>
-                <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">URL Personalizada</Text></View>
-              </View>
-              <TouchableOpacity onPress={() => router.push('/psi_questionario')} className="bg-[#1B4332] rounded-[50px] py-[14px] items-center shadow-md shadow-[#1B4332]/30">
-                <Text className="font-sans font-bold text-white text-[16px]">Começar na Yelo</Text>
-              </TouchableOpacity>
-            </View>
+                {/* Essencial (2027) */}
+                <View className="bg-white rounded-[24px] w-[310px] p-[30px] mr-[20px] border-[3px] border-[#FFEE8C] relative flex-col">
+                  <View className="absolute top-[-16px] self-center bg-[#FFEE8C] px-[20px] py-[6px] rounded-[50px] shadow-sm shadow-[#FFEE8C]/40">
+                    <Text className="text-[#1B4332] font-bold text-[13px] uppercase">Mais Popular</Text>
+                  </View>
+                  <Text className="font-title text-[#333] text-[24px] mb-[6px] mt-[10px]">Essencial</Text>
+                  <Text className="font-title text-[#1B4332] text-[20px] mb-[4px]">A partir de R$ 99/mês</Text>
+                  <Text className="font-sans text-[#64748b] text-[13px] mb-[20px]">6x R$ 99 semestral · R$ 129 trim. · R$ 159 mensal</Text>
+                  <View className="flex-col gap-[15px] mb-[30px] flex-grow">
+                    <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">7 dias grátis no cartão</Text></View>
+                    <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">Match Inteligente e Buscas</Text></View>
+                    <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">Página Pública e WhatsApp</Text></View>
+                    <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">Zero comissão por sessão</Text></View>
+                  </View>
+                  <TouchableOpacity onPress={() => router.push('/psi_questionario')} className="bg-[#1B4332] rounded-[50px] py-[14px] items-center shadow-md shadow-[#1B4332]/30">
+                    <Text className="font-sans font-bold text-white text-[16px]">Testar 7 dias grátis</Text>
+                  </TouchableOpacity>
+                </View>
 
-            {/* Referência */}
-            <View className="bg-white rounded-[24px] w-[310px] p-[30px] mr-[20px] flex-col">
-              <Text className="font-title text-[#333] text-[24px] mb-[10px]">Referência</Text>
-              <Text className="font-title text-[#1B4332] text-[18px] mb-[20px] opacity-80">Disponível na plataforma</Text>
-              <View className="flex-col gap-[15px] mb-[30px] flex-grow">
-                <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">Máxima visibilidade</Text></View>
-                <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">Supervisão Clínica</Text></View>
-                <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">Destaque nos Resultados</Text></View>
-                <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">Análise com IA</Text></View>
-              </View>
-              <TouchableOpacity onPress={() => router.push('/psi_questionario')} className="border-2 border-[#1B4332] rounded-[50px] py-[14px] items-center">
-                <Text className="font-sans font-bold text-[#1B4332] text-[16px]">Começar na Yelo</Text>
-              </TouchableOpacity>
-            </View>
+                {/* Referência (Em breve) */}
+                <View className="bg-white rounded-[24px] w-[310px] p-[30px] mr-[20px] flex-col">
+                  <Text className="font-title text-[#333] text-[24px] mb-[6px]">Referência</Text>
+                  <Text className="font-title text-[#1B4332] text-[18px] mb-[4px] opacity-80">Em breve</Text>
+                  <Text className="font-sans text-[#64748b] text-[13px] mb-[20px]">Aprofundamento clínico</Text>
+                  <View className="flex-col gap-[15px] mb-[30px] flex-grow">
+                    <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">Tudo do Plano Essencial</Text></View>
+                    <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">Supervisão e Intervisão</Text></View>
+                    <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">Workshops exclusivos</Text></View>
+                    <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">Rede de encaminhamento</Text></View>
+                  </View>
+                  <View className="border-2 border-[#cbd5e1] rounded-[50px] py-[14px] items-center">
+                    <Text className="font-sans font-bold text-[#64748b] text-[16px]">Disponível em breve</Text>
+                  </View>
+                </View>
+              </>
+            ) : (
+              <>
+                {/* Essencial */}
+                <View className="bg-white rounded-[24px] w-[310px] p-[30px] mr-[20px] flex-col">
+                  <Text className="font-title text-[#333] text-[24px] mb-[10px]">Essencial</Text>
+                  <Text className="font-title text-[#1B4332] text-[18px] mb-[20px] opacity-80">Disponível na plataforma</Text>
+                  <View className="flex-col gap-[15px] mb-[30px] flex-grow">
+                    <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">Perfil verificado</Text></View>
+                    <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">Match Inteligente</Text></View>
+                    <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">Página Pública</Text></View>
+                    <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">Acesso ao Fórum</Text></View>
+                  </View>
+                  <TouchableOpacity onPress={() => router.push('/psi_questionario')} className="border-2 border-[#1B4332] rounded-[50px] py-[14px] items-center">
+                    <Text className="font-sans font-bold text-[#1B4332] text-[16px]">Começar na Yelo</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {/* Clínico (Premium) */}
+                <View className="bg-white rounded-[24px] w-[310px] p-[30px] mr-[20px] border-[3px] border-[#FFEE8C] relative flex-col">
+                  <View className="absolute top-[-16px] self-center bg-[#FFEE8C] px-[20px] py-[6px] rounded-[50px] shadow-sm shadow-[#FFEE8C]/40">
+                    <Text className="text-[#1B4332] font-bold text-[13px] uppercase">Mais Popular</Text>
+                  </View>
+                  <Text className="font-title text-[#333] text-[24px] mb-[10px] mt-[10px]">Clínico</Text>
+                  <Text className="font-title text-[#1B4332] text-[18px] mb-[20px] opacity-80">Disponível na plataforma</Text>
+                  <View className="flex-col gap-[15px] mb-[30px] flex-grow">
+                    <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">Perfil destacado</Text></View>
+                    <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">Intervisão e Workshops</Text></View>
+                    <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">Indicadores de Conversão</Text></View>
+                    <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">URL Personalizada</Text></View>
+                  </View>
+                  <TouchableOpacity onPress={() => router.push('/psi_questionario')} className="bg-[#1B4332] rounded-[50px] py-[14px] items-center shadow-md shadow-[#1B4332]/30">
+                    <Text className="font-sans font-bold text-white text-[16px]">Começar na Yelo</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {/* Referência */}
+                <View className="bg-white rounded-[24px] w-[310px] p-[30px] mr-[20px] flex-col">
+                  <Text className="font-title text-[#333] text-[24px] mb-[10px]">Referência</Text>
+                  <Text className="font-title text-[#1B4332] text-[18px] mb-[20px] opacity-80">Disponível na plataforma</Text>
+                  <View className="flex-col gap-[15px] mb-[30px] flex-grow">
+                    <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">Máxima visibilidade</Text></View>
+                    <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">Supervisão Clínica</Text></View>
+                    <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">Destaque nos Resultados</Text></View>
+                    <View className="flex-row items-center"><Text className="font-bold text-[#1B4332] text-[16px] mr-[10px]">✓</Text><Text className="font-sans text-[#555]">Análise com IA</Text></View>
+                  </View>
+                  <TouchableOpacity onPress={() => router.push('/psi_questionario')} className="border-2 border-[#1B4332] rounded-[50px] py-[14px] items-center">
+                    <Text className="font-sans font-bold text-[#1B4332] text-[16px]">Começar na Yelo</Text>
+                  </TouchableOpacity>
+                </View>
+              </>
+            )}
           </ScrollView>
         </View>
 

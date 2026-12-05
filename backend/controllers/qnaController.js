@@ -1,6 +1,7 @@
 const db = require('../models');
 const { Op } = require('sequelize');
 const seoService = require('../services/seoService'); // Importa a Inteligência Artificial
+const pricingLaunch = require('../utils/pricingLaunch');
 
 // --- ÁREA PÚBLICA (PACIENTE) ---
 
@@ -317,7 +318,7 @@ exports.generateSitemap = async (req, res) => {
         const staticPages = [
             '/',
             ...SPECIALTY_PAGES.map((page) => `/${page.slug}`),
-            '/comunidade', '/ajuda', '/ajuda-mulher', '/contato', '/questionario',
+            '/comunidade', '/ajuda', '/ajuda-mulher', '/contato', '/banco-de-talentos', '/questionario',
             '/blog', '/sobre', '/sobre_psis', '/faq', '/profissionais',
             '/ferramentas', '/gerador-bio', '/calculadora-psi', '/sos-ansiedade',
             '/teste-terapia', '/roda-da-vida', '/mapa-do-site', '/termos', '/privacidade'
@@ -432,7 +433,11 @@ exports.answerQuestion = async (req, res) => {
         const psychologistId = req.psychologist.id; 
 
         if (req.psychologist.status === 'pending') {
-            return res.status(403).json({ error: 'Você precisa preencher seu CPF no perfil para liberar os 7 dias de teste e interagir na comunidade.' });
+            return res.status(403).json({
+                error: pricingLaunch.isNewPricingActive()
+                    ? 'Complete o seu perfil na aba Perfil Público para liberar a interação na comunidade.'
+                    : 'Você precisa preencher seu CPF no perfil para liberar os 7 dias de teste e interagir na comunidade.'
+            });
         }
 
         const question = await db.Question.findByPk(id);

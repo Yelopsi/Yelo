@@ -1,5 +1,36 @@
 [
   {
+    "id": "change-git-ad644a32",
+    "date": "2026-12-05T17:02:00.000Z",
+    "commit": "ad644a32",
+    "author": "Anderson",
+    "title": "Novo: Agendamento automatico de posts com publicacao via cron e paridade web/app (blog,mobile)",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "agendamento automatico de posts com publicacao via cron e paridade web/app",
+    "description": "Commit registrado no repositório: \"feat(blog,mobile): agendamento automatico de posts com publicacao via cron e paridade web/app\". Arquivos modificados: backend/.data/system_changelog.json, backend/controllers/blogController.js, backend/data/system_changelog.json, backend/jobs/cronScheduler.js, mobile/src/app/(tabs)/blog.tsx (+4 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #ad644a32"
+    },
+    "after": {
+      "nova_versao": "agendamento automatico de posts com publicacao via cron e paridade web/app"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/controllers/blogController.js",
+      "backend/data/system_changelog.json",
+      "backend/jobs/cronScheduler.js",
+      "mobile/src/app/(tabs)/blog.tsx",
+      "public/psi/psi_blog.html",
+      "public/psi/psi_blog.js",
+      "public/psi/psi_dashboard.html",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
     "id": "change-git-6c78524f",
     "date": "2026-12-05T16:15:07.000Z",
     "commit": "6c78524f",
