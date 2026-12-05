@@ -377,45 +377,6 @@ export default function AdminAjustesHubScreen() {
           <Feather name="chevron-right" size={18} color="#94a3b8" />
         </TouchableOpacity>
 
-        {/* 5.5. Site Público (Início / Blog / FAQ) */}
-        <TouchableOpacity
-          onPress={() => router.push('/')}
-          style={{
-            backgroundColor: '#ffffff',
-            borderRadius: 20,
-            padding: 16,
-            flexDirection: 'row',
-            alignItems: 'center',
-            borderWidth: 1,
-            borderColor: '#e2e8f0',
-            marginTop: 4,
-          }}
-          activeOpacity={0.8}
-        >
-          <View
-            style={{
-              width: 44,
-              height: 44,
-              backgroundColor: '#f0fdf4',
-              borderRadius: 999,
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginRight: 14,
-            }}
-          >
-            <Feather name="globe" size={20} color="#1B4332" />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: 'Fraunces_700Bold', color: '#1e293b', fontSize: 15, marginBottom: 2 }}>
-              Página Inicial & Blog Público
-            </Text>
-            <Text style={{ fontFamily: 'Inter_400Regular', color: '#64748b', fontSize: 12, lineHeight: 16 }}>
-              Explorar a vitrine, Blog, FAQ e demais páginas abertas da Yelo.
-            </Text>
-          </View>
-          <Feather name="chevron-right" size={18} color="#94a3b8" />
-        </TouchableOpacity>
-
         {/* 6. Encerramento de Sessão: Card Sair */}
         <TouchableOpacity
           onPress={handleLogout}

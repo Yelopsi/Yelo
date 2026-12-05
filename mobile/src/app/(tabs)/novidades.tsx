@@ -237,6 +237,20 @@ export default function NovidadesScreen() {
 
   const totalPages = filteredEditions.length;
   const safePage = totalPages > 0 ? Math.min(Math.max(1, currentPage), totalPages) : 1;
+
+  const pageItems: (number | '...')[] = useMemo(() => {
+    if (totalPages <= 5) {
+      return Array.from({ length: totalPages }, (_, idx) => idx + 1);
+    }
+    const items: (number | '...')[] = [1];
+    if (safePage > 3) items.push('...');
+    const start = Math.max(2, safePage - 1);
+    const end = Math.min(totalPages - 1, safePage + 1);
+    for (let i = start; i <= end; i += 1) items.push(i);
+    if (safePage < totalPages - 2) items.push('...');
+    items.push(totalPages);
+    return items;
+  }, [totalPages, safePage]);
   const visibleEditions = useMemo(() => {
     if (filteredEditions.length === 0) return [];
     return [filteredEditions[safePage - 1]];
@@ -493,18 +507,26 @@ export default function NovidadesScreen() {
                 activeOpacity={0.8}
                 disabled={safePage <= 1}
                 onPress={() => setCurrentPage(safePage - 1)}
+                accessibilityLabel="Edição mais recente"
                 style={[styles.paginationBtn, safePage <= 1 && styles.paginationBtnDisabled]}
               >
-                <Text style={styles.paginationBtnText}>← Mais recente</Text>
+                <Text style={styles.paginationBtnText}>←</Text>
               </TouchableOpacity>
 
-              {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((pageNum) => {
-                const isActive = pageNum === safePage;
+              {pageItems.map((pageItem, idx) => {
+                if (pageItem === '...') {
+                  return (
+                    <Text key={`ellipsis-${idx}`} style={styles.paginationEllipsis}>
+                      …
+                    </Text>
+                  );
+                }
+                const isActive = pageItem === safePage;
                 return (
                   <TouchableOpacity
-                    key={pageNum}
+                    key={pageItem}
                     activeOpacity={0.8}
-                    onPress={() => setCurrentPage(pageNum)}
+                    onPress={() => setCurrentPage(pageItem)}
                     style={[
                       styles.paginationPageNum,
                       isActive && styles.paginationPageNumActive,
@@ -516,7 +538,7 @@ export default function NovidadesScreen() {
                         isActive && styles.paginationPageNumTextActive,
                       ]}
                     >
-                      {pageNum}
+                      {pageItem}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -526,12 +548,13 @@ export default function NovidadesScreen() {
                 activeOpacity={0.8}
                 disabled={safePage >= totalPages}
                 onPress={() => setCurrentPage(safePage + 1)}
+                accessibilityLabel="Edição mais antiga"
                 style={[
                   styles.paginationBtn,
                   safePage >= totalPages && styles.paginationBtnDisabled,
                 ]}
               >
-                <Text style={styles.paginationBtnText}>Mais antiga →</Text>
+                <Text style={styles.paginationBtnText}>→</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -1018,14 +1041,15 @@ const styles = StyleSheet.create({
   },
   paginationControlsRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexWrap: 'nowrap',
     justifyContent: 'center',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
   },
   paginationBtn: {
-    height: 36,
-    paddingHorizontal: 12,
+    height: 34,
+    minWidth: 34,
+    paddingHorizontal: 10,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: '#E2E8F0',
@@ -1037,20 +1061,26 @@ const styles = StyleSheet.create({
     opacity: 0.45,
   },
   paginationBtnText: {
-    fontSize: 12.5,
+    fontSize: 13,
     fontWeight: '700',
     color: '#1B4332',
   },
   paginationPageNum: {
-    height: 36,
-    minWidth: 36,
-    paddingHorizontal: 10,
+    height: 34,
+    minWidth: 34,
+    paddingHorizontal: 8,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  paginationEllipsis: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#94A3B8',
+    paddingHorizontal: 2,
   },
   paginationPageNumActive: {
     backgroundColor: '#1B4332',

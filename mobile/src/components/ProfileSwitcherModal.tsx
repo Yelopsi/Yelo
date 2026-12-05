@@ -454,34 +454,6 @@ export default function ProfileSwitcherModal({
                   </View>
                 )}
 
-                {/* 3. NAVEGAÇÃO RÁPIDA AO SITE PÚBLICO + CONECTAR OUTRA CONTA */}
-                <TouchableOpacity
-                  onPress={() => {
-                    onClose();
-                    router.push('/');
-                  }}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: 14,
-                    borderRadius: 16,
-                    backgroundColor: '#f0fdf4',
-                    borderWidth: 1,
-                    borderColor: '#bbf7d0',
-                    marginBottom: 12,
-                  }}
-                  activeOpacity={0.8}
-                >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-                    <Feather name="globe" size={16} color="#1B4332" style={{ marginRight: 10 }} />
-                    <Text style={{ fontFamily: 'Inter_700Bold', color: '#1B4332', fontSize: 13 }}>
-                      Visitar Página Inicial, Blog e FAQ
-                    </Text>
-                  </View>
-                  <Feather name="chevron-right" size={16} color="#1B4332" />
-                </TouchableOpacity>
-
                 {/* CONECTAR OUTRA CONTA (LOGIN SECUNDÁRIO) */}
                 <View style={{ paddingTop: 8, borderTopWidth: 1, borderColor: '#f1f5f9' }}>
                   {!isAddingAccount ? (

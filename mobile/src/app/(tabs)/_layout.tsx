@@ -259,16 +259,9 @@ export default function TabLayout() {
         <Tabs.Screen
           name="sair"
           options={{
-            title: 'Sair',
-            tabBarIcon: () => <SairIcon color="#ef4444" />,
-            tabBarLabel: ({ focused }) => <TabLabelWithDot label="Sair" focused={focused} color="#ef4444" />,
+            tabBarButton: () => null,
+            tabBarItemStyle: { display: 'none' },
           }}
-          listeners={() => ({
-            tabPress: (e) => {
-              e.preventDefault();
-              setShowLogoutModal(true);
-            },
-          })}
         />
         <Tabs.Screen
           name="pacientes"
