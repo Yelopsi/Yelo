@@ -1,5 +1,35 @@
 [
   {
+    "id": "change-git-05b4ce10",
+    "date": "2026-12-05T19:26:12.000Z",
+    "commit": "05b4ce10",
+    "author": "Anderson",
+    "title": "Correção: Trocar sexta por segunda-feira e diferenciar envios automaticos com opcao de cancelar ou autorizar (changelog,admin,mobile)",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "trocar sexta por segunda-feira e diferenciar envios automaticos com opcao de cancelar ou autorizar",
+    "description": "Commit registrado no repositório: \"fix(changelog,admin,mobile): trocar sexta por segunda-feira e diferenciar envios automaticos com opcao de cancelar ou autorizar\". Arquivos modificados: admin/admin_historico_alteracoes.html, admin/admin_historico_alteracoes.js, backend/.data/system_changelog.json, backend/controllers/adminController.js, backend/data/system_changelog.json (+3 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #05b4ce10"
+    },
+    "after": {
+      "nova_versao": "trocar sexta por segunda-feira e diferenciar envios automaticos com opcao de cancelar ou autorizar"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "admin/admin_historico_alteracoes.html",
+      "admin/admin_historico_alteracoes.js",
+      "backend/.data/system_changelog.json",
+      "backend/controllers/adminController.js",
+      "backend/data/system_changelog.json",
+      "backend/services/changelogSyncService.js",
+      "mobile/src/app/(admin)/historico-alteracoes.tsx",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
     "id": "change-git-417d88f3",
     "date": "2026-12-05T19:19:43.000Z",
     "commit": "417d88f3",

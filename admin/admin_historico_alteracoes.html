@@ -76,9 +76,12 @@
     <div style="background: #fff; border-radius: 14px; padding: 18px 22px; border: 1px solid #e5e7eb; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
             <!-- Abas -->
-            <div style="display: flex; gap: 8px; background: #f3f4f6; padding: 4px; border-radius: 50px;">
+            <div style="display: flex; gap: 8px; background: #f3f4f6; padding: 4px; border-radius: 50px; flex-wrap: wrap;">
                 <button class="tab-btn active" data-tab="cataloged" style="border: none; background: #fff; color: #1B4332; font-weight: 700; padding: 8px 18px; border-radius: 50px; cursor: pointer; font-size: 0.85rem; box-shadow: 0 2px 4px rgba(0,0,0,0.06); transition: all 0.2s;">
                     📌 Alterações Catalogadas
+                </button>
+                <button class="tab-btn" data-tab="psi-preview" style="border: none; background: transparent; color: #6b7280; font-weight: 600; padding: 8px 18px; border-radius: 50px; cursor: pointer; font-size: 0.85rem; transition: all 0.2s;">
+                    👁️ Prévia no Painel do Psi
                 </button>
                 <button class="tab-btn" data-tab="git" style="border: none; background: transparent; color: #6b7280; font-weight: 600; padding: 8px 18px; border-radius: 50px; cursor: pointer; font-size: 0.85rem; transition: all 0.2s;">
                     💻 Commits Recentes do Git
@@ -197,6 +200,43 @@
         <div id="git-pagination-bottom" class="pagination-container" style="display: none; justify-content: center; align-items: center; gap: 8px; margin-top: 24px; margin-bottom: 24px; flex-wrap: wrap;">
             <!-- Botões de página injetados via JS -->
         </div>
+    </div>
+
+    <!-- ÁREA DE PRÉVIA NO PAINEL DO PSICÓLOGO (ESPELHO 1:1 DE psi_novidades) -->
+    <div id="tab-psi-preview-content" style="display: none;">
+        <!-- Hero idêntico ao do Psicólogo + aviso admin -->
+        <div style="background: linear-gradient(135deg, #1B4332 0%, #2D6A4F 100%); border-radius: 18px; padding: 24px 28px; margin-bottom: 18px; color: #fff; position: relative; overflow: hidden; box-shadow: 0 10px 25px -5px rgba(27, 67, 50, 0.2);">
+            <div style="position: absolute; right: -16px; top: -18px; font-size: 7rem; opacity: 0.08; pointer-events: none; user-select: none;">🚀</div>
+            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap;">
+                <span style="background: rgba(255, 238, 140, 0.22); color: #FFEE8C; padding: 4px 12px; border-radius: 20px; font-size: 0.74rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; border: 1px solid rgba(255, 238, 140, 0.35);">
+                    👁️ Visão do Psicólogo (psi_novidades)
+                </span>
+                <span style="background: rgba(255, 255, 255, 0.16); color: #fff; padding: 4px 10px; border-radius: 20px; font-size: 0.74rem; font-weight: 700; border: 1px solid rgba(255, 255, 255, 0.25);">
+                    📅 Lançamentos toda Segunda-feira
+                </span>
+            </div>
+            <h2 style="margin: 0; font-size: 1.65rem; font-weight: 800; color: #fff;">Melhorias da Plataforma 🚀</h2>
+            <p style="margin: 6px 0 0; color: rgba(255,255,255,0.9); font-size: 0.92rem; max-width: 720px; line-height: 1.5;">
+                Visualização exata de como os compilados aparecem no painel do psicólogo. Itens marcados com <strong>🤖 Automático</strong> sobem na próxima segunda-feira às 07h30 — você pode editar o texto ou cancelar diretamente por aqui.
+            </p>
+        </div>
+
+        <!-- Barra de Filtros espelhando psi_novidades -->
+        <div class="psi-preview-filter-bar">
+            <select id="psi-preview-cat-select" class="psi-preview-select-native" aria-label="Filtrar prévia por categoria">
+                <option value="all">Todas as Categorias</option>
+            </select>
+            <div style="position: relative; flex: 1 1 240px; max-width: 340px;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none;"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                <input type="text" id="psi-preview-search-input" placeholder="Buscar na prévia do psicólogo..." style="width: 100%; box-sizing: border-box; height: 40px; padding: 8px 14px 8px 36px; border: 1px solid #d1d5db; border-radius: 10px; font-size: 0.88rem; outline: none; font-family: inherit;">
+            </div>
+        </div>
+
+        <!-- Timeline das Edições do Psicólogo -->
+        <div id="psi-preview-timeline" class="psi-preview-timeline"></div>
+
+        <!-- Paginação das Edições -->
+        <div id="psi-preview-pagination" class="psi-preview-pagination" style="display: none;"></div>
     </div>
 </div>
 
@@ -822,6 +862,127 @@
 
     @keyframes spin {
         to { transform: rotate(360deg); }
+    }
+
+    /* --- PRÉVIA DO PAINEL DO PSICÓLOGO (ESPELHO DE psi_novidades) --- */
+    .psi-preview-filter-bar {
+        background: #ffffff;
+        border-radius: 14px;
+        padding: 14px 18px;
+        border: 1px solid #e5e7eb;
+        margin-bottom: 22px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+    .psi-preview-select-native {
+        flex: 1 1 220px;
+        max-width: 320px;
+        height: 40px;
+        padding: 8px 12px;
+        border: 1px solid #d1d5db;
+        border-radius: 10px;
+        background: #f9fafb;
+        color: #1B4332;
+        font-size: 0.88rem;
+        font-weight: 700;
+        cursor: pointer;
+    }
+    .psi-preview-timeline {
+        position: relative;
+        padding-left: 32px;
+    }
+    .psi-preview-timeline::before {
+        content: '';
+        position: absolute;
+        left: 12px;
+        top: 14px;
+        bottom: 14px;
+        width: 3px;
+        background: linear-gradient(180deg, #1B4332 0%, #a7f3d0 60%, #e2e8f0 100%);
+        border-radius: 4px;
+        transform: translateX(-50%);
+    }
+    .psi-edition-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 18px;
+        padding: 24px 28px;
+        margin-bottom: 24px;
+        position: relative;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.03);
+    }
+    .psi-edition-dot {
+        position: absolute;
+        left: -20px;
+        top: 26px;
+        width: 15px;
+        height: 15px;
+        border-radius: 50%;
+        background: #fff;
+        border: 3.5px solid #1B4332;
+        box-shadow: 0 0 0 4px rgba(27, 67, 50, 0.15);
+        transform: translateX(-50%);
+    }
+    .psi-edition-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        padding-bottom: 14px;
+        border-bottom: 1.5px solid #f1f5f9;
+        margin-bottom: 16px;
+    }
+    .psi-edition-monday-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: #f0fdf4;
+        color: #166534;
+        border: 1px solid #bbf7d0;
+        padding: 4px 12px;
+        border-radius: 50px;
+        font-size: 0.78rem;
+        font-weight: 700;
+    }
+    .psi-edition-count-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        background: #f8fafc;
+        color: #475569;
+        border: 1px solid #e2e8f0;
+        padding: 4px 10px;
+        border-radius: 50px;
+        font-size: 0.75rem;
+        font-weight: 700;
+    }
+    .psi-adjustment-subcard {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 16px 18px;
+        transition: all 0.2s ease;
+    }
+    .psi-adjustment-subcard:hover {
+        background: #ffffff;
+        border-color: #cbd5e1;
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.04);
+    }
+    .psi-preview-pagination {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 14px;
+        padding: 12px 18px;
+        margin-top: 8px;
     }
 </style>
 

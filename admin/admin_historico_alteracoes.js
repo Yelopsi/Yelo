@@ -1,5 +1,6 @@
 (function() {
     let allChanges = [];
+    let allPsiEditions = [];
     let allCommits = [];
     let currentFilter = 'all';
     let searchQuery = '';
@@ -7,6 +8,39 @@
     let pageSize = 10;
     let gitCurrentPage = 1;
     let gitPageSize = 10;
+    let psiPreviewCategory = 'all';
+    let psiPreviewSearch = '';
+    let psiPreviewPage = 1;
+
+    function escapeHtml(str) {
+        return String(str == null ? '' : str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function normalizeStr(str) {
+        return String(str || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase();
+    }
+
+    function getPsiCategoryTheme(category) {
+        const cat = normalizeStr(category);
+        if (cat.includes('forum') || cat.includes('comunidade')) {
+            return { bg: '#f0fdf4', color: '#166534', border: '#bbf7d0' };
+        }
+        if (cat.includes('consultorio') || cat.includes('gestao') || cat.includes('crm')) {
+            return { bg: '#f5f3ff', color: '#6d28d9', border: '#ddd6fe' };
+        }
+        if (cat.includes('perfil') || cat.includes('paciente')) {
+            return { bg: '#eff6ff', color: '#1d4ed8', border: '#bfdbfe' };
+        }
+        return { bg: '#f0fdf4', color: '#166534', border: '#bbf7d0' };
+    }
 
     function formatDate(dateStr) {
         if (!dateStr) return 'Data não informada';
@@ -28,6 +62,7 @@
     // Aplica os dados e atualiza a interface
     function applyChangelogData(data) {
         allChanges = data.changes || [];
+        allPsiEditions = data.psiEditions || [];
         allCommits = data.recentCommits || [];
 
         // Atualiza KPIs
@@ -37,9 +72,10 @@
         const syncEl = document.getElementById('changelog-last-sync');
         if (syncEl) syncEl.textContent = `Sincronizado às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
 
-        // Renderiza pills com contagens atualizadas e timeline paginada
+        // Renderiza pills com contagens atualizadas, timeline, prévia do psi e commits
         renderCategoryPills();
         renderTimeline();
+        renderPsiPreview();
         renderGitCommits();
 
         const loadingEl = document.getElementById('changelog-loading');
@@ -66,8 +102,8 @@
                 if (cachedRaw) {
                     const cached = JSON.parse(cachedRaw);
                     const now = Date.now();
-                    // Válido por 5 minutos enquanto navega pelo painel
-                    if (now - (cached.timestamp || 0) < 5 * 60 * 1000 && cached.data) {
+                    // Válido por 5 minutos enquanto navega pelo painel (desde que já contenha psiEditions)
+                    if (now - (cached.timestamp || 0) < 5 * 60 * 1000 && cached.data && Array.isArray(cached.data.psiEditions)) {
                         applyChangelogData(cached.data);
                         return;
                     }
@@ -574,6 +610,197 @@
         });
     }
 
+    function renderPsiPreviewCategoryDropdown() {
+        const selectEl = document.getElementById('psi-preview-cat-select');
+        if (!selectEl) return;
+
+        const allItems = [];
+        allPsiEditions.forEach(ed => (ed.items || []).forEach(it => allItems.push(it)));
+
+        const categoriesMap = new Map();
+        allItems.forEach(u => {
+            const cat = u.category || 'Novidades da Plataforma';
+            categoriesMap.set(cat, (categoriesMap.get(cat) || 0) + 1);
+        });
+
+        const catIcons = {
+            'Fórum & Comunidade': '💬',
+            'Perfil & Pacientes': '⭐',
+            'Consultório & Gestão': '💼',
+            'Novidades da Plataforma': '🌟'
+        };
+
+        let html = `<option value="all" ${psiPreviewCategory === 'all' ? 'selected' : ''}>Todas as Categorias (${allItems.length})</option>`;
+        categoriesMap.forEach((count, cat) => {
+            const icon = catIcons[cat] || '✨';
+            html += `<option value="${escapeHtml(cat)}" ${psiPreviewCategory === cat ? 'selected' : ''}>${icon} ${escapeHtml(cat)} (${count})</option>`;
+        });
+
+        selectEl.innerHTML = html;
+        selectEl.onchange = (e) => {
+            psiPreviewCategory = e.target.value || 'all';
+            psiPreviewPage = 1;
+            renderPsiPreview();
+        };
+    }
+
+    function renderPsiPreview() {
+        renderPsiPreviewCategoryDropdown();
+
+        const container = document.getElementById('psi-preview-timeline');
+        const pagEl = document.getElementById('psi-preview-pagination');
+        if (!container) return;
+
+        const filteredEditions = [];
+        const normSearch = normalizeStr(psiPreviewSearch.trim());
+
+        allPsiEditions.forEach(edition => {
+            const matchingItems = (edition.items || []).filter(item => {
+                const matchCat = psiPreviewCategory === 'all' || item.category === psiPreviewCategory;
+                const haystack = normalizeStr(`${item.title || ''} ${item.summary || ''} ${item.category || ''} ${item.impactBadge || ''}`);
+                const matchSearch = !normSearch || haystack.includes(normSearch);
+                return matchCat && matchSearch;
+            });
+
+            if (matchingItems.length > 0) {
+                filteredEditions.push({ edition, matchingItems });
+            }
+        });
+
+        if (filteredEditions.length === 0) {
+            if (pagEl) {
+                pagEl.style.display = 'none';
+                pagEl.innerHTML = '';
+            }
+            container.innerHTML = `
+                <div style="text-align: center; padding: 50px 20px; background: #fff; border-radius: 16px; border: 1.5px dashed #d1d5db;">
+                    <span style="font-size: 2.5rem; display: block; margin-bottom: 8px;">🌿</span>
+                    <h3 style="color: #1B4332; margin: 0 0 6px;">Nenhuma melhoria nessa visão</h3>
+                    <p style="color: #6b7280; font-size: 0.9rem; margin: 0;">Ajuste os filtros ou autorize alterações na aba "Alterações Catalogadas".</p>
+                </div>
+            `;
+            return;
+        }
+
+        const totalPages = filteredEditions.length;
+        if (psiPreviewPage < 1) psiPreviewPage = 1;
+        if (psiPreviewPage > totalPages) psiPreviewPage = totalPages;
+
+        const { edition, matchingItems } = filteredEditions[psiPreviewPage - 1];
+        const autoCount = matchingItems.filter(i => i.sourceType === 'auto').length;
+        const authCount = matchingItems.filter(i => i.sourceType === 'authorized').length;
+
+        const subcardsHtml = matchingItems.map(item => {
+            const theme = getPsiCategoryTheme(item.category || '');
+            const isAuto = item.sourceType === 'auto';
+            const statusPill = isAuto
+                ? `<span style="background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; font-size: 0.72rem; font-weight: 700; padding: 2px 9px; border-radius: 50px;">🤖 Envio Automático</span>`
+                : `<span style="background: #dcfce7; color: #166534; border: 1px solid #86efac; font-size: 0.72rem; font-weight: 700; padding: 2px 9px; border-radius: 50px;">✅ Autorizado</span>`;
+
+            return `
+                <div class="psi-adjustment-subcard" style="${isAuto ? 'border-left: 3.5px solid #0284c7;' : ''}">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px;">
+                        <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                            <span style="background: ${theme.bg}; color: ${theme.color}; border: 1px solid ${theme.border}; font-size: 0.74rem; font-weight: 700; padding: 2px 10px; border-radius: 50px;">
+                                ${escapeHtml(item.category || 'Novidades da Plataforma')}
+                            </span>
+                            ${item.impactBadge ? `
+                                <span style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-size: 0.74rem; font-weight: 700; padding: 2px 10px; border-radius: 50px;">
+                                    ${escapeHtml(item.impactBadge)}
+                                </span>
+                            ` : ''}
+                            ${statusPill}
+                        </div>
+
+                        <div style="display: flex; gap: 6px; align-items: center;">
+                            <button type="button" onclick="window.openEditChangeModal('${item.id}');" style="background: #fff; color: #1B4332; border: 1px solid #cbd5e1; border-radius: 20px; font-size: 0.73rem; font-weight: 700; padding: 3px 10px; cursor: pointer;">
+                                ✏️ Editar Texto
+                            </button>
+                            <button type="button" onclick="window.togglePsiChangelog('${item.id}', 'cancel', this);" style="background: #fff1f2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 20px; font-size: 0.73rem; font-weight: 700; padding: 3px 10px; cursor: pointer;">
+                                🚫 Cancelar
+                            </button>
+                        </div>
+                    </div>
+
+                    <h4 style="color: #1e293b; font-size: 1.05rem; font-weight: 700; margin: 0 0 6px; line-height: 1.4;">
+                        ${escapeHtml(item.title)}
+                    </h4>
+                    <p style="color: #475569; font-size: 0.92rem; line-height: 1.55; margin: 0;">
+                        ${escapeHtml(item.summary)}
+                    </p>
+                    ${item.ctaText ? `
+                        <div style="margin-top: 10px;">
+                            <span style="display: inline-flex; align-items: center; gap: 6px; background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; padding: 5px 12px; border-radius: 50px; font-size: 0.78rem; font-weight: 700;">
+                                ${escapeHtml(item.ctaText)}
+                            </span>
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+        }).join('');
+
+        const scheduleTag = edition.isUpcoming
+            ? `<span style="background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; padding: 4px 10px; border-radius: 50px; font-size: 0.75rem; font-weight: 700;">🗓️ Próxima Segunda (Prévia)</span>`
+            : `<span style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; padding: 4px 10px; border-radius: 50px; font-size: 0.75rem; font-weight: 700;">👁️ Já visível aos Psis</span>`;
+
+        container.innerHTML = `
+            <div class="psi-edition-card">
+                <div class="psi-edition-dot"></div>
+                <div class="psi-edition-header">
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <span class="psi-edition-monday-badge">📅 Lançamentos de Segunda-feira</span>
+                        <span class="psi-edition-count-badge">✨ ${matchingItems.length} melhorias (${authCount} autorizadas · ${autoCount} auto)</span>
+                        ${scheduleTag}
+                    </div>
+                    <span style="color: #64748b; font-size: 0.82rem; font-weight: 600;">${escapeHtml(edition.formattedDate || '')}</span>
+                </div>
+
+                <h3 style="color: #0f172a; font-size: 1.32rem; font-weight: 800; margin: 0 0 6px;">Compilado de Ajustes da Semana 🚀</h3>
+                <p style="color: #64748b; font-size: 0.93rem; line-height: 1.55; margin: 0 0 18px;">
+                    Confira os aprimoramentos e novos recursos liberados nesta segunda-feira para apoiar o seu consultório e sua rotina na Yelo:
+                </p>
+
+                <div style="display: flex; flex-direction: column; gap: 12px;">
+                    ${subcardsHtml}
+                </div>
+            </div>
+        `;
+
+        if (pagEl) {
+            if (totalPages <= 1) {
+                pagEl.style.display = 'none';
+                pagEl.innerHTML = '';
+            } else {
+                pagEl.style.display = 'flex';
+                const badgeLabel = psiPreviewPage === 1 ? 'Mais recente' : 'Edição anterior';
+                const numsHtml = Array.from({ length: totalPages }, (_, idx) => idx + 1)
+                    .map(p => `<button type="button" class="page-btn ${p === psiPreviewPage ? 'active' : ''}" data-psi-page="${p}">${p}</button>`)
+                    .join('');
+
+                pagEl.innerHTML = `
+                    <div style="font-size: 0.85rem; color: #475569; font-weight: 600;">
+                        Edição ${psiPreviewPage} de ${totalPages} • ${badgeLabel} (${escapeHtml(edition.formattedDate || '')})
+                    </div>
+                    <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                        <button type="button" class="page-btn" data-psi-page="${psiPreviewPage - 1}" ${psiPreviewPage <= 1 ? 'disabled' : ''}>← Mais recente</button>
+                        ${numsHtml}
+                        <button type="button" class="page-btn" data-psi-page="${psiPreviewPage + 1}" ${psiPreviewPage >= totalPages ? 'disabled' : ''}>Mais antiga →</button>
+                    </div>
+                `;
+                pagEl.querySelectorAll('button[data-psi-page]:not(:disabled)').forEach(btn => {
+                    btn.onclick = () => {
+                        const target = Number(btn.getAttribute('data-psi-page'));
+                        if (target && target !== psiPreviewPage) {
+                            psiPreviewPage = target;
+                            renderPsiPreview();
+                            container.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                        }
+                    };
+                });
+            }
+        }
+    }
+
     function ensureModalsInBody() {
         ['change-detail-modal', 'new-change-modal', 'edit-change-modal'].forEach(id => {
             const all = document.querySelectorAll(`#${id}`);
@@ -766,13 +993,19 @@
         document.getElementById('edit-change-summary').value = item.summary || '';
         document.getElementById('edit-change-rationale').value = item.rationale || '';
 
-        // Campos para o psicólogo
+        // Campos para o psicólogo (reaproveita prévia amigável caso ainda não tenha copy salvo)
+        let previewItem = null;
+        for (const ed of allPsiEditions) {
+            const found = (ed.items || []).find(it => String(it.id) === String(item.id));
+            if (found) { previewItem = found; break; }
+        }
+
         const isPublished = item.publishedToPsi === true || item.publishedToPsi === 'true';
         document.getElementById('edit-change-published-to-psi').checked = isPublished;
-        document.getElementById('edit-change-psi-title').value = item.psiTitle || item.title || '';
-        document.getElementById('edit-change-psi-category').value = item.psiCategory || item.category || 'Novidades da Plataforma';
-        document.getElementById('edit-change-impact-badge').value = item.impactBadge || 'Novo Recurso ✨';
-        document.getElementById('edit-change-psi-summary').value = item.psiSummary || item.summary || '';
+        document.getElementById('edit-change-psi-title').value = item.psiTitle || (previewItem && previewItem.title) || item.title || '';
+        document.getElementById('edit-change-psi-category').value = item.psiCategory || (previewItem && previewItem.category) || item.category || 'Novidades da Plataforma';
+        document.getElementById('edit-change-impact-badge').value = item.impactBadge || (previewItem && previewItem.impactBadge) || 'Novo Recurso ✨';
+        document.getElementById('edit-change-psi-summary').value = item.psiSummary || (previewItem && previewItem.summary) || item.summary || '';
 
         lockBodyScroll();
         modal.classList.add('active', 'is-visible');
@@ -1024,10 +1257,23 @@
             });
         }
 
+        // Busca na prévia do psicólogo
+        const psiSearchInput = document.getElementById('psi-preview-search-input');
+        if (psiSearchInput) {
+            psiSearchInput.addEventListener('input', (e) => {
+                psiPreviewSearch = e.target.value;
+                psiPreviewPage = 1;
+                renderPsiPreview();
+            });
+        }
+
         // Abas
         const tabBtns = document.querySelectorAll('.tab-btn');
         const tabCataloged = document.getElementById('tab-cataloged-content');
+        const tabPsiPreview = document.getElementById('tab-psi-preview-content');
         const tabGit = document.getElementById('tab-git-content');
+        const categoryFilterGroup = document.getElementById('category-filter-group');
+        const mainSearchWrap = searchInput ? searchInput.parentElement : null;
 
         tabBtns.forEach(btn => {
             btn.addEventListener('click', () => {
@@ -1043,13 +1289,11 @@
                 btn.style.boxShadow = '0 2px 4px rgba(0,0,0,0.06)';
 
                 const targetTab = btn.getAttribute('data-tab');
-                if (targetTab === 'cataloged') {
-                    if (tabCataloged) tabCataloged.style.display = 'block';
-                    if (tabGit) tabGit.style.display = 'none';
-                } else {
-                    if (tabCataloged) tabCataloged.style.display = 'none';
-                    if (tabGit) tabGit.style.display = 'block';
-                }
+                if (tabCataloged) tabCataloged.style.display = targetTab === 'cataloged' ? 'block' : 'none';
+                if (tabPsiPreview) tabPsiPreview.style.display = targetTab === 'psi-preview' ? 'block' : 'none';
+                if (tabGit) tabGit.style.display = targetTab === 'git' ? 'block' : 'none';
+                if (categoryFilterGroup) categoryFilterGroup.style.display = targetTab === 'cataloged' ? 'flex' : 'none';
+                if (mainSearchWrap) mainSearchWrap.style.display = targetTab === 'cataloged' ? 'block' : 'none';
             });
         });
 
@@ -1281,8 +1525,7 @@
                     try { sessionStorage.removeItem('yelo_changelog_cache'); } catch(e) {}
 
                     closeEditChangeModal();
-                    renderCategoryPills();
-                    renderTimeline();
+                    await fetchChangelog(true);
 
                     if (window.showToast) window.showToast('Alteração salva com sucesso!', 'success');
                 } catch (err) {

@@ -358,10 +358,12 @@ function getCachedOrFreshChangelog() {
     } catch (e) {}
 
     const enrichedChanges = enrichChangelogList(changes);
+    const psiEditions = getPsychologistPreviewEditions(enrichedChanges);
 
     cachedData = {
         success: true,
         changes: enrichedChanges,
+        psiEditions,
         recentCommits
     };
     cachedETag = currentETag;
@@ -766,21 +768,48 @@ function getPsychologistChangelog() {
 }
 
 /**
- * Retorna as melhorias agrupadas por edição semanal (Segunda-feira)
- * Cada segunda-feira gera um post único compilado com todas as melhorias daquele ciclo
+ * Resolve o título, resumo, categoria e selo exatamente como o psicólogo verá em psi_novidades.
  */
-function getPsychologistGroupedEditions() {
-    const rawList = getPsychologistChangelog();
+function resolvePsiDisplayFields(item) {
+    const fallback = getFriendlyPsiCopyForFix(item);
+    const rawPsiTitle = item.psiTitle || '';
+    const hasCustomPsiTitle = Boolean(
+        rawPsiTitle &&
+        !rawPsiTitle.toLowerCase().startsWith('correção:') &&
+        !rawPsiTitle.toLowerCase().startsWith('fix:')
+    );
+    const hasEditedRawTitle = Boolean(
+        !rawPsiTitle &&
+        item.title &&
+        !item.title.toLowerCase().startsWith('correção:') &&
+        !item.title.toLowerCase().startsWith('fix:') &&
+        !item.title.toLowerCase().startsWith('novo:') &&
+        !item.title.toLowerCase().startsWith('manutenção:') &&
+        !item.title.toLowerCase().startsWith('refatoração:')
+    );
+
+    return {
+        title: hasCustomPsiTitle ? rawPsiTitle : (hasEditedRawTitle ? item.title : fallback.psiTitle),
+        summary: item.psiSummary || (hasCustomPsiTitle ? item.summary : fallback.psiSummary) || item.summary,
+        category: item.psiCategory || (hasCustomPsiTitle ? item.category : fallback.psiCategory) || 'Novidades da Plataforma',
+        impactBadge: item.impactBadge || fallback.impactBadge || 'Melhoria Contínua 🚀'
+    };
+}
+
+/**
+ * Agrupa itens no formato de edições semanais de Segunda-feira usado em psi_novidades.
+ */
+function groupItemsIntoMondayEditions(rawList) {
     if (!rawList || rawList.length === 0) return [];
 
     const editionsMap = new Map();
+    const now = new Date();
 
     rawList.forEach(item => {
-        let baseDateStr = item.scheduledMonday || item.scheduledFriday || item.date;
+        const baseDateStr = item.scheduledMonday || item.scheduledFriday || item.scheduledMondayDate || item.date;
         let dateObj = new Date(baseDateStr);
         if (isNaN(dateObj.getTime())) dateObj = new Date();
 
-        // Determina a segunda-feira correspondente àquela semana (YYYY-MM-DD)
         const dayOfWeek = dateObj.getDay(); // 0 domingo ... 1 segunda ... 6 sabado
         let diffToMonday = 0;
         if (dayOfWeek === 1) {
@@ -808,7 +837,7 @@ function getPsychologistGroupedEditions() {
         editionsMap.get(mondayKey).items.push(item);
     });
 
-    const editions = Array.from(editionsMap.values())
+    return Array.from(editionsMap.values())
         .sort((a, b) => new Date(b.mondayDate) - new Date(a.mondayDate))
         .map(ed => {
             const dateObj = new Date(ed.mondayDate);
@@ -819,23 +848,77 @@ function getPsychologistGroupedEditions() {
             });
 
             const categoriesSet = new Set(ed.items.map(i => i.category || 'Geral'));
+            const autoCount = ed.items.filter(i => i.sourceType === 'auto').length;
+            const authorizedCount = ed.items.filter(i => i.sourceType === 'authorized').length;
 
             return {
                 id: `edition-${ed.mondayKey}`,
                 mondayKey: ed.mondayKey,
                 fridayKey: ed.mondayKey, // Compatibilidade com marcadores legados
                 date: ed.mondayDate,
-                formattedDate: formattedDate,
+                formattedDate,
+                isUpcoming: dateObj > now,
                 title: `Compilado de Ajustes da Semana 🚀`,
                 subtitle: `Lançamentos de Segunda-feira • ${formattedDate}`,
                 summary: `Confira todos os aprimoramentos e novos recursos liberados nesta edição para o seu consultório e rotina na Yelo.`,
                 totalAdjustments: ed.items.length,
+                autoCount,
+                authorizedCount,
                 categories: Array.from(categoriesSet),
                 items: ed.items
             };
         });
+}
 
-    return editions;
+/**
+ * Retorna as melhorias agrupadas por edição semanal (Segunda-feira) para o Painel do Psicólogo.
+ */
+function getPsychologistGroupedEditions() {
+    return groupItemsIntoMondayEditions(getPsychologistChangelog());
+}
+
+/**
+ * Retorna as edições como aparecerão no Dashboard do Psicólogo (incluindo itens já publicados,
+ * autorizados para a próxima segunda e itens que entrarão automaticamente via cron).
+ */
+function getPsychologistPreviewEditions(enrichedChanges = null) {
+    let list = enrichedChanges;
+    if (!Array.isArray(list)) {
+        let changes = [];
+        if (fs.existsSync(CHANGELOG_PATH)) {
+            try { changes = JSON.parse(fs.readFileSync(CHANGELOG_PATH, 'utf8')); } catch (e) {}
+        }
+        list = enrichChangelogList(changes);
+    }
+
+    const now = new Date();
+    const previewItems = list
+        .filter(item => {
+            if (!item) return false;
+            const isPub = item.publishedToPsi === true || item.publishedToPsi === 'true';
+            return isPub || item.willAutoPublishMonday === true;
+        })
+        .map(item => {
+            const isPub = item.publishedToPsi === true || item.publishedToPsi === 'true';
+            const display = resolvePsiDisplayFields(item);
+            const targetDate = item.scheduledMonday || item.scheduledFriday || item.scheduledMondayDate || item.date;
+            return {
+                id: item.id,
+                commit: item.commit || null,
+                date: targetDate,
+                title: display.title,
+                summary: display.summary,
+                category: display.category,
+                impactBadge: display.impactBadge,
+                badgeColor: item.badgeColor || '#1B4332',
+                ctaLink: item.ctaLink || null,
+                ctaText: item.ctaText || null,
+                sourceType: isPub ? 'authorized' : 'auto',
+                isLiveForPsi: isPub && (!targetDate || new Date(targetDate) <= now)
+            };
+        });
+
+    return groupItemsIntoMondayEditions(previewItems);
 }
 
 /**
@@ -1116,6 +1199,7 @@ module.exports = {
     generateAiPsiCopy,
     getPsychologistChangelog,
     getPsychologistGroupedEditions,
+    getPsychologistPreviewEditions,
     isUserFacingChangelogEntry,
     enrichChangelogList,
     autoCuratePsiChangelog,
