@@ -8,6 +8,7 @@ const blogController = require('../controllers/blogController');
 const psychologistController = require('../controllers/psychologistController');
 const { verifyTokenLocal } = require('../middlewares/localAuth');
 const pricingLaunch = require('../utils/pricingLaunch');
+const { getProfissionaisHeroMetrics } = require('../utils/profissionaisMetrics');
 
 // --- REDIRECIONAMENTOS SEO (Blindagem no Topo) ---
 const seoRedirects = {
@@ -304,7 +305,18 @@ router.get('/profissionais', async (req, res) => {
         depoimentosPsi = [...depoimentosPsi, ...mocks.slice(0, neededMocks)];
     }
 
-    res.render('profissionais', { depoimentosPsi });
+    const {
+        pacientesImpactados,
+        totalPsisCadastrados,
+        taxaConversao
+    } = await getProfissionaisHeroMetrics();
+
+    res.render('profissionais', {
+        depoimentosPsi,
+        pacientesImpactados,
+        totalPsisCadastrados,
+        taxaConversao
+    });
 });
 router.get('/sobre_psis', async (req, res) => {
     try {

@@ -310,6 +310,12 @@ router.get('/pricing-status', (req, res) => {
     });
 });
 
+router.get('/profissionais-stats', async (req, res) => {
+    const { getProfissionaisHeroMetrics } = require('../utils/profissionaisMetrics');
+    const stats = await getProfissionaisHeroMetrics();
+    res.json(stats);
+});
+
 router.get('/specialty/:slug', specialtyController.getSpecialtyPageJson);
 
 router.post('/missed-lead', async (req, res) => {

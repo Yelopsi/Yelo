@@ -8,6 +8,7 @@ import YeloScrollView from '../components/YeloScrollView';
 import Footer from '../components/Footer';
 import PublicBottomNav from '../components/PublicBottomNav';
 import PublicHeader from '../components/PublicHeader';
+import api from '../services/api';
 import { fetchPublicNewPricingStatus, isMobileNewPricingActive } from '../utils/pricingLaunch';
 
 const { width } = Dimensions.get('window');
@@ -36,11 +37,24 @@ const FaqItem = ({ question, answer }: { question: string, answer: string }) => 
 export default function ProfissionaisScreen() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isNewPricing, setIsNewPricing] = useState<boolean>(() => isMobileNewPricingActive());
+  const [heroStats, setHeroStats] = useState({
+    pacientesImpactados: 2851,
+    totalPsisCadastrados: 523,
+    taxaConversao: 64
+  });
 
   useEffect(() => {
     let active = true;
     fetchPublicNewPricingStatus().then((val) => {
       if (active) setIsNewPricing(val);
+    }).catch(() => {});
+    api.get('/api/public/profissionais-stats').then((res) => {
+      if (!active || !res?.data) return;
+      setHeroStats((prev) => ({
+        pacientesImpactados: Number(res.data.pacientesImpactados) > 0 ? Number(res.data.pacientesImpactados) : prev.pacientesImpactados,
+        totalPsisCadastrados: Number(res.data.totalPsisCadastrados) > 0 ? Number(res.data.totalPsisCadastrados) : prev.totalPsisCadastrados,
+        taxaConversao: Number(res.data.taxaConversao) > 0 ? Number(res.data.taxaConversao) : prev.taxaConversao
+      }));
     }).catch(() => {});
     return () => { active = false; };
   }, []);
@@ -84,12 +98,15 @@ export default function ProfissionaisScreen() {
 
           <TouchableOpacity 
             onPress={() => router.push('/psi_questionario')}
-            className="bg-[#FFEE8C] rounded-[50px] py-[16px] px-[30px] w-full max-w-[400px] items-center shadow-lg shadow-[#FFEE8C]/20 mb-[20px]"
+            className="bg-[#FFEE8C] rounded-[50px] py-[16px] px-[30px] w-full max-w-[400px] items-center shadow-lg shadow-[#FFEE8C]/20 mb-[12px]"
           >
             <Text className="text-[#1B4332] font-extrabold font-sans text-[16px] uppercase tracking-wide">
-              Criar meu perfil profissional
+              Criar meu perfil (7 dias grátis)
             </Text>
           </TouchableOpacity>
+          <Text className="text-white/90 font-sans text-[14px] text-center mb-[10px]">
+            {isNewPricing ? 'Depois, a partir de R$99/mês.' : 'Sem cartão de crédito. Depois, apenas R$99/mês.'}
+          </Text>
         </View>
 
         {/* WAVE 1: Hero to Stats */}
@@ -103,16 +120,25 @@ export default function ProfissionaisScreen() {
         <View className="bg-white px-[20px] pb-[40px] w-full z-10 pt-[10px]">
           <View className="w-full max-w-[1000px] self-center bg-white p-[30px] rounded-[24px] border border-black/5 shadow-xl shadow-black/10 flex-col gap-[30px]">
             <View className="items-center">
-              <Text className="font-title text-[#1B4332] text-[40px] mb-[5px]">100%</Text>
-              <Text className="font-sans text-[#666] text-[16px] text-center font-medium">Sigilo e Privacidade Absoluta</Text>
+              <Text className="font-title text-[#1B4332] text-[40px] mb-[5px]">
+                {heroStats.pacientesImpactados.toLocaleString('pt-BR')}+
+              </Text>
+              <Text className="font-sans text-[#666] text-[16px] text-center font-medium">Pacientes impactados</Text>
             </View>
             <View className="items-center">
-              <Text className="font-title text-[#1B4332] text-[40px] mb-[5px]">1º</Text>
-              <Text className="font-sans text-[#666] text-[16px] text-center font-medium">Seu Bem-Estar em 1º Lugar</Text>
+              <Text className="font-title text-[#1B4332] text-[40px] mb-[5px]">
+                {heroStats.totalPsisCadastrados.toLocaleString('pt-BR')}+
+              </Text>
+              <Text className="font-sans text-[#666] text-[16px] text-center font-medium">Profissionais que já escolheram a Yelo</Text>
             </View>
             <View className="items-center">
-              <Text className="font-title text-[#1B4332] text-[40px] mb-[5px]">100%</Text>
-              <Text className="font-sans text-[#666] text-[16px] text-center font-medium">Profissionais Verificados</Text>
+              <Text className="font-title text-[#1B4332] text-[40px] mb-[5px]">
+                {heroStats.taxaConversao.toLocaleString('pt-BR', {
+                  minimumFractionDigits: Number.isInteger(heroStats.taxaConversao) ? 0 : 1,
+                  maximumFractionDigits: 1
+                })}%
+              </Text>
+              <Text className="font-sans text-[#666] text-[16px] text-center font-medium">Taxa Média de conversão de contatos em pacientes</Text>
             </View>
           </View>
         </View>
