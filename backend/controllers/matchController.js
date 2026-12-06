@@ -424,8 +424,9 @@ exports.getProfileBySlug = async (req, res) => {
     const validade = psychologist.planExpiresAt ? new Date(psychologist.planExpiresAt) : null;
     const status = psychologist.status;
     const isVip = psychologist.is_exempt === true || String(psychologist.is_exempt).toLowerCase() === 'true' || psychologist.is_exempt === 1;
+    const isFreemium = psychologist.plano === 'Comunidade';
 
-    if (!isVip) {
+    if (!isVip && !isFreemium) {
         if (!validade || validade <= hoje) {
             return res.status(404).json({ error: 'Perfil indisponível (Assinatura inativa).' });
         }
@@ -435,21 +436,56 @@ exports.getProfileBySlug = async (req, res) => {
         return res.status(404).json({ error: 'Perfil indisponível no momento.' });
     }
 
-    const reviews = await db.Review.findAll({
-      where: { psychologistId: psychologist.id },
-      include: [{ model: db.Patient, as: 'patient', attributes: ['nome'] }],
-      order: [['createdAt', 'DESC']]
-    });
+    const [reviews, postsAutor] = await Promise.all([
+      db.Review.findAll({
+        where: { psychologistId: psychologist.id },
+        include: [{ model: db.Patient, as: 'patient', attributes: ['nome'] }],
+        order: [['createdAt', 'DESC']]
+      }),
+      db.Post.findAll({
+        where: {
+          psychologistId: psychologist.id,
+          status: 'published',
+          slug: { [Op.not]: null }
+        },
+        limit: 3,
+        order: [['curtidas', 'DESC']],
+        attributes: ['id', 'titulo', 'slug', 'imagem_url', 'curtidas', 'createdAt']
+      })
+    ]);
 
-    const responseData = {
-      ...psychologist.toJSON(),
-      reviews: reviews.map(r => ({
+    const psiData = psychologist.toJSON();
+
+    if (isFreemium && typeof psiData.bio === 'string' && psiData.bio) {
+        psiData.bio = psiData.bio
+            .replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, '[Contato Oculto]')
+            .replace(/(?:\+?55\s?)?(?:\(?\d{2}\)?\s?)?\d{4,5}[-\s]?\d{4}/g, '[Contato Oculto]');
+    }
+
+    if (psiData.fotoUrl && psiData.fotoUrl.includes('googleusercontent.com')) {
+        psiData.fotoUrl = psiData.fotoUrl.replace(/=s\d+(-c)?$/, '=s800-c');
+    }
+
+    const formattedReviews = reviews
+      .map(r => ({
         id: r.id,
         rating: r.rating,
-        comment: (r.comment === 'null' || r.comment === null) ? '' : r.comment,
+        comment: (r.comment === 'null' || r.comment === null) ? '' : String(r.comment || '').trim(),
         patientName: formatPatientName(r.patient?.nome),
         createdAt: r.createdAt
       }))
+      .sort((a, b) => {
+        const aHasText = a.comment && a.comment.length > 0 ? 1 : 0;
+        const bHasText = b.comment && b.comment.length > 0 ? 1 : 0;
+        if (aHasText !== bHasText) return bHasText - aHasText;
+        return new Date(b.createdAt) - new Date(a.createdAt);
+      });
+
+    const responseData = {
+      ...psiData,
+      isFreemium,
+      reviews: formattedReviews,
+      postsAutor: postsAutor || []
     };
     res.status(200).json(responseData);
   } catch (error) { res.status(500).json({ error: 'Erro interno no servidor.' }); }
