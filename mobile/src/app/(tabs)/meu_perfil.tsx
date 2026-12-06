@@ -1676,13 +1676,13 @@ export default function MeuPerfilScreen() {
                         </View>
                       )}
                       <View style={{ flex: 1 }}>
-                        <Text style={{ fontSize: 12, fontWeight: '700', color: '#166534' }}>
+                        <Text style={{ fontSize: 12.5, fontWeight: '700', color: '#166534' }}>
                           ● Vídeo publicado{videoDuration ? ` • ${videoDuration}s` : ''}
                         </Text>
                         <Text style={{ fontSize: 13.5, fontWeight: '700', color: '#1E293B', marginTop: 2 }} numberOfLines={2}>
                           {form.video_title || 'Apresentação pessoal'}
                         </Text>
-                        <Text style={{ fontSize: 11.5, color: '#64748B', marginTop: 2 }}>
+                        <Text style={{ fontSize: 12.5, color: '#64748B', marginTop: 2 }}>
                           Visível no seu perfil público da Yelo.
                         </Text>
                       </View>
@@ -1834,7 +1834,7 @@ export default function MeuPerfilScreen() {
                           ({googleReviewsData.user_ratings_total || 0} avaliações)
                         </Text>
                       </View>
-                      <Text style={{ fontSize: 11.5, color: '#166534', marginTop: 4, fontWeight: '600' }}>
+                      <Text style={{ fontSize: 12.5, color: '#166534', marginTop: 4, fontWeight: '600' }}>
                         ✓ Avaliações verificadas e ativas no perfil público
                       </Text>
                     </View>
@@ -1937,7 +1937,7 @@ export default function MeuPerfilScreen() {
               {activeBlock === 'visibility' && (
                 <View style={styles.blockBody}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                    <Text style={{ fontSize: 14, fontWeight: '700', color: '#1E293B' }}>
+                    <Text style={{ fontSize: 13.5, fontWeight: '700', color: '#1E293B' }}>
                       Pausar meu perfil temporariamente
                     </Text>
                     <Switch
@@ -2348,7 +2348,7 @@ const styles = StyleSheet.create({
   },
   qualityTitle: {
     fontFamily: 'NewKansas-Bold',
-    fontSize: 16.5,
+    fontSize: 16,
     fontWeight: '800',
     color: '#1B4332',
   },
@@ -2390,7 +2390,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   checkLabel: {
-    fontSize: 12,
+    fontSize: 12.5,
     flex: 1,
   },
   checkLabelDone: {
@@ -2435,7 +2435,7 @@ const styles = StyleSheet.create({
   },
   blockHeaderTitle: {
     fontFamily: 'NewKansas-Bold',
-    fontSize: 16.5,
+    fontSize: 16,
     fontWeight: '800',
     color: '#1B4332',
   },
@@ -2499,16 +2499,16 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   inputLabel: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '700',
     color: '#334155',
     marginBottom: 4,
   },
   inputHelperText: {
-    fontSize: 12,
+    fontSize: 12.5,
     color: '#64748B',
     marginBottom: 8,
-    lineHeight: 16,
+    lineHeight: 17,
   },
   inputBase: {
     borderWidth: 1,
@@ -2531,7 +2531,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 12,
     padding: 14,
-    fontSize: 14,
+    fontSize: 14.5,
     lineHeight: 20,
     minHeight: 120,
     textAlignVertical: 'top',
@@ -2637,7 +2637,7 @@ const styles = StyleSheet.create({
   },
   roiBubbleText: {
     color: '#1B4332',
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '700',
   },
 
@@ -2661,13 +2661,13 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   nfTitle: {
-    fontSize: 13.5,
+    fontSize: 14.5,
     fontWeight: '700',
     color: '#1E293B',
     marginBottom: 4,
   },
   nfDesc: {
-    fontSize: 12,
+    fontSize: 12.5,
     color: '#64748B',
     lineHeight: 17,
     marginBottom: 14,
@@ -2675,7 +2675,7 @@ const styles = StyleSheet.create({
 
   // Google Meu Negócio
   googleIntroText: {
-    fontSize: 13.5,
+    fontSize: 13,
     color: '#475569',
     lineHeight: 19,
     marginBottom: 14,
@@ -2689,13 +2689,13 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   googleGuideTitle: {
-    fontSize: 13,
+    fontSize: 14.5,
     fontWeight: '700',
     color: '#0F172A',
     marginBottom: 6,
   },
   googleGuideDesc: {
-    fontSize: 12,
+    fontSize: 12.5,
     color: '#64748B',
     lineHeight: 17,
   },
@@ -2763,7 +2763,7 @@ const styles = StyleSheet.create({
   },
   specialtySectionTitle: {
     fontFamily: 'NewKansas-Bold',
-    fontSize: 15,
+    fontSize: 14.5,
     fontWeight: '800',
     color: '#1B4332',
     marginBottom: 4,
@@ -2800,7 +2800,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   chipText: {
-    fontSize: 12.5,
+    fontSize: 13,
   },
   chipTextSelected: {
     color: '#166534',
@@ -2858,7 +2858,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    fontSize: 14,
+    fontSize: 14.5,
     backgroundColor: '#F8FAFC',
     marginBottom: 10,
     color: '#1E293B',
@@ -2934,7 +2934,7 @@ const styles = StyleSheet.create({
   },
   btnFooterSaveText: {
     color: '#FFFFFF',
-    fontSize: 13.5,
+    fontSize: 13,
     fontWeight: '700',
   },
 

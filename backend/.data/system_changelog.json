@@ -1,5 +1,34 @@
 [
   {
+    "id": "change-git-996ae206",
+    "date": "2026-12-06T20:35:17.000Z",
+    "commit": "996ae206",
+    "author": "Anderson",
+    "title": "Novo: Ordem interativa, bloqueio estrito de edicao e paridade web/app (perfil)",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "ordem interativa, bloqueio estrito de edicao e paridade web/app",
+    "description": "Commit registrado no repositório: \"feat(perfil): ordem interativa, bloqueio estrito de edicao e paridade web/app\". Arquivos modificados: backend/.data/system_changelog.json, backend/data/system_changelog.json, mobile/src/app/(tabs)/meu_perfil.tsx, public/psi/psi_dashboard.html, public/psi/psi_meu_perfil.html (+2 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #996ae206"
+    },
+    "after": {
+      "nova_versao": "ordem interativa, bloqueio estrito de edicao e paridade web/app"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/data/system_changelog.json",
+      "mobile/src/app/(tabs)/meu_perfil.tsx",
+      "public/psi/psi_dashboard.html",
+      "public/psi/psi_meu_perfil.html",
+      "public/psi/psi_meu_perfil.js",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
     "id": "change-git-de1333ac",
     "date": "2026-12-06T20:13:32.000Z",
     "commit": "de1333ac",
