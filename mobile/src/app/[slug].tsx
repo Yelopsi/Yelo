@@ -848,159 +848,228 @@ export default function PerfilPublicoScreen() {
     { key: 'x', iconName: 'twitter' as const, url: buildSocialUrl('x', psicologo.x_url) },
   ].filter((s) => Boolean(s.url));
 
-  const renderReviewsSection = () => (
-    <View
-      onLayout={(e) => setReviewsY(e.nativeEvent.layout.y)}
-      className="mx-2.5 bg-white rounded-[20px] px-4 py-5 mb-5 border border-[#f0f0f0] shadow-sm"
-    >
-      <Text className="font-title-regular text-[#1B4332] text-[22px]">
-        Avaliações dos Pacientes{totalCombinedReviewsCount > 0 ? ` (${totalCombinedReviewsCount})` : ''}
-      </Text>
-      <Text className="font-sans text-[#666] text-[13.5px] mt-1 mb-4">
-        Experiências e relatos de pessoas que acompanhei.
-      </Text>
+  const renderReviewsSection = () => {
+    const displayedYelo = sortedYeloReviews.slice(0, 4);
+    const displayedGoogle = googleReviews.slice(0, 4);
+    const displayedTotal = displayedYelo.length + displayedGoogle.length;
+    const isSingleReviewCard = displayedTotal === 1 && totalCombinedReviewsCount <= 5;
+    const cardSizeClass = isSingleReviewCard
+      ? 'w-full min-h-[126px]'
+      : 'w-[280px] min-h-[164px] mr-3';
 
-      {hasGoogleReviews && (
-        <View className="bg-[#f8fafc] border border-[#e2e8f0] rounded-[14px] p-3.5 mb-4">
-          <View className="flex-row items-center gap-3">
-            <View className="w-[38px] h-[38px] rounded-[10px] bg-white border border-[#e2e8f0] items-center justify-center">
-              <GoogleLogoSvg size={20} />
-            </View>
-            <View className="flex-1">
-              <View className="flex-row items-center flex-wrap gap-1.5">
-                <Text className="font-sans font-bold text-[#1e293b] text-[14px]">
-                  {googleRating.toFixed(1)} de 5 no Google
-                </Text>
-                <Text className="text-[#f59e0b] text-[13px]">★★★★★</Text>
+    const renderYeloCard = (r: any, i: number) => {
+      const trimmedComment = (r.comment || '').trim();
+      const hasComment = trimmedComment.length > 0;
+      const authorLabel = r.patientName || 'Paciente Verificado';
+      const authorInitial = (authorLabel.trim()[0] || 'P').toUpperCase();
+      const formattedDate = r.createdAt ? new Date(r.createdAt).toLocaleDateString('pt-BR') : '';
+
+      return (
+        <TouchableOpacity
+          key={`y-${r.id || i}`}
+          activeOpacity={0.85}
+          onPress={() => setAllReviewsModalVisible(true)}
+          className={`bg-[#f8faf9] border border-[#e6ece8] rounded-[16px] p-4 justify-between ${cardSizeClass}`}
+        >
+          <View>
+            <View className="flex-row justify-between items-start gap-2.5 mb-2.5">
+              <View className="flex-row items-center gap-2.5 flex-1">
+                <View className="w-8 h-8 rounded-full bg-[#ecfdf5] border border-[#bbf7d0] items-center justify-center">
+                  <Text className="font-sans font-bold text-[#1B4332] text-[12.5px]">{authorInitial}</Text>
+                </View>
+                <View className="flex-1">
+                  <Text className="font-sans font-semibold text-[#1e293b] text-[14px]" numberOfLines={1}>
+                    {authorLabel}
+                  </Text>
+                  {formattedDate ? (
+                    <Text className="font-sans text-[#64748b] text-[11px]">{formattedDate}</Text>
+                  ) : null}
+                </View>
               </View>
-              <Text className="font-sans text-[#64748b] text-[12px] mt-0.5">
-                {googleTotalCount} avaliações verificadas no Google Meu Negócio
-              </Text>
+              <Text className="text-[#f59e0b] text-[12.5px]">{'★'.repeat(Number(r.rating) || 5)}</Text>
             </View>
-          </View>
-          {googleMapsUrl ? (
-            <TouchableOpacity
-              onPress={() => Linking.openURL(googleMapsUrl)}
-              className="mt-3 self-start bg-white border border-[#cbd5e1] px-3.5 py-1.5 rounded-full"
+
+            <Text
+              numberOfLines={4}
+              className={`font-sans leading-[20px] mb-3 ${
+                hasComment ? 'text-[#475569] text-[13.5px]' : 'text-[#94a3b8] italic text-[12.5px]'
+              }`}
             >
-              <Text className="font-sans font-semibold text-[#1B4332] text-[12px]">Ver no Google Maps ↗</Text>
-            </TouchableOpacity>
-          ) : null}
-        </View>
-      )}
+              {hasComment ? `"${trimmedComment}"` : 'Avaliação sem comentário por escrito'}
+            </Text>
+          </View>
 
-      <TouchableOpacity
-        onPress={() => setReviewModalVisible(true)}
-        className="self-start border-2 border-[#1B4332] rounded-full px-5 py-2.5 mb-5"
-      >
-        <Text className="font-sans font-semibold text-[#1B4332] text-[14px]">Escrever Avaliação</Text>
-      </TouchableOpacity>
+          <View className="pt-2.5 border-t border-black/5 flex-row items-center justify-between gap-2">
+            <Text className="font-sans font-semibold text-[#166534] text-[11.5px]">✓ Avaliação Yelo</Text>
+            {trimmedComment.length > 135 ? (
+              <Text className="font-sans font-bold text-[#1B4332] text-[12px]">Ler completo →</Text>
+            ) : null}
+          </View>
+        </TouchableOpacity>
+      );
+    };
 
-      {totalCombinedReviewsCount === 0 ? (
-        <Text className="font-sans text-[#666] italic text-[14px] leading-5">
-          Este profissional ingressou recentemente. Se você já conhece o trabalho, seja o primeiro a deixar um depoimento!
-        </Text>
-      ) : (
-        <>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="-mx-4 px-4 pb-2">
-            {sortedYeloReviews.slice(0, 4).map((r, i) => (
-              <TouchableOpacity
-                key={`y-${r.id || i}`}
-                activeOpacity={0.85}
-                onPress={() => setAllReviewsModalVisible(true)}
-                className="bg-[#f8f9fa] border border-[#e9ecef] rounded-[16px] p-4 w-[285px] mr-3"
-              >
-                <View className="flex-row justify-between items-start mb-2.5">
-                  <Text className="font-sans font-semibold text-[#333] text-[14.5px] flex-1 pr-2">
-                    {r.patientName || 'Paciente Verificado'}
-                  </Text>
-                  <Text className="text-[#f59e0b] text-[13px]">{'★'.repeat(Number(r.rating) || 5)}</Text>
-                </View>
-                {r.comment && String(r.comment).trim() ? (
-                  <Text className="font-sans text-[#555] text-[13.5px] italic leading-[20px]">
-                    "{String(r.comment).trim()}"
-                  </Text>
+    const renderGoogleCard = (gRev: any, idx: number) => {
+      const trimmedGComment = (gRev.text || '').trim();
+      const hasGComment = trimmedGComment.length > 0;
+      const gName = gRev.author_name || 'Paciente Google';
+      const gInitial = (gName.trim()[0] || 'P').toUpperCase();
+
+      return (
+        <TouchableOpacity
+          key={`g-${idx}`}
+          activeOpacity={0.85}
+          onPress={() => setAllReviewsModalVisible(true)}
+          className={`bg-[#f8fafc] border border-[#e2e8f0] rounded-[16px] p-4 justify-between ${cardSizeClass}`}
+        >
+          <View>
+            <View className="flex-row justify-between items-start gap-2.5 mb-2.5">
+              <View className="flex-row items-center gap-2.5 flex-1">
+                {gRev.profile_photo_url ? (
+                  <Image
+                    source={{ uri: gRev.profile_photo_url }}
+                    className="w-8 h-8 rounded-full bg-[#e2e8f0]"
+                    resizeMode="cover"
+                  />
                 ) : (
-                  <Text className="font-sans text-[#888] text-[12.5px] italic leading-[18px]">
-                    Avaliação sem comentário por escrito
-                  </Text>
+                  <View className="w-8 h-8 rounded-full bg-[#e2e8f0] items-center justify-center">
+                    <Text className="font-sans font-bold text-[#475569] text-[12.5px]">{gInitial}</Text>
+                  </View>
                 )}
-              </TouchableOpacity>
-            ))}
-
-            {googleReviews.slice(0, 4).map((gRev, idx) => (
-              <TouchableOpacity
-                key={`g-${idx}`}
-                activeOpacity={0.85}
-                onPress={() => setAllReviewsModalVisible(true)}
-                className="bg-[#f8fafc] border border-[#e2e8f0] rounded-[16px] p-4 w-[285px] mr-3"
-              >
-                <View className="flex-row justify-between items-start mb-3 gap-2">
-                  <View className="flex-row items-center gap-2.5 flex-1">
-                    {gRev.profile_photo_url ? (
-                      <Image
-                        source={{ uri: gRev.profile_photo_url }}
-                        className="w-9 h-9 rounded-full bg-[#e2e8f0]"
-                        resizeMode="cover"
-                      />
-                    ) : (
-                      <View className="w-9 h-9 rounded-full bg-[#e2e8f0] items-center justify-center">
-                        <Text className="font-sans font-bold text-[#475569] text-[13px]">
-                          {(gRev.author_name || 'P')[0].toUpperCase()}
-                        </Text>
-                      </View>
-                    )}
-                    <View className="flex-1">
-                      <Text className="font-sans font-semibold text-[#1e293b] text-[14px]" numberOfLines={1}>
-                        {gRev.author_name || 'Paciente Google'}
-                      </Text>
-                      <Text className="font-sans text-[#64748b] text-[11.5px]">
-                        {gRev.relative_time_description || 'recentemente'}
-                      </Text>
-                    </View>
-                  </View>
-                  <View className="items-end gap-1">
-                    <Text className="text-[#f59e0b] text-[12px]">{'★'.repeat(Number(gRev.rating) || 5)}</Text>
-                    <View className="flex-row items-center gap-1 bg-[#e2e8f0] px-1.5 py-0.5 rounded-[10px]">
-                      <GoogleLogoSvg size={10} />
-                      <Text className="font-sans font-semibold text-[#475569] text-[10.5px]">Google</Text>
-                    </View>
-                  </View>
+                <View className="flex-1">
+                  <Text className="font-sans font-semibold text-[#1e293b] text-[14px]" numberOfLines={1}>
+                    {gName}
+                  </Text>
+                  <Text className="font-sans text-[#64748b] text-[11px]">
+                    {gRev.relative_time_description || 'recentemente'}
+                  </Text>
                 </View>
-                {gRev.text && String(gRev.text).trim() ? (
-                  <Text className="font-sans text-[#475569] text-[13.5px] italic leading-[20px]">
-                    "{String(gRev.text).trim()}"
-                  </Text>
-                ) : (
-                  <Text className="font-sans text-[#888] text-[12.5px] italic leading-[18px]">
-                    Avaliação sem comentário por escrito
-                  </Text>
-                )}
-              </TouchableOpacity>
-            ))}
-
-            {totalCombinedReviewsCount > 5 && (
-              <TouchableOpacity
-                onPress={() => setAllReviewsModalVisible(true)}
-                className="min-w-[190px] border-2 border-[#1B4332] rounded-[16px] px-5 py-4 items-center justify-center mr-2"
-              >
-                <Text className="font-sans font-bold text-[#1B4332] text-[14px] text-center">
-                  Ver todas as {totalCombinedReviewsCount} avaliações
-                </Text>
-              </TouchableOpacity>
-            )}
-          </ScrollView>
-
-          {totalCombinedReviewsCount > 1 && (
-            <View className="flex-row items-center justify-center gap-1.5 mt-2">
-              <Feather name="chevrons-right" size={14} color="#888" />
-              <Text className="font-sans text-[#888] text-[12px] font-medium">Deslize para ver mais</Text>
+              </View>
+              <Text className="text-[#f59e0b] text-[12.5px]">{'★'.repeat(Number(gRev.rating) || 5)}</Text>
             </View>
-          )}
-        </>
-      )}
-    </View>
-  );
+
+            <Text
+              numberOfLines={4}
+              className={`font-sans leading-[20px] mb-3 ${
+                hasGComment ? 'text-[#475569] text-[13.5px]' : 'text-[#94a3b8] italic text-[12.5px]'
+              }`}
+            >
+              {hasGComment ? `"${trimmedGComment}"` : 'Avaliação sem comentário por escrito'}
+            </Text>
+          </View>
+
+          <View className="pt-2.5 border-t border-black/5 flex-row items-center justify-between gap-2">
+            <View className="flex-row items-center gap-1.5">
+              <GoogleLogoSvg size={11} />
+              <Text className="font-sans font-semibold text-[#475569] text-[11.5px]">Google Meu Negócio</Text>
+            </View>
+            {trimmedGComment.length > 135 ? (
+              <Text className="font-sans font-bold text-[#1B4332] text-[12px]">Ler completo →</Text>
+            ) : null}
+          </View>
+        </TouchableOpacity>
+      );
+    };
+
+    return (
+      <View
+        onLayout={(e) => setReviewsY(e.nativeEvent.layout.y)}
+        className="mx-2.5 bg-white rounded-[20px] px-4 py-5 mb-5 border border-[#f0f0f0] shadow-sm"
+      >
+        <View className="flex-row justify-between items-start flex-wrap gap-2.5 mb-3.5">
+          <View className="flex-1 min-w-[200px]">
+            <Text className="font-title-regular text-[#1B4332] text-[22px]">
+              Avaliações dos Pacientes{totalCombinedReviewsCount > 0 ? ` (${totalCombinedReviewsCount})` : ''}
+            </Text>
+            <Text className="font-sans text-[#64748b] text-[13.5px] mt-0.5">
+              Experiências e relatos de pessoas que acompanhei.
+            </Text>
+          </View>
+
+          <TouchableOpacity
+            onPress={() => setReviewModalVisible(true)}
+            className="border-[1.5px] border-[#1B4332] rounded-full px-3.5 py-1.5"
+          >
+            <Text className="font-sans font-bold text-[#1B4332] text-[12.5px]">+ Escrever avaliação</Text>
+          </TouchableOpacity>
+        </View>
+
+        {hasGoogleReviews && (
+          <View className="bg-[#f8fafc] border border-[#e2e8f0] rounded-[14px] p-3.5 mb-3.5">
+            <View className="flex-row items-center gap-3">
+              <View className="w-[38px] h-[38px] rounded-[10px] bg-white border border-[#e2e8f0] items-center justify-center">
+                <GoogleLogoSvg size={20} />
+              </View>
+              <View className="flex-1">
+                <View className="flex-row items-center flex-wrap gap-1.5">
+                  <Text className="font-sans font-bold text-[#1e293b] text-[14px]">
+                    {googleRating.toFixed(1)} de 5 no Google
+                  </Text>
+                  <Text className="text-[#f59e0b] text-[13px]">★★★★★</Text>
+                </View>
+                <Text className="font-sans text-[#64748b] text-[12px] mt-0.5">
+                  {googleTotalCount} avaliações verificadas no Google Meu Negócio
+                </Text>
+              </View>
+            </View>
+            {googleMapsUrl ? (
+              <TouchableOpacity
+                onPress={() => Linking.openURL(googleMapsUrl)}
+                className="mt-3 self-start bg-white border border-[#cbd5e1] px-3.5 py-1.5 rounded-full"
+              >
+                <Text className="font-sans font-semibold text-[#1B4332] text-[12px]">Ver no Google Maps ↗</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        )}
+
+        {totalCombinedReviewsCount === 0 ? (
+          <Text className="font-sans text-[#666] italic text-[14px] leading-5">
+            Este profissional ingressou recentemente. Se você já conhece o trabalho, seja o primeiro a deixar um depoimento!
+          </Text>
+        ) : isSingleReviewCard ? (
+          <View>
+            {displayedYelo.map(renderYeloCard)}
+            {displayedGoogle.map(renderGoogleCard)}
+          </View>
+        ) : (
+          <>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ alignItems: 'stretch', paddingHorizontal: 16 }}
+              className="-mx-4 pb-1"
+            >
+              {displayedYelo.map(renderYeloCard)}
+              {displayedGoogle.map(renderGoogleCard)}
+
+              {totalCombinedReviewsCount > 5 && (
+                <TouchableOpacity
+                  onPress={() => setAllReviewsModalVisible(true)}
+                  className="w-[180px] min-h-[164px] border-[1.5px] border-[#1B4332] rounded-[16px] px-4 py-4 items-center justify-center mr-2"
+                >
+                  <Text className="font-sans font-bold text-[#1B4332] text-[13.5px] text-center">
+                    Ver todas as {totalCombinedReviewsCount} avaliações
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </ScrollView>
+
+            {displayedTotal > 1 && (
+              <View className="flex-row items-center justify-center gap-2 mt-2">
+                <View className="flex-row items-center gap-1">
+                  <View className="w-3.5 h-[5px] rounded-full bg-[#1B4332]" />
+                  <View className="w-[5px] h-[5px] rounded-full bg-[#cbd5e1]" />
+                  <View className="w-[5px] h-[5px] rounded-full bg-[#cbd5e1]" />
+                </View>
+                <Text className="font-sans text-[#94a3b8] text-[12px] font-medium">Deslize para ver mais</Text>
+              </View>
+            )}
+          </>
+        )}
+      </View>
+    );
+  };
 
   const renderAgendaSection = () => {
     if (psicologo?.show_public_availability === false) return null;

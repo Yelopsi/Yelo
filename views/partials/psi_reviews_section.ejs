@@ -1,11 +1,22 @@
+                    <%
+                        const displayedYelo = (sortedReviews || []).slice(0, 4);
+                        const displayedGoogle = hasGoogleReviews ? (sortedGoogleReviews || []).slice(0, 4) : [];
+                        const displayedTotal = displayedYelo.length + displayedGoogle.length;
+                        const isSingleReviewCard = displayedTotal === 1 && totalCombinedReviewsCount <= 5;
+                    %>
                     <!-- SEÇÃO DE AVALIAÇÕES -->
                     <div id="reviews-section" class="profile-info-card">
-                        <h3 class="profile-section-title" style="font-size: 1.8rem;">Avaliações dos Pacientes <span id="review-count-wrapper" style="<% if (totalCombinedReviewsCount === 0) { %>display: none;<% } %>">(<span id="review-count"><%= totalCombinedReviewsCount %></span>)</span></h3>
-                        <p style="color: #666; font-size: 0.95rem; margin: 0 0 20px 0;">Experiências e relatos de pessoas que acompanhei.</p>
+                        <div class="reviews-section-header">
+                            <div style="min-width: 0; flex: 1;">
+                                <h3 class="profile-section-title" style="font-size: 1.65rem; margin: 0;">Avaliações dos Pacientes <span id="review-count-wrapper" style="<%= totalCombinedReviewsCount === 0 ? 'display: none;' : '' %>">(<span id="review-count"><%= totalCombinedReviewsCount %></span>)</span></h3>
+                                <p class="reviews-section-sub">Experiências e relatos de pessoas que acompanhei.</p>
+                            </div>
+                            <button type="button" id="btn-open-review-modal" class="btn btn-secundario reviews-write-btn">+ Escrever avaliação</button>
+                        </div>
 
                         <% if (hasGoogleReviews) { %>
                         <!-- Banner Oficial do Google Meu Negócio -->
-                        <div style="display: flex; align-items: center; justify-content: space-between; background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%); border: 1.5px solid #e2e8f0; border-radius: 14px; padding: 12px 18px; margin-bottom: 20px; flex-wrap: wrap; gap: 10px;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%); border: 1.5px solid #e2e8f0; border-radius: 14px; padding: 12px 16px; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
                             <div style="display: flex; align-items: center; gap: 12px;">
                                 <div style="width: 38px; height: 38px; border-radius: 10px; background: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,0.06); border: 1px solid #e2e8f0; flex-shrink: 0;">
                                     <svg width="20" height="20" viewBox="0 0 24 24">
@@ -24,98 +35,103 @@
                                 </div>
                             </div>
                             <% if (googleData.place_url || psicologo.google_business_url) { %>
-                            <a href="<%= googleData.place_url || psicologo.google_business_url %>" target="_blank" rel="noopener noreferrer" style="font-size: 0.82rem; font-weight: 600; color: #1B4332; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; padding: 6px 14px; background: #fff; border: 1px solid #cbd5e1; border-radius: 20px; transition: background 0.2s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='#fff'">
+                            <a href="<%= googleData.place_url || psicologo.google_business_url %>" target="_blank" rel="noopener noreferrer" style="font-size: 0.82rem; font-weight: 600; color: #1B4332; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; padding: 6px 14px; background: #fff; border: 1px solid #cbd5e1; border-radius: 20px;">
                                 Ver no Google Maps ↗
                             </a>
                             <% } %>
                         </div>
                         <% } %>
-                        
-                        <div style="margin-bottom: 20px;">
-                            <button id="btn-open-review-modal" class="btn btn-secundario" style="border-radius: 50px; font-weight: 600; padding: 10px 24px; font-size: 0.95rem;">Escrever Avaliação</button>
-                        </div>
 
-                        <div id="reviews-list-container" style="display: flex; gap: 15px; padding-bottom: 15px;">
+                        <div id="reviews-list-container" class="<%= isSingleReviewCard ? 'is-single-review' : '' %>">
                             <% if (totalCombinedReviewsCount === 0) { %>
-                                <p style="color: #666; font-style: italic; width: 100%;">Este profissional ingressou recentemente. Se você já conhece o trabalho, seja o primeiro a deixar um depoimento!</p>
+                                <p style="color: #666; font-style: italic; width: 100%; margin: 0;">Este profissional ingressou recentemente. Se você já conhece o trabalho, seja o primeiro a deixar um depoimento!</p>
                             <% } else { %>
-                                <% 
-                                    // Avaliações da Yelo (com texto primeiro)
-                                    sortedReviews.slice(0, 4).forEach(review => {
+                                <%
+                                    displayedYelo.forEach(review => {
                                         let reviewStars = '';
                                         for (let i = 1; i <= 5; i++) {
-                                            reviewStars += `<span style="color: ${i <= review.rating ? '#f59e0b' : '#e5e7eb'};">★</span>`;
+                                            reviewStars += `<span style="color: ${i <= review.rating ? '#f59e0b' : '#cbd5e1'};">★</span>`;
                                         }
+                                        const trimmedComment = (review.comment || '').trim();
+                                        const hasComment = trimmedComment.length > 0;
+                                        const authorLabel = review.patientName || 'Anônimo';
+                                        const authorInitial = (authorLabel.trim()[0] || 'A').toUpperCase();
+                                        const formattedDate = review.createdAt ? new Date(review.createdAt).toLocaleDateString('pt-BR') : '';
                                 %>
-                                <article class="review-card" style="background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 16px; padding: 20px; width: 85vw; max-width: 350px; flex-shrink: 0; scroll-snap-align: start; cursor: pointer; transition: background 0.2s; box-sizing: border-box;" onmouseover="this.style.background = '#f0fdf4'" onmouseout="this.style.background = '#f8f9fa'" onclick="document.getElementById('all-reviews-view').style.display='block'; document.body.style.overflow='hidden';">
-                                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px;">
-                                        <h4 style="margin: 0; font-family: var(--font-principal); color: #333; font-size: 1rem;"><%= review.patientName %></h4>
-                                        <div><%- reviewStars %></div>
+                                <article class="review-card" onclick="document.getElementById('all-reviews-view').style.display='block'; document.body.style.overflow='hidden';">
+                                    <div>
+                                        <div class="review-card-head">
+                                            <div class="review-card-author">
+                                                <div class="review-avatar-yelo"><%= authorInitial %></div>
+                                                <div class="review-author-meta">
+                                                    <h4><%= authorLabel %></h4>
+                                                    <% if (formattedDate) { %>
+                                                        <span><%= formattedDate %></span>
+                                                    <% } %>
+                                                </div>
+                                            </div>
+                                            <div class="review-stars"><%- reviewStars %></div>
+                                        </div>
+                                        <p class="review-card-body<%= hasComment ? '' : ' is-empty' %>"><%= hasComment ? `"${trimmedComment}"` : 'Avaliação sem comentário por escrito' %></p>
                                     </div>
-                                    <% if (review.comment && review.comment.trim()) { %>
-                                        <p style="margin: 0; color: #555; font-style: italic; font-size: 0.95rem; line-height: 1.5;">"<%= review.comment.trim() %>"</p>
-                                    <% } else { %>
-                                        <p style="margin: 0; color: #888; font-style: italic; font-size: 0.85rem; line-height: 1.4;">Avaliação sem comentário por escrito</p>
-                                    <% } %>
+                                    <div class="review-card-footer">
+                                        <span class="review-source-pill">✓ Avaliação Yelo</span>
+                                        <% if (trimmedComment.length > 135) { %>
+                                            <span class="review-read-more">Ler completo →</span>
+                                        <% } %>
+                                    </div>
                                 </article>
                                 <% }); %>
 
-                                <% 
-                                    // Avaliações do Google Meu Negócio
-                                    if (hasGoogleReviews) {
-                                        sortedGoogleReviews.slice(0, 4).forEach(gRev => {
+                                <%
+                                    displayedGoogle.forEach(gRev => {
+                                        const trimmedGComment = (gRev.text || '').trim();
+                                        const hasGComment = trimmedGComment.length > 0;
                                 %>
-                                <article class="review-card" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 16px; padding: 20px; width: 85vw; max-width: 350px; flex-shrink: 0; scroll-snap-align: start; cursor: pointer; transition: background 0.2s; box-sizing: border-box;" onmouseover="this.style.background = '#f0fdf4'" onmouseout="this.style.background = '#f8fafc'" onclick="document.getElementById('all-reviews-view').style.display='block'; document.body.style.overflow='hidden';">
-                                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; gap: 8px;">
-                                        <div style="display: flex; align-items: center; gap: 10px;">
-                                            <% if (gRev.profile_photo_url) { %>
-                                                <img src="<%= gRev.profile_photo_url %>" alt="<%= gRev.author_name %>" style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover;" referrerpolicy="no-referrer">
-                                            <% } else { %>
-                                                <div style="width: 36px; height: 36px; border-radius: 50%; background: #e2e8f0; color: #475569; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.85rem;">
-                                                    <%= (gRev.author_name || 'P')[0].toUpperCase() %>
+                                <article class="review-card is-google" onclick="document.getElementById('all-reviews-view').style.display='block'; document.body.style.overflow='hidden';">
+                                    <div>
+                                        <div class="review-card-head">
+                                            <div class="review-card-author">
+                                                <% if (gRev.profile_photo_url) { %>
+                                                    <img src="<%= gRev.profile_photo_url %>" alt="<%= gRev.author_name %>" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover; flex-shrink: 0;" referrerpolicy="no-referrer">
+                                                <% } else { %>
+                                                    <div class="review-avatar-google"><%= (gRev.author_name || 'P')[0].toUpperCase() %></div>
+                                                <% } %>
+                                                <div class="review-author-meta">
+                                                    <h4><%= gRev.author_name %></h4>
+                                                    <span><%= gRev.relative_time_description || 'recentemente' %></span>
                                                 </div>
-                                            <% } %>
-                                            <div>
-                                                <h4 style="margin: 0; font-family: var(--font-principal); color: #1e293b; font-size: 0.95rem; font-weight: 600;"><%= gRev.author_name %></h4>
-                                                <span style="font-size: 0.75rem; color: #64748b;"><%= gRev.relative_time_description || 'recentemente' %></span>
                                             </div>
-                                        </div>
-                                        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 3px;">
-                                            <div style="color: #f59e0b; font-size: 0.85rem;">
+                                            <div class="review-stars">
                                                 <% for (let i = 1; i <= 5; i++) { %>
                                                     <span style="color: <%= i <= gRev.rating ? '#f59e0b' : '#cbd5e1' %>;">★</span>
                                                 <% } %>
                                             </div>
-                                            <span style="font-size: 0.7rem; color: #475569; background: #e2e8f0; padding: 2px 6px; border-radius: 10px; font-weight: 600; display: inline-flex; align-items: center; gap: 3px;">
-                                                <svg width="10" height="10" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.34 24 12 24z"/><path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.99 0 12s.45 3.82 1.25 5.42l4.03-3.15z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.34 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/></svg>
-                                                Google
-                                            </span>
                                         </div>
+                                        <p class="review-card-body<%= hasGComment ? '' : ' is-empty' %>"><%= hasGComment ? `"${trimmedGComment}"` : 'Avaliação sem comentário por escrito' %></p>
                                     </div>
-                                    <% if (gRev.text && gRev.text.trim()) { %>
-                                        <p style="margin: 0; color: #475569; font-style: italic; font-size: 0.92rem; line-height: 1.5;">"<%= gRev.text %>"</p>
-                                    <% } else { %>
-                                        <p style="margin: 0; color: #888; font-style: italic; font-size: 0.85rem; line-height: 1.4;">Avaliação sem comentário por escrito</p>
-                                    <% } %>
+                                    <div class="review-card-footer">
+                                        <span class="review-source-pill is-google">
+                                            <svg width="11" height="11" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.34 24 12 24z"/><path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.99 0 12s.45 3.82 1.25 5.42l4.03-3.15z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.34 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/></svg>
+                                            Google Meu Negócio
+                                        </span>
+                                        <% if (trimmedGComment.length > 135) { %>
+                                            <span class="review-read-more">Ler completo →</span>
+                                        <% } %>
+                                    </div>
                                 </article>
-                                <% 
-                                        });
-                                    }  
-                                %>
+                                <% }); %>
 
                                 <% if (totalCombinedReviewsCount > 5) { %>
-                                <button class="btn-more-reviews" style="display: flex; align-items: center; justify-content: center; min-width: 200px; flex-shrink: 0; scroll-snap-align: start; background: transparent; border: 2px solid var(--verde-escuro); color: var(--verde-escuro); padding: 10px 24px; border-radius: 16px; font-weight: bold; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background = 'rgba(27, 67, 50, 0.05)'" onmouseout="this.style.background = 'transparent'" onclick="document.getElementById('all-reviews-view').style.display='block'; document.body.style.overflow='hidden';">Ver todas as <%= totalCombinedReviewsCount %> avaliações</button>
+                                <button type="button" class="btn-more-reviews" onclick="document.getElementById('all-reviews-view').style.display='block'; document.body.style.overflow='hidden';">Ver todas as <%= totalCombinedReviewsCount %> avaliações</button>
                                 <% } %>
                             <% } %>
                         </div>
 
-                        <!-- Scroll Indicator (Exibido via JS) -->
-                        <div id="reviews-scroll-indicator" class="mobile-scroll-indicator" style="display: none; justify-content: center; margin-top: 5px; margin-bottom: 5px;">
-                            <div class="scroll-indicator-step" style="display: flex; align-items: center; gap: 8px; color: #888; font-size: 0.85rem; font-weight: 500;">
-                                <span class="mouse dark" style="width: 30px; height: 20px; border: 2px solid #888; border-radius: 12px; position: relative; display: inline-block;">
-                                    <span class="wheel" style="width: 8px; height: 4px; background: #888; border-radius: 2px; position: absolute; left: 4px; top: 50%; transform: translateY(-50%); animation: scrollWheelYelo 1.5s infinite;"></span>
-                                </span>
-                                Deslize para ver mais
-                            </div>
+                        <% if (displayedTotal > 1) { %>
+                        <div class="reviews-swipe-hint" aria-hidden="true">
+                            <span class="reviews-swipe-dots"><span></span><span></span><span></span></span>
+                            <span>Deslize para ver mais</span>
                         </div>
+                        <% } %>
                     </div>

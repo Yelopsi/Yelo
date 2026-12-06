@@ -1,5 +1,32 @@
 [
   {
+    "id": "change-git-a618bf2e",
+    "date": "2026-12-06T18:44:57.000Z",
+    "commit": "a618bf2e",
+    "author": "Anderson",
+    "title": "Novo: Alinhar perfil publico do app secao por secao com web mobile e corrigir tags na bio",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "alinhar perfil publico do app secao por secao com web mobile e corrigir tags na bio",
+    "description": "Commit registrado no repositório: \"feat(perfil): alinhar perfil publico do app secao por secao com web mobile e corrigir tags na bio\". Arquivos modificados: backend/.data/system_changelog.json, backend/controllers/matchController.js, backend/data/system_changelog.json, mobile/src/app/[slug].tsx, security/reports/gate_report.json.",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #a618bf2e"
+    },
+    "after": {
+      "nova_versao": "alinhar perfil publico do app secao por secao com web mobile e corrigir tags na bio"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/controllers/matchController.js",
+      "backend/data/system_changelog.json",
+      "mobile/src/app/[slug].tsx",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
     "id": "change-git-9a659258",
     "date": "2026-12-05T20:45:08.000Z",
     "commit": "9a659258",
