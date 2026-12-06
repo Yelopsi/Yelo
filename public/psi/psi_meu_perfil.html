@@ -89,14 +89,56 @@
             gap: 10px;
             align-items: center;
         }
+        #profile-page-wrapper {
+            --psi-title-size: 16px;
+            --psi-subtitle-size: 14.5px;
+            --psi-label-size: 13.5px;
+            --psi-body-size: 13px;
+            --psi-hint-size: 12.5px;
+            --psi-input-size: 16px;
+            --psi-btn-size: 13px;
+        }
+        #profile-page-wrapper .ph-info h1 {
+            font-size: 19px !important;
+            line-height: 24px;
+            font-weight: 800;
+        }
+        #profile-page-wrapper .ph-status-badge {
+            font-size: 11px !important;
+            font-weight: 700;
+        }
+        #profile-page-wrapper .ph-link-preview {
+            font-size: 12px !important;
+        }
+        #profile-page-wrapper .ph-avatar-badge {
+            font-size: 13px !important;
+        }
+        #profile-page-wrapper .ph-actions .btn {
+            font-size: 13px !important;
+            font-weight: 700;
+        }
+        #profile-warning-banner-container strong {
+            font-size: 13.5px !important;
+            font-weight: 800;
+        }
+        #profile-warning-banner-container p,
+        #profile-warning-banner-container span {
+            font-size: 12.5px !important;
+            line-height: 17px;
+        }
         #profile-page-wrapper .quality-card-title-group h3,
         #profile-page-wrapper .insight-header h3 {
-            font-size: 1rem;
+            font-size: 16px !important;
             font-weight: 800;
             line-height: 1.25;
         }
-        #profile-page-wrapper .ph-info h1 {
-            font-size: 1.35rem;
+        #profile-page-wrapper #quality-score-badge {
+            font-size: 12px !important;
+            font-weight: 800;
+        }
+        #profile-page-wrapper .quality-checklist li {
+            font-size: 12.5px !important;
+            line-height: 17px;
         }
         #profile-blocks-container .block-header .section-title {
             flex: 1;
@@ -104,7 +146,7 @@
             display: inline-flex !important;
             align-items: center !important;
             gap: 8px !important;
-            font-size: 1rem;
+            font-size: 16px !important;
             font-weight: 800;
             line-height: 1.25;
             color: #1B4332;
@@ -150,7 +192,7 @@
             background: #FFFFFF !important;
             border: 1px solid #E2E8F0 !important;
             color: #334155 !important;
-            font-size: 0.78rem !important;
+            font-size: 12px !important;
             font-weight: 700 !important;
             width: auto !important;
             height: auto !important;
@@ -166,7 +208,7 @@
             background: #FFFFFF !important;
             border: 1px solid #CBD5E1 !important;
             color: #64748B !important;
-            font-size: 0.78rem !important;
+            font-size: 12px !important;
             font-weight: 700 !important;
             width: auto !important;
             height: auto !important;
@@ -178,17 +220,29 @@
             background: #1B4332 !important;
             border: 1px solid #1B4332 !important;
             color: #FFFFFF !important;
-            font-size: 0.78rem !important;
+            font-size: 12px !important;
             font-weight: 700 !important;
             width: auto !important;
             height: auto !important;
             line-height: 1.2 !important;
+        }
+        #profile-blocks-container .block-actions .block-status {
+            font-size: 12px !important;
         }
         #profile-blocks-container .block-content {
             padding: 16px;
         }
     }
 
+    body.is-mobile #profile-page-wrapper {
+        --psi-title-size: 16px;
+        --psi-subtitle-size: 14.5px;
+        --psi-label-size: 13.5px;
+        --psi-body-size: 13px;
+        --psi-hint-size: 12.5px;
+        --psi-input-size: 16px;
+        --psi-btn-size: 13px;
+    }
     body.is-mobile #profile-blocks-container .profile-block {
         border-radius: 18px;
         border: 1px solid #E2E8F0;
@@ -204,14 +258,47 @@
         gap: 10px;
         align-items: center;
     }
+    body.is-mobile #profile-page-wrapper .ph-info h1 {
+        font-size: 19px !important;
+        line-height: 24px;
+        font-weight: 800;
+    }
+    body.is-mobile #profile-page-wrapper .ph-status-badge {
+        font-size: 11px !important;
+        font-weight: 700;
+    }
+    body.is-mobile #profile-page-wrapper .ph-link-preview {
+        font-size: 12px !important;
+    }
+    body.is-mobile #profile-page-wrapper .ph-avatar-badge {
+        font-size: 13px !important;
+    }
+    body.is-mobile #profile-page-wrapper .ph-actions .btn {
+        font-size: 13px !important;
+        font-weight: 700;
+    }
+    body.is-mobile #profile-warning-banner-container strong {
+        font-size: 13.5px !important;
+        font-weight: 800;
+    }
+    body.is-mobile #profile-warning-banner-container p,
+    body.is-mobile #profile-warning-banner-container span {
+        font-size: 12.5px !important;
+        line-height: 17px;
+    }
     body.is-mobile #profile-page-wrapper .quality-card-title-group h3,
     body.is-mobile #profile-page-wrapper .insight-header h3 {
-        font-size: 1rem;
+        font-size: 16px !important;
         font-weight: 800;
         line-height: 1.25;
     }
-    body.is-mobile #profile-page-wrapper .ph-info h1 {
-        font-size: 1.35rem;
+    body.is-mobile #profile-page-wrapper #quality-score-badge {
+        font-size: 12px !important;
+        font-weight: 800;
+    }
+    body.is-mobile #profile-page-wrapper .quality-checklist li {
+        font-size: 12.5px !important;
+        line-height: 17px;
     }
     body.is-mobile #profile-blocks-container .block-header .section-title {
         flex: 1;
@@ -219,7 +306,7 @@
         display: inline-flex !important;
         align-items: center !important;
         gap: 8px !important;
-        font-size: 1rem;
+        font-size: 16px !important;
         font-weight: 800;
         line-height: 1.25;
         color: #1B4332;
@@ -261,40 +348,43 @@
         background: #FFFFFF !important;
         border: 1px solid #E2E8F0 !important;
         color: #334155 !important;
-        font-size: 0.78rem !important;
-        font-weight: 700 !important;
-        width: auto !important;
-        height: auto !important;
-        line-height: 1.2 !important;
-    }
-    body.is-mobile #profile-blocks-container .profile-block[data-block-id="delete-account"] .block-actions .btn-edit {
-        color: #DC2626 !important;
-        border-color: #FECACA !important;
-    }
-    body.is-mobile #profile-blocks-container .block-actions .btn-cancel {
-        padding: 6px 12px !important;
-        border-radius: 50px !important;
-        background: #FFFFFF !important;
-        border: 1px solid #CBD5E1 !important;
-        color: #64748B !important;
-        font-size: 0.78rem !important;
-        font-weight: 700 !important;
-        width: auto !important;
-        height: auto !important;
-        line-height: 1.2 !important;
-    }
-    body.is-mobile #profile-blocks-container .block-actions .btn-save {
-        padding: 6px 15px !important;
-        border-radius: 50px !important;
-        background: #1B4332 !important;
-        border: 1px solid #1B4332 !important;
-        color: #FFFFFF !important;
-        font-size: 0.78rem !important;
-        font-weight: 700 !important;
-        width: auto !important;
-        height: auto !important;
-        line-height: 1.2 !important;
-    }
+            font-size: 12px !important;
+            font-weight: 700 !important;
+            width: auto !important;
+            height: auto !important;
+            line-height: 1.2 !important;
+        }
+        body.is-mobile #profile-blocks-container .profile-block[data-block-id="delete-account"] .block-actions .btn-edit {
+            color: #DC2626 !important;
+            border-color: #FECACA !important;
+        }
+        body.is-mobile #profile-blocks-container .block-actions .btn-cancel {
+            padding: 6px 12px !important;
+            border-radius: 50px !important;
+            background: #FFFFFF !important;
+            border: 1px solid #CBD5E1 !important;
+            color: #64748B !important;
+            font-size: 12px !important;
+            font-weight: 700 !important;
+            width: auto !important;
+            height: auto !important;
+            line-height: 1.2 !important;
+        }
+        body.is-mobile #profile-blocks-container .block-actions .btn-save {
+            padding: 6px 15px !important;
+            border-radius: 50px !important;
+            background: #1B4332 !important;
+            border: 1px solid #1B4332 !important;
+            color: #FFFFFF !important;
+            font-size: 12px !important;
+            font-weight: 700 !important;
+            width: auto !important;
+            height: auto !important;
+            line-height: 1.2 !important;
+        }
+        body.is-mobile #profile-blocks-container .block-actions .block-status {
+            font-size: 12px !important;
+        }
     body.is-mobile #profile-blocks-container .block-content {
         padding: 16px;
     }
@@ -532,6 +622,85 @@
         #bio-editor-container .ql-editor {
             font-size: 16px !important;
         }
+        #profile-blocks-container .profile-block input::placeholder,
+        #profile-blocks-container .profile-block textarea::placeholder,
+        #profile-blocks-container .profile-block .input-prefix-group input::placeholder {
+            font-size: 14.5px !important;
+        }
+        #profile-blocks-container .input-prefix-group .prefix {
+            font-size: 13px !important;
+            font-weight: 600;
+        }
+        #profile-blocks-container .form-group > label,
+        #profile-blocks-container .form-group > div > label {
+            font-weight: 700;
+        }
+        #profile-blocks-container .form-group > label span,
+        #profile-blocks-container .form-group > div > label span {
+            font-size: 12.5px !important;
+        }
+        #profile-blocks-container .ts-wrapper.multi .ts-control > div,
+        #profile-blocks-container .ts-wrapper.single .ts-control .item,
+        #profile-blocks-container .segmented-control label {
+            font-size: 13px !important;
+        }
+        #profile-blocks-container .ts-dropdown .option {
+            font-size: 14.5px !important;
+        }
+        #profile-blocks-container #btn-optimize-bio.btn-ai-optimize {
+            font-size: 12px !important;
+            font-weight: 700 !important;
+        }
+        #profile-blocks-container .block-content .btn:not(.btn-sm),
+        #profile-blocks-container #btn-save-reel-title,
+        #profile-blocks-container #btn-excluir-conta {
+            font-size: 13px !important;
+            font-weight: 700 !important;
+        }
+        #profile-blocks-container #cpf-feedback,
+        #profile-blocks-container #cep-loading,
+        #profile-blocks-container #aviso-senha-google,
+        #profile-blocks-container #google-linked-message {
+            font-size: 12.5px !important;
+            line-height: 17px;
+        }
+        #profile-blocks-container #btn-clear-google-data,
+        #profile-blocks-container #google-sync-status-badge,
+        #profile-blocks-container #preview-google-mode-badge,
+        #profile-blocks-container .google-option-badge,
+        #profile-blocks-container .google-option-code {
+            font-size: 12px !important;
+        }
+        #profile-blocks-container #preview-google-rating {
+            font-size: 24px !important;
+        }
+        #profile-blocks-container #preview-google-stars {
+            font-size: 16px !important;
+        }
+        #profile-blocks-container #preview-google-count {
+            font-size: 13px !important;
+        }
+        #profile-blocks-container #preview-google-synced-at {
+            font-size: 12.5px !important;
+        }
+        #profile-blocks-container #preview-google-reviews-list {
+            font-size: 13px !important;
+        }
+        #profile-blocks-container #preview-google-reviews-list * {
+            font-size: 13px !important;
+        }
+        #profile-blocks-container #reel-preview-empty strong {
+            font-size: 13.5px !important;
+        }
+        #profile-blocks-container #reel-preview-empty span:last-child {
+            font-size: 12px !important;
+        }
+        #profile-page-wrapper .sticky-footer-actions p {
+            font-size: 13px !important;
+        }
+        #profile-page-wrapper .sticky-footer-actions .btn {
+            font-size: 14px !important;
+        }
     }
     body.is-mobile #profile-blocks-container .profile-block input,
     body.is-mobile #profile-blocks-container .profile-block textarea,
@@ -540,6 +709,85 @@
     body.is-mobile #profile-blocks-container .ts-wrapper .ts-control input,
     body.is-mobile #bio-editor-container .ql-editor {
         font-size: 16px !important;
+    }
+    body.is-mobile #profile-blocks-container .profile-block input::placeholder,
+    body.is-mobile #profile-blocks-container .profile-block textarea::placeholder,
+    body.is-mobile #profile-blocks-container .profile-block .input-prefix-group input::placeholder {
+        font-size: 14.5px !important;
+    }
+    body.is-mobile #profile-blocks-container .input-prefix-group .prefix {
+        font-size: 13px !important;
+        font-weight: 600;
+    }
+    body.is-mobile #profile-blocks-container .form-group > label,
+    body.is-mobile #profile-blocks-container .form-group > div > label {
+        font-weight: 700;
+    }
+    body.is-mobile #profile-blocks-container .form-group > label span,
+    body.is-mobile #profile-blocks-container .form-group > div > label span {
+        font-size: 12.5px !important;
+    }
+    body.is-mobile #profile-blocks-container .ts-wrapper.multi .ts-control > div,
+    body.is-mobile #profile-blocks-container .ts-wrapper.single .ts-control .item,
+    body.is-mobile #profile-blocks-container .segmented-control label {
+        font-size: 13px !important;
+    }
+    body.is-mobile #profile-blocks-container .ts-dropdown .option {
+        font-size: 14.5px !important;
+    }
+    body.is-mobile #profile-blocks-container #btn-optimize-bio.btn-ai-optimize {
+        font-size: 12px !important;
+        font-weight: 700 !important;
+    }
+    body.is-mobile #profile-blocks-container .block-content .btn:not(.btn-sm),
+    body.is-mobile #profile-blocks-container #btn-save-reel-title,
+    body.is-mobile #profile-blocks-container #btn-excluir-conta {
+        font-size: 13px !important;
+        font-weight: 700 !important;
+    }
+    body.is-mobile #profile-blocks-container #cpf-feedback,
+    body.is-mobile #profile-blocks-container #cep-loading,
+    body.is-mobile #profile-blocks-container #aviso-senha-google,
+    body.is-mobile #profile-blocks-container #google-linked-message {
+        font-size: 12.5px !important;
+        line-height: 17px;
+    }
+    body.is-mobile #profile-blocks-container #btn-clear-google-data,
+    body.is-mobile #profile-blocks-container #google-sync-status-badge,
+    body.is-mobile #profile-blocks-container #preview-google-mode-badge,
+    body.is-mobile #profile-blocks-container .google-option-badge,
+    body.is-mobile #profile-blocks-container .google-option-code {
+        font-size: 12px !important;
+    }
+    body.is-mobile #profile-blocks-container #preview-google-rating {
+        font-size: 24px !important;
+    }
+    body.is-mobile #profile-blocks-container #preview-google-stars {
+        font-size: 16px !important;
+    }
+    body.is-mobile #profile-blocks-container #preview-google-count {
+        font-size: 13px !important;
+    }
+    body.is-mobile #profile-blocks-container #preview-google-synced-at {
+        font-size: 12.5px !important;
+    }
+    body.is-mobile #profile-blocks-container #preview-google-reviews-list {
+        font-size: 13px !important;
+    }
+    body.is-mobile #profile-blocks-container #preview-google-reviews-list * {
+        font-size: 13px !important;
+    }
+    body.is-mobile #profile-blocks-container #reel-preview-empty strong {
+        font-size: 13.5px !important;
+    }
+    body.is-mobile #profile-blocks-container #reel-preview-empty span:last-child {
+        font-size: 12px !important;
+    }
+    body.is-mobile #profile-page-wrapper .sticky-footer-actions p {
+        font-size: 13px !important;
+    }
+    body.is-mobile #profile-page-wrapper .sticky-footer-actions .btn {
+        font-size: 14px !important;
     }
     #bio-editor-container .ql-editor:not(.ql-blank)::before {
         display: none !important;
@@ -1085,13 +1333,13 @@
                         <!-- Opção 1: Google Meu Negócio (Recomendada) -->
                         <div style="background: #FFFFFF; border: 1.5px solid #BBF7D0; border-radius: 12px; padding: 16px 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.02); display: flex; flex-direction: column; align-items: center; text-align: center;">
                             <div style="display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 8px;">
-                                <span style="background: #DCFCE7; color: #166534; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 12px;">OPÇÃO 1 • RECOMENDADA</span>
+                                <span class="google-option-badge" style="background: #DCFCE7; color: #166534; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 12px;">OPÇÃO 1 • RECOMENDADA</span>
                             </div>
                             <strong class="profile-subsection-title" style="display: block; color: #1E293B; margin-bottom: 6px; text-align: center;">Link de "Pedir Avaliações" do Google</strong>
                             <p class="profile-hint-text" style="color: #64748B; margin: 0 0 10px 0; text-align: center;">
                                 Pesquise seu consultório no Google &gt; No painel da sua empresa, clique no botão <strong>"Pedir avaliações"</strong> (ou <em>"Receba mais avaliações"</em>) &gt; Copie o link curto.
                             </p>
-                            <div style="background: #F1F5F9; padding: 7px 10px; border-radius: 8px; font-size: 0.76rem; color: #0F172A; font-family: monospace; word-break: break-all; width: 100%; box-sizing: border-box; text-align: center;">
+                            <div class="google-option-code" style="background: #F1F5F9; padding: 7px 10px; border-radius: 8px; font-size: 0.76rem; color: #0F172A; font-family: monospace; word-break: break-all; width: 100%; box-sizing: border-box; text-align: center;">
                                 https://g.page/r/<strong>SEU_CODIGO</strong>/review
                             </div>
                         </div>
@@ -1099,13 +1347,13 @@
                         <!-- Opção 2: Google Maps -->
                         <div style="background: #FFFFFF; border: 1.5px solid #E2E8F0; border-radius: 12px; padding: 16px 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.02); display: flex; flex-direction: column; align-items: center; text-align: center;">
                             <div style="display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 8px;">
-                                <span style="background: #E0F2FE; color: #0369A1; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 12px;">OPÇÃO 2 • GOOGLE MAPS</span>
+                                <span class="google-option-badge" style="background: #E0F2FE; color: #0369A1; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 12px;">OPÇÃO 2 • GOOGLE MAPS</span>
                             </div>
                             <strong class="profile-subsection-title" style="display: block; color: #1E293B; margin-bottom: 6px; text-align: center;">Link de "Compartilhar" do Google Maps</strong>
                             <p class="profile-hint-text" style="color: #64748B; margin: 0 0 10px 0; text-align: center;">
                                 Abra o <strong>Google Maps</strong> (no celular ou computador) &gt; Busque pelo seu consultório ou clínica &gt; Clique no botão <strong>"Compartilhar"</strong> &gt; <strong>"Copiar link"</strong>.
                             </p>
-                            <div style="background: #F1F5F9; padding: 7px 10px; border-radius: 8px; font-size: 0.76rem; color: #0F172A; font-family: monospace; word-break: break-all; width: 100%; box-sizing: border-box; text-align: center;">
+                            <div class="google-option-code" style="background: #F1F5F9; padding: 7px 10px; border-radius: 8px; font-size: 0.76rem; color: #0F172A; font-family: monospace; word-break: break-all; width: 100%; box-sizing: border-box; text-align: center;">
                                 https://maps.app.goo.gl/<strong>SEU_LOCAL</strong>
                             </div>
                         </div>
