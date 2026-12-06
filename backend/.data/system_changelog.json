@@ -1,5 +1,33 @@
 [
   {
+    "id": "change-git-ebb5e837",
+    "date": "2026-12-06T19:51:17.000Z",
+    "commit": "ebb5e837",
+    "author": "Anderson",
+    "title": "Novo: Refine review cards with uniform compact height, 4-line clamp, and anchored footer (reviews)",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "refine review cards with uniform compact height, 4-line clamp, and anchored footer",
+    "description": "Commit registrado no repositório: \"feat(reviews): refine review cards with uniform compact height, 4-line clamp, and anchored footer\". Arquivos modificados: backend/.data/system_changelog.json, backend/data/system_changelog.json, mobile/src/app/[slug].tsx, security/reports/gate_report.json, views/partials/psi_reviews_section.ejs (+1 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #ebb5e837"
+    },
+    "after": {
+      "nova_versao": "refine review cards with uniform compact height, 4-line clamp, and anchored footer"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/data/system_changelog.json",
+      "mobile/src/app/[slug].tsx",
+      "security/reports/gate_report.json",
+      "views/partials/psi_reviews_section.ejs",
+      "views/psi_perfil_publico.ejs"
+    ]
+  },
+  {
     "id": "change-git-a618bf2e",
     "date": "2026-12-06T18:44:57.000Z",
     "commit": "a618bf2e",

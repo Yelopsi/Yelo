@@ -1675,45 +1675,52 @@ export default function PerfilPublicoScreen() {
         {/* AVALIAÇÕES ABAIXO DA AGENDA SE ZERADA */}
         {totalCombinedReviewsCount === 0 && renderReviewsSection()}
 
-        {/* POSTS PUBLICADOS PELO PSICÓLOGO (Paridade com psi_perfil_publico.ejs) */}
+        {/* ARTIGOS PUBLICADOS PELO PSICÓLOGO (Lista Editorial Compacta - Paridade Web) */}
         {postsAutor.length > 0 && (
           <View className="mx-2.5 bg-white rounded-[20px] px-4 py-5 mb-5 border border-[#f0f0f0] shadow-sm">
-            <Text className="font-title-regular text-[#1B4332] text-[21px] mb-3.5">
-              Posts de {firstSingleName}
+            <Text className="font-title-regular text-[#1B4332] text-[22px] mb-0.5">
+              Artigos de {firstSingleName}
             </Text>
-            <View className="gap-3">
-              {postsAutor.map((post) => (
+            <Text className="font-sans text-[#666] text-[13.5px] mb-2 border-b border-[#f0f0f0] pb-2.5">
+              Conteúdos publicados no blog da Yelo.
+            </Text>
+            <View>
+              {postsAutor.map((post, idx) => (
                 <TouchableOpacity
                   key={String(post.id)}
-                  activeOpacity={0.8}
+                  activeOpacity={0.75}
                   onPress={() => {
                     if (post.slug) Linking.openURL(`https://www.yelopsi.com.br/blog/post/${post.slug}`);
                   }}
-                  className="flex-row items-center gap-3.5 p-3.5 border border-[#eee] rounded-[12px] bg-white"
+                  className={`py-3 flex-row items-center gap-3 ${
+                    idx < postsAutor.length - 1 ? 'border-b border-[#f1f5f9]' : 'pb-1'
+                  }`}
                 >
-                  {post.imagem_url ? (
-                    <Image
-                      source={{ uri: resolvePhotoUrl(post.imagem_url) }}
-                      className="w-[76px] h-[76px] rounded-[8px] bg-[#f1f5f9]"
-                      resizeMode="cover"
-                    />
-                  ) : null}
-                  <View className="flex-1">
-                    <Text className="font-sans font-semibold text-[#1B4332] text-[15px] leading-[20px] mb-1.5">
+                  <View className="w-[34px] h-[34px] rounded-[10px] bg-[#f0fdf4] border border-[#dcfce7] items-center justify-center">
+                    <Feather name="file-text" size={16} color="#1B4332" />
+                  </View>
+                  <View className="flex-1 min-w-0">
+                    <Text
+                      numberOfLines={2}
+                      className="font-sans font-semibold text-[#1B4332] text-[14.5px] leading-[19px] mb-1"
+                    >
                       {post.titulo}
                     </Text>
-                    <View className="flex-row items-center gap-3">
+                    <View className="flex-row items-center gap-2.5">
                       {post.createdAt ? (
-                        <Text className="font-sans text-[#888] text-[12px]">
+                        <Text className="font-sans text-[#64748b] text-[12px]">
                           {new Date(post.createdAt).toLocaleDateString('pt-BR')}
                         </Text>
                       ) : null}
-                      <View className="flex-row items-center gap-1">
-                        <FontAwesome name="heart" size={11} color="#ef4444" />
-                        <Text className="font-sans text-[#888] text-[12px]">{post.curtidas || 0}</Text>
-                      </View>
+                      {Number(post.curtidas || 0) > 0 ? (
+                        <View className="flex-row items-center gap-1">
+                          <FontAwesome name="heart" size={11} color="#ef4444" />
+                          <Text className="font-sans text-[#64748b] text-[12px]">{post.curtidas}</Text>
+                        </View>
+                      ) : null}
                     </View>
                   </View>
+                  <Feather name="chevron-right" size={16} color="#94a3b8" />
                 </TouchableOpacity>
               ))}
             </View>
