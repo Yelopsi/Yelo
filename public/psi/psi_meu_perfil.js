@@ -704,7 +704,35 @@
             }
         }
 
+        function lockBlockControls(block) {
+            if (!block || block.classList.contains('no-edit-mode')) return;
+            block.querySelectorAll('input, textarea, select').forEach(el => {
+                el.disabled = true;
+                if (el.tomselect) el.tomselect.disable();
+            });
+            const btnSyncGoogle = block.querySelector('#btn-sync-google-reviews');
+            if (btnSyncGoogle) btnSyncGoogle.disabled = true;
+            const btnSubmitPw = block.querySelector('#btn-submit-password');
+            if (btnSubmitPw) btnSubmitPw.disabled = true;
+            const btnOptimize = block.querySelector('#btn-optimize-bio');
+            if (btnOptimize) btnOptimize.style.display = 'none';
+            const btnClearGoogle = block.querySelector('#btn-clear-google-data');
+            if (btnClearGoogle) {
+                btnClearGoogle.classList.add('hidden');
+                btnClearGoogle.style.display = 'none';
+            }
+            if (quillBio && block.contains(document.getElementById('bio-editor'))) {
+                quillBio.enable(false);
+                const toolbar = document.querySelector('#bio-editor-container .ql-toolbar');
+                if (toolbar) {
+                    toolbar.style.opacity = '0.4';
+                    toolbar.style.pointerEvents = 'none';
+                }
+            }
+        }
+
         function enterEditMode(block) {
+            if (!block || block.classList.contains('no-edit-mode')) return;
             collapseOtherBlocks(block);
             block.classList.remove('collapsed');
             setBlockAriaExpanded(block, true);
@@ -725,6 +753,11 @@
                     if (el.tomselect) el.tomselect.enable();
                 }
             });
+            const btnSyncGoogle = block.querySelector('#btn-sync-google-reviews');
+            if (btnSyncGoogle) btnSyncGoogle.disabled = false;
+            const btnSubmitPw = block.querySelector('#btn-submit-password');
+            if (btnSubmitPw) btnSubmitPw.disabled = false;
+
             const btnEdit = block.querySelector('.btn-edit');
             if (btnEdit) btnEdit.classList.add('hidden');
             const btnCancel = block.querySelector('.btn-cancel');
@@ -750,39 +783,27 @@
         }
 
         function exitEditMode(block) {
-            if (!block) return;
+            if (!block || block.classList.contains('no-edit-mode')) return;
             block.classList.remove('editing');
             block.classList.add('collapsed');
             setBlockAriaExpanded(block, false);
-            block.querySelectorAll('input, textarea, select').forEach(el => { 
-                el.disabled = true; 
-                if (el.tomselect) el.tomselect.disable();
-            });
+            lockBlockControls(block);
             const btnEdit = block.querySelector('.btn-edit');
             if (btnEdit) btnEdit.classList.remove('hidden');
             const btnCancel = block.querySelector('.btn-cancel');
             if (btnCancel) btnCancel.classList.add('hidden');
             const btnSave = block.querySelector('.btn-save');
             if (btnSave) btnSave.classList.add('hidden');
-            const btnOptimize = block.querySelector('#btn-optimize-bio');
-            if (btnOptimize) btnOptimize.style.display = 'none';
-            const btnClearGoogle = block.querySelector('#btn-clear-google-data');
-            if (btnClearGoogle) {
-                btnClearGoogle.classList.add('hidden');
-                btnClearGoogle.style.display = 'none';
-            }
-            
-            if (quillBio && block.contains(document.getElementById('bio-editor'))) {
-                quillBio.enable(false);
-                const toolbar = document.querySelector('#bio-editor-container .ql-toolbar');
-                if (toolbar) {
-                    toolbar.style.opacity = '0.4';
-                    toolbar.style.pointerEvents = 'none';
-                }
-            }
         }
 
         function cancelEditMode(block) {
+            if (!block) return;
+            if (block.dataset.blockId === 'password') {
+                const pwForm = document.getElementById('password-form');
+                if (pwForm) pwForm.reset();
+                exitEditMode(block);
+                return;
+            }
             populateBlockForm(originalProfileData);
             exitEditMode(block);
             checkForChanges(block);
@@ -866,15 +887,8 @@
                 if (btnEdit) { 
                     e.preventDefault(); 
                     const block = btnEdit.closest('.profile-block');
-                    if (block) {
-                        if (block.classList.contains('collapsible-block')) {
-                            const willOpen = block.classList.contains('collapsed');
-                            if (willOpen) collapseOtherBlocks(block);
-                            block.classList.toggle('collapsed');
-                            setBlockAriaExpanded(block, willOpen);
-                        } else {
-                            enterEditMode(block); 
-                        }
+                    if (block && !block.classList.contains('no-edit-mode')) {
+                        enterEditMode(block);
                     }
                 }
                 else if (btnCancel) { e.preventDefault(); cancelEditMode(btnCancel.closest('.profile-block')); }
@@ -1115,6 +1129,12 @@
         }
 
 
+        profileContainer.querySelectorAll('.profile-block').forEach(block => {
+            if (!block.classList.contains('editing') && !block.classList.contains('no-edit-mode')) {
+                lockBlockControls(block);
+            }
+        });
+
         if (profileContainer.dataset.accordionBound !== 'true') {
             profileContainer.dataset.accordionBound = 'true';
             profileContainer.querySelectorAll('.profile-block').forEach(block => {
@@ -1123,9 +1143,6 @@
                 if (!isEditing) {
                     block.classList.add('collapsed');
                     setBlockAriaExpanded(block, false);
-                    if (!isCollapsible) {
-                        block.querySelectorAll('input, textarea, select').forEach(el => { el.disabled = true; });
-                    }
                 } else {
                     setBlockAriaExpanded(block, true);
                 }
@@ -1135,6 +1152,7 @@
                     header.onclick = function(e) {
                         if (isCollapsible) {
                             if (e.target.closest('.block-actions') || e.target.closest('button') || e.target.closest('a')) return;
+                            if (block.classList.contains('editing')) return;
                             const willOpen = block.classList.contains('collapsed');
                             if (willOpen) collapseOtherBlocks(block);
                             block.classList.toggle('collapsed');
@@ -1179,9 +1197,12 @@
         if (passwordForm) {
             passwordForm.onsubmit = async function(e) {
                 e.preventDefault();
+                const pwBlock = document.querySelector('.profile-block[data-block-id="password"]');
+                if (!pwBlock || !pwBlock.classList.contains('editing')) return;
+
                 const senhaAtual = (document.getElementById('senha_atual').value || '').trim();
                 const novaSenha = (document.getElementById('nova_senha').value || '').trim();
-                const submitBtn = passwordForm.querySelector('button[type="submit"]');
+                const submitBtn = document.getElementById('btn-submit-password') || passwordForm.querySelector('button[type="submit"]');
 
                 if (!senhaAtual || !novaSenha) {
                     showToast('Preencha a senha atual e a nova senha.', 'error');
@@ -1203,14 +1224,13 @@
 
                     showToast('Senha alterada com sucesso!', 'success');
                     passwordForm.reset();
-                    const pwBlock = document.querySelector('.profile-block[data-block-id="password"]');
-                    if (pwBlock) pwBlock.classList.add('collapsed');
+                    exitEditMode(pwBlock);
                 } catch (err) {
                     showToast(err.message, 'error');
                 } finally {
                     if (submitBtn) {
-                        submitBtn.disabled = false;
                         submitBtn.textContent = 'Alterar Senha';
+                        submitBtn.disabled = !(pwBlock && pwBlock.classList.contains('editing'));
                     }
                 }
             };
@@ -1351,6 +1371,8 @@
                 btnSync.dataset.syncBound = 'true';
                 btnSync.addEventListener('click', async (e) => {
                 e.preventDefault();
+                const googleBlock = btnSync.closest('.profile-block');
+                if (!googleBlock || !googleBlock.classList.contains('editing')) return;
 
                 const urlInput = document.getElementById('google_business_url');
                 const placeIdInput = document.getElementById('google_place_id');
@@ -1431,7 +1453,7 @@
                         badge.textContent = 'Erro ao sincronizar';
                     }
                 } finally {
-                    btnSync.disabled = false;
+                    btnSync.disabled = !(googleBlock && googleBlock.classList.contains('editing'));
                     if (spinner) spinner.classList.add('hidden');
                     if (icon) icon.classList.remove('hidden');
                     if (btnText) btnText.textContent = 'Sincronizar Avaliações Agora';
@@ -1521,7 +1543,7 @@
         const btnDelete = document.getElementById('btn-delete-reel-video');
         const btnUploadLabel = document.getElementById('btn-upload-reel-label');
         const metaInfo = document.getElementById('reel-video-meta-info');
-        const statusPill = document.getElementById('reel-profile-status-pill');
+        const btnSaveTitle = document.getElementById('btn-save-reel-title');
 
         const url = data?.video_url;
         if (url) {
@@ -1536,12 +1558,6 @@
             if (btnUploadLabel) btnUploadLabel.textContent = 'Substituir vídeo';
             const durText = formatReelDurationLabel(data.video_duration);
             if (metaInfo) metaInfo.textContent = durText ? `Publicado no perfil (${durText})` : 'Publicado no seu perfil público';
-            if (statusPill) {
-                statusPill.textContent = durText ? `Ativo • ${durText}` : 'Publicado';
-                statusPill.style.background = '#dcfce7';
-                statusPill.style.color = '#166534';
-                statusPill.style.borderColor = '#bbf7d0';
-            }
         } else {
             if (frame) frame.classList.remove('has-video');
             if (emptyBox) emptyBox.style.display = 'flex';
@@ -1554,13 +1570,8 @@
             if (btnDelete) btnDelete.classList.add('hidden');
             if (btnUploadLabel) btnUploadLabel.textContent = 'Enviar vídeo de apresentação';
             if (metaInfo) metaInfo.textContent = 'MP4, MOV ou WebM • Otimização automática • Máx. 90s';
-            if (statusPill) {
-                statusPill.textContent = 'Opcional • Recomendado';
-                statusPill.style.background = '#f1f5f9';
-                statusPill.style.color = '#64748b';
-                statusPill.style.borderColor = '#e2e8f0';
-            }
         }
+        if (btnSaveTitle) btnSaveTitle.classList.add('hidden');
     }
 
     function readLocalVideoMetadata(file) {
@@ -1836,6 +1847,45 @@
                     showToast(err.message || 'Erro ao remover vídeo.', 'error');
                 } finally {
                     btnDelete.disabled = false;
+                }
+            });
+        }
+
+        const titleInput = document.getElementById('video_title');
+        const btnSaveTitle = document.getElementById('btn-save-reel-title');
+        if (titleInput && btnSaveTitle && titleInput.dataset.reelTitleBound !== 'true') {
+            titleInput.dataset.reelTitleBound = 'true';
+            const syncTitleBtn = () => {
+                const current = (titleInput.value || '').trim();
+                const saved = String(originalProfileData?.video_title || '').trim();
+                btnSaveTitle.classList.toggle('hidden', current === saved);
+            };
+            titleInput.addEventListener('input', syncTitleBtn);
+            btnSaveTitle.addEventListener('click', async () => {
+                const titleVal = (titleInput.value || '').trim();
+                btnSaveTitle.disabled = true;
+                btnSaveTitle.textContent = 'Salvando...';
+                try {
+                    const res = await apiFetch(`${API_BASE_URL}/api/psychologists/me`, {
+                        method: 'PUT',
+                        body: JSON.stringify({ video_title: titleVal })
+                    });
+                    const resData = await res.json();
+                    if (!res.ok) throw new Error(resData.error || 'Erro ao salvar título.');
+                    const nextTitle = resData.video_title ?? titleVal;
+                    originalProfileData.video_title = nextTitle;
+                    if (psychologistData) psychologistData.video_title = nextTitle;
+                    if (window.getPsychologistData && window.setPsychologistData) {
+                        const globalData = window.getPsychologistData();
+                        if (globalData) window.setPsychologistData({ ...globalData, video_title: nextTitle });
+                    }
+                    syncTitleBtn();
+                    showToast('Título do vídeo salvo!', 'success');
+                } catch (err) {
+                    showToast(err.message || 'Erro ao salvar título.', 'error');
+                } finally {
+                    btnSaveTitle.disabled = false;
+                    btnSaveTitle.textContent = 'Salvar título';
                 }
             });
         }

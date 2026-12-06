@@ -204,7 +204,7 @@ export default function MeuPerfilScreen() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Estados dos blocos sanfona e edição
-  const [activeBlock, setActiveBlock] = useState<string | null>('personal');
+  const [activeBlock, setActiveBlock] = useState<string | null>(null);
   const [editMode, setEditMode] = useState<{ [key: string]: boolean }>({});
 
   // Bloco atualmente em edição (se houver)
@@ -217,6 +217,7 @@ export default function MeuPerfilScreen() {
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [videoPosterUrl, setVideoPosterUrl] = useState<string | null>(null);
   const [videoDuration, setVideoDuration] = useState<number | null>(null);
+  const [savedVideoTitle, setSavedVideoTitle] = useState<string>('');
   const [statusPerfil, setStatusPerfil] = useState<string>('active');
   const [planExpiresAt, setPlanExpiresAt] = useState<string | null>(null);
   const [planoAtual, setPlanoAtual] = useState<string | null>(null);
@@ -324,6 +325,7 @@ export default function MeuPerfilScreen() {
         setVideoUrl(p.video_url || null);
         setVideoPosterUrl(p.video_poster_url || null);
         setVideoDuration(p.video_duration ? Number(p.video_duration) : null);
+        setSavedVideoTitle((p.video_title || '').trim());
         setStatusPerfil(p.status || 'active');
         setPlanoAtual(p.plano || null);
         setPlanExpiresAt(p.planExpiresAt || null);
@@ -412,6 +414,11 @@ export default function MeuPerfilScreen() {
     if (isEditing) setActiveBlock(block);
   };
 
+  const cancelEditing = (block: string) => {
+    setEditMode((prev) => ({ ...prev, [block]: false }));
+    fetchProfile();
+  };
+
   const handleTextChange = (field: string, text: string, maskFn?: (val: string) => string) => {
     const formatted = maskFn ? maskFn(text) : text;
     setForm((prev) => ({ ...prev, [field]: formatted }));
@@ -419,6 +426,7 @@ export default function MeuPerfilScreen() {
 
   // Busca de CEP Automática via ViaCEP
   const handleCepChange = async (text: string) => {
+    if (!editMode['location']) return;
     const formatted = formatCEP(text);
     setForm((prev) => ({ ...prev, cep: formatted }));
 
@@ -555,7 +563,11 @@ export default function MeuPerfilScreen() {
       setVideoPosterUrl(saved?.video_poster_url || null);
       setVideoDuration(saved?.video_duration ? Number(saved.video_duration) : durationSec || null);
       if (saved?.video_title !== undefined) {
-        setForm((p) => ({ ...p, video_title: saved.video_title || '' }));
+        const nextTitle = saved.video_title || '';
+        setForm((p) => ({ ...p, video_title: nextTitle }));
+        setSavedVideoTitle(nextTitle.trim());
+      } else {
+        setSavedVideoTitle((form.video_title || '').trim());
       }
       showToast('Vídeo de apresentação publicado! 🎬');
     } catch (err: any) {
@@ -582,6 +594,7 @@ export default function MeuPerfilScreen() {
               setVideoPosterUrl(null);
               setVideoDuration(null);
               setForm((p) => ({ ...p, video_title: '' }));
+              setSavedVideoTitle('');
               showToast('Vídeo removido do perfil.');
             } catch (err: any) {
               Alert.alert('Erro', err?.response?.data?.error || 'Não foi possível remover o vídeo.');
@@ -680,6 +693,14 @@ export default function MeuPerfilScreen() {
         payload.free_session_time = form.free_session_time;
       } else if (blockKey === 'reels') {
         payload.video_title = (form.video_title || '').trim();
+      } else if (blockKey === 'google-reviews') {
+        const url = (form.google_business_url || '').trim();
+        const placeId = (form.google_place_id || '').trim();
+        payload.google_business_url = url;
+        payload.google_place_id = placeId;
+        if (!url && !placeId) {
+          payload.google_reviews_data = null;
+        }
       } else if (blockKey === 'academic') {
         payload.formacao_nivel = form.formacao_nivel;
         payload.formacao_desc = form.formacao_desc;
@@ -710,8 +731,13 @@ export default function MeuPerfilScreen() {
       if (blockKey === 'personal' && form.nome && form.nome !== user?.nome) {
         updateUser({ nome: form.nome });
       }
+      if (blockKey === 'reels') {
+        setSavedVideoTitle((form.video_title || '').trim());
+      }
       showToast('Alterações salvas com sucesso! ✨');
-      setEditing(blockKey, false);
+      if (blockKey !== 'reels') {
+        setEditing(blockKey, false);
+      }
       await fetchProfile();
     } catch (e: any) {
       Alert.alert('Erro', e.response?.data?.error || 'Erro ao salvar alterações.');
@@ -742,6 +768,7 @@ export default function MeuPerfilScreen() {
 
   // Sincronizar Avaliações do Google Meu Negócio
   const handleSyncGoogleReviews = async () => {
+    if (!editMode['google-reviews']) return;
     if (!form.google_business_url.trim()) {
       Alert.alert('Aviso', 'Por favor, insira o link do seu perfil no Google Maps ou Google Meu Negócio.');
       return;
@@ -766,6 +793,7 @@ export default function MeuPerfilScreen() {
 
   // Desconectar Google Meu Negócio
   const handleDisconnectGoogle = async () => {
+    if (!editMode['google-reviews']) return;
     Alert.alert('Desconectar Google', 'Deseja remover as avaliações vinculadas do Google do seu perfil?', [
       { text: 'Cancelar', style: 'cancel' },
       {
@@ -923,9 +951,10 @@ export default function MeuPerfilScreen() {
     prefix = '',
     maskFn?: (val: string) => string,
     maxLength?: number,
-    helperText?: string
+    helperText?: string,
+    forceEditable = false
   ) => {
-    const isEditable = editMode[blockKey];
+    const isEditable = forceEditable || !!editMode[blockKey];
     const value = (form as any)[field] || '';
     const enableAutoCorrect = !NO_AUTOCORRECT_FIELDS.has(field) && keyboardType === 'default';
     const autoCapitalize: 'none' | 'sentences' | 'words' | 'characters' =
@@ -990,7 +1019,7 @@ export default function MeuPerfilScreen() {
     );
   };
 
-  const renderBlockHeader = (blockKey: string, title: string, icon = 'chevron-down') => {
+  const renderBlockHeader = (blockKey: string, title: string, showEditActions = true) => {
     const isEditing = editMode[blockKey];
     const isOpen = activeBlock === blockKey;
 
@@ -1009,36 +1038,38 @@ export default function MeuPerfilScreen() {
           />
         </TouchableOpacity>
 
-        {isEditing ? (
-          <View style={styles.blockActionButtons}>
-            <TouchableOpacity
-              onPress={() => setEditing(blockKey, false)}
-              disabled={isSaving}
-              style={styles.btnCancelPill}
-            >
-              <Text style={styles.btnCancelPillText}>Cancelar</Text>
-            </TouchableOpacity>
+        {showEditActions ? (
+          isEditing ? (
+            <View style={styles.blockActionButtons}>
+              <TouchableOpacity
+                onPress={() => cancelEditing(blockKey)}
+                disabled={isSaving}
+                style={styles.btnCancelPill}
+              >
+                <Text style={styles.btnCancelPillText}>Cancelar</Text>
+              </TouchableOpacity>
 
+              <TouchableOpacity
+                onPress={() => handleSaveBlock(blockKey)}
+                disabled={isSaving}
+                style={styles.btnSavePill}
+              >
+                {isSaving ? (
+                  <ActivityIndicator color="white" size="small" />
+                ) : (
+                  <Text style={styles.btnSavePillText}>Salvar</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          ) : (
             <TouchableOpacity
-              onPress={() => handleSaveBlock(blockKey)}
-              disabled={isSaving}
-              style={styles.btnSavePill}
+              onPress={() => setEditing(blockKey, true)}
+              style={styles.btnEditPill}
             >
-              {isSaving ? (
-                <ActivityIndicator color="white" size="small" />
-              ) : (
-                <Text style={styles.btnSavePillText}>Salvar</Text>
-              )}
+              <Text style={styles.btnEditPillText}>Editar</Text>
             </TouchableOpacity>
-          </View>
-        ) : (
-          <TouchableOpacity
-            onPress={() => setEditing(blockKey, true)}
-            style={styles.btnEditPill}
-          >
-            <Text style={styles.btnEditPillText}>Editar</Text>
-          </TouchableOpacity>
-        )}
+          )
+        ) : null}
       </View>
     );
   };
@@ -1051,7 +1082,7 @@ export default function MeuPerfilScreen() {
     return (
       <View style={styles.blockFooterActions}>
         <TouchableOpacity
-          onPress={() => setEditing(blockKey, false)}
+          onPress={() => cancelEditing(blockKey)}
           disabled={isSaving}
           activeOpacity={0.7}
           style={styles.btnFooterCancel}
@@ -1528,7 +1559,7 @@ export default function MeuPerfilScreen() {
                     <Text style={styles.inputLabel}>Modelo de Cobrança *</Text>
                     <Text style={styles.inputHelperText}>Como você prefere divulgar seu preço.</Text>
 
-                    <View style={styles.segmentedControl}>
+                    <View style={[styles.segmentedControl, !editMode['professional'] && { opacity: 0.65 }]}>
                       <TouchableOpacity
                         activeOpacity={0.8}
                         disabled={!editMode['professional']}
@@ -1626,9 +1657,9 @@ export default function MeuPerfilScreen() {
               )}
             </View>
 
-            {/* BLOCO 3B: APRESENTAÇÃO EM VÍDEO (REELS) */}
+            {/* BLOCO 4: VÍDEO DE APRESENTAÇÃO (REELS) */}
             <View style={styles.blockCard}>
-              {renderBlockHeader('reels', 'Apresentação em Vídeo (Reels)')}
+              {renderBlockHeader('reels', 'Vídeo de Apresentação (Reels)', false)}
               {activeBlock === 'reels' && (
                 <View style={styles.blockBody}>
                   <Text style={styles.inputHelperText}>
@@ -1658,7 +1689,22 @@ export default function MeuPerfilScreen() {
                     </View>
                   ) : null}
 
-                  {renderInput('reels', 'video_title', 'Título da Apresentação (Opcional)', 'Ex: Como funciona minha sessão', 'default', false, '', undefined, 140, 'Exibido sobre o player no seu perfil público.')}
+                  {renderInput('reels', 'video_title', 'Chamada do Vídeo (Opcional)', 'Ex: Como funciona minha sessão', 'default', false, '', undefined, 120, 'Exibido sobre o player no seu perfil público.', true)}
+
+                  {(form.video_title || '').trim() !== savedVideoTitle && (
+                    <TouchableOpacity
+                      activeOpacity={0.8}
+                      onPress={() => handleSaveBlock('reels')}
+                      disabled={isSaving}
+                      style={[styles.btnSyncGoogle, { alignSelf: 'flex-start', marginBottom: 12, marginTop: -4 }]}
+                    >
+                      {isSaving ? (
+                        <ActivityIndicator color="white" size="small" />
+                      ) : (
+                        <Text style={styles.btnSyncGoogleText}>Salvar título</Text>
+                      )}
+                    </TouchableOpacity>
+                  )}
 
                   <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
                     <TouchableOpacity
@@ -1691,13 +1737,11 @@ export default function MeuPerfilScreen() {
                       </TouchableOpacity>
                     )}
                   </View>
-
-                  {renderBlockFooter('reels')}
                 </View>
               )}
             </View>
 
-            {/* BLOCO 4: FORMAÇÃO ACADÊMICA */}
+            {/* BLOCO 5: FORMAÇÃO ACADÊMICA */}
             <View style={styles.blockCard}>
               {renderBlockHeader('academic', 'Formação Acadêmica')}
               {activeBlock === 'academic' && (
@@ -1724,7 +1768,100 @@ export default function MeuPerfilScreen() {
               )}
             </View>
 
-            {/* BLOCO 5: LOCALIZAÇÃO & NOTA FISCAL */}
+            {/* BLOCO 6: GOOGLE MEU NEGÓCIO & AVALIAÇÕES */}
+            <View style={styles.blockCard}>
+              {renderBlockHeader('google-reviews', 'Google Meu Negócio & Avaliações')}
+              {activeBlock === 'google-reviews' && (
+                <View style={styles.blockBody}>
+                  <Text style={styles.googleIntroText}>
+                    Conecte o seu perfil do <Text style={{ fontWeight: '700' }}>Google Meu Negócio</Text> para exibir avaliações e estrelas de pacientes verificados diretamente no seu perfil público na Yelo!
+                  </Text>
+
+                  {/* Guia Didático */}
+                  <View style={styles.googleGuideBox}>
+                    <Text style={styles.googleGuideTitle}>💡 Qual link colar aqui?</Text>
+                    <Text style={styles.googleGuideDesc}>
+                      <Text style={{ fontWeight: '700' }}>Opção 1:</Text> No painel da sua empresa no Google, clique em "Pedir avaliações" e copie o link curto (<Text style={{ fontFamily: 'monospace' }}>g.page/r/.../review</Text>).{'\n\n'}
+                      <Text style={{ fontWeight: '700' }}>Opção 2:</Text> No Google Maps, busque seu consultório, clique em "Compartilhar" e copie o link (<Text style={{ fontFamily: 'monospace' }}>maps.app.goo.gl/...</Text>).
+                    </Text>
+                  </View>
+
+                  {renderInput('google-reviews', 'google_business_url', 'Link do Google Meu Negócio ou Maps', 'https://g.page/r/... ou maps.app.goo.gl/...', 'url', true, '📍')}
+                  {renderInput('google-reviews', 'google_place_id', 'Place ID (Opcional)', 'ChIJ...', 'default', true, 'ID')}
+
+                  {/* Botões de Ação do Google */}
+                  <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
+                    <TouchableOpacity
+                      activeOpacity={0.8}
+                      onPress={handleSyncGoogleReviews}
+                      disabled={!editMode['google-reviews'] || isSyncingGoogle}
+                      style={[
+                        styles.btnSyncGoogle,
+                        !editMode['google-reviews'] && { opacity: 0.5 },
+                      ]}
+                    >
+                      {isSyncingGoogle ? (
+                        <ActivityIndicator color="white" size="small" />
+                      ) : (
+                        <Text style={styles.btnSyncGoogleText}>Sincronizar Avaliações ⭐</Text>
+                      )}
+                    </TouchableOpacity>
+
+                    {googleReviewsData && (
+                      <TouchableOpacity
+                        activeOpacity={0.8}
+                        onPress={handleDisconnectGoogle}
+                        disabled={!editMode['google-reviews'] || isSyncingGoogle}
+                        style={[
+                          styles.btnDisconnectGoogle,
+                          !editMode['google-reviews'] && { opacity: 0.5 },
+                        ]}
+                      >
+                        <Text style={styles.btnDisconnectGoogleText}>Desconectar</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+
+                  {/* Preview das Avaliações */}
+                  {googleReviewsData && (
+                    <View style={styles.googlePreviewCard}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                        <Text style={{ fontSize: 24, fontWeight: '700', color: '#1E293B' }}>
+                          {googleReviewsData.rating || '5.0'}
+                        </Text>
+                        <Text style={{ color: '#F59E0B', fontSize: 16 }}>★★★★★</Text>
+                        <Text style={{ color: '#64748B', fontSize: 13 }}>
+                          ({googleReviewsData.user_ratings_total || 0} avaliações)
+                        </Text>
+                      </View>
+                      <Text style={{ fontSize: 11.5, color: '#166534', marginTop: 4, fontWeight: '600' }}>
+                        ✓ Avaliações verificadas e ativas no perfil público
+                      </Text>
+                    </View>
+                  )}
+
+                  {renderBlockFooter('google-reviews')}
+                </View>
+              )}
+            </View>
+
+            {/* BLOCO 7: REDES SOCIAIS */}
+            <View style={styles.blockCard}>
+              {renderBlockHeader('social', 'Redes Sociais')}
+              {activeBlock === 'social' && (
+                <View style={styles.blockBody}>
+                  {renderInput('social', 'instagram', 'Instagram', 'usuario', 'default', true, '@', undefined, undefined, 'Seu arroba (@) ou perfil.')}
+                  {renderInput('social', 'linkedin', 'LinkedIn', 'usuario', 'default', true, 'in/', undefined, undefined, 'Link do seu perfil.')}
+                  {renderInput('social', 'tiktok', 'TikTok', 'usuario', 'default', true, '@', undefined, undefined, 'Seu arroba (@) ou perfil.')}
+                  {renderInput('social', 'facebook', 'Facebook', 'usuario', 'default', true, '/', undefined, undefined, 'Página ou perfil.')}
+                  {renderInput('social', 'x_url', 'X (Twitter)', 'usuario', 'default', true, '@', undefined, undefined, 'Seu arroba (@) ou perfil.')}
+
+                  {renderBlockFooter('social')}
+                </View>
+              )}
+            </View>
+
+            {/* BLOCO 8: LOCALIZAÇÃO & NOTA FISCAL */}
             <View style={styles.blockCard}>
               {renderBlockHeader('location', 'Localização & Nota Fiscal')}
               {activeBlock === 'location' && (
@@ -1790,90 +1927,6 @@ export default function MeuPerfilScreen() {
                   </View>
 
                   {renderBlockFooter('location')}
-                </View>
-              )}
-            </View>
-
-            {/* BLOCO 6: REDES SOCIAIS */}
-            <View style={styles.blockCard}>
-              {renderBlockHeader('social', 'Redes Sociais')}
-              {activeBlock === 'social' && (
-                <View style={styles.blockBody}>
-                  {renderInput('social', 'instagram', 'Instagram', 'usuario', 'default', true, '@', undefined, undefined, 'Seu arroba (@) ou perfil.')}
-                  {renderInput('social', 'linkedin', 'LinkedIn', 'usuario', 'default', true, 'in/', undefined, undefined, 'Link do seu perfil.')}
-                  {renderInput('social', 'tiktok', 'TikTok', 'usuario', 'default', true, '@', undefined, undefined, 'Seu arroba (@) ou perfil.')}
-                  {renderInput('social', 'facebook', 'Facebook', 'usuario', 'default', true, '/', undefined, undefined, 'Página ou perfil.')}
-                  {renderInput('social', 'x_url', 'X (Twitter)', 'usuario', 'default', true, '@', undefined, undefined, 'Seu arroba (@) ou perfil.')}
-
-                  {renderBlockFooter('social')}
-                </View>
-              )}
-            </View>
-
-            {/* BLOCO 7: GOOGLE MEU NEGÓCIO & AVALIAÇÕES */}
-            <View style={styles.blockCard}>
-              {renderBlockHeader('google-reviews', 'Google Meu Negócio & Avaliações')}
-              {activeBlock === 'google-reviews' && (
-                <View style={styles.blockBody}>
-                  <Text style={styles.googleIntroText}>
-                    Conecte o seu perfil do <Text style={{ fontWeight: '700' }}>Google Meu Negócio</Text> para exibir avaliações e estrelas de pacientes verificados diretamente no seu perfil público na Yelo!
-                  </Text>
-
-                  {/* Guia Didático */}
-                  <View style={styles.googleGuideBox}>
-                    <Text style={styles.googleGuideTitle}>💡 Qual link colar aqui?</Text>
-                    <Text style={styles.googleGuideDesc}>
-                      <Text style={{ fontWeight: '700' }}>Opção 1:</Text> No painel da sua empresa no Google, clique em "Pedir avaliações" e copie o link curto (<Text style={{ fontFamily: 'monospace' }}>g.page/r/.../review</Text>).{'\n\n'}
-                      <Text style={{ fontWeight: '700' }}>Opção 2:</Text> No Google Maps, busque seu consultório, clique em "Compartilhar" e copie o link (<Text style={{ fontFamily: 'monospace' }}>maps.app.goo.gl/...</Text>).
-                    </Text>
-                  </View>
-
-                  {renderInput('google-reviews', 'google_business_url', 'Link do Google Meu Negócio ou Maps', 'https://g.page/r/... ou maps.app.goo.gl/...', 'url', true, '📍')}
-                  {renderInput('google-reviews', 'google_place_id', 'Place ID (Opcional)', 'ChIJ...', 'default', true, 'ID')}
-
-                  {/* Botões de Ação do Google */}
-                  <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
-                    <TouchableOpacity
-                      activeOpacity={0.8}
-                      onPress={handleSyncGoogleReviews}
-                      disabled={isSyncingGoogle}
-                      style={styles.btnSyncGoogle}
-                    >
-                      {isSyncingGoogle ? (
-                        <ActivityIndicator color="white" size="small" />
-                      ) : (
-                        <Text style={styles.btnSyncGoogleText}>Sincronizar Avaliações ⭐</Text>
-                      )}
-                    </TouchableOpacity>
-
-                    {googleReviewsData && (
-                      <TouchableOpacity
-                        activeOpacity={0.8}
-                        onPress={handleDisconnectGoogle}
-                        style={styles.btnDisconnectGoogle}
-                      >
-                        <Text style={styles.btnDisconnectGoogleText}>Desconectar</Text>
-                      </TouchableOpacity>
-                    )}
-                  </View>
-
-                  {/* Preview das Avaliações */}
-                  {googleReviewsData && (
-                    <View style={styles.googlePreviewCard}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                        <Text style={{ fontSize: 24, fontWeight: '700', color: '#1E293B' }}>
-                          {googleReviewsData.rating || '5.0'}
-                        </Text>
-                        <Text style={{ color: '#F59E0B', fontSize: 16 }}>★★★★★</Text>
-                        <Text style={{ color: '#64748B', fontSize: 13 }}>
-                          ({googleReviewsData.user_ratings_total || 0} avaliações)
-                        </Text>
-                      </View>
-                      <Text style={{ fontSize: 11.5, color: '#166534', marginTop: 4, fontWeight: '600' }}>
-                        ✓ Avaliações verificadas e ativas no perfil público
-                      </Text>
-                    </View>
-                  )}
                 </View>
               )}
             </View>

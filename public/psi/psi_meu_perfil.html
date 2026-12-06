@@ -27,14 +27,6 @@
             gap: 10px;
             align-items: center;
         }
-        #profile-blocks-container .block-header-title-wrap {
-            flex: 1;
-            min-width: 0;
-            display: flex;
-            flex-direction: column;
-            align-items: flex-start;
-            gap: 4px;
-        }
         #profile-blocks-container .block-header .section-title {
             flex: 1;
             min-width: 0;
@@ -140,14 +132,6 @@
         background-color: #F9FAFB;
         gap: 10px;
         align-items: center;
-    }
-    body.is-mobile #profile-blocks-container .block-header-title-wrap {
-        flex: 1;
-        min-width: 0;
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 4px;
     }
     body.is-mobile #profile-blocks-container .block-header .section-title {
         flex: 1;
@@ -274,6 +258,34 @@
     .profile-block[data-block-id="password"].collapsed .block-header .section-title::before {
         transform: rotate(180deg) !important;
     }
+
+    /* Bloqueio estrito de leitura fora do modo de edição (exceto blocos no-edit-mode) */
+    .profile-block:not(.editing):not(.no-edit-mode) .ts-wrapper {
+        pointer-events: none !important;
+        opacity: 0.78;
+    }
+    .profile-block:not(.editing):not(.no-edit-mode) .segmented-control {
+        pointer-events: none !important;
+        opacity: 0.72;
+    }
+    .profile-block:not(.editing):not(.no-edit-mode) #bio-editor-container {
+        pointer-events: none !important;
+        opacity: 0.82;
+        background: #f1f3f5 !important;
+    }
+    .profile-block:not(.editing):not(.no-edit-mode) label:has(input[type="checkbox"]),
+    .profile-block:not(.editing):not(.no-edit-mode) label:has(input[type="radio"]) {
+        pointer-events: none;
+        cursor: not-allowed;
+        opacity: 0.78;
+    }
+    #btn-sync-google-reviews:disabled,
+    #btn-submit-password:disabled {
+        opacity: 0.55;
+        cursor: not-allowed !important;
+        pointer-events: none;
+    }
+
     .specialty-sub-group h5 { font-family: var(--font-titulos); color: var(--verde-escuro); font-size: 1.15rem; margin: 0 0 15px 0; }
 
     
@@ -484,7 +496,7 @@
     <!-- ================================================== -->
     <div id="profile-blocks-container">
 
-        <!-- Bloco 1: Dados Pessoais -->
+        <!-- 1. Dados Pessoais -->
         <div class="profile-block collapsed" data-block-id="personal">
             <div class="block-header">
                 <h4 class="section-title">Dados Pessoais</h4>
@@ -544,530 +556,7 @@
             </div>
         </div>
 
-        <!-- Bloco 2: Localização -->
-        <div class="profile-block collapsed" data-block-id="location">
-            <div class="block-header">
-                <h4 class="section-title">Localização</h4>
-                <div class="block-actions">
-                    <span class="block-status"></span>
-                    <button type="button" class="btn btn-sm btn-secundario btn-edit">Editar</button>
-                    <button type="button" class="btn btn-sm btn-secundario btn-cancel hidden">Cancelar</button>
-                    <button type="button" class="btn btn-sm btn-principal btn-save hidden">Salvar</button>
-                </div>
-            </div>
-            <div class="block-content">
-                <div class="form-row">
-                    <div class="form-group" style="flex: 1;">
-                        <label for="cep" style="margin-bottom: 2px;">CEP *</label>
-                        <small style="display: block; color: #666; font-size: 0.85rem; margin-bottom: 8px;">Para buscas locais dos pacientes.</small>
-                        <div style="position: relative;">
-                            <input type="text" id="cep" name="cep" placeholder="00000-000" maxlength="9" required inputmode="numeric">
-                            <div id="cep-loading" style="display:none; position:absolute; right:10px; top:14px; color:#1B4332; font-size:0.8rem; font-weight:bold;">
-                                ⏳
-                            </div>
-                        </div>
-                    </div>
-                    <div class="form-group" style="flex: 2;">
-                        <label style="margin-bottom: 2px;">Cidade *</label>
-                        <small style="display: block; color: #666; font-size: 0.85rem; margin-bottom: 8px;">Preenchimento automático via CEP.</small>
-                        <input type="text" id="cidade" name="cidade" readonly style="background-color: #f0f2f5; cursor: not-allowed; border-color: transparent;" required>
-                    </div>
-                    <div class="form-group" style="flex: 0.5;">
-                        <label style="margin-bottom: 2px;">UF *</label>
-                        <small style="display: block; color: #666; font-size: 0.85rem; margin-bottom: 8px;">Estado.</small>
-                        <input type="text" id="estado" name="estado" readonly style="background-color: #f0f2f5; cursor: not-allowed; border-color: transparent;" required>
-                    </div>
-                </div>
-
-                <!-- Novos Campos de Endereço Completo para Emissão de NF -->
-                <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 15px; margin-top: 15px; margin-bottom: 15px;">
-                    <strong style="color: #334155; font-size: 0.9rem; display: block; margin-bottom: 5px;">📄 Dados para Emissão de Nota Fiscal</strong>
-                    <p style="color: #64748b; font-size: 0.85rem; margin-top: 0; margin-bottom: 15px;">Estes dados são exigidos pela Prefeitura para a emissão da Nota Fiscal (NFS-e) referente à sua assinatura na Yelo. Eles são confidenciais e não ficarão públicos no seu perfil.</p>
-                    
-                    <div class="form-row">
-                        <div class="form-group" style="flex: 2;">
-                            <label for="rua" style="margin-bottom: 2px;">Logradouro (Rua/Avenida) *</label>
-                            <input type="text" id="rua" name="rua" placeholder="Ex: Av. Paulista" required>
-                        </div>
-                        <div class="form-group" style="flex: 0.5;">
-                            <label for="numero" style="margin-bottom: 2px;">Número *</label>
-                            <input type="text" id="numero" name="numero" placeholder="Ex: 1000" required>
-                        </div>
-                    </div>
-                    <div class="form-row">
-                        <div class="form-group" style="flex: 1;">
-                            <label for="bairro" style="margin-bottom: 2px;">Bairro *</label>
-                            <input type="text" id="bairro" name="bairro" placeholder="Ex: Bela Vista" required>
-                        </div>
-                        <div class="form-group" style="flex: 1;">
-                            <label for="complemento" style="margin-bottom: 2px;">Complemento (Opcional)</label>
-                            <input type="text" id="complemento" name="complemento" placeholder="Ex: Sala 42">
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Bloco 3: Detalhes Profissionais -->
-        <div class="profile-block collapsed" data-block-id="professional">
-            <div class="block-header">
-                <h4 class="section-title">Detalhes Profissionais</h4>
-                <div class="block-actions">
-                    <span class="block-status"></span>
-                    <button type="button" class="btn btn-sm btn-secundario btn-edit">Editar</button>
-                    <button type="button" class="btn btn-sm btn-secundario btn-cancel hidden">Cancelar</button>
-                    <button type="button" class="btn btn-sm btn-principal btn-save hidden">Salvar</button>
-                </div>
-            </div>
-            <div class="block-content">
-                <div class="form-group highlight-box" style="border-radius: 16px; padding: 20px;">
-                    <label for="slug" style="color: #1B4332; margin-bottom: 2px;">🔗 Link do seu Perfil (Personalizável) *</label>
-                    <small style="display: block; color: #666; font-size: 0.85rem; margin-bottom: 8px;">Você poderá enviar esse link aos seus pacientes e usar como página profissional.</small>
-                    <div class="input-prefix-group" style="max-width: 400px;">
-                        <span class="prefix">yelopsi.com.br/</span>
-                        <input type="text" id="slug" name="slug" placeholder="seu-nome" pattern="[a-z0-9\-]+" title="Use apenas letras minúsculas, números e hífen" style="font-weight: bold; color: #1B4332;" required>
-                    </div>
-                </div>
-                <div class="form-group">
-                    <label for="bio" style="margin-bottom: 2px;">Biografia  / Sobre Mim *</label>
-                    <small style="display: block; color: #666; font-size: 0.85rem; margin-bottom: 8px;">Apresente-se aos pacientes de forma acolhedora.</small>
-                    <div style="background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; padding: 10px; border-radius: 8px; font-size: 0.85rem; margin-bottom: 10px;">
-                        <strong>💡 Dica:</strong> As primeiras linhas do seu texto aparecerão no card de resultados. Capriche no início para causar uma ótima primeira impressão!
-                    </div>
-                    <div id="bio-editor-container" style="background: #fff; border-radius: 12px; overflow: hidden; border: 1px solid #e0e0e0;">
-                        <div id="bio-editor" style="min-height: 150px; border: none; font-family: var(--font-principal); font-size: 1rem;"></div>
-                    </div>
-                    <textarea id="bio" name="bio" style="display: none;" required></textarea>
-                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px;">
-                        <button type="button" id="btn-optimize-bio" class="btn btn-secundario btn-ai-optimize" style="display: none; align-items: center; gap: 6px;">
-                            <span class="btn-text">✨ Otimizar com IA</span>
-                            <span class="spinner hidden" style="width: 14px; height: 14px; border-width: 2px;"></span>
-                        </button>
-                        <div style="font-size: 0.8rem; color: #999; margin-left: auto;">Recomendado: 300-500 caracteres</div>
-                    </div>
-                </div>
-                <div class="form-row professional-details-row">
-                    <div class="form-group" style="flex: 1;">
-                        <label for="ano_inicio_experiencia" style="margin-bottom: 2px;">Ano de Início na Clínica</label>
-                        <small style="display: block; color: #666; font-size: 0.85rem; margin-bottom: 8px;">Calcula seu tempo de experiência.</small>
-                        <input type="number" id="ano_inicio_experiencia" name="ano_inicio_experiencia" placeholder="Ex: 2018" min="1950" max="2030" inputmode="numeric">
-                    </div>
-                    <div class="form-group" style="flex: 1;">
-                        <label id="billing-model-label" style="margin-bottom: 2px;">Modelo de Cobrança *</label>
-                        <small style="display: block; color: #666; font-size: 0.85rem; margin-bottom: 8px;">Como você prefere divulgar seu preço.</small>
-                        <div class="segmented-control" role="radiogroup" aria-labelledby="billing-model-label">
-                            <input type="radio" id="tipo_cobranca_sessao" name="tipo_cobranca" value="sessao" checked>
-                            <label for="tipo_cobranca_sessao">Valor por Sessão</label>
-                            <input type="radio" id="tipo_cobranca_mensal" name="tipo_cobranca" value="mensal">
-                            <label for="tipo_cobranca_mensal">Valor Mensal Fixo</label>
-                        </div>
-                    </div>
-                    <div id="valor_dinamico_container" class="form-group" style="flex: 1;">
-                        <label for="valor_dinamico_input" id="valor_dinamico_label" style="margin-bottom: 2px;">Valor da Sessão (R$)</label>
-                        <small style="display: block; color: #666; font-size: 0.85rem; margin-bottom: 8px;">Valor do seu atendimento.</small>
-                        <div class="input-prefix-group" style="position: relative;">
-                            <span class="prefix">R$</span>
-                            <input type="text" inputmode="decimal" id="valor_dinamico_input" name="valor_sessao_numero" placeholder="Deixe vazio para 'A combinar'">
-                            
-                            <!-- Balão de Fala Dinâmico -->
-                            <div id="roi_speech_bubble" style="display: none; position: absolute; top: calc(100% + 12px); left: 10px; background-color: #D8F3DC; color: #1B4332; border: 1px solid #B7E4C7; padding: 8px 14px; border-radius: 8px; font-size: 0.85rem; font-weight: 700; z-index: 20; box-shadow: 0 4px 14px rgba(27,67,50,0.12); white-space: nowrap;">
-                                <!-- Triângulo do Balão -->
-                                <div style="position: absolute; top: -6px; left: 15px; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 6px solid #D8F3DC;"></div>
-                                <span id="roi_bubble_text"></span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="form-row" style="margin-top: 15px; border-top: 1px dashed #e9ecef; padding-top: 15px;">
-                    <div class="form-group" style="flex: 1;">
-                        <label style="display: flex; align-items: center; gap: 12px; margin-bottom: 4px; cursor: pointer; font-weight: 600;">
-                            <input type="checkbox" id="free_session_active" name="free_session_active" value="true" style="margin: 0; width: 16px; height: 16px; cursor: pointer;">
-                            Oferecer Primeira Sessão / Triagem Grátis
-                        </label>
-                        <small style="display: block; color: #666; font-size: 0.85rem; margin-bottom: 8px;">Aumente suas chances de fechar pacientes oferecendo um momento inicial gratuito.</small>
-                    </div>
-                    <div class="form-group" style="flex: 1;">
-                        <label for="free_session_time" style="margin-bottom: 2px;">Tempo da Sessão Grátis</label>
-                        <select id="free_session_time" name="free_session_time">
-                            <option value="">Selecione...</option>
-                            <option value="15 minutos">15 minutos</option>
-                            <option value="20 minutos">20 minutos</option>
-                            <option value="30 minutos">30 minutos</option>
-                            <option value="50 minutos">50 minutos</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Bloco: Vídeo de Apresentação (Estilo Reels) -->
-        <div class="profile-block collapsed" data-block-id="reels-video">
-            <div class="block-header">
-                <div class="block-header-title-wrap" style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                    <h4 class="section-title" style="margin: 0;">Vídeo de Apresentação (Reels)</h4>
-                    <span id="reel-profile-status-pill" style="font-size: 0.72rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0;">Opcional • Recomendado</span>
-                </div>
-                <div class="block-actions">
-                    <span class="block-status"></span>
-                    <button type="button" class="btn btn-sm btn-secundario btn-edit">Editar</button>
-                    <button type="button" class="btn btn-sm btn-secundario btn-cancel hidden">Cancelar</button>
-                    <button type="button" class="btn btn-sm btn-principal btn-save hidden">Salvar</button>
-                </div>
-            </div>
-            <div class="block-content">
-                <style>
-                    .reel-upload-layout {
-                        display: grid;
-                        grid-template-columns: 185px 1fr;
-                        gap: 22px;
-                        align-items: start;
-                    }
-                    .reel-upload-frame {
-                        position: relative;
-                        width: 100%;
-                        aspect-ratio: 9 / 16;
-                        border-radius: 18px;
-                        overflow: hidden;
-                        background: #0f291e;
-                        border: 2px dashed #bbf7d0;
-                        display: flex;
-                        flex-direction: column;
-                        align-items: center;
-                        justify-content: center;
-                        text-align: center;
-                        color: #ffffff;
-                    }
-                    .reel-upload-frame.has-video {
-                        border-style: solid;
-                        border-color: #1B4332;
-                        background: #000000;
-                    }
-                    .reel-upload-frame video {
-                        width: 100%;
-                        height: 100%;
-                        object-fit: cover;
-                        display: block;
-                    }
-                    .reel-upload-empty {
-                        padding: 16px 12px;
-                        display: flex;
-                        flex-direction: column;
-                        align-items: center;
-                        gap: 8px;
-                    }
-                    .reel-upload-progress-wrap {
-                        display: none;
-                        margin-top: 12px;
-                        background: #f8fafc;
-                        border: 1px solid #e2e8f0;
-                        border-radius: 12px;
-                        padding: 12px 14px;
-                    }
-                    .reel-upload-progress-track {
-                        width: 100%;
-                        height: 8px;
-                        background: #e2e8f0;
-                        border-radius: 999px;
-                        overflow: hidden;
-                        margin-top: 8px;
-                    }
-                    .reel-upload-progress-fill {
-                        height: 100%;
-                        width: 0%;
-                        background: linear-gradient(90deg, #1B4332, #10b981);
-                        transition: width 0.2s ease;
-                    }
-                    @media (max-width: 720px) {
-                        .reel-upload-layout {
-                            grid-template-columns: 1fr;
-                        }
-                        .reel-upload-frame {
-                            max-width: 210px;
-                            margin: 0 auto;
-                        }
-                    }
-                </style>
-
-                <div class="reel-upload-layout">
-                    <div id="reel-preview-frame" class="reel-upload-frame">
-                        <div id="reel-preview-empty" class="reel-upload-empty">
-                            <span style="width: 44px; height: 44px; border-radius: 50%; background: rgba(255,238,140,0.16); color: #FFEE8C; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">🎬</span>
-                            <strong style="font-size: 0.85rem; color: #FFEE8C;">Formato Reels 9:16</strong>
-                            <span style="font-size: 0.74rem; color: rgba(255,255,255,0.78); line-height: 1.35;">30 a 60s olhando para a câmera geram até 2x mais contatos</span>
-                        </div>
-                        <video id="reel-profile-video-preview" playsinline controls preload="metadata" style="display: none;"></video>
-                    </div>
-
-                    <div style="display: flex; flex-direction: column; gap: 14px;">
-                        <p style="margin: 0; color: #475569; font-size: 0.92rem; line-height: 1.55;">
-                            Grave um vídeo curto se apresentando para aparecer no topo do seu perfil público no formato <strong>Reels</strong>. Pacientes sentem mais segurança quando ouvem sua voz antes da 1ª sessão.
-                        </p>
-
-                        <div class="form-group" style="margin-bottom: 0;">
-                            <label for="video_title" style="margin-bottom: 2px;">Chamada do Vídeo (Opcional)</label>
-                            <small style="display: block; color: #666; font-size: 0.82rem; margin-bottom: 6px;">Título exibido no card do seu perfil público.</small>
-                            <input type="text" id="video_title" name="video_title" maxlength="120" placeholder="Ex: Olá! Como funciona minha sessão">
-                        </div>
-
-                        <input type="file" id="reel-video-file-input" accept="video/mp4,video/quicktime,video/x-m4v,video/webm" style="display: none;">
-
-                        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                            <button type="button" id="btn-upload-reel-video" class="btn btn-principal" style="border-radius: 999px; padding: 10px 20px; font-size: 0.9rem; display: inline-flex; align-items: center; gap: 8px; cursor: pointer;">
-                                🎥 <span id="btn-upload-reel-label">Enviar vídeo de apresentação</span>
-                            </button>
-                            <button type="button" id="btn-delete-reel-video" class="btn btn-secundario hidden" style="border-radius: 999px; padding: 10px 18px; font-size: 0.88rem; color: #b91c1c; border-color: #fecaca; background: #fef2f2; cursor: pointer;">
-                                🗑️ Remover vídeo
-                            </button>
-                            <span id="reel-video-meta-info" style="font-size: 0.82rem; color: #64748b;">MP4, MOV ou WebM • Otimização automática • Máx. 90s</span>
-                        </div>
-
-                        <div id="reel-upload-progress-wrap" class="reel-upload-progress-wrap">
-                            <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.84rem; font-weight: 600; color: #1B4332;">
-                                <span id="reel-upload-progress-text">Enviando vídeo...</span>
-                                <span id="reel-upload-progress-pct">0%</span>
-                            </div>
-                            <div class="reel-upload-progress-track">
-                                <div id="reel-upload-progress-fill" class="reel-upload-progress-fill"></div>
-                            </div>
-                        </div>
-
-                        <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: 11px 14px; font-size: 0.82rem; color: #166534; line-height: 1.45;">
-                            <strong>Dica rápida de gravação:</strong> apoie o celular na vertical, fique de frente para uma janela (boa luz natural) e fale sobre como você acolhe na 1ª conversa.
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Bloco Novo: Formação Acadêmica -->
-        <div class="profile-block collapsed" data-block-id="academic">
-            <div class="block-header">
-                <h4 class="section-title">Formação Acadêmica</h4>
-                <div class="block-actions">
-                    <span class="block-status"></span>
-                    <button type="button" class="btn btn-sm btn-secundario btn-edit">Editar</button>
-                    <button type="button" class="btn btn-sm btn-secundario btn-cancel hidden">Cancelar</button>
-                    <button type="button" class="btn btn-sm btn-principal btn-save hidden">Salvar</button>
-                </div>
-            </div>
-            <div class="block-content">
-                <div class="form-row">
-                    <div class="form-group" style="flex: 1; min-width: 250px; max-width: 400px;">
-                        <label style="margin-bottom: 2px;">Nível de Formação Principal</label>
-                        <small style="display: block; color: #666; font-size: 0.85rem; margin-bottom: 8px;">Selecione sua titulação.</small>
-                        <select id="formacao_nivel" name="formacao_nivel" class="ts-select" disabled data-placeholder="Selecione...">
-                            <option value="">Selecione...</option>
-                            <option value="Graduação">Graduação</option>
-                            <option value="Especialização">Especialização / Pós-Graduação</option>
-                            <option value="Mestrado">Mestrado</option>
-                            <option value="Doutorado">Doutorado</option>
-                            <option value="Pós-Doutorado">Pós-Doutorado</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="form-row">
-                    <div class="form-group" style="flex: 1;">
-                        <label for="formacao_desc" style="margin-bottom: 2px;">Detalhes da Formação</label>
-                        <small style="display: block; color: #666; font-size: 0.85rem; margin-bottom: 8px;">Instituições e outros detalhes acadêmicos.</small>
-                        <textarea id="formacao_desc" name="formacao_desc" rows="3" placeholder="Ex: Graduação em Psicologia pela USP. Especialização em Terapia Cognitivo-Comportamental pela PUC..."></textarea>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Bloco 4: Redes Sociais -->
-        <div class="profile-block collapsed" data-block-id="social">
-            <div class="block-header">
-                <h4 class="section-title">Redes Sociais</h4>
-                <div class="block-actions">
-                    <span class="block-status"></span>
-                    <button type="button" class="btn btn-sm btn-secundario btn-edit">Editar</button>
-                    <button type="button" class="btn btn-sm btn-secundario btn-cancel hidden">Cancelar</button>
-                    <button type="button" class="btn btn-sm btn-principal btn-save hidden">Salvar</button>
-                </div>
-            </div>
-            <div class="block-content">
-                <div class="social-grid">
-                    <div class="form-group">
-                        <label style="margin-bottom: 2px;">Instagram</label>
-                        <small style="display: block; color: #666; font-size: 0.85rem; margin-bottom: 8px;">Seu arroba (@) ou link.</small>
-                        <div class="input-prefix-group"><span class="prefix">@</span><input type="text" id="instagram_url" name="instagram_url" placeholder="usuario"></div>
-                    </div>
-                    <div class="form-group">
-                        <label style="margin-bottom: 2px;">LinkedIn</label>
-                        <small style="display: block; color: #666; font-size: 0.85rem; margin-bottom: 8px;">Link do seu perfil.</small>
-                        <div class="input-prefix-group"><span class="prefix">in/</span><input type="text" id="linkedin_url" name="linkedin_url" placeholder="usuario"></div>
-                    </div>
-                    <div class="form-group">
-                        <label style="margin-bottom: 2px;">TikTok</label>
-                        <small style="display: block; color: #666; font-size: 0.85rem; margin-bottom: 8px;">Seu arroba (@) ou link.</small>
-                        <div class="input-prefix-group"><span class="prefix">@</span><input type="text" id="tiktok_url" name="tiktok_url" placeholder="usuario"></div>
-                    </div>
-                    <div class="form-group">
-                        <label style="margin-bottom: 2px;">Facebook</label>
-                        <small style="display: block; color: #666; font-size: 0.85rem; margin-bottom: 8px;">Página ou perfil.</small>
-                        <div class="input-prefix-group"><span class="prefix">/</span><input type="text" id="facebook_url" name="facebook_url" placeholder="usuario"></div>
-                    </div>
-                    <div class="form-group">
-                        <label style="margin-bottom: 2px;">X (Twitter)</label>
-                        <small style="display: block; color: #666; font-size: 0.85rem; margin-bottom: 8px;">Seu arroba (@) ou link.</small>
-                        <div class="input-prefix-group"><span class="prefix">@</span><input type="text" id="x_url" name="x_url" placeholder="usuario"></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Bloco: Google Meu Negócio & Avaliações -->
-        <div class="profile-block collapsed" data-block-id="google-reviews">
-            <div class="block-header">
-                <h4 class="section-title">Google Meu Negócio & Avaliações</h4>
-                <div class="block-actions">
-                    <span class="block-status"></span>
-                    <button type="button" class="btn btn-sm btn-secundario btn-edit">Editar</button>
-                    <button type="button" class="btn btn-sm btn-secundario btn-cancel hidden">Cancelar</button>
-                    <button type="button" class="btn btn-sm btn-principal btn-save hidden">Salvar</button>
-                </div>
-            </div>
-            <div class="block-content">
-                <p style="color: #64748b; font-size: 0.95rem; margin-top: 0; margin-bottom: 16px; line-height: 1.5;">
-                    Conecte o seu perfil do <strong>Google Meu Negócio</strong> para exibir avaliações e estrelas de pacientes verificados diretamente no seu perfil público na Yelo, multiplicando sua credibilidade e atraindo mais pacientes.
-                </p>
-
-                <!-- Guia Didático: Qual link colar -->
-                <div style="background: #F8FAFC; border: 1.5px solid #E2E8F0; border-radius: 14px; padding: 16px 18px; margin-bottom: 22px;">
-                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
-                        <span style="font-size: 1.15rem;">💡</span>
-                        <strong style="color: #0F172A; font-size: 0.94rem;">Qual link você deve colar aqui?</strong>
-                    </div>
-
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-bottom: 14px; justify-content: center;">
-                        <!-- Opção 1: Google Meu Negócio (Recomendada) -->
-                        <div style="background: #FFFFFF; border: 1.5px solid #BBF7D0; border-radius: 12px; padding: 16px 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.02); display: flex; flex-direction: column; align-items: center; text-align: center;">
-                            <div style="display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 8px;">
-                                <span style="background: #DCFCE7; color: #166534; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 12px;">OPÇÃO 1 • RECOMENDADA</span>
-                            </div>
-                            <strong style="display: block; font-size: 0.88rem; color: #1E293B; margin-bottom: 6px; text-align: center;">Link de "Pedir Avaliações" do Google</strong>
-                            <p style="font-size: 0.82rem; color: #64748B; margin: 0 0 10px 0; line-height: 1.45; text-align: center;">
-                                Pesquise seu consultório no Google &gt; No painel da sua empresa, clique no botão <strong>"Pedir avaliações"</strong> (ou <em>"Receba mais avaliações"</em>) &gt; Copie o link curto.
-                            </p>
-                            <div style="background: #F1F5F9; padding: 7px 10px; border-radius: 8px; font-size: 0.76rem; color: #0F172A; font-family: monospace; word-break: break-all; width: 100%; box-sizing: border-box; text-align: center;">
-                                https://g.page/r/<strong>SEU_CODIGO</strong>/review
-                            </div>
-                        </div>
-
-                        <!-- Opção 2: Google Maps -->
-                        <div style="background: #FFFFFF; border: 1.5px solid #E2E8F0; border-radius: 12px; padding: 16px 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.02); display: flex; flex-direction: column; align-items: center; text-align: center;">
-                            <div style="display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 8px;">
-                                <span style="background: #E0F2FE; color: #0369A1; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 12px;">OPÇÃO 2 • GOOGLE MAPS</span>
-                            </div>
-                            <strong style="display: block; font-size: 0.88rem; color: #1E293B; margin-bottom: 6px; text-align: center;">Link de "Compartilhar" do Google Maps</strong>
-                            <p style="font-size: 0.82rem; color: #64748B; margin: 0 0 10px 0; line-height: 1.45; text-align: center;">
-                                Abra o <strong>Google Maps</strong> (no celular ou computador) &gt; Busque pelo seu consultório ou clínica &gt; Clique no botão <strong>"Compartilhar"</strong> &gt; <strong>"Copiar link"</strong>.
-                            </p>
-                            <div style="background: #F1F5F9; padding: 7px 10px; border-radius: 8px; font-size: 0.76rem; color: #0F172A; font-family: monospace; word-break: break-all; width: 100%; box-sizing: border-box; text-align: center;">
-                                https://maps.app.goo.gl/<strong>SEU_LOCAL</strong>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Alerta do que NÃO colar -->
-                    <div style="display: flex; align-items: flex-start; gap: 8px; background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 10px; padding: 10px 12px; font-size: 0.8rem; color: #92400E; line-height: 1.4;">
-                        <span style="font-size: 1rem; flex-shrink: 0;">⚠️</span>
-                        <span>
-                            <strong>O que NÃO colar:</strong> Não cole a URL da barra de pesquisa do seu navegador (como <code>google.com/search?q=...</code>). Use sempre o link gerado pelo botão <strong>"Pedir avaliações"</strong> do Google Meu Negócio ou o botão <strong>"Compartilhar"</strong> do Google Maps.
-                        </span>
-                    </div>
-
-                    <!-- Alerta de Localização Exata / Online -->
-                    <div style="display: flex; align-items: flex-start; gap: 8px; background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 10px; padding: 10px 12px; font-size: 0.8rem; color: #166534; line-height: 1.4; margin-top: 10px;">
-                        <span style="font-size: 1rem; flex-shrink: 0;">📍</span>
-                        <span>
-                            <strong>Atende apenas online ou não tem local fixo no mapa?</strong> Se você não possui um perfil comercial registrado no Google Meu Negócio para o seu consultório, <strong>deixe estes campos em branco</strong>. Não cole links de bairros, cidades ou ruas públicas genéricas — para proteger sua credibilidade, a Yelo valida o perfil e só exibe avaliações comprovadamente suas. Se não tiver avaliações, nenhuma avaliação de terceiros será mostrada.
-                        </span>
-                    </div>
-                </div>
-
-                <div class="form-row" style="display: flex; gap: 20px; flex-wrap: wrap;">
-                    <div class="form-group" style="flex: 2; min-width: 280px;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                            <label for="google_business_url" style="font-weight: 600; color: #1e293b; font-size: 0.88rem; margin: 0;">
-                                Link do Google Meu Negócio ou Maps
-                            </label>
-                            <button type="button" id="btn-clear-google-data" class="hidden" style="background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; font-size: 0.74rem; font-weight: 600; cursor: pointer; padding: 2px 8px; border-radius: 6px; transition: all 0.2s;" title="Limpar link e desvincular avaliações">
-                                ✕ Desconectar e Limpar
-                            </button>
-                        </div>
-                        <div class="input-prefix-group">
-                            <span class="prefix google-prefix-pin" title="Google Maps / Meu Negócio">
-                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
-                                    <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" fill="#EA4335"/>
-                                    <circle cx="12" cy="9" r="2.5" fill="#FFFFFF"/>
-                                </svg>
-                            </span>
-                            <input type="url" id="google_business_url" name="google_business_url" placeholder="https://g.page/r/... ou maps.app.goo.gl/..." autocomplete="off" disabled="">
-                        </div>
-                        <small style="display: block; color: #64748b; font-size: 0.80rem; margin-top: 6px; line-height: 1.35;">
-                            Cole o link da <strong>Opção 1</strong> (<code>g.page/r/...</code>) ou <strong>Opção 2</strong> (<code>maps.app.goo.gl/...</code>).
-                        </small>
-                    </div>
-                    <div class="form-group" style="flex: 1; min-width: 220px;">
-                        <label for="google_place_id" style="display: block; margin-bottom: 6px; font-weight: 600; color: #1e293b; font-size: 0.88rem;">
-                            Place ID <span style="font-weight: 400; color: #64748b; font-size: 0.80rem;">(Opcional)</span>
-                        </label>
-                        <div class="input-prefix-group">
-                            <span class="prefix google-prefix-pin" style="font-size: 0.76rem; font-weight: 700; color: #64748b; font-family: monospace;">ID</span>
-                            <input type="text" id="google_place_id" name="google_place_id" placeholder="ChIJ..." autocomplete="off" disabled="">
-                        </div>
-                        <small style="display: block; color: #64748b; font-size: 0.80rem; margin-top: 6px; line-height: 1.35;">
-                            Identificador único oficial. Preenchido automaticamente ao sincronizar.
-                        </small>
-                    </div>
-                </div>
-
-                <div style="margin-top: 18px; display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
-                    <button type="button" id="btn-sync-google-reviews" class="btn btn-principal" style="border-radius: 50px; padding: 10px 22px; font-size: 0.92rem; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 12px rgba(27,67,50,0.15); cursor: pointer;">
-                        <svg id="google-sync-spinner" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="animation: spin 1s linear infinite;"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
-                        <svg id="google-sync-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
-                        <span id="google-sync-btn-text">Sincronizar Avaliações Agora</span>
-                    </button>
-                    <span id="google-sync-status-badge" style="font-size: 0.85rem; font-weight: 600; padding: 6px 14px; border-radius: 20px; display: none;"></span>
-                </div>
-
-                <!-- Card de Preview das Avaliações Sincronizadas -->
-                <div id="google-reviews-preview-container" style="display: none; margin-top: 25px; padding: 22px; background: #F8FAFC; border: 1.5px solid #E2E8F0; border-radius: 16px;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid #E2E8F0;">
-                        <div style="display: flex; align-items: center; gap: 12px;">
-                            <div style="width: 42px; height: 42px; border-radius: 10px; background: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,0.06); border: 1px solid #E2E8F0;">
-                                <svg width="22" height="22" viewBox="0 0 24 24">
-                                    <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
-                                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.34 24 12 24z"/>
-                                    <path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.99 0 12s.45 3.82 1.25 5.42l4.03-3.15z"/>
-                                    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.34 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/>
-                                </svg>
-                            </div>
-                            <div>
-                                <div style="display: flex; align-items: center; gap: 8px;">
-                                    <span id="preview-google-rating" style="font-size: 1.3rem; font-weight: 700; color: #1e293b;">5.0</span>
-                                    <div id="preview-google-stars" style="color: #f59e0b; font-size: 1.1rem; letter-spacing: 2px;">★★★★★</div>
-                                    <span id="preview-google-count" style="font-size: 0.9rem; color: #64748b; font-weight: 500;">(18 avaliações)</span>
-                                </div>
-                                <div style="font-size: 0.8rem; color: #94a3b8; margin-top: 2px;" id="preview-google-synced-at">Sincronizado recentemente</div>
-                            </div>
-                        </div>
-                        <div id="preview-google-mode-badge" style="font-size: 0.78rem; font-weight: 600; padding: 4px 10px; border-radius: 12px; background: #e0f2fe; color: #0369a1;">
-                            Google Maps Conectado
-                        </div>
-                    </div>
-
-                    <div id="preview-google-reviews-list" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px;">
-                        <!-- Preenchido dinamicamente via JS -->
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Bloco 5: Especialidades e Atuação -->
+        <!-- 2. Especialidades e Atuação -->
         <div class="profile-block collapsed" data-block-id="specialties">
             <div class="block-header">
                 <h4 class="section-title">Especialidades e Atuação</h4>
@@ -1202,7 +691,525 @@
                 </div>
             </div>
         </div>
-        <!-- Bloco Novo: Visibilidade do Perfil -->
+
+        <!-- 3. Detalhes Profissionais -->
+        <div class="profile-block collapsed" data-block-id="professional">
+            <div class="block-header">
+                <h4 class="section-title">Detalhes Profissionais</h4>
+                <div class="block-actions">
+                    <span class="block-status"></span>
+                    <button type="button" class="btn btn-sm btn-secundario btn-edit">Editar</button>
+                    <button type="button" class="btn btn-sm btn-secundario btn-cancel hidden">Cancelar</button>
+                    <button type="button" class="btn btn-sm btn-principal btn-save hidden">Salvar</button>
+                </div>
+            </div>
+            <div class="block-content">
+                <div class="form-group highlight-box" style="border-radius: 16px; padding: 20px;">
+                    <label for="slug" style="color: #1B4332; margin-bottom: 2px;">🔗 Link do seu Perfil (Personalizável) *</label>
+                    <small style="display: block; color: #666; font-size: 0.85rem; margin-bottom: 8px;">Você poderá enviar esse link aos seus pacientes e usar como página profissional.</small>
+                    <div class="input-prefix-group" style="max-width: 400px;">
+                        <span class="prefix">yelopsi.com.br/</span>
+                        <input type="text" id="slug" name="slug" placeholder="seu-nome" pattern="[a-z0-9\-]+" title="Use apenas letras minúsculas, números e hífen" style="font-weight: bold; color: #1B4332;" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="bio" style="margin-bottom: 2px;">Biografia  / Sobre Mim *</label>
+                    <small style="display: block; color: #666; font-size: 0.85rem; margin-bottom: 8px;">Apresente-se aos pacientes de forma acolhedora.</small>
+                    <div style="background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; padding: 10px; border-radius: 8px; font-size: 0.85rem; margin-bottom: 10px;">
+                        <strong>💡 Dica:</strong> As primeiras linhas do seu texto aparecerão no card de resultados. Capriche no início para causar uma ótima primeira impressão!
+                    </div>
+                    <div id="bio-editor-container" style="background: #fff; border-radius: 12px; overflow: hidden; border: 1px solid #e0e0e0;">
+                        <div id="bio-editor" style="min-height: 150px; border: none; font-family: var(--font-principal); font-size: 1rem;"></div>
+                    </div>
+                    <textarea id="bio" name="bio" style="display: none;" required></textarea>
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px;">
+                        <button type="button" id="btn-optimize-bio" class="btn btn-secundario btn-ai-optimize" style="display: none; align-items: center; gap: 6px;">
+                            <span class="btn-text">✨ Otimizar com IA</span>
+                            <span class="spinner hidden" style="width: 14px; height: 14px; border-width: 2px;"></span>
+                        </button>
+                        <div style="font-size: 0.8rem; color: #999; margin-left: auto;">Recomendado: 300-500 caracteres</div>
+                    </div>
+                </div>
+                <div class="form-row professional-details-row">
+                    <div class="form-group" style="flex: 1;">
+                        <label for="ano_inicio_experiencia" style="margin-bottom: 2px;">Ano de Início na Clínica</label>
+                        <small style="display: block; color: #666; font-size: 0.85rem; margin-bottom: 8px;">Calcula seu tempo de experiência.</small>
+                        <input type="number" id="ano_inicio_experiencia" name="ano_inicio_experiencia" placeholder="Ex: 2018" min="1950" max="2030" inputmode="numeric">
+                    </div>
+                    <div class="form-group" style="flex: 1;">
+                        <label id="billing-model-label" style="margin-bottom: 2px;">Modelo de Cobrança *</label>
+                        <small style="display: block; color: #666; font-size: 0.85rem; margin-bottom: 8px;">Como você prefere divulgar seu preço.</small>
+                        <div class="segmented-control" role="radiogroup" aria-labelledby="billing-model-label">
+                            <input type="radio" id="tipo_cobranca_sessao" name="tipo_cobranca" value="sessao" checked>
+                            <label for="tipo_cobranca_sessao">Valor por Sessão</label>
+                            <input type="radio" id="tipo_cobranca_mensal" name="tipo_cobranca" value="mensal">
+                            <label for="tipo_cobranca_mensal">Valor Mensal Fixo</label>
+                        </div>
+                    </div>
+                    <div id="valor_dinamico_container" class="form-group" style="flex: 1;">
+                        <label for="valor_dinamico_input" id="valor_dinamico_label" style="margin-bottom: 2px;">Valor da Sessão (R$)</label>
+                        <small style="display: block; color: #666; font-size: 0.85rem; margin-bottom: 8px;">Valor do seu atendimento.</small>
+                        <div class="input-prefix-group" style="position: relative;">
+                            <span class="prefix">R$</span>
+                            <input type="text" inputmode="decimal" id="valor_dinamico_input" name="valor_sessao_numero" placeholder="Deixe vazio para 'A combinar'">
+                            
+                            <!-- Balão de Fala Dinâmico -->
+                            <div id="roi_speech_bubble" style="display: none; position: absolute; top: calc(100% + 12px); left: 10px; background-color: #D8F3DC; color: #1B4332; border: 1px solid #B7E4C7; padding: 8px 14px; border-radius: 8px; font-size: 0.85rem; font-weight: 700; z-index: 20; box-shadow: 0 4px 14px rgba(27,67,50,0.12); white-space: nowrap;">
+                                <!-- Triângulo do Balão -->
+                                <div style="position: absolute; top: -6px; left: 15px; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 6px solid #D8F3DC;"></div>
+                                <span id="roi_bubble_text"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="form-row" style="margin-top: 15px; border-top: 1px dashed #e9ecef; padding-top: 15px;">
+                    <div class="form-group" style="flex: 1;">
+                        <label style="display: flex; align-items: center; gap: 12px; margin-bottom: 4px; cursor: pointer; font-weight: 600;">
+                            <input type="checkbox" id="free_session_active" name="free_session_active" value="true" style="margin: 0; width: 16px; height: 16px; cursor: pointer;">
+                            Oferecer Primeira Sessão / Triagem Grátis
+                        </label>
+                        <small style="display: block; color: #666; font-size: 0.85rem; margin-bottom: 8px;">Aumente suas chances de fechar pacientes oferecendo um momento inicial gratuito.</small>
+                    </div>
+                    <div class="form-group" style="flex: 1;">
+                        <label for="free_session_time" style="margin-bottom: 2px;">Tempo da Sessão Grátis</label>
+                        <select id="free_session_time" name="free_session_time">
+                            <option value="">Selecione...</option>
+                            <option value="15 minutos">15 minutos</option>
+                            <option value="20 minutos">20 minutos</option>
+                            <option value="30 minutos">30 minutos</option>
+                            <option value="50 minutos">50 minutos</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. Vídeo de Apresentação (Estilo Reels) -->
+        <div class="profile-block collapsed no-edit-mode" data-block-id="reels-video">
+            <div class="block-header">
+                <h4 class="section-title">Vídeo de Apresentação (Reels)</h4>
+            </div>
+            <div class="block-content">
+                <style>
+                    .reel-upload-layout {
+                        display: grid;
+                        grid-template-columns: 185px 1fr;
+                        gap: 22px;
+                        align-items: start;
+                    }
+                    .reel-upload-frame {
+                        position: relative;
+                        width: 100%;
+                        aspect-ratio: 9 / 16;
+                        border-radius: 18px;
+                        overflow: hidden;
+                        background: #0f291e;
+                        border: 2px dashed #bbf7d0;
+                        display: flex;
+                        flex-direction: column;
+                        align-items: center;
+                        justify-content: center;
+                        text-align: center;
+                        color: #ffffff;
+                    }
+                    .reel-upload-frame.has-video {
+                        border-style: solid;
+                        border-color: #1B4332;
+                        background: #000000;
+                    }
+                    .reel-upload-frame video {
+                        width: 100%;
+                        height: 100%;
+                        object-fit: cover;
+                        display: block;
+                    }
+                    .reel-upload-empty {
+                        padding: 16px 12px;
+                        display: flex;
+                        flex-direction: column;
+                        align-items: center;
+                        gap: 8px;
+                    }
+                    .reel-upload-progress-wrap {
+                        display: none;
+                        margin-top: 12px;
+                        background: #f8fafc;
+                        border: 1px solid #e2e8f0;
+                        border-radius: 12px;
+                        padding: 12px 14px;
+                    }
+                    .reel-upload-progress-track {
+                        width: 100%;
+                        height: 8px;
+                        background: #e2e8f0;
+                        border-radius: 999px;
+                        overflow: hidden;
+                        margin-top: 8px;
+                    }
+                    .reel-upload-progress-fill {
+                        height: 100%;
+                        width: 0%;
+                        background: linear-gradient(90deg, #1B4332, #10b981);
+                        transition: width 0.2s ease;
+                    }
+                    @media (max-width: 720px) {
+                        .reel-upload-layout {
+                            grid-template-columns: 1fr;
+                        }
+                        .reel-upload-frame {
+                            max-width: 210px;
+                            margin: 0 auto;
+                        }
+                    }
+                </style>
+
+                <div class="reel-upload-layout">
+                    <div id="reel-preview-frame" class="reel-upload-frame">
+                        <div id="reel-preview-empty" class="reel-upload-empty">
+                            <span style="width: 44px; height: 44px; border-radius: 50%; background: rgba(255,238,140,0.16); color: #FFEE8C; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">🎬</span>
+                            <strong style="font-size: 0.85rem; color: #FFEE8C;">Formato Reels 9:16</strong>
+                            <span style="font-size: 0.74rem; color: rgba(255,255,255,0.78); line-height: 1.35;">30 a 60s olhando para a câmera geram até 2x mais contatos</span>
+                        </div>
+                        <video id="reel-profile-video-preview" playsinline controls preload="metadata" style="display: none;"></video>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; gap: 14px;">
+                        <p style="margin: 0; color: #475569; font-size: 0.92rem; line-height: 1.55;">
+                            Grave um vídeo curto se apresentando para aparecer no topo do seu perfil público no formato <strong>Reels</strong>. Pacientes sentem mais segurança quando ouvem sua voz antes da 1ª sessão.
+                        </p>
+
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label for="video_title" style="margin-bottom: 2px;">Chamada do Vídeo (Opcional)</label>
+                            <small style="display: block; color: #666; font-size: 0.82rem; margin-bottom: 6px;">Título exibido no card do seu perfil público.</small>
+                            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                                <input type="text" id="video_title" name="video_title" maxlength="120" placeholder="Ex: Olá! Como funciona minha sessão" style="flex: 1; min-width: 200px;">
+                                <button type="button" id="btn-save-reel-title" class="btn btn-sm btn-principal hidden" style="border-radius: 999px; padding: 10px 18px; white-space: nowrap;">Salvar título</button>
+                            </div>
+                        </div>
+
+                        <input type="file" id="reel-video-file-input" accept="video/mp4,video/quicktime,video/x-m4v,video/webm" style="display: none;">
+
+                        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                            <button type="button" id="btn-upload-reel-video" class="btn btn-principal" style="border-radius: 999px; padding: 10px 20px; font-size: 0.9rem; display: inline-flex; align-items: center; gap: 8px; cursor: pointer;">
+                                🎥 <span id="btn-upload-reel-label">Enviar vídeo de apresentação</span>
+                            </button>
+                            <button type="button" id="btn-delete-reel-video" class="btn btn-secundario hidden" style="border-radius: 999px; padding: 10px 18px; font-size: 0.88rem; color: #b91c1c; border-color: #fecaca; background: #fef2f2; cursor: pointer;">
+                                🗑️ Remover vídeo
+                            </button>
+                            <span id="reel-video-meta-info" style="font-size: 0.82rem; color: #64748b;">MP4, MOV ou WebM • Otimização automática • Máx. 90s</span>
+                        </div>
+
+                        <div id="reel-upload-progress-wrap" class="reel-upload-progress-wrap">
+                            <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.84rem; font-weight: 600; color: #1B4332;">
+                                <span id="reel-upload-progress-text">Enviando vídeo...</span>
+                                <span id="reel-upload-progress-pct">0%</span>
+                            </div>
+                            <div class="reel-upload-progress-track">
+                                <div id="reel-upload-progress-fill" class="reel-upload-progress-fill"></div>
+                            </div>
+                        </div>
+
+                        <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: 11px 14px; font-size: 0.82rem; color: #166534; line-height: 1.45;">
+                            <strong>Dica rápida de gravação:</strong> apoie o celular na vertical, fique de frente para uma janela (boa luz natural) e fale sobre como você acolhe na 1ª conversa.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5. Formação Acadêmica -->
+        <div class="profile-block collapsed" data-block-id="academic">
+            <div class="block-header">
+                <h4 class="section-title">Formação Acadêmica</h4>
+                <div class="block-actions">
+                    <span class="block-status"></span>
+                    <button type="button" class="btn btn-sm btn-secundario btn-edit">Editar</button>
+                    <button type="button" class="btn btn-sm btn-secundario btn-cancel hidden">Cancelar</button>
+                    <button type="button" class="btn btn-sm btn-principal btn-save hidden">Salvar</button>
+                </div>
+            </div>
+            <div class="block-content">
+                <div class="form-row">
+                    <div class="form-group" style="flex: 1; min-width: 250px; max-width: 400px;">
+                        <label style="margin-bottom: 2px;">Nível de Formação Principal</label>
+                        <small style="display: block; color: #666; font-size: 0.85rem; margin-bottom: 8px;">Selecione sua titulação.</small>
+                        <select id="formacao_nivel" name="formacao_nivel" class="ts-select" disabled data-placeholder="Selecione...">
+                            <option value="">Selecione...</option>
+                            <option value="Graduação">Graduação</option>
+                            <option value="Especialização">Especialização / Pós-Graduação</option>
+                            <option value="Mestrado">Mestrado</option>
+                            <option value="Doutorado">Doutorado</option>
+                            <option value="Pós-Doutorado">Pós-Doutorado</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group" style="flex: 1;">
+                        <label for="formacao_desc" style="margin-bottom: 2px;">Detalhes da Formação</label>
+                        <small style="display: block; color: #666; font-size: 0.85rem; margin-bottom: 8px;">Instituições e outros detalhes acadêmicos.</small>
+                        <textarea id="formacao_desc" name="formacao_desc" rows="3" placeholder="Ex: Graduação em Psicologia pela USP. Especialização em Terapia Cognitivo-Comportamental pela PUC..."></textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 6. Google Meu Negócio & Avaliações -->
+        <div class="profile-block collapsed" data-block-id="google-reviews">
+            <div class="block-header">
+                <h4 class="section-title">Google Meu Negócio & Avaliações</h4>
+                <div class="block-actions">
+                    <span class="block-status"></span>
+                    <button type="button" class="btn btn-sm btn-secundario btn-edit">Editar</button>
+                    <button type="button" class="btn btn-sm btn-secundario btn-cancel hidden">Cancelar</button>
+                    <button type="button" class="btn btn-sm btn-principal btn-save hidden">Salvar</button>
+                </div>
+            </div>
+            <div class="block-content">
+                <p style="color: #64748b; font-size: 0.95rem; margin-top: 0; margin-bottom: 16px; line-height: 1.5;">
+                    Conecte o seu perfil do <strong>Google Meu Negócio</strong> para exibir avaliações e estrelas de pacientes verificados diretamente no seu perfil público na Yelo, multiplicando sua credibilidade e atraindo mais pacientes.
+                </p>
+
+                <!-- Guia Didático: Qual link colar -->
+                <div style="background: #F8FAFC; border: 1.5px solid #E2E8F0; border-radius: 14px; padding: 16px 18px; margin-bottom: 22px;">
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
+                        <span style="font-size: 1.15rem;">💡</span>
+                        <strong style="color: #0F172A; font-size: 0.94rem;">Qual link você deve colar aqui?</strong>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-bottom: 14px; justify-content: center;">
+                        <!-- Opção 1: Google Meu Negócio (Recomendada) -->
+                        <div style="background: #FFFFFF; border: 1.5px solid #BBF7D0; border-radius: 12px; padding: 16px 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.02); display: flex; flex-direction: column; align-items: center; text-align: center;">
+                            <div style="display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 8px;">
+                                <span style="background: #DCFCE7; color: #166534; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 12px;">OPÇÃO 1 • RECOMENDADA</span>
+                            </div>
+                            <strong style="display: block; font-size: 0.88rem; color: #1E293B; margin-bottom: 6px; text-align: center;">Link de "Pedir Avaliações" do Google</strong>
+                            <p style="font-size: 0.82rem; color: #64748B; margin: 0 0 10px 0; line-height: 1.45; text-align: center;">
+                                Pesquise seu consultório no Google &gt; No painel da sua empresa, clique no botão <strong>"Pedir avaliações"</strong> (ou <em>"Receba mais avaliações"</em>) &gt; Copie o link curto.
+                            </p>
+                            <div style="background: #F1F5F9; padding: 7px 10px; border-radius: 8px; font-size: 0.76rem; color: #0F172A; font-family: monospace; word-break: break-all; width: 100%; box-sizing: border-box; text-align: center;">
+                                https://g.page/r/<strong>SEU_CODIGO</strong>/review
+                            </div>
+                        </div>
+
+                        <!-- Opção 2: Google Maps -->
+                        <div style="background: #FFFFFF; border: 1.5px solid #E2E8F0; border-radius: 12px; padding: 16px 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.02); display: flex; flex-direction: column; align-items: center; text-align: center;">
+                            <div style="display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 8px;">
+                                <span style="background: #E0F2FE; color: #0369A1; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 12px;">OPÇÃO 2 • GOOGLE MAPS</span>
+                            </div>
+                            <strong style="display: block; font-size: 0.88rem; color: #1E293B; margin-bottom: 6px; text-align: center;">Link de "Compartilhar" do Google Maps</strong>
+                            <p style="font-size: 0.82rem; color: #64748B; margin: 0 0 10px 0; line-height: 1.45; text-align: center;">
+                                Abra o <strong>Google Maps</strong> (no celular ou computador) &gt; Busque pelo seu consultório ou clínica &gt; Clique no botão <strong>"Compartilhar"</strong> &gt; <strong>"Copiar link"</strong>.
+                            </p>
+                            <div style="background: #F1F5F9; padding: 7px 10px; border-radius: 8px; font-size: 0.76rem; color: #0F172A; font-family: monospace; word-break: break-all; width: 100%; box-sizing: border-box; text-align: center;">
+                                https://maps.app.goo.gl/<strong>SEU_LOCAL</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Alerta do que NÃO colar -->
+                    <div style="display: flex; align-items: flex-start; gap: 8px; background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 10px; padding: 10px 12px; font-size: 0.8rem; color: #92400E; line-height: 1.4;">
+                        <span style="font-size: 1rem; flex-shrink: 0;">⚠️</span>
+                        <span>
+                            <strong>O que NÃO colar:</strong> Não cole a URL da barra de pesquisa do seu navegador (como <code>google.com/search?q=...</code>). Use sempre o link gerado pelo botão <strong>"Pedir avaliações"</strong> do Google Meu Negócio ou o botão <strong>"Compartilhar"</strong> do Google Maps.
+                        </span>
+                    </div>
+
+                    <!-- Alerta de Localização Exata / Online -->
+                    <div style="display: flex; align-items: flex-start; gap: 8px; background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 10px; padding: 10px 12px; font-size: 0.8rem; color: #166534; line-height: 1.4; margin-top: 10px;">
+                        <span style="font-size: 1rem; flex-shrink: 0;">📍</span>
+                        <span>
+                            <strong>Atende apenas online ou não tem local fixo no mapa?</strong> Se você não possui um perfil comercial registrado no Google Meu Negócio para o seu consultório, <strong>deixe estes campos em branco</strong>. Não cole links de bairros, cidades ou ruas públicas genéricas — para proteger sua credibilidade, a Yelo valida o perfil e só exibe avaliações comprovadamente suas. Se não tiver avaliações, nenhuma avaliação de terceiros será mostrada.
+                        </span>
+                    </div>
+                </div>
+
+                <div class="form-row" style="display: flex; gap: 20px; flex-wrap: wrap;">
+                    <div class="form-group" style="flex: 2; min-width: 280px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                            <label for="google_business_url" style="font-weight: 600; color: #1e293b; font-size: 0.88rem; margin: 0;">
+                                Link do Google Meu Negócio ou Maps
+                            </label>
+                            <button type="button" id="btn-clear-google-data" class="hidden" style="background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; font-size: 0.74rem; font-weight: 600; cursor: pointer; padding: 2px 8px; border-radius: 6px; transition: all 0.2s;" title="Limpar link e desvincular avaliações">
+                                ✕ Desconectar e Limpar
+                            </button>
+                        </div>
+                        <div class="input-prefix-group">
+                            <span class="prefix google-prefix-pin" title="Google Maps / Meu Negócio">
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
+                                    <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" fill="#EA4335"/>
+                                    <circle cx="12" cy="9" r="2.5" fill="#FFFFFF"/>
+                                </svg>
+                            </span>
+                            <input type="url" id="google_business_url" name="google_business_url" placeholder="https://g.page/r/... ou maps.app.goo.gl/..." autocomplete="off" disabled="">
+                        </div>
+                        <small style="display: block; color: #64748b; font-size: 0.80rem; margin-top: 6px; line-height: 1.35;">
+                            Cole o link da <strong>Opção 1</strong> (<code>g.page/r/...</code>) ou <strong>Opção 2</strong> (<code>maps.app.goo.gl/...</code>).
+                        </small>
+                    </div>
+                    <div class="form-group" style="flex: 1; min-width: 220px;">
+                        <label for="google_place_id" style="display: block; margin-bottom: 6px; font-weight: 600; color: #1e293b; font-size: 0.88rem;">
+                            Place ID <span style="font-weight: 400; color: #64748b; font-size: 0.80rem;">(Opcional)</span>
+                        </label>
+                        <div class="input-prefix-group">
+                            <span class="prefix google-prefix-pin" style="font-size: 0.76rem; font-weight: 700; color: #64748b; font-family: monospace;">ID</span>
+                            <input type="text" id="google_place_id" name="google_place_id" placeholder="ChIJ..." autocomplete="off" disabled="">
+                        </div>
+                        <small style="display: block; color: #64748b; font-size: 0.80rem; margin-top: 6px; line-height: 1.35;">
+                            Identificador único oficial. Preenchido automaticamente ao sincronizar.
+                        </small>
+                    </div>
+                </div>
+
+                <div style="margin-top: 18px; display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
+                    <button type="button" id="btn-sync-google-reviews" class="btn btn-principal" disabled style="border-radius: 50px; padding: 10px 22px; font-size: 0.92rem; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 12px rgba(27,67,50,0.15); cursor: pointer;">
+                        <svg id="google-sync-spinner" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="animation: spin 1s linear infinite;"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+                        <svg id="google-sync-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+                        <span id="google-sync-btn-text">Sincronizar Avaliações Agora</span>
+                    </button>
+                    <span id="google-sync-status-badge" style="font-size: 0.85rem; font-weight: 600; padding: 6px 14px; border-radius: 20px; display: none;"></span>
+                </div>
+
+                <!-- Card de Preview das Avaliações Sincronizadas -->
+                <div id="google-reviews-preview-container" style="display: none; margin-top: 25px; padding: 22px; background: #F8FAFC; border: 1.5px solid #E2E8F0; border-radius: 16px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid #E2E8F0;">
+                        <div style="display: flex; align-items: center; gap: 12px;">
+                            <div style="width: 42px; height: 42px; border-radius: 10px; background: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,0.06); border: 1px solid #E2E8F0;">
+                                <svg width="22" height="22" viewBox="0 0 24 24">
+                                    <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+                                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.34 24 12 24z"/>
+                                    <path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.99 0 12s.45 3.82 1.25 5.42l4.03-3.15z"/>
+                                    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.34 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/>
+                                </svg>
+                            </div>
+                            <div>
+                                <div style="display: flex; align-items: center; gap: 8px;">
+                                    <span id="preview-google-rating" style="font-size: 1.3rem; font-weight: 700; color: #1e293b;">5.0</span>
+                                    <div id="preview-google-stars" style="color: #f59e0b; font-size: 1.1rem; letter-spacing: 2px;">★★★★★</div>
+                                    <span id="preview-google-count" style="font-size: 0.9rem; color: #64748b; font-weight: 500;">(18 avaliações)</span>
+                                </div>
+                                <div style="font-size: 0.8rem; color: #94a3b8; margin-top: 2px;" id="preview-google-synced-at">Sincronizado recentemente</div>
+                            </div>
+                        </div>
+                        <div id="preview-google-mode-badge" style="font-size: 0.78rem; font-weight: 600; padding: 4px 10px; border-radius: 12px; background: #e0f2fe; color: #0369a1;">
+                            Google Maps Conectado
+                        </div>
+                    </div>
+
+                    <div id="preview-google-reviews-list" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px;">
+                        <!-- Preenchido dinamicamente via JS -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 7. Redes Sociais -->
+        <div class="profile-block collapsed" data-block-id="social">
+            <div class="block-header">
+                <h4 class="section-title">Redes Sociais</h4>
+                <div class="block-actions">
+                    <span class="block-status"></span>
+                    <button type="button" class="btn btn-sm btn-secundario btn-edit">Editar</button>
+                    <button type="button" class="btn btn-sm btn-secundario btn-cancel hidden">Cancelar</button>
+                    <button type="button" class="btn btn-sm btn-principal btn-save hidden">Salvar</button>
+                </div>
+            </div>
+            <div class="block-content">
+                <div class="social-grid">
+                    <div class="form-group">
+                        <label style="margin-bottom: 2px;">Instagram</label>
+                        <small style="display: block; color: #666; font-size: 0.85rem; margin-bottom: 8px;">Seu arroba (@) ou link.</small>
+                        <div class="input-prefix-group"><span class="prefix">@</span><input type="text" id="instagram_url" name="instagram_url" placeholder="usuario"></div>
+                    </div>
+                    <div class="form-group">
+                        <label style="margin-bottom: 2px;">LinkedIn</label>
+                        <small style="display: block; color: #666; font-size: 0.85rem; margin-bottom: 8px;">Link do seu perfil.</small>
+                        <div class="input-prefix-group"><span class="prefix">in/</span><input type="text" id="linkedin_url" name="linkedin_url" placeholder="usuario"></div>
+                    </div>
+                    <div class="form-group">
+                        <label style="margin-bottom: 2px;">TikTok</label>
+                        <small style="display: block; color: #666; font-size: 0.85rem; margin-bottom: 8px;">Seu arroba (@) ou link.</small>
+                        <div class="input-prefix-group"><span class="prefix">@</span><input type="text" id="tiktok_url" name="tiktok_url" placeholder="usuario"></div>
+                    </div>
+                    <div class="form-group">
+                        <label style="margin-bottom: 2px;">Facebook</label>
+                        <small style="display: block; color: #666; font-size: 0.85rem; margin-bottom: 8px;">Página ou perfil.</small>
+                        <div class="input-prefix-group"><span class="prefix">/</span><input type="text" id="facebook_url" name="facebook_url" placeholder="usuario"></div>
+                    </div>
+                    <div class="form-group">
+                        <label style="margin-bottom: 2px;">X (Twitter)</label>
+                        <small style="display: block; color: #666; font-size: 0.85rem; margin-bottom: 8px;">Seu arroba (@) ou link.</small>
+                        <div class="input-prefix-group"><span class="prefix">@</span><input type="text" id="x_url" name="x_url" placeholder="usuario"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 8. Localização & Nota Fiscal -->
+        <div class="profile-block collapsed" data-block-id="location">
+            <div class="block-header">
+                <h4 class="section-title">Localização & Nota Fiscal</h4>
+                <div class="block-actions">
+                    <span class="block-status"></span>
+                    <button type="button" class="btn btn-sm btn-secundario btn-edit">Editar</button>
+                    <button type="button" class="btn btn-sm btn-secundario btn-cancel hidden">Cancelar</button>
+                    <button type="button" class="btn btn-sm btn-principal btn-save hidden">Salvar</button>
+                </div>
+            </div>
+            <div class="block-content">
+                <div class="form-row">
+                    <div class="form-group" style="flex: 1;">
+                        <label for="cep" style="margin-bottom: 2px;">CEP *</label>
+                        <small style="display: block; color: #666; font-size: 0.85rem; margin-bottom: 8px;">Para buscas locais dos pacientes.</small>
+                        <div style="position: relative;">
+                            <input type="text" id="cep" name="cep" placeholder="00000-000" maxlength="9" required inputmode="numeric">
+                            <div id="cep-loading" style="display:none; position:absolute; right:10px; top:14px; color:#1B4332; font-size:0.8rem; font-weight:bold;">
+                                ⏳
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group" style="flex: 2;">
+                        <label style="margin-bottom: 2px;">Cidade *</label>
+                        <small style="display: block; color: #666; font-size: 0.85rem; margin-bottom: 8px;">Preenchimento automático via CEP.</small>
+                        <input type="text" id="cidade" name="cidade" readonly style="background-color: #f0f2f5; cursor: not-allowed; border-color: transparent;" required>
+                    </div>
+                    <div class="form-group" style="flex: 0.5;">
+                        <label style="margin-bottom: 2px;">UF *</label>
+                        <small style="display: block; color: #666; font-size: 0.85rem; margin-bottom: 8px;">Estado.</small>
+                        <input type="text" id="estado" name="estado" readonly style="background-color: #f0f2f5; cursor: not-allowed; border-color: transparent;" required>
+                    </div>
+                </div>
+
+                <!-- Novos Campos de Endereço Completo para Emissão de NF -->
+                <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 15px; margin-top: 15px; margin-bottom: 15px;">
+                    <strong style="color: #334155; font-size: 0.9rem; display: block; margin-bottom: 5px;">📄 Dados para Emissão de Nota Fiscal</strong>
+                    <p style="color: #64748b; font-size: 0.85rem; margin-top: 0; margin-bottom: 15px;">Estes dados são exigidos pela Prefeitura para a emissão da Nota Fiscal (NFS-e) referente à sua assinatura na Yelo. Eles são confidenciais e não ficarão públicos no seu perfil.</p>
+                    
+                    <div class="form-row">
+                        <div class="form-group" style="flex: 2;">
+                            <label for="rua" style="margin-bottom: 2px;">Logradouro (Rua/Avenida) *</label>
+                            <input type="text" id="rua" name="rua" placeholder="Ex: Av. Paulista" required>
+                        </div>
+                        <div class="form-group" style="flex: 0.5;">
+                            <label for="numero" style="margin-bottom: 2px;">Número *</label>
+                            <input type="text" id="numero" name="numero" placeholder="Ex: 1000" required>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group" style="flex: 1;">
+                            <label for="bairro" style="margin-bottom: 2px;">Bairro *</label>
+                            <input type="text" id="bairro" name="bairro" placeholder="Ex: Bela Vista" required>
+                        </div>
+                        <div class="form-group" style="flex: 1;">
+                            <label for="complemento" style="margin-bottom: 2px;">Complemento (Opcional)</label>
+                            <input type="text" id="complemento" name="complemento" placeholder="Ex: Sala 42">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 9. Visibilidade do Perfil -->
         <div class="profile-block collapsed" data-block-id="visibility">
             <div class="block-header">
                 <h4 class="section-title">Visibilidade do Perfil</h4>
@@ -1229,13 +1236,10 @@
             </div>
         </div>
 
-        <!-- Bloco Conectar com Google -->
-        <div class="profile-block collapsible-block collapsed" data-block-id="google-connect">
+        <!-- 10. Conectar com Google -->
+        <div class="profile-block collapsible-block collapsed no-edit-mode" data-block-id="google-connect">
             <div class="block-header" style="cursor: pointer; user-select: none;">
                 <h4 class="section-title">Conectar com Google</h4>
-                <div class="block-actions">
-                    <button type="button" class="btn btn-sm btn-secundario btn-edit">Editar</button>
-                </div>
             </div>
             <div class="block-content">
                 <p style="color: #666; font-size: 0.9rem; margin-bottom: 15px;">Vincule sua conta do Google para facilitar o login futuramente.</p>
@@ -1261,12 +1265,13 @@
             </div>
         </div>
 
-        <!-- Bloco Alterar Senha -->
+        <!-- 11. Alterar Senha -->
         <div class="profile-block collapsible-block collapsed" data-block-id="password">
             <div class="block-header" style="cursor: pointer; user-select: none;">
                 <h4 class="section-title">Alterar Senha</h4>
                 <div class="block-actions">
                     <button type="button" class="btn btn-sm btn-secundario btn-edit">Editar</button>
+                    <button type="button" class="btn btn-sm btn-secundario btn-cancel hidden">Cancelar</button>
                 </div>
             </div>
             <div class="block-content">
@@ -1277,27 +1282,24 @@
                     <div class="form-row">
                         <div class="form-group" style="flex: 1; max-width: 350px;">
                             <label for="senha_atual">Senha Atual</label>
-                            <input type="password" id="senha_atual" name="senha_atual" required autocomplete="current-password">
+                            <input type="password" id="senha_atual" name="senha_atual" required autocomplete="current-password" disabled>
                         </div>
                         <div class="form-group" style="flex: 1; max-width: 350px;">
                             <label for="nova_senha">Nova Senha</label>
-                            <input type="password" id="nova_senha" name="nova_senha" required autocomplete="new-password">
+                            <input type="password" id="nova_senha" name="nova_senha" required autocomplete="new-password" disabled>
                         </div>
                     </div>
                     <div class="form-actions" style="justify-content: flex-start; margin-top: 15px;">
-                        <button type="submit" class="btn btn-principal">Alterar Senha</button>
+                        <button type="submit" id="btn-submit-password" class="btn btn-principal" disabled>Alterar Senha</button>
                     </div>
                 </form>
             </div>
         </div>
 
-        <!-- Bloco Excluir Conta -->
-        <div class="profile-block collapsible-block collapsed" data-block-id="delete-account">
+        <!-- 12. Excluir Conta -->
+        <div class="profile-block collapsible-block collapsed no-edit-mode" data-block-id="delete-account">
             <div class="block-header" style="cursor: pointer; user-select: none;">
                 <h4 class="section-title" style="color: #DC2626;">Excluir Conta</h4>
-                <div class="block-actions">
-                    <button type="button" class="btn btn-sm btn-secundario btn-edit" style="color: #DC2626 !important; border-color: #DC2626 !important;">Editar</button>
-                </div>
             </div>
             <div class="block-content">
                 <p style="color: #666; font-size: 0.9rem; margin-bottom: 15px;">Esta ação é irreversível e removerá todos os seus dados da plataforma.</p>
