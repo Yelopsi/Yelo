@@ -24,6 +24,7 @@ import api, { getBaseUrl } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { resolvePhotoUrl } from '../../utils/imageUrl';
 import { logoutToHome } from '../../utils/navigation';
+import { stripBioHtml } from '../../utils/bioHtml';
 import YeloScrollView from '../../components/YeloScrollView';
 import YeloToast from '../../components/YeloToast';
 
@@ -218,6 +219,8 @@ export default function MeuPerfilScreen() {
   const [videoPosterUrl, setVideoPosterUrl] = useState<string | null>(null);
   const [videoDuration, setVideoDuration] = useState<number | null>(null);
   const [savedVideoTitle, setSavedVideoTitle] = useState<string>('');
+  const [rawBioHtml, setRawBioHtml] = useState<string>('');
+  const [initialCleanBio, setInitialCleanBio] = useState<string>('');
   const [statusPerfil, setStatusPerfil] = useState<string>('active');
   const [planExpiresAt, setPlanExpiresAt] = useState<string | null>(null);
   const [planoAtual, setPlanoAtual] = useState<string | null>(null);
@@ -279,6 +282,8 @@ export default function MeuPerfilScreen() {
       const res = await api.get('/api/psychologists/me');
       const p = res.data;
       if (p) {
+        const rawBio = p.bio || '';
+        const cleanBio = stripBioHtml(rawBio);
         setForm({
           nome: p.nome || '',
           crp: p.crp || '',
@@ -295,7 +300,7 @@ export default function MeuPerfilScreen() {
           bairro: p.bairro || '',
           complemento: p.complemento || '',
           slug: p.slug || '',
-          bio: p.bio || '',
+          bio: cleanBio,
           ano_inicio: p.ano_inicio_experiencia ? String(p.ano_inicio_experiencia) : '',
           tipo_cobranca: p.tipo_cobranca === 'mensal' ? 'mensal' : 'sessao',
           valor_sessao: p.valor_sessao_numero ? String(p.valor_sessao_numero) : '',
@@ -326,6 +331,8 @@ export default function MeuPerfilScreen() {
         setVideoPosterUrl(p.video_poster_url || null);
         setVideoDuration(p.video_duration ? Number(p.video_duration) : null);
         setSavedVideoTitle((p.video_title || '').trim());
+        setRawBioHtml(rawBio);
+        setInitialCleanBio(cleanBio);
         setStatusPerfil(p.status || 'active');
         setPlanoAtual(p.plano || null);
         setPlanExpiresAt(p.planExpiresAt || null);
@@ -680,7 +687,7 @@ export default function MeuPerfilScreen() {
         payload.complemento = form.complemento;
       } else if (blockKey === 'professional') {
         payload.slug = form.slug;
-        payload.bio = form.bio;
+        payload.bio = form.bio.trim() === initialCleanBio.trim() ? rawBioHtml : form.bio;
         payload.tipo_cobranca = form.tipo_cobranca;
         if (form.ano_inicio) payload.ano_inicio_experiencia = parseInt(form.ano_inicio, 10);
         if (form.valor_sessao) {
@@ -756,7 +763,7 @@ export default function MeuPerfilScreen() {
       setIsOptimizingBio(true);
       const res = await api.post('/api/psychologists/me/optimize-bio', { bio: form.bio });
       if (res.data?.optimizedBio) {
-        setForm((prev) => ({ ...prev, bio: res.data.optimizedBio }));
+        setForm((prev) => ({ ...prev, bio: stripBioHtml(res.data.optimizedBio) }));
         Alert.alert('Bio Otimizada ✨', 'Sua biografia foi refinada com foco em acolhimento e clareza. Não se esqueça de salvar!');
       }
     } catch {

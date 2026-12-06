@@ -1,5 +1,32 @@
 [
   {
+    "id": "change-git-35060b7e",
+    "date": "2026-12-06T20:45:42.000Z",
+    "commit": "35060b7e",
+    "author": "Anderson",
+    "title": "Interface: Padronizar hierarquia tipografica no web e app (perfil)",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "padronizar hierarquia tipografica no web e app",
+    "description": "Commit registrado no repositório: \"style(perfil): padronizar hierarquia tipografica no web e app\". Arquivos modificados: backend/.data/system_changelog.json, backend/data/system_changelog.json, mobile/src/app/(tabs)/meu_perfil.tsx, public/psi/psi_meu_perfil.html, security/reports/gate_report.json.",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #35060b7e"
+    },
+    "after": {
+      "nova_versao": "padronizar hierarquia tipografica no web e app"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/data/system_changelog.json",
+      "mobile/src/app/(tabs)/meu_perfil.tsx",
+      "public/psi/psi_meu_perfil.html",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
     "id": "change-git-996ae206",
     "date": "2026-12-06T20:35:17.000Z",
     "commit": "996ae206",
