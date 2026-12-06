@@ -1,5 +1,32 @@
 [
   {
+    "id": "change-git-1a459da9",
+    "date": "2026-12-06T20:01:34.000Z",
+    "commit": "1a459da9",
+    "author": "Anderson",
+    "title": "Novo: Refine author articles section into compact editorial list (perfil)",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "refine author articles section into compact editorial list",
+    "description": "Commit registrado no repositório: \"feat(perfil): refine author articles section into compact editorial list\". Arquivos modificados: backend/.data/system_changelog.json, backend/data/system_changelog.json, mobile/src/app/[slug].tsx, security/reports/gate_report.json, views/psi_perfil_publico.ejs.",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #1a459da9"
+    },
+    "after": {
+      "nova_versao": "refine author articles section into compact editorial list"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/data/system_changelog.json",
+      "mobile/src/app/[slug].tsx",
+      "security/reports/gate_report.json",
+      "views/psi_perfil_publico.ejs"
+    ]
+  },
+  {
     "id": "change-git-ebb5e837",
     "date": "2026-12-06T19:51:17.000Z",
     "commit": "ebb5e837",

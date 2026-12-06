@@ -995,29 +995,19 @@ export default function PerfilPublicoScreen() {
         </View>
 
         {hasGoogleReviews && (
-          <View className="bg-[#f8fafc] border border-[#e2e8f0] rounded-[14px] p-3.5 mb-3.5">
-            <View className="flex-row items-center gap-3">
-              <View className="w-[38px] h-[38px] rounded-[10px] bg-white border border-[#e2e8f0] items-center justify-center">
-                <GoogleLogoSvg size={20} />
-              </View>
-              <View className="flex-1">
-                <View className="flex-row items-center flex-wrap gap-1.5">
-                  <Text className="font-sans font-bold text-[#1e293b] text-[14px]">
-                    {googleRating.toFixed(1)} de 5 no Google
-                  </Text>
-                  <Text className="text-[#f59e0b] text-[13px]">★★★★★</Text>
-                </View>
-                <Text className="font-sans text-[#64748b] text-[12px] mt-0.5">
-                  {googleTotalCount} avaliações verificadas no Google Meu Negócio
-                </Text>
-              </View>
+          <View className="flex-row items-center justify-between gap-2.5 bg-[#f8fafc] border border-[#e2e8f0] rounded-[12px] px-3 py-2.5 mb-3.5">
+            <View className="flex-row items-center gap-1.5 flex-1 flex-wrap">
+              <GoogleLogoSvg size={16} />
+              <Text className="font-sans font-bold text-[#1e293b] text-[13.5px]">
+                {googleRating.toFixed(1)} <Text className="text-[#f59e0b]">★</Text>
+              </Text>
+              <Text className="font-sans text-[#64748b] text-[12.5px]">
+                · {googleTotalCount} no Google
+              </Text>
             </View>
             {googleMapsUrl ? (
-              <TouchableOpacity
-                onPress={() => Linking.openURL(googleMapsUrl)}
-                className="mt-3 self-start bg-white border border-[#cbd5e1] px-3.5 py-1.5 rounded-full"
-              >
-                <Text className="font-sans font-semibold text-[#1B4332] text-[12px]">Ver no Google Maps ↗</Text>
+              <TouchableOpacity onPress={() => Linking.openURL(googleMapsUrl)}>
+                <Text className="font-sans font-semibold text-[#1B4332] text-[12.5px]">Ver no Maps ↗</Text>
               </TouchableOpacity>
             ) : null}
           </View>
@@ -1845,31 +1835,19 @@ export default function PerfilPublicoScreen() {
 
           <ScrollView className="flex-1 px-4 py-4" contentContainerStyle={{ paddingBottom: 150, gap: 12 }}>
             {hasGoogleReviews && (
-              <View className="bg-[#f8fafc] border-[1.5px] border-[#e2e8f0] rounded-[16px] p-4">
-                <View className="flex-row items-center gap-3">
-                  <View className="w-10 h-10 rounded-[10px] bg-white border border-[#e2e8f0] items-center justify-center">
-                    <GoogleLogoSvg size={22} />
-                  </View>
-                  <View className="flex-1">
-                    <View className="flex-row items-center flex-wrap gap-1.5">
-                      <Text className="font-sans font-bold text-[#1e293b] text-[15px]">
-                        {googleRating.toFixed(1)} de 5 no Google Maps
-                      </Text>
-                      <Text className="text-[#f59e0b] text-[13px]">★★★★★</Text>
-                    </View>
-                    <Text className="font-sans text-[#64748b] text-[12px] mt-0.5">
-                      {googleTotalCount} avaliações verificadas pela equipe do Google
-                    </Text>
-                  </View>
+              <View className="flex-row items-center justify-between gap-2.5 bg-[#f8fafc] border border-[#e2e8f0] rounded-[12px] px-3 py-2.5">
+                <View className="flex-row items-center gap-1.5 flex-1 flex-wrap">
+                  <GoogleLogoSvg size={16} />
+                  <Text className="font-sans font-bold text-[#1e293b] text-[13.5px]">
+                    {googleRating.toFixed(1)} <Text className="text-[#f59e0b]">★</Text>
+                  </Text>
+                  <Text className="font-sans text-[#64748b] text-[12.5px]">
+                    · {googleTotalCount} no Google
+                  </Text>
                 </View>
                 {googleMapsUrl ? (
-                  <TouchableOpacity
-                    onPress={() => Linking.openURL(googleMapsUrl)}
-                    className="mt-3 self-start bg-white border border-[#cbd5e1] px-3.5 py-1.5 rounded-full"
-                  >
-                    <Text className="font-sans font-semibold text-[#1B4332] text-[12.5px]">
-                      Abrir no Google Maps ↗
-                    </Text>
+                  <TouchableOpacity onPress={() => Linking.openURL(googleMapsUrl)}>
+                    <Text className="font-sans font-semibold text-[#1B4332] text-[12.5px]">Ver no Maps ↗</Text>
                   </TouchableOpacity>
                 ) : null}
               </View>
