@@ -7,6 +7,18 @@
     const debounceTimers = {};
     let documentMaskInstance = null;
     let quillBio = null;
+    let mobileResizeBound = false;
+
+    function isMobileViewport() {
+        return window.innerWidth <= 992 || /Android|webOS|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    }
+
+    function syncMobileViewportClass() {
+        const isMobile = isMobileViewport();
+        document.body.classList.toggle('is-mobile', isMobile);
+        document.body.classList.toggle('is-desktop', !isMobile);
+        return isMobile;
+    }
 
     function syncQuillBlankState() {
         if (!quillBio || !quillBio.root) return;
@@ -271,9 +283,25 @@
         }
 
         // --- DETECÇÃO DE DISPOSITIVO (Para CSS e JS Condicional) ---
-        const isMobile = window.innerWidth <= 992 || /Android|webOS|iPhone|iPad|iPod/i.test(navigator.userAgent);
-        document.body.classList.toggle('is-mobile', isMobile);
-        document.body.classList.toggle('is-desktop', !isMobile);
+        syncMobileViewportClass();
+        if (!mobileResizeBound) {
+            mobileResizeBound = true;
+            window.addEventListener('resize', syncMobileViewportClass);
+        }
+
+        function setBlockAriaExpanded(block, isExpanded) {
+            const header = block?.querySelector('.block-header');
+            if (header) header.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
+        }
+
+        function collapseOtherBlocks(activeBlock) {
+            if (!isMobileViewport()) return;
+            profileContainer.querySelectorAll('.profile-block').forEach(other => {
+                if (other === activeBlock || other.classList.contains('editing')) return;
+                other.classList.add('collapsed');
+                setBlockAriaExpanded(other, false);
+            });
+        }
 
         originalProfileData = { ...psychologistData };
         const stickyFooter = document.getElementById('sticky-actions');
@@ -677,7 +705,9 @@
         }
 
         function enterEditMode(block) {
+            collapseOtherBlocks(block);
             block.classList.remove('collapsed');
+            setBlockAriaExpanded(block, true);
             block.classList.add('editing');
             setBlockState(block, 'default');
             block.querySelectorAll('input, textarea, select').forEach(el => {
@@ -723,6 +753,7 @@
             if (!block) return;
             block.classList.remove('editing');
             block.classList.add('collapsed');
+            setBlockAriaExpanded(block, false);
             block.querySelectorAll('input, textarea, select').forEach(el => { 
                 el.disabled = true; 
                 if (el.tomselect) el.tomselect.disable();
@@ -824,58 +855,65 @@
         }
 
         // --- Eventos de Edição (Delegação) ---
-        profileContainer.addEventListener('click', (e) => {
-            const btnEdit = e.target.closest('.btn-edit');
-            const btnCancel = e.target.closest('.btn-cancel');
-            const btnSave = e.target.closest('.btn-save');
-            
-            if (btnEdit) { 
-                e.preventDefault(); 
-                const block = btnEdit.closest('.profile-block');
-                if (block) {
-                    if (block.classList.contains('collapsible-block')) {
-                        block.classList.toggle('collapsed');
-                    } else {
-                        enterEditMode(block); 
-                    }
-                }
-            }
-            else if (btnCancel) { e.preventDefault(); cancelEditMode(btnCancel.closest('.profile-block')); }
-            else if (btnSave) { e.preventDefault(); saveBlockData(btnSave.closest('.profile-block')); }
-        });
+        if (profileContainer.dataset.eventsBound !== 'true') {
+            profileContainer.dataset.eventsBound = 'true';
 
-        profileContainer.addEventListener('input', (e) => {
-            const block = e.target.closest('.profile-block');
-            if (block && block.classList.contains('editing')) {
-                const blockId = block.dataset.blockId;
-                if (blockId === 'google-reviews') {
-                    const urlVal = (document.getElementById('google_business_url')?.value || '').trim();
-                    const placeIdVal = (document.getElementById('google_place_id')?.value || '').trim();
-                    const previewContainer = document.getElementById('google-reviews-preview-container');
-                    if (previewContainer) {
-                        if (!urlVal && !placeIdVal) {
-                            previewContainer.style.display = 'none';
-                        } else if (originalProfileData.google_reviews_data && (urlVal === originalProfileData.google_business_url || placeIdVal === originalProfileData.google_place_id)) {
-                            renderGoogleReviewsPreview(originalProfileData.google_reviews_data);
+            profileContainer.addEventListener('click', (e) => {
+                const btnEdit = e.target.closest('.btn-edit');
+                const btnCancel = e.target.closest('.btn-cancel');
+                const btnSave = e.target.closest('.btn-save');
+                
+                if (btnEdit) { 
+                    e.preventDefault(); 
+                    const block = btnEdit.closest('.profile-block');
+                    if (block) {
+                        if (block.classList.contains('collapsible-block')) {
+                            const willOpen = block.classList.contains('collapsed');
+                            if (willOpen) collapseOtherBlocks(block);
+                            block.classList.toggle('collapsed');
+                            setBlockAriaExpanded(block, willOpen);
+                        } else {
+                            enterEditMode(block); 
                         }
                     }
                 }
-                clearTimeout(debounceTimers[blockId]);
-                debounceTimers[blockId] = setTimeout(() => { checkForChanges(block); updateProfileInsights(); }, 600);
-            }
-        });
+                else if (btnCancel) { e.preventDefault(); cancelEditMode(btnCancel.closest('.profile-block')); }
+                else if (btnSave) { e.preventDefault(); saveBlockData(btnSave.closest('.profile-block')); }
+            });
 
-        profileContainer.addEventListener('change', (e) => {
-            const block = e.target.closest('.profile-block');
-            if (block && block.classList.contains('editing')) {
-                const blockId = block.dataset.blockId;
-                clearTimeout(debounceTimers[blockId]);
-                debounceTimers[blockId] = setTimeout(() => { 
-                    checkForChanges(block); 
-                    updateProfileInsights();
-                }, 600);
-            }
-        });
+            profileContainer.addEventListener('input', (e) => {
+                const block = e.target.closest('.profile-block');
+                if (block && block.classList.contains('editing')) {
+                    const blockId = block.dataset.blockId;
+                    if (blockId === 'google-reviews') {
+                        const urlVal = (document.getElementById('google_business_url')?.value || '').trim();
+                        const placeIdVal = (document.getElementById('google_place_id')?.value || '').trim();
+                        const previewContainer = document.getElementById('google-reviews-preview-container');
+                        if (previewContainer) {
+                            if (!urlVal && !placeIdVal) {
+                                previewContainer.style.display = 'none';
+                            } else if (originalProfileData.google_reviews_data && (urlVal === originalProfileData.google_business_url || placeIdVal === originalProfileData.google_place_id)) {
+                                renderGoogleReviewsPreview(originalProfileData.google_reviews_data);
+                            }
+                        }
+                    }
+                    clearTimeout(debounceTimers[blockId]);
+                    debounceTimers[blockId] = setTimeout(() => { checkForChanges(block); updateProfileInsights(); }, 600);
+                }
+            });
+
+            profileContainer.addEventListener('change', (e) => {
+                const block = e.target.closest('.profile-block');
+                if (block && block.classList.contains('editing')) {
+                    const blockId = block.dataset.blockId;
+                    clearTimeout(debounceTimers[blockId]);
+                    debounceTimers[blockId] = setTimeout(() => { 
+                        checkForChanges(block); 
+                        updateProfileInsights();
+                    }, 600);
+                }
+            });
+        }
 
         if (saveAllButton) {
             // Clona o botão para limpar eventos mortos
@@ -1077,26 +1115,46 @@
         }
 
 
-        if (psychologistData) {
-            populateBlockForm(psychologistData);
+        if (profileContainer.dataset.accordionBound !== 'true') {
+            profileContainer.dataset.accordionBound = 'true';
             profileContainer.querySelectorAll('.profile-block').forEach(block => {
-                if (block.classList.contains('collapsible-block')) return; // Pula blocos colapsáveis independentes
-                if (!block.classList.contains('editing')) {
+                const isCollapsible = block.classList.contains('collapsible-block');
+                const isEditing = block.classList.contains('editing');
+                if (!isEditing) {
                     block.classList.add('collapsed');
-                    block.querySelectorAll('input, textarea, select').forEach(el => { el.disabled = true; });
+                    setBlockAriaExpanded(block, false);
+                    if (!isCollapsible) {
+                        block.querySelectorAll('input, textarea, select').forEach(el => { el.disabled = true; });
+                    }
+                } else {
+                    setBlockAriaExpanded(block, true);
                 }
-                
+
                 const header = block.querySelector('.block-header');
                 if (header) {
                     header.onclick = function(e) {
-                        if (!document.body.classList.contains('is-mobile')) return; // Apenas no mobile
-                        if (e.target.closest('.block-actions')) return;
-                        if (!block.classList.contains('editing')) {
+                        if (isCollapsible) {
+                            if (e.target.closest('.block-actions') || e.target.closest('button') || e.target.closest('a')) return;
+                            const willOpen = block.classList.contains('collapsed');
+                            if (willOpen) collapseOtherBlocks(block);
                             block.classList.toggle('collapsed');
+                            setBlockAriaExpanded(block, willOpen);
+                            return;
                         }
+                        if (!isMobileViewport()) return;
+                        if (e.target.closest('.block-actions')) return;
+                        if (block.classList.contains('editing')) return;
+                        const willOpen = block.classList.contains('collapsed');
+                        if (willOpen) collapseOtherBlocks(block);
+                        block.classList.toggle('collapsed');
+                        setBlockAriaExpanded(block, willOpen);
                     };
                 }
             });
+        }
+
+        if (psychologistData) {
+            populateBlockForm(psychologistData);
             
             const googleLinkContainer = document.getElementById('google-link-container');
             const googleLinkedMessage = document.getElementById('google-linked-message');
@@ -1115,17 +1173,6 @@
                 passwordForm.prepend(p);
             }
         }
-
-        // Toggle de colapso para blocos colapsáveis (Google Connect, Alterar Senha, Excluir Conta)
-        document.querySelectorAll('.collapsible-block').forEach(block => {
-            const header = block.querySelector('.block-header');
-            if (header) {
-                header.onclick = function(e) {
-                    if (e.target.closest('.block-actions') || e.target.closest('button') || e.target.closest('a')) return;
-                    block.classList.toggle('collapsed');
-                };
-            }
-        });
 
         // Formulário de Alteração de Senha
         const passwordForm = document.getElementById('password-form');

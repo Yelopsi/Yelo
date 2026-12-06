@@ -1,5 +1,33 @@
 [
   {
+    "id": "change-git-3cca60c2",
+    "date": "2026-12-06T20:06:17.000Z",
+    "commit": "3cca60c2",
+    "author": "Anderson",
+    "title": "Novo: Simplify Google reviews banner into minimalist single-line strip",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "simplify Google reviews banner into minimalist single-line strip",
+    "description": "Commit registrado no repositório: \"feat(reviews): simplify Google reviews banner into minimalist single-line strip\". Arquivos modificados: backend/.data/system_changelog.json, backend/data/system_changelog.json, mobile/src/app/[slug].tsx, security/reports/gate_report.json, views/partials/psi_reviews_section.ejs (+1 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #3cca60c2"
+    },
+    "after": {
+      "nova_versao": "simplify Google reviews banner into minimalist single-line strip"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/data/system_changelog.json",
+      "mobile/src/app/[slug].tsx",
+      "security/reports/gate_report.json",
+      "views/partials/psi_reviews_section.ejs",
+      "views/psi_perfil_publico.ejs"
+    ]
+  },
+  {
     "id": "change-git-1a459da9",
     "date": "2026-12-06T20:01:34.000Z",
     "commit": "1a459da9",
