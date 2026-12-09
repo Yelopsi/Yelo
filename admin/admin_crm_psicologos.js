@@ -409,20 +409,19 @@ window.initializePage = function () {
                 psisDataCache = (data.psychologists || []).map(p => ({
                     ...p,
                     actionType: 'low_performance',
-                    reason: p.reason || (p.performanceSegment === 'trial'
-                        ? `Trial (7d): ${p.matches_14d ?? 0} match(es), ${p.views_14d ?? 0} visita(s), ${p.clicks_14d ?? 0} clique(s)`
-                        : `Assinatura ativa: ${p.matches_14d ?? 0} match(es), ${p.views_14d ?? 0} visita(s), ${p.clicks_14d ?? 0} clique(s)`),
+                    reason: p.reason || `Assinatura ativa (14d): ${p.matches_14d ?? 0} match(es), ${p.views_14d ?? 0} visita(s), ${p.clicks_14d ?? 0} clique(s)`,
                     bottleneckType: p.bottleneckType || null,
                     bottleneckLabel: p.bottleneckLabel || null,
                     possibleCause: p.possibleCause || null,
                     suggestedActions: Array.isArray(p.suggestedActions) ? p.suggestedActions : [],
                     metrics: {
                         ...(p.metrics || {}),
-                        performanceSegment: p.performanceSegment || 'paid',
+                        performanceSegment: 'paid',
                         matches_14d: p.matches_14d ?? 0,
                         views_14d: p.views_14d ?? 0,
                         clicks_14d: p.clicks_14d ?? 0,
                         bottleneckType: p.bottleneckType || null,
+                        bottleneckLabel: p.bottleneckLabel || null,
                         possibleCause: p.possibleCause || null
                     }
                 }));
@@ -651,10 +650,7 @@ window.initializePage = function () {
             else if (item.actionType === 'billing_feedback') actionBadge = '<span class="status" style="background:#e0e7ff; color:#4338ca;">Feedback/Cobrança</span>';
             else if (item.actionType === 'expiring_trial') actionBadge = '<span class="status" style="background:#fef08a; color:#b45309;">Trial Expirando</span>';
             else if (item.actionType === 'low_performance') {
-                const seg = item.performanceSegment || item.metrics?.performanceSegment || 'paid';
-                actionBadge = seg === 'trial'
-                    ? '<span class="status" style="background:#fef3c7; color:#7c3aed; border: 1px solid #d8b4fe;">Baixa Perf. (Trial 7d)</span>'
-                    : '<span class="status" style="background:#f3e8ff; color:#7c3aed;">Baixa Perf. (Ativo)</span>';
+                actionBadge = '<span class="status" style="background:#f3e8ff; color:#7c3aed;">Baixa Perf. (Pagante)</span>';
             }
             else if (item.actionType === 'conversion_failure') actionBadge = '<span class="status" style="background:#fee2e2; color:#b91c1c;">Falha Conversão</span>';
             else if (item.actionType === 'negotiation') actionBadge = '<span class="status" style="background:#ffedd5; color:#c2410c;">Em Negociação</span>';

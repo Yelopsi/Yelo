@@ -461,16 +461,14 @@ export default function AdminCRMPsicologosScreen() {
         let data: any[] = (res.data?.psychologists || []).map((p: any) => ({
           ...p,
           actionType: 'low_performance',
-          reason: p.reason || (p.performanceSegment === 'trial'
-            ? `Trial (7d): ${p.matches_14d ?? 0} match(es), ${p.views_14d ?? 0} visita(s), ${p.clicks_14d ?? 0} clique(s)`
-            : `Assinatura ativa: ${p.matches_14d ?? 0} match(es), ${p.views_14d ?? 0} visita(s), ${p.clicks_14d ?? 0} clique(s)`),
+          reason: p.reason || `Assinatura ativa (14d): ${p.matches_14d ?? 0} match(es), ${p.views_14d ?? 0} visita(s), ${p.clicks_14d ?? 0} clique(s)`,
           bottleneckType: p.bottleneckType || null,
           bottleneckLabel: p.bottleneckLabel || null,
           possibleCause: p.possibleCause || null,
           suggestedActions: Array.isArray(p.suggestedActions) ? p.suggestedActions : [],
           metrics: {
             ...(p.metrics || {}),
-            performanceSegment: p.performanceSegment || 'paid',
+            performanceSegment: 'paid',
             matches_14d: p.matches_14d ?? 0,
             views_14d: p.views_14d ?? 0,
             clicks_14d: p.clicks_14d ?? 0,
@@ -2136,13 +2134,12 @@ export default function AdminCRMPsicologosScreen() {
                   badgeColor = '#15803d';
                   badgeText = 'Análise Pronta';
                 } else if (item.actionType === 'low_performance') {
-                  const isTrialSeg = (item.performanceSegment || item.metrics?.performanceSegment) === 'trial';
                   btnLabel = 'Sugerir Ajustes (IA)';
-                  btnGradient = isTrialSeg ? ['#7c3aed', '#6d28d9'] : ['#1B4332', '#2D6A4F'];
+                  btnGradient = ['#1B4332', '#2D6A4F'];
                   btnIcon = 'cpu';
-                  badgeBg = isTrialSeg ? '#fef3c7' : '#f3e8ff';
+                  badgeBg = '#f3e8ff';
                   badgeColor = '#7c3aed';
-                  badgeText = isTrialSeg ? 'Baixa Perf. (Trial 7d)' : 'Baixa Perf. (Ativo)';
+                  badgeText = 'Baixa Perf. (Pagante)';
                 } else if (item.actionType === 'expiring_trial') {
                   btnLabel = 'Converter Plano (IA)';
                   btnGradient = ['#d97706', '#b45309'];
@@ -3121,39 +3118,64 @@ export default function AdminCRMPsicologosScreen() {
                         )}
 
                         <View className="flex-row gap-[10px]">
-                          <TouchableOpacity
-                            onPress={() => handleGenerateAiDiagnosis(psy)}
-                            disabled={aiDiagnosisLoading}
-                            className="flex-1 bg-[#1B4332] py-[10px] px-[14px] rounded-full items-center justify-center flex-row gap-[6px]"
-                          >
-                            {aiDiagnosisLoading ? (
-                              <ActivityIndicator size="small" color="#fff" />
-                            ) : (
+                          {(() => {
+                            const expAt = psy?.planExpiresAt ? new Date(psy.planExpiresAt) : null;
+                            const isPayingActive = Boolean(
+                              psy?.status === 'active' &&
+                              psy?.plano !== 'Comunidade' &&
+                              !psy?.is_exempt &&
+                              expAt &&
+                              !Number.isNaN(expAt.getTime()) &&
+                              expAt > new Date() &&
+                              (psy?.subscriptionId || Number(psy?.subscription_payments_count || 0) > 0)
+                            );
+                            if (!isPayingActive) {
+                              return (
+                                <View className="flex-1 bg-white/70 py-[10px] px-[14px] rounded-[12px] border border-[#c4b5fd]">
+                                  <Text className="font-sans text-[#6b21a8] text-[12px] leading-4 text-center">
+                                    Disponível apenas para assinantes pagantes ativos (usuários em Trial já recebem a primeira sugestão).
+                                  </Text>
+                                </View>
+                              );
+                            }
+                            return (
                               <>
-                                <Feather name="play" size={14} color="#fff" />
-                                <Text className="font-sans font-bold text-white text-[13px]">
-                                  Gerar Diagnóstico
-                                </Text>
-                              </>
-                            )}
-                          </TouchableOpacity>
+                                <TouchableOpacity
+                                  onPress={() => handleGenerateAiDiagnosis(psy)}
+                                  disabled={aiDiagnosisLoading}
+                                  className="flex-1 bg-[#1B4332] py-[10px] px-[14px] rounded-full items-center justify-center flex-row gap-[6px]"
+                                >
+                                  {aiDiagnosisLoading ? (
+                                    <ActivityIndicator size="small" color="#fff" />
+                                  ) : (
+                                    <>
+                                      <Feather name="play" size={14} color="#fff" />
+                                      <Text className="font-sans font-bold text-white text-[13px]">
+                                        Gerar Diagnóstico
+                                      </Text>
+                                    </>
+                                  )}
+                                </TouchableOpacity>
 
-                          {aiDiagnosis?.copy && (
-                            <TouchableOpacity
-                              onPress={() => {
-                                handleSendAction({
-                                  ...psy,
-                                  actionType: 'low_performance',
-                                });
-                              }}
-                              className="bg-[#10b981] py-[10px] px-[14px] rounded-full items-center justify-center flex-row gap-[6px]"
-                            >
-                              <Feather name="send" size={14} color="#fff" />
-                              <Text className="font-sans font-bold text-white text-[13px]">
-                                WhatsApp
-                              </Text>
-                            </TouchableOpacity>
-                          )}
+                                {aiDiagnosis?.copy && (
+                                  <TouchableOpacity
+                                    onPress={() => {
+                                      handleSendAction({
+                                        ...psy,
+                                        actionType: 'low_performance',
+                                      });
+                                    }}
+                                    className="bg-[#10b981] py-[10px] px-[14px] rounded-full items-center justify-center flex-row gap-[6px]"
+                                  >
+                                    <Feather name="send" size={14} color="#fff" />
+                                    <Text className="font-sans font-bold text-white text-[13px]">
+                                      WhatsApp
+                                    </Text>
+                                  </TouchableOpacity>
+                                )}
+                              </>
+                            );
+                          })()}
                         </View>
                       </LinearGradient>
 

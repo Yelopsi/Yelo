@@ -657,14 +657,30 @@ window.openCSDrawer = async function(idStr) {
 
         if (btnGenAI) {
             const isChurn = subSummary.isExpired || (psy.status === 'inactive' && psy.planExpiresAt && new Date(psy.planExpiresAt) < new Date());
+            const isPayingActive = Boolean(
+                psy.status === 'active' &&
+                psy.plano !== 'Comunidade' &&
+                !psy.is_exempt &&
+                !subSummary.isExpired &&
+                !subSummary.isTrial &&
+                (psy.subscriptionId || Number(psy.subscription_payments_count || 0) > 0)
+            );
 
             // Reset state
-            btnGenAI.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polygon points="10 8 16 12 10 16 10 8"></polygon></svg> ${isChurn ? 'Gerar Resgate de Churn' : 'Gerar Diagnóstico'}`;
-            btnGenAI.disabled = false;
             btnSendAI.style.display = 'none';
             aiDiagnosisContainer.style.display = 'none';
             aiCopyText.textContent = '';
             aiDiagnosisText.textContent = '';
+
+            if (!isChurn && !isPayingActive) {
+                btnGenAI.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg> Apenas para pagantes`;
+                btnGenAI.disabled = true;
+                btnGenAI.title = 'Usuários em Trial ou isentos não entram neste follow-up (Trial já recebe a primeira sugestão).';
+                btnGenAI.onclick = null;
+            } else {
+                btnGenAI.title = '';
+                btnGenAI.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polygon points="10 8 16 12 10 16 10 8"></polygon></svg> ${isChurn ? 'Gerar Resgate de Churn' : 'Gerar Diagnóstico'}`;
+                btnGenAI.disabled = false;
 
             btnGenAI.onclick = async () => {
                 btnGenAI.disabled = true;
@@ -728,6 +744,7 @@ window.openCSDrawer = async function(idStr) {
                     btnGenAI.innerHTML = 'Tentar Novamente';
                 }
             };
+            }
             
             // Auto-trigger removido conforme solicitado: o usuário precisa clicar no botão.
         }

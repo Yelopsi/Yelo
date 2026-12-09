@@ -58,16 +58,100 @@ function resolveEffectivePrice(psi) {
     return 0;
 }
 
-function resolveBottleneckType({ segment = 'paid', matches = 0, views = 0, clicks = 0 } = {}) {
+function resolveBottleneckType({ matches = 0, views = 0, clicks = 0 } = {}) {
     if (clicks === 0) {
-        const isPageBottleneck = segment === 'trial' ? views >= 12 : views >= 10;
-        if (isPageBottleneck) return 'page_conversion_bottleneck';
-        const isLowVisibility = segment === 'trial'
-            ? (matches <= 1 && views <= 3)
-            : ((matches + views) <= 5);
-        if (isLowVisibility) return 'low_visibility';
+        if (views >= 10) return 'page_conversion_bottleneck';
+        if (matches >= 20 && views < 10) return 'match_to_profile_bottleneck';
+        if ((matches + views) <= 5) return 'low_visibility';
     }
-    return views >= 10 && clicks === 0 ? 'page_conversion_bottleneck' : 'low_visibility';
+    if (views >= 10 && clicks === 0) return 'page_conversion_bottleneck';
+    if (matches >= 20 && views < 10 && clicks === 0) return 'match_to_profile_bottleneck';
+    return 'low_visibility';
+}
+
+function isPayingSubscriber(psi, now = new Date()) {
+    if (!psi || psi.status !== 'active' || psi.deletedAt) return false;
+    if (psi.plano === 'Comunidade') return false;
+    if (psi.is_exempt === true) return false;
+    const expiresAt = psi.planExpiresAt ? new Date(psi.planExpiresAt) : null;
+    if (!expiresAt || Number.isNaN(expiresAt.getTime()) || expiresAt <= now) return false;
+    return Boolean(psi.subscriptionId) || Number(psi.subscription_payments_count || 0) > 0;
+}
+
+function getLiveGoogleReviewsStats(psi) {
+    let gData = psi?.google_reviews_data;
+    if (typeof gData === 'string') {
+        try { gData = JSON.parse(gData); } catch (_) { gData = null; }
+    }
+    const hasLiveGoogle = Boolean(gData && gData.success && !gData.is_simulated && gData.is_live === true);
+    if (!hasLiveGoogle) {
+        return { count: 0, rating: 0, hasLiveGoogle: false };
+    }
+    const count = Number(gData.user_ratings_total || (Array.isArray(gData.reviews) ? gData.reviews.length : 0) || 0);
+    const rating = Number(gData.rating || 0);
+    return {
+        count: Number.isFinite(count) ? count : 0,
+        rating: Number.isFinite(rating) ? rating : 0,
+        hasLiveGoogle: true
+    };
+}
+
+function hasAnySocialLink(psi) {
+    return ['instagram_url', 'linkedin_url', 'tiktok_url', 'facebook_url', 'x_url']
+        .some((field) => psi?.[field] && String(psi[field]).trim() !== '');
+}
+
+function detectBioFilterMismatches(plainBio, psi) {
+    if (!plainBio || plainBio.length < 10) return [];
+    const lowerBio = plainBio.toLowerCase();
+    const publico = toStringArray(psi?.publico_alvo).map(v => v.toLowerCase());
+    const modalidades = toStringArray(psi?.modalidade).map(v => v.toLowerCase());
+    const mismatches = [];
+
+    const rules = [
+        {
+            regex: /\badolescent(e|es)\b/i,
+            targetMatch: (v) => v.includes('adolescent') || v.includes('jovem') || v.includes('juven'),
+            label: 'Adolescentes'
+        },
+        {
+            regex: /\b(casal|casais)\b/i,
+            targetMatch: (v) => v.includes('casal') || v.includes('casais'),
+            label: 'Casais'
+        },
+        {
+            regex: /\b(criança|crianças|infantil|ludoterapia)\b/i,
+            targetMatch: (v) => v.includes('crian') || v.includes('infant'),
+            label: 'Crianças'
+        },
+        {
+            regex: /\b(idoso|idosos|terceira idade)\b/i,
+            targetMatch: (v) => v.includes('idos') || v.includes('terceira'),
+            label: 'Idosos'
+        }
+    ];
+
+    const missingAudiences = rules
+        .filter(rule => rule.regex.test(lowerBio) && !publico.some(rule.targetMatch))
+        .map(rule => rule.label);
+
+    if (missingAudiences.length > 0) {
+        mismatches.push({
+            priority: 95,
+            issue: `Bio cita atendimento para ${missingAudiences.join('/')} mas Público-Alvo no Match não inclui`,
+            action: `Marcar ${missingAudiences.join(', ')} no campo Público-Alvo em Ajustes > Meu Perfil para aparecer nessas buscas do Match`
+        });
+    }
+
+    if (/\batendimento presencial\b|\bconsultório físico\b|\batendo presencialmente\b/i.test(lowerBio) && !modalidades.some(m => m.includes('presencial'))) {
+        mismatches.push({
+            priority: 85,
+            issue: 'Bio cita atendimento presencial mas Modalidade só está Online',
+            action: 'Marcar Presencial em Modalidade de Atendimento (com cidade/estado) em Ajustes > Meu Perfil se ainda atende presencialmente'
+        });
+    }
+
+    return mismatches;
 }
 
 async function getRecent14dMetrics(psiId) {
@@ -92,18 +176,28 @@ async function getRecent14dMetrics(psiId) {
 }
 
 function diagnoseLowPerformanceProfile(psi, {
-    segment = 'paid',
     matches = 0,
     views = 0,
     clicks = 0,
     reviewsCount = 0,
+    yeloReviewsCount = null,
+    yeloAvgRating = 0,
+    googleReviewsCount = null,
+    googleRating = null,
     blogCount = 0,
     forumCount = 0,
+    answersCount = 0,
+    futureSlotsCount = 0,
     bottleneckType = null
 } = {}) {
-    const resolvedType = bottleneckType || resolveBottleneckType({ segment, matches, views, clicks });
-    const isVisibility = resolvedType === 'low_visibility';
-    const bottleneckLabel = isVisibility ? 'Baixo alcance' : 'Visitas sem clique';
+    const resolvedType = bottleneckType || resolveBottleneckType({ matches, views, clicks });
+    const bottleneckLabel = resolvedType === 'page_conversion_bottleneck'
+        ? 'Visitas sem clique no WhatsApp'
+        : resolvedType === 'match_to_profile_bottleneck'
+            ? 'Match sem clique para o perfil'
+            : 'Baixo alcance';
+    const isConversion = resolvedType === 'page_conversion_bottleneck';
+    const isMatchToProfile = resolvedType === 'match_to_profile_bottleneck';
 
     const plainBio = stripHtmlText(psi?.bio);
     const hasPhoto = Boolean(psi?.fotoUrl && String(psi.fotoUrl).trim() !== '' && !String(psi.fotoUrl).includes('placehold.co'));
@@ -111,93 +205,238 @@ function diagnoseLowPerformanceProfile(psi, {
     const temas = toStringArray(psi?.temas_atuacao);
     const temasLower = temas.map(t => t.toLowerCase());
     const hasHighDemandTheme = temasLower.some(t => t.includes('ansiedade') || t.includes('depress'));
+    const publicoAlvo = toStringArray(psi?.publico_alvo);
+    const abordagens = toStringArray(psi?.abordagens_tecnicas);
+    const praticasInclusivas = toStringArray(psi?.praticas_inclusivas);
     const modalidades = toStringArray(psi?.modalidade);
     const periodos = toStringArray(psi?.disponibilidade_periodo);
     const hasNightShift = periodos.some(p => /noite/i.test(p));
     const hasGender = Boolean(psi?.genero_identidade && String(psi.genero_identidade).trim() !== '');
     const bioStartsWithCvOrGreeting = /^(olá[,!\s]|oi[,!\s]|seja\s+(muito\s+)?bem[- ]vind|meu nome é|sou\s+(um[a]?\s+)?psicólog|sou\s+psicanalista|sou\s+graduad|psicólog[ao]\s*(clínic[ao])?\s*(crp|formad|graduad)|psicanalista\s*(clínic[ao])?\s*(graduad|formad)|formad[ao]\s+em)/i.test(plainBio);
-    const hasSocialProof = (reviewsCount || 0) > 0 || (blogCount || 0) > 0 || (forumCount || 0) > 0;
 
-    const causes = [];
-    const suggestedActions = [];
+    const hasVideo = Boolean(psi?.video_url && String(psi.video_url).trim() !== '');
+    const hasVideoTitle = Boolean(psi?.video_title && String(psi.video_title).trim() !== '');
+    const hasFreeSession = psi?.free_session_active === true;
+    const freeSessionTime = psi?.free_session_time ? String(psi.free_session_time).trim() : '';
+    const hasVisibleFreeSession = Boolean(hasFreeSession && freeSessionTime);
+    const hasIncompleteFreeSession = Boolean(hasFreeSession && !freeSessionTime);
+    const allowsPublicAgenda = psi?.show_public_availability !== false;
+    const hasSocial = hasAnySocialLink(psi);
+    const hasFormationDesc = Boolean(psi?.formacao_desc && stripHtmlText(psi.formacao_desc).length >= 15);
+    const expYear = parseInt(psi?.ano_inicio_experiencia, 10);
+    const currentYear = new Date().getFullYear();
+    const yearsExp = Number.isFinite(expYear) && expYear > 1950 ? Math.max(0, currentYear - expYear) : null;
 
-    if (isVisibility) {
-        if (!hasPhoto) {
-            causes.push('Sem foto de perfil (bloqueia destaque no match)');
-            suggestedActions.push('Subir uma foto profissional bem iluminada e acolhedora em Ajustes > Meu Perfil');
-        }
-        if (plainBio.length < 10) {
-            causes.push('Bio não preenchida (derruba pontuação no algoritmo de match)');
-            suggestedActions.push('Escrever uma bio em Ajustes > Meu Perfil falando das dores que você acolhe');
-        } else if (plainBio.length < 250) {
-            causes.push(`Bio curta (${plainBio.length} caracteres) com pouca informação`);
-            suggestedActions.push('Expandir a bio para detalhar seu acolhimento e especialidades práticas');
-        }
-        if (price <= 0) {
-            causes.push('Valor da sessão não definido ("a combinar")');
-            suggestedActions.push('Definir um valor numérico de sessão para entrar nas buscas por faixa de preço');
-        } else if (price >= 180) {
-            causes.push(`Valor da sessão elevado (R$ ${Math.round(price)}) restringe faixas de orçamento`);
-            suggestedActions.push('Avaliar tornar o valor mais competitivo ou reforçar diferenciais logo na abertura da bio');
-        }
-        if (temas.length < 3) {
-            causes.push(`Poucos temas de atuação selecionados (${temas.length}/4)`);
-            suggestedActions.push('Selecionar até 4 temas no dropdown de Temas de Atuação para ampliar combinações');
-        } else if (!hasHighDemandTheme) {
-            causes.push('Temas fora das buscas principais (sem Ansiedade/Depressão)');
-            suggestedActions.push('Se fizer parte da sua prática clínica, incluir demandas de alta procura nos temas selecionados');
-        }
-        if (periodos.length === 1) {
-            causes.push(`Disponibilidade restrita a apenas 1 turno (${periodos[0]})`);
-            suggestedActions.push('Ampliar turnos de atendimento em Ajustes > Meu Perfil se houver agenda');
-        } else if (periodos.length > 0 && !hasNightShift) {
-            causes.push('Sem disponibilidade selecionada no turno da Noite');
-            suggestedActions.push('Considerar habilitar o turno da Noite caso tenha horários após as 18h');
-        }
-        if (modalidades.some(m => /presencial/i.test(m)) && (!psi?.cidade || !psi?.estado)) {
-            causes.push('Atendimento presencial ativo sem cidade/estado preenchidos');
-            suggestedActions.push('Completar cidade e estado para aparecer em buscas presenciais');
-        }
-        if (causes.length === 0) {
-            if (segment === 'trial') {
-                causes.push('No Trial o alcance vem só do tráfego orgânico (tráfego pago prioriza assinantes)');
-                suggestedActions.push('Caprichar nas 2 primeiras linhas da bio e gerar prova social (avaliações ou post no blog/fórum) para converter nas visitas orgânicas');
-            } else {
-                causes.push('Combinação restrita aos filtros mais buscados pelos pacientes recentes');
-                suggestedActions.push('Revisar horários, faixa de valor e nicho específico na bio para ampliar aparições');
-            }
-        }
+    const liveGoogle = getLiveGoogleReviewsStats(psi);
+    const resolvedYeloCount = yeloReviewsCount !== null ? Number(yeloReviewsCount || 0) : Number(reviewsCount || 0);
+    const resolvedGoogleCount = googleReviewsCount !== null ? Number(googleReviewsCount || 0) : liveGoogle.count;
+    const resolvedGoogleRating = googleRating !== null ? Number(googleRating || 0) : liveGoogle.rating;
+    const totalReviewsCount = resolvedYeloCount + resolvedGoogleCount;
+    const totalAuthorityCount = (blogCount || 0) + (forumCount || 0) + (answersCount || 0);
+
+    const strengths = [];
+    if (hasPhoto) strengths.push('Foto de perfil publicada');
+    if (hasVideo) {
+        strengths.push(hasVideoTitle
+            ? `Vídeo de apresentação publicado ("${psi.video_title}")`
+            : 'Vídeo de apresentação (Reels) publicado na página');
+    }
+    if (hasVisibleFreeSession) {
+        strengths.push(`1ª conversa gratuita ativa (${freeSessionTime})`);
+    }
+    if (totalReviewsCount > 0) {
+        const parts = [];
+        if (resolvedYeloCount > 0) parts.push(`${resolvedYeloCount} na Yelo${yeloAvgRating ? ` (nota ${Number(yeloAvgRating).toFixed(1)})` : ''}`);
+        if (resolvedGoogleCount > 0) parts.push(`${resolvedGoogleCount} no Google${resolvedGoogleRating ? ` (nota ${Number(resolvedGoogleRating).toFixed(1)})` : ''}`);
+        strengths.push(`Avaliações visíveis (${parts.join(' + ')})`);
+    }
+    if (allowsPublicAgenda && futureSlotsCount > 0) {
+        strengths.push(`Agenda pública ativa com ${futureSlotsCount} horário(s) próximo(s) visível(is)`);
+    }
+    if (price > 0 && price <= 95) {
+        strengths.push(`Valor da sessão competitivo (R$ ${Math.round(price)}), alinhado à maior faixa de busca da plataforma`);
+    }
+    if (temas.length >= 3) strengths.push(`${temas.length} temas de atuação configurados`);
+    if (abordagens.length > 0) strengths.push(`Abordagem definida (${abordagens.slice(0, 2).join(', ')})`);
+    if (praticasInclusivas.length > 0) strengths.push(`Práticas inclusivas sinalizadas (${praticasInclusivas.slice(0, 2).join(', ')})`);
+    if (totalAuthorityCount > 0) {
+        strengths.push(`Presença editorial/comunidade (${blogCount} artigo(s), ${forumCount + answersCount} resposta(s))`);
+    }
+    if (views >= 10) {
+        strengths.push(`Perfil já desperta curiosidade (${views} visitas na página pública nos últimos 14 dias)`);
+    }
+
+    const findings = [];
+    const addFinding = (priority, issue, action) => {
+        findings.push({ priority, issue, action });
+    };
+
+    // 1. Foto profissional
+    if (!hasPhoto) {
+        addFinding(100, 'Sem foto de perfil (bloqueia destaque no Match e confiança)', 'Subir uma foto profissional bem iluminada e acolhedora em Ajustes > Meu Perfil');
+    }
+
+    // 2. Contradições entre texto da Bio e filtros do Match
+    detectBioFilterMismatches(plainBio, psi).forEach(m => {
+        addFinding(isMatchToProfile || !isConversion ? m.priority + 3 : m.priority - 5, m.issue, m.action);
+    });
+
+    // 3. Vídeo de Apresentação (Reels na página pública)
+    if (!hasVideo) {
+        addFinding(
+            isConversion ? 92 : 55,
+            'Sem vídeo de apresentação (Reels) na página pública',
+            'Gravar um vídeo curto de 30s a 60s olhando para a câmera em Ajustes > Meu Perfil > Vídeo de Apresentação contando quem você ajuda e como é a primeira conversa'
+        );
+    } else if (!hasVideoTitle) {
+        addFinding(
+            isConversion ? 74 : 40,
+            'Vídeo de apresentação sem título atrativo no card',
+            'Preencher o campo Título do Vídeo em Ajustes > Meu Perfil (ex: "Como funciona a 1ª conversa" ou o principal alívio do seu atendimento)'
+        );
+    }
+
+    // 4. Avaliações (Yelo + Google Meu Negócio)
+    if (totalReviewsCount === 0) {
+        addFinding(
+            isConversion ? 90 : 62,
+            'Nenhuma avaliação visível na página pública (Yelo nem Google)',
+            'Convidar 2 ou 3 pacientes em Evolução > Solicitar Avaliações ou sincronizar sua ficha do Google Meu Negócio em Ajustes > Meu Perfil > Google Meu Negócio'
+        );
+    }
+
+    // 5. Agenda Pública / Próximo Horário (Gatilho de urgência e clique direto)
+    if (!allowsPublicAgenda) {
+        addFinding(
+            isConversion ? 78 : 42,
+            'Agenda pública desativada na página (perde o gatilho de Próximo Horário)',
+            'Ativar a exibição de horários públicos em Ajustes > Meu Perfil e liberar turnos na sua Agenda para mostrar horários disponíveis direto no card'
+        );
+    } else if (futureSlotsCount === 0) {
+        addFinding(
+            isConversion ? 80 : 45,
+            'Sem horários livres futuros na Agenda Pública (oculta a pílula "Próximo horário")',
+            'Cadastrar seus horários livres em Clínica > Agenda para ativar o aviso de "Próximo horário livre" e permitir pré-reserva no WhatsApp'
+        );
+    }
+
+    // 6. Primeira Sessão / Conversa Breve Gratuita
+    if (hasIncompleteFreeSession) {
+        addFinding(
+            isConversion ? 86 : 56,
+            '1ª conversa gratuita ativada sem duração definida (o selo fica oculto na página pública)',
+            'Definir a duração da 1ª conversa gratuita (ex: 15 ou 30 minutos) em Ajustes > Meu Perfil > Atendimento e Valores para ativar o selo de destaque na sua página pública'
+        );
+    } else if (!hasFreeSession && (isConversion || isMatchToProfile) && (price > 90 || totalReviewsCount === 0)) {
+        addFinding(
+            isConversion ? 72 : 48,
+            'Sem atendimento breve inicial gratuito ativo para reduzir atrito do 1º contato',
+            'Avaliar ativar um acolhimento inicial gratuito de 15 a 30 min em Ajustes > Meu Perfil > Atendimento e Valores para destravar pacientes em dúvida'
+        );
+    } else if (hasVisibleFreeSession && isConversion && !/(gratuit|grátis|triagem|sem custo|breve conversa)/i.test(plainBio.slice(0, 220))) {
+        addFinding(
+            68,
+            'Abertura da bio não destaca a 1ª conversa gratuita que já está ativa',
+            `Citar logo nas primeiras linhas da Bio que você oferece uma 1ª conversa gratuita de ${freeSessionTime} para o paciente perder o receio de chamar`
+        );
+    }
+
+    // 7. Preço vs Demanda Real da Plataforma & Experiência
+    if (price <= 0) {
+        addFinding(88, 'Valor da sessão como "A combinar" (exclui buscas com filtro de preço)', 'Definir um valor numérico de sessão em Ajustes > Meu Perfil > Atendimento e Valores para aparecer nas buscas por orçamento');
+    } else if (price >= 160) {
+        addFinding(
+            isMatchToProfile ? 94 : (isConversion ? 76 : 86),
+            `Valor da sessão elevado (R$ ${Math.round(price)}) restringe orçamento e aumenta exigência`,
+            'Avaliar tornar o valor mais competitivo no início ou reforçar especialização, vídeo e avaliações logo no topo da página'
+        );
+    } else if (price > 90 && (totalReviewsCount === 0 || (yearsExp !== null && yearsExp <= 1))) {
+        const expDetail = yearsExp !== null && yearsExp <= 1 ? 'pouco tempo de formado(a)' : 'sem avaliações visíveis ainda';
+        addFinding(
+            isConversion ? 84 : (isMatchToProfile ? 88 : 66),
+            `Valor de R$ ${Math.round(price)} acima da maior faixa buscada (até R$ 90) com perfil ${expDetail}`,
+            'Como ~84% das buscas atuais filtram até R$ 90, sem avaliações visíveis o paciente costuma clicar em opções mais baratas: considere testar faixa até R$ 90/100 ou reforçar vídeo, agenda aberta e avaliações'
+        );
+    }
+
+    // 8. Abertura e profundidade da Bio
+    if (plainBio.length < 10) {
+        addFinding(96, 'Bio não preenchida (derruba pontuação no Match e conversão)', 'Escrever uma bio em Ajustes > Meu Perfil conectando com as dores que você acolhe e como funcionam as sessões');
     } else {
         if (bioStartsWithCvOrGreeting) {
-            causes.push('Abertura da bio foca em apresentação/currículo em vez da dor do paciente');
-            suggestedActions.push('Reescrever as 2 primeiras linhas da bio conectando direto com a dor e o alívio que o paciente busca (deixe formação para o final)');
+            addFinding(
+                isConversion ? 93 : 60,
+                'Abertura da bio foca em apresentação/currículo em vez da dor do paciente',
+                'Reescrever as 2 primeiras linhas da Bio falando direto do alívio e dos desafios que você ajuda a superar (deixe formação e título para o final)'
+            );
         }
         if (plainBio.length < 350) {
-            causes.push(`Bio curta (${plainBio.length} caracteres) passa pouca segurança na página`);
-            suggestedActions.push('Detalhar na bio como funcionam as sessões e para quem seu atendimento é ideal');
-        }
-        if (!hasGender) {
-            causes.push('Campo Gênero/Identidade não preenchido no perfil');
-            suggestedActions.push('Preencher Gênero/Identidade em Ajustes > Meu Perfil para passar mais clareza');
-        }
-        if (!hasSocialProof) {
-            causes.push('Sem avaliações de pacientes ou publicações (baixa prova social)');
-            suggestedActions.push('Pedir 2 avaliações de pacientes em Evolução > Solicitar Avaliações ou responder uma dúvida no Fórum/Blog');
-        } else if ((reviewsCount || 0) === 0) {
-            causes.push('Nenhuma avaliação visível na página pública');
-            suggestedActions.push('Convidar 1 ou 2 pacientes via Evolução > Solicitar Avaliações para reforçar confiança');
-        }
-        if (price >= 160 && !bioStartsWithCvOrGreeting) {
-            causes.push(`Valor da sessão (R$ ${Math.round(price)}) exige proposta de valor mais clara antes do clique`);
-            suggestedActions.push('Explicar melhor os diferenciais do seu acompanhamento logo no início da bio');
-        }
-        if (causes.length === 0) {
-            causes.push(`Perfil teve ${views} visitas sem clique no WhatsApp (atrito na leitura da página pública)`);
-            suggestedActions.push('Revisar foto principal, 2 primeiras linhas da bio e avaliações na página pública');
+            addFinding(
+                isConversion ? 75 : 58,
+                `Bio curta (${plainBio.length} caracteres) traz pouca clareza sobre o processo`,
+                'Expandir a Bio em Ajustes > Meu Perfil explicando para quem é o atendimento e o que o paciente pode esperar do primeiro encontro'
+            );
         }
     }
 
-    const possibleCause = causes.slice(0, 2).join('; ');
+    // 9. Filtros de Match & Modalidade
+    if (temas.length < 3) {
+        addFinding(isConversion ? 45 : 85, `Poucos temas de atuação selecionados (${temas.length}/4)`, 'Selecionar até 4 temas no dropdown de Temas de Atuação em Ajustes > Meu Perfil para ampliar combinações no Match');
+    } else if (!hasHighDemandTheme && !isConversion) {
+        addFinding(64, 'Temas sem demandas de maior volume (Ansiedade/Depressão)', 'Se fizer parte da sua prática clínica, incluir Ansiedade ou Depressão nas seleções do dropdown de Temas de Atuação');
+    }
+    if (publicoAlvo.length === 0) {
+        addFinding(isConversion ? 40 : 82, 'Público-Alvo não preenchido no perfil', 'Selecionar quem você atende no dropdown Público-Alvo em Ajustes > Meu Perfil');
+    }
+    if (abordagens.length === 0) {
+        addFinding(50, 'Abordagem técnica não selecionada', 'Selecionar sua abordagem no dropdown Abordagens Técnicas em Ajustes > Meu Perfil');
+    }
+    if (periodos.length === 1) {
+        addFinding(isConversion ? 35 : 70, `Disponibilidade restrita a apenas 1 turno (${periodos[0]})`, 'Ampliar turnos em Ajustes > Meu Perfil se houver disponibilidade real');
+    } else if (periodos.length > 0 && !hasNightShift && !isConversion) {
+        addFinding(52, 'Sem turno da Noite marcado nos filtros', 'Considerar habilitar o turno da Noite em Ajustes > Meu Perfil caso atenda após as 18h');
+    }
+    if (modalidades.some(m => /presencial/i.test(m)) && (!psi?.cidade || !psi?.estado)) {
+        addFinding(82, 'Atendimento presencial ativo sem cidade/estado preenchidos', 'Completar cidade e estado em Ajustes > Meu Perfil para aparecer em buscas presenciais');
+    }
+
+    // 10. Credibilidade complementar da página pública
+    if (!hasFormationDesc) {
+        addFinding(isConversion ? 58 : 30, 'Formação acadêmica sem descrição detalhada na página pública', 'Detalhar graduação, especializações ou cursos em Ajustes > Meu Perfil > Formação Acadêmica');
+    }
+    if (yearsExp === null) {
+        addFinding(42, 'Ano de início de experiência não preenchido', 'Preencher o ano de início na clínica em Ajustes > Meu Perfil para exibir o selo de experiência no topo');
+    }
+    if (!hasGender) {
+        addFinding(38, 'Campo Gênero/Identidade não preenchido no perfil', 'Preencher Gênero/Identidade em Ajustes > Meu Perfil (usado no filtro e no pronome do botão de contato)');
+    }
+    if (praticasInclusivas.length === 0) {
+        addFinding(32, 'Práticas afirmativas/inclusivas não informadas', 'Se aplicável à sua clínica, marcar práticas inclusivas em Ajustes > Meu Perfil para destacar acolhimento na página');
+    }
+    if (!hasSocial) {
+        addFinding(isConversion ? 48 : 25, 'Nenhuma rede social vinculada ao rodapé do perfil', 'Adicionar Instagram ou LinkedIn profissional em Ajustes > Meu Perfil para reforçar credibilidade de quem pesquisa seu nome');
+    }
+    if (totalAuthorityCount === 0) {
+        addFinding(isConversion ? 63 : 36, 'Sem artigos no Blog nem respostas no Pergunte ao Psi / Fórum', 'Responder 1 dúvida no Pergunte ao Psi ou publicar 1 artigo curto no Blog para gerar autoridade visível no perfil público');
+    }
+
+    findings.sort((a, b) => b.priority - a.priority);
+
+    if (findings.length === 0) {
+        addFinding(
+            50,
+            isConversion
+                ? `Perfil teve ${views} visitas sem clique no WhatsApp (atrito sutil na decisão)`
+                : 'Combinação restrita aos filtros mais buscados pelos pacientes recentes',
+            isConversion
+                ? 'Revisar foto principal, título do vídeo, horários na agenda pública e as 2 primeiras linhas da Bio'
+                : 'Revisar faixa de valor, turnos e abertura da Bio em Ajustes > Meu Perfil'
+        );
+    }
+
+    const causes = findings.map(f => f.issue);
+    const possibleCause = causes.slice(0, 3).join('; ');
+    const suggestedActions = findings.map(f => f.action).slice(0, 4);
     const diagnosisSummary = `${bottleneckLabel} (${matches} match(es), ${views} visita(s), ${clicks} clique(s) em 14d). Possível motivo: ${possibleCause}.`;
 
     return {
@@ -205,7 +444,9 @@ function diagnoseLowPerformanceProfile(psi, {
         bottleneckLabel,
         possibleCause,
         causes,
-        suggestedActions: suggestedActions.slice(0, 3),
+        suggestedActions,
+        strengths,
+        findings,
         diagnosisSummary
     };
 }
@@ -213,55 +454,35 @@ function diagnoseLowPerformanceProfile(psi, {
 exports.getLowPerformanceData = async () => {
     const Op = db.Sequelize.Op;
     const now = new Date();
-    const fourDaysAgo = new Date(now.getTime() - 4 * 24 * 60 * 60 * 1000);
     const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
 
-    // Avalia dois públicos elegíveis pela Opção 3:
-    // 1. Assinantes ativos / VIPs cadastrados há mais de 7 dias
-    // 2. Profissionais no período de teste (7 dias) com ciclo ativo (filtraremos >= 4 dias abaixo)
+    // Restrito estritamente a assinantes pagantes ativos há mais de 7 dias
+    // (usuários em Trial gratuito já recebem a primeira sugestão em outro fluxo)
     const activePsis = await db.Psychologist.findAll({
         where: {
             status: 'active',
             deletedAt: null,
             plano: { [Op.or]: [{ [Op.ne]: 'Comunidade' }, { [Op.is]: null }] },
-            [Op.and]: [
-                {
-                    [Op.or]: [
-                        { is_exempt: true },
-                        { planExpiresAt: { [Op.gt]: now } }
-                    ]
-                },
-                {
-                    [Op.or]: [
-                        // Assinante ativo ou VIP (7+ dias)
-                        {
-                            createdAt: { [Op.lt]: sevenDaysAgo },
-                            [Op.or]: [
-                                { is_exempt: true },
-                                { subscriptionId: { [Op.ne]: null } },
-                                { subscription_payments_count: { [Op.gt]: 0 } }
-                            ]
-                        },
-                        // Trial de 7 dias em andamento
-                        {
-                            is_exempt: { [Op.or]: [null, false] },
-                            subscriptionId: null,
-                            [Op.or]: [{ subscription_payments_count: null }, { subscription_payments_count: 0 }],
-                            planExpiresAt: { [Op.gt]: now },
-                            createdAt: { [Op.lte]: fourDaysAgo }
-                        }
-                    ]
-                }
+            is_exempt: { [Op.or]: [null, false] },
+            planExpiresAt: { [Op.gt]: now },
+            createdAt: { [Op.lt]: sevenDaysAgo },
+            [Op.or]: [
+                { subscriptionId: { [Op.ne]: null } },
+                { subscription_payments_count: { [Op.gt]: 0 } }
             ]
         },
         attributes: [
-            'id', 'nome', 'telefone', 'fotoUrl', 'bio', 'slug', 'status', 'is_exempt',
+            'id', 'nome', 'telefone', 'fotoUrl', 'bio', 'slug', 'status', 'is_exempt', 'xp',
             'valor_sessao_numero', 'valor_mensal_numero', 'tipo_cobranca',
-            'temas_atuacao', 'abordagens_tecnicas', 'modalidade', 'disponibilidade_periodo',
-            'genero_identidade', 'cidade', 'estado',
+            'temas_atuacao', 'abordagens_tecnicas', 'publico_alvo', 'praticas_inclusivas',
+            'modalidade', 'disponibilidade_periodo', 'genero_identidade', 'cidade', 'estado',
+            'video_url', 'video_title', 'free_session_active', 'free_session_time',
+            'google_reviews_data', 'google_business_url', 'show_public_availability',
+            'ano_inicio_experiencia', 'formacao_nivel', 'formacao_desc',
+            'instagram_url', 'linkedin_url', 'tiktok_url', 'facebook_url', 'x_url',
             'planExpiresAt', 'subscriptionId', 'subscription_payments_count', 'plano',
-            'createdAt', 'profileActivatedAt', 'aiOptimizationHistory',
-            'msg_low_performance_trial_sent_at', 'msg_low_performance_paid_sent_at'
+            'createdAt', 'firstPaidAt', 'profileActivatedAt', 'aiOptimizationHistory',
+            'msg_low_performance_paid_sent_at'
         ]
     });
 
@@ -301,42 +522,17 @@ exports.getLowPerformanceData = async () => {
     let benchmarkCount = 0;
 
     const statsArray = activePsis.map(psi => {
-        const isPaidOrExempt = Boolean(
-            psi.is_exempt ||
-            psi.subscriptionId ||
-            (psi.subscription_payments_count || 0) > 0
-        );
-        const performanceSegment = isPaidOrExempt ? 'paid' : 'trial';
         const psiMatches = matchMap[psi.id] || 0;
         const psiClicks = clickMap[psi.id] || 0;
         const psiViews = viewMap[psi.id] || 0;
 
-        if (isPaidOrExempt) {
-            benchmarkMatchesSum += psiMatches;
-            benchmarkClicksSum += psiClicks;
-            benchmarkCount += 1;
-        }
-
-        const startAnchor = psi.profileActivatedAt || psi.createdAt;
-        let effectiveTrialStart = startAnchor ? new Date(startAnchor) : null;
-        if (performanceSegment === 'trial' && psi.planExpiresAt) {
-            const trialCycleStart = new Date(new Date(psi.planExpiresAt).getTime() - 7 * 24 * 60 * 60 * 1000);
-            if (!effectiveTrialStart || trialCycleStart > effectiveTrialStart) {
-                effectiveTrialStart = trialCycleStart;
-            }
-        }
-        const trialDaysElapsed = effectiveTrialStart
-            ? Math.min(7, Math.max(1, Math.floor((now.getTime() - effectiveTrialStart.getTime()) / (24 * 60 * 60 * 1000))))
-            : null;
-        const trialDaysLeft = psi.planExpiresAt
-            ? Math.max(0, Math.ceil((new Date(psi.planExpiresAt).getTime() - now.getTime()) / (24 * 60 * 60 * 1000)))
-            : null;
+        benchmarkMatchesSum += psiMatches;
+        benchmarkClicksSum += psiClicks;
+        benchmarkCount += 1;
 
         return {
             ...psi.toJSON(),
-            performanceSegment,
-            trialDaysElapsed,
-            trialDaysLeft,
+            performanceSegment: 'paid',
             matches_14d: psiMatches,
             clicks_14d: psiClicks,
             views_14d: psiViews,
@@ -344,60 +540,50 @@ exports.getLowPerformanceData = async () => {
         };
     });
 
-    const fallbackTotalMatches = statsArray.reduce((sum, p) => sum + p.matches_14d, 0);
-    const fallbackTotalClicks = statsArray.reduce((sum, p) => sum + p.clicks_14d, 0);
-    const avgMatches = benchmarkCount > 0
-        ? (benchmarkMatchesSum / benchmarkCount)
-        : (statsArray.length > 0 ? fallbackTotalMatches / statsArray.length : 0);
-    const baseTotalMatches = benchmarkCount > 0 ? benchmarkMatchesSum : fallbackTotalMatches;
-    const baseTotalClicks = benchmarkCount > 0 ? benchmarkClicksSum : fallbackTotalClicks;
-    const avgCtr = baseTotalMatches > 0 ? baseTotalClicks / baseTotalMatches : 0;
+    const avgMatches = benchmarkCount > 0 ? (benchmarkMatchesSum / benchmarkCount) : 0;
+    const avgCtr = benchmarkMatchesSum > 0 ? (benchmarkClicksSum / benchmarkMatchesSum) : 0;
 
-    // Filtro Opção 3: nunca inclui quem já recebeu >= 1 clique no WPP; Trial exige >= 4 dias.
+    // Apenas assinantes pagantes com 0 cliques em 14d e gargalo relevante
     const candidates = [];
     for (const psi of statsArray) {
         const history = Array.isArray(psi.aiOptimizationHistory) ? psi.aiOptimizationHistory : [];
-        if (psi.performanceSegment === 'trial') {
-            if (psi.msg_low_performance_trial_sent_at) continue;
-            const sentTrialInHistory = history.some(entry =>
-                entry && (entry.action === 'low_performance_trial' || entry.action === 'low_performance')
-            );
-            if (sentTrialInHistory) continue;
-            if ((psi.trialDaysElapsed || 0) < 4) continue;
-        } else {
-            if (psi.msg_low_performance_paid_sent_at) continue;
-            const sentPaidInHistory = history.some(entry =>
-                entry && (entry.action === 'low_performance_paid' || entry.action === 'low_performance' || entry.action === 'whatsapp_ai_diagnosis')
-            );
-            if (sentPaidInHistory) continue;
-        }
-
+        if (psi.msg_low_performance_paid_sent_at) continue;
+        const sentPaidInHistory = history.some(entry =>
+            entry && (entry.action === 'low_performance_paid' || entry.action === 'low_performance' || entry.action === 'whatsapp_ai_diagnosis')
+        );
+        if (sentPaidInHistory) continue;
         if (psi.clicks_14d > 0) continue;
 
-        const isLowVisibility = psi.performanceSegment === 'trial'
-            ? (psi.matches_14d <= 1 && psi.views_14d <= 3)
-            : ((psi.matches_14d + psi.views_14d) <= 5);
-        const isPageBottleneck = psi.performanceSegment === 'trial'
-            ? (psi.views_14d >= 12)
-            : (psi.views_14d >= 10);
+        const isPageBottleneck = psi.views_14d >= 10;
+        const isMatchClickBottleneck = psi.matches_14d >= 20 && psi.views_14d < 10;
+        const isLowVisibility = (psi.matches_14d + psi.views_14d) <= 5;
 
-        if (!isLowVisibility && !isPageBottleneck) continue;
+        if (!isLowVisibility && !isMatchClickBottleneck && !isPageBottleneck) continue;
 
-        psi._bottleneckType = isLowVisibility ? 'low_visibility' : 'page_conversion_bottleneck';
+        psi._bottleneckType = isPageBottleneck
+            ? 'page_conversion_bottleneck'
+            : (isMatchClickBottleneck ? 'match_to_profile_bottleneck' : 'low_visibility');
         candidates.push(psi);
     }
 
-    // Busca prova social em lote só para os candidatos filtrados
+    // Busca sinais reais em lote só para os candidatos filtrados
     const candidateIds = candidates.map(c => c.id);
     const reviewsMap = {};
+    const reviewsAvgMap = {};
     const blogsMap = {};
     const forumMap = {};
+    const answersMap = {};
+    const futureSlotsMap = {};
+
     if (candidateIds.length > 0) {
         const [revRows] = await db.sequelize.query(
-            `SELECT "psychologistId" as id, COUNT(*)::int as cnt FROM "Reviews" WHERE "psychologistId" IN (:ids) GROUP BY 1`,
+            `SELECT "psychologistId" as id, COUNT(*)::int as cnt, COALESCE(AVG(rating), 0)::float as avg FROM "Reviews" WHERE "psychologistId" IN (:ids) GROUP BY 1`,
             { replacements: { ids: candidateIds } }
         ).catch(() => [[], null]);
-        (revRows || []).forEach(r => { reviewsMap[r.id] = parseInt(r.cnt, 10) || 0; });
+        (revRows || []).forEach(r => {
+            reviewsMap[r.id] = parseInt(r.cnt, 10) || 0;
+            reviewsAvgMap[r.id] = parseFloat(r.avg) || 0;
+        });
 
         const [postRows] = await db.sequelize.query(
             `SELECT psychologist_id as id, COUNT(*)::int as cnt FROM posts WHERE psychologist_id IN (:ids) GROUP BY 1`,
@@ -410,17 +596,34 @@ exports.getLowPerformanceData = async () => {
             { replacements: { ids: candidateIds } }
         ).catch(() => [[], null]);
         (forumRows || []).forEach(r => { forumMap[r.id] = parseInt(r.cnt, 10) || 0; });
+
+        const [answerRows] = await db.sequelize.query(
+            `SELECT "psychologistId" as id, COUNT(*)::int as cnt FROM answers WHERE "psychologistId" IN (:ids) GROUP BY 1`,
+            { replacements: { ids: candidateIds } }
+        ).catch(() => [[], null]);
+        (answerRows || []).forEach(r => { answersMap[r.id] = parseInt(r.cnt, 10) || 0; });
+
+        const [slotRows] = await db.sequelize.query(
+            `SELECT "psychologistId" as id, COUNT(*)::int as cnt FROM "Appointments" WHERE "psychologistId" IN (:ids) AND status = 'available' AND ("start" >= NOW() OR (recurrence IS NOT NULL AND ("recurrenceUntil" IS NULL OR "recurrenceUntil" >= NOW()))) GROUP BY 1`,
+            { replacements: { ids: candidateIds } }
+        ).catch(() => [[], null]);
+        (slotRows || []).forEach(r => { futureSlotsMap[r.id] = parseInt(r.cnt, 10) || 0; });
     }
 
     const lowPerformance = candidates.map(psi => {
+        const liveGoogle = getLiveGoogleReviewsStats(psi);
         const diag = diagnoseLowPerformanceProfile(psi, {
-            segment: psi.performanceSegment,
             matches: psi.matches_14d,
             views: psi.views_14d,
             clicks: psi.clicks_14d,
-            reviewsCount: reviewsMap[psi.id] || 0,
+            yeloReviewsCount: reviewsMap[psi.id] || 0,
+            yeloAvgRating: reviewsAvgMap[psi.id] || 0,
+            googleReviewsCount: liveGoogle.count,
+            googleRating: liveGoogle.rating,
             blogCount: blogsMap[psi.id] || 0,
             forumCount: forumMap[psi.id] || 0,
+            answersCount: answersMap[psi.id] || 0,
+            futureSlotsCount: futureSlotsMap[psi.id] || 0,
             bottleneckType: psi._bottleneckType
         });
 
@@ -429,25 +632,24 @@ exports.getLowPerformanceData = async () => {
         psi.bottleneckLabel = diag.bottleneckLabel;
         psi.possibleCause = diag.possibleCause;
         psi.suggestedActions = diag.suggestedActions;
+        psi.strengths = diag.strengths;
 
-        const prefix = psi.performanceSegment === 'trial'
-            ? `Trial (${psi.trialDaysElapsed || '?'}d/7d)`
-            : 'Assinatura ativa (14d)';
-        psi.reason = `${prefix}: ${psi.matches_14d} match(es), ${psi.views_14d} visita(s) e ${psi.clicks_14d} clique(s) no WPP · Possível motivo: ${diag.possibleCause}`;
+        psi.reason = `Assinatura ativa (14d): ${psi.matches_14d} match(es), ${psi.views_14d} visita(s) e ${psi.clicks_14d} clique(s) no WPP · Possível motivo: ${diag.possibleCause}`;
         delete psi._bottleneckType;
         return psi;
     });
 
-    // Prioriza Pagantes primeiro, depois maior urgência (muitas visitas perdidas ou menor visibilidade)
+    // Prioriza gargalo de conversão na página pública (visitas sem clique), depois match sem visita, depois menor alcance
     lowPerformance.sort((a, b) => {
-        if (a.performanceSegment !== b.performanceSegment) {
-            return a.performanceSegment === 'paid' ? -1 : 1;
-        }
-        if (a.bottleneckType !== b.bottleneckType) {
-            return a.bottleneckType === 'page_conversion_bottleneck' ? -1 : 1;
-        }
+        const rank = { page_conversion_bottleneck: 0, match_to_profile_bottleneck: 1, low_visibility: 2 };
+        const ra = rank[a.bottleneckType] ?? 2;
+        const rb = rank[b.bottleneckType] ?? 2;
+        if (ra !== rb) return ra - rb;
         if (a.bottleneckType === 'page_conversion_bottleneck') {
             return (b.views_14d || 0) - (a.views_14d || 0);
+        }
+        if (a.bottleneckType === 'match_to_profile_bottleneck') {
+            return (b.matches_14d || 0) - (a.matches_14d || 0);
         }
         return (a.matches_14d + a.views_14d) - (b.matches_14d + b.views_14d);
     });
@@ -475,13 +677,15 @@ exports.generateAiDiagnosis = async (req, res) => {
         const { id } = req.params;
         const psiId = parseInt(id, 10);
 
-        let psi, blogPosts, forumAnswers, reviews, matchesCount, clicksCount, viewsCount, matches14d, views14d, clicks14d, unansweredLogs, talkingLogs, closedLogs, latestFeedbackToken, magicLink, history;
+        let psi, blogPosts, forumAnswers, reviews, qaAnswers, futureSlotsCount, matchesCount, clicksCount, viewsCount, matches14d, views14d, clicks14d, unansweredLogs, talkingLogs, closedLogs, latestFeedbackToken, magicLink, history;
 
         if (psiId === 99999) {
-            psi = { nome: 'Dr. Local', slug: 'dr-local', bio: 'Formado há 10 anos.', abordagens_tecnicas: ['TCC'], temas_atuacao: ['Ansiedade'], valor_sessao_numero: 150, fotoUrl: 'url_foto' };
+            psi = { nome: 'Dr. Local', slug: 'dr-local', bio: 'Formado há 10 anos.', abordagens_tecnicas: ['TCC'], temas_atuacao: ['Ansiedade'], publico_alvo: ['Adultos'], valor_sessao_numero: 150, fotoUrl: 'url_foto', status: 'active', subscriptionId: 'sub_local', planExpiresAt: new Date(Date.now() + 86400000) };
             blogPosts = [];
             forumAnswers = [];
             reviews = [];
+            qaAnswers = [];
+            futureSlotsCount = 0;
             matchesCount = 150;
             clicksCount = 0;
             viewsCount = 20;
@@ -501,7 +705,13 @@ exports.generateAiDiagnosis = async (req, res) => {
 
             if (!psi) return res.status(404).json({ error: 'Psicólogo não encontrado.' });
 
-            // Coletar Métricas Padronizadas (histórico completo + janela 14d da Opção 3)
+            if (!isPayingSubscriber(psi, new Date())) {
+                return res.status(403).json({
+                    error: 'A consultoria de baixa performance está disponível apenas para assinantes pagantes ativos. Usuários em Trial já recebem a primeira sugestão.'
+                });
+            }
+
+            // Coletar Métricas Padronizadas (histórico completo + janela 14d)
             const [metrics, recent14] = await Promise.all([
                 getStandardMetrics(psiId, psi),
                 getRecent14dMetrics(psiId)
@@ -513,19 +723,38 @@ exports.generateAiDiagnosis = async (req, res) => {
             views14d = recent14.views14d;
             clicks14d = recent14.clicks14d;
 
-            // Coletar Dados do Dossiê para a IA
-            [blogPosts] = await db.sequelize.query(`SELECT id, titulo FROM posts WHERE psychologist_id = :id`, { replacements: { id: psiId } }).catch(() => [[], null]);
-            [forumAnswers] = await db.sequelize.query(`SELECT id FROM "ForumComments" WHERE "PsychologistId" = :id`, { replacements: { id: psiId } }).catch(() => [[], null]);
-            [reviews] = await db.sequelize.query(`SELECT id, rating FROM "Reviews" WHERE "psychologistId" = :id`, { replacements: { id: psiId } }).catch(() => [[], null]);
-            
-            // Coletar Feedbacks de WhatsApp recentes (para status real e link rápido)
-            const [recentLogs] = await db.sequelize.query(
-                `SELECT "feedbackToken", "feedbackGiven", "dealClosed", "guestName" 
-                 FROM "WhatsAppClickLogs" 
-                 WHERE ("psychologistId" = :id OR "PsychologistId" = :id) 
-                 ORDER BY "createdAt" DESC LIMIT 15`,
-                { replacements: { id: psiId } }
-            ).catch(() => [[], null]);
+            // Coletar Dados Completos do Dossiê e Página Pública para a IA
+            const [
+                blogRes,
+                forumRes,
+                reviewsRes,
+                answersRes,
+                slotsRes,
+                recentLogsRes
+            ] = await Promise.all([
+                db.sequelize.query(`SELECT id, titulo FROM posts WHERE psychologist_id = :id`, { replacements: { id: psiId } }).catch(() => [[], null]),
+                db.sequelize.query(`SELECT id FROM "ForumComments" WHERE "PsychologistId" = :id`, { replacements: { id: psiId } }).catch(() => [[], null]),
+                db.sequelize.query(`SELECT id, rating FROM "Reviews" WHERE "psychologistId" = :id`, { replacements: { id: psiId } }).catch(() => [[], null]),
+                db.sequelize.query(`SELECT id FROM answers WHERE "psychologistId" = :id`, { replacements: { id: psiId } }).catch(() => [[], null]),
+                db.sequelize.query(
+                    `SELECT COUNT(*)::int as cnt FROM "Appointments" WHERE "psychologistId" = :id AND status = 'available' AND ("start" >= NOW() OR (recurrence IS NOT NULL AND ("recurrenceUntil" IS NULL OR "recurrenceUntil" >= NOW())))`,
+                    { replacements: { id: psiId } }
+                ).catch(() => [[{ cnt: 0 }], null]),
+                db.sequelize.query(
+                    `SELECT "feedbackToken", "feedbackGiven", "dealClosed", "guestName"
+                     FROM "WhatsAppClickLogs"
+                     WHERE ("psychologistId" = :id OR "PsychologistId" = :id)
+                     ORDER BY "createdAt" DESC LIMIT 15`,
+                    { replacements: { id: psiId } }
+                ).catch(() => [[], null])
+            ]);
+
+            blogPosts = blogRes[0] || [];
+            forumAnswers = forumRes[0] || [];
+            reviews = reviewsRes[0] || [];
+            qaAnswers = answersRes[0] || [];
+            futureSlotsCount = parseInt(slotsRes[0]?.[0]?.cnt || 0, 10);
+            const recentLogs = recentLogsRes[0] || [];
 
             unansweredLogs = recentLogs.filter(l => l.feedbackGiven === false || l.feedbackGiven === null);
             talkingLogs = recentLogs.filter(l => l.feedbackGiven === true && l.dealClosed === 'talking');
@@ -533,110 +762,113 @@ exports.generateAiDiagnosis = async (req, res) => {
             latestFeedbackToken = unansweredLogs[0]?.feedbackToken || talkingLogs[0]?.feedbackToken || recentLogs[0]?.feedbackToken || '';
             magicLink = latestFeedbackToken ? `https://www.yelopsi.com.br/magic-feedback?token=${latestFeedbackToken}` : `https://www.yelopsi.com.br/psi/dashboard`;
 
-            // Historico de otimizacao anterior
             history = psi.aiOptimizationHistory || [];
         }
 
-        const isTrialSegment = Boolean(
-            psi &&
-            !psi.is_exempt &&
-            !psi.subscriptionId &&
-            !(psi.subscription_payments_count > 0)
-        );
-        const segmentKey = isTrialSegment ? 'trial' : 'paid';
+        const yeloAvgRating = Array.isArray(reviews) && reviews.length > 0
+            ? reviews.reduce((sum, r) => sum + (Number(r.rating) || 0), 0) / reviews.length
+            : 0;
+        const liveGoogle = getLiveGoogleReviewsStats(psi);
+
         const diag = diagnoseLowPerformanceProfile(psi, {
-            segment: segmentKey,
             matches: matches14d,
             views: views14d,
             clicks: clicks14d,
-            reviewsCount: Array.isArray(reviews) ? reviews.length : 0,
+            yeloReviewsCount: Array.isArray(reviews) ? reviews.length : 0,
+            yeloAvgRating,
+            googleReviewsCount: liveGoogle.count,
+            googleRating: liveGoogle.rating,
             blogCount: Array.isArray(blogPosts) ? blogPosts.length : 0,
-            forumCount: Array.isArray(forumAnswers) ? forumAnswers.length : 0
+            forumCount: Array.isArray(forumAnswers) ? forumAnswers.length : 0,
+            answersCount: Array.isArray(qaAnswers) ? qaAnswers.length : 0,
+            futureSlotsCount
         });
-        const segmentContextLabel = isTrialSegment
-            ? 'PERÍODO DE TESTE GRATUITO (7 DIAS) — identificar gargalos e sugerir ajustes AGORA antes do fim do trial para destravar resultados.'
-            : 'ASSINATURA ATIVA — maximizar aparições, cliques na página pública e retornos da assinatura.';
+
+        const matchToViewRate = matches14d > 0 ? ((views14d / matches14d) * 100).toFixed(0) : '0';
+        const priceDisplay = resolveEffectivePrice(psi);
+        const expDisplay = psi?.ano_inicio_experiencia
+            ? `${Math.max(0, new Date().getFullYear() - parseInt(psi.ano_inicio_experiencia, 10))} ano(s) (desde ${psi.ano_inicio_experiencia})`
+            : 'Não informado';
 
         const prompt = `
-Atue como Anderson, gerente de Customer Success da plataforma de saúde mental Yelo. 
-Você vai redigir uma mensagem de WhatsApp para o psicólogo(a) ${psi.nome.split(' ')[0]}, oferecendo uma consultoria rápida baseada nos dados de desempenho dele na plataforma.
-Momento atual do profissional: ${segmentContextLabel}
-Aja em tom amigável, direto, profissional e de parceria. Sem introduções longas.
+Atue como Anderson, gerente de Customer Success da plataforma de saúde mental Yelo.
+Você vai redigir uma mensagem de WhatsApp para o psicólogo(a) ${psi.nome.split(' ')[0]}, oferecendo uma consultoria estratégica e acolhedora para destravar contatos na assinatura ativa.
+Aja em tom amigável, direto, consultivo e de parceria. Sem introduções longas nem gírias.
 
 [DADOS DO DESEMPENHO NA PLATAFORMA]
-- Momento na Yelo: ${isTrialSegment ? 'Período de Teste (7 dias)' : 'Assinatura Ativa'}
-- Últimos 14 dias: ${matches14d} aparições em matches, ${views14d} visitas no perfil público e ${clicks14d} cliques no WhatsApp
-- Total acumulado do perfil: ${matchesCount} aparições em matches, ${viewsCount} visitas no perfil público e ${clicksCount} cliques no WhatsApp
+- Momento na Yelo: Assinatura Ativa (Pagante)
+- Últimos 14 dias: ${matches14d} aparições em matches, ${views14d} visitas no perfil público (${matchToViewRate}% foram do Match ao perfil) e ${clicks14d} cliques no WhatsApp
+- Total acumulado do perfil: ${matchesCount} matches, ${viewsCount} visitas no perfil e ${clicksCount} cliques no WhatsApp
 
-[DIAGNÓSTICO AUTOMÁTICO DO GARGALO (REGRA OPÇÃO 3)]
-- Gargalo principal: ${diag.bottleneckLabel} (${diag.bottleneckType === 'low_visibility' ? 'pouco alcance em matches e visitas' : 'perfil recebe visitas, mas não converte em cliques no WhatsApp'})
-- Possível motivo detectado no perfil: ${diag.possibleCause}
-- Ajustes prioritários sugeridos:
-${diag.suggestedActions.map((act, i) => `  ${i + 1}. ${act}`).join('\n')}
+[AUDITORIA AUTOMÁTICA DO PERFIL E PÁGINA PÚBLICA]
+- Gargalo principal: ${diag.bottleneckLabel}
+- Principais motivos detectados: ${diag.possibleCause}
+- Pontos fortes já presentes no perfil (ELOGIE ESTES):
+${diag.strengths.length > 0 ? diag.strengths.map(s => `  • ${s}`).join('\n') : '  • Perfil ativo na plataforma'}
+- Oportunidades priorizadas de ajuste (EXPLIQUE DE FORMA CIRÚRGICA):
+${diag.findings.slice(0, 5).map((f, i) => `  ${i + 1}. [Problema] ${f.issue} → [Ação] ${f.action}`).join('\n')}
 
-[DADOS DO PERFIL]
+[RAIO-X COMPLETO DO PERFIL (psi_meu_perfil & psi_perfil_publico)]
+- Foto de perfil: ${psi.fotoUrl ? 'Sim' : 'Não'}
+- Vídeo de apresentação (Reels): ${psi.video_url ? `Sim (Título: "${psi.video_title || 'SEM TÍTULO'}")` : 'Não cadastrado'}
+- 1ª conversa breve gratuita: ${psi.free_session_active ? (psi.free_session_time && String(psi.free_session_time).trim() ? `Ativa (${String(psi.free_session_time).trim()})` : 'Ativada MAS SEM DURAÇÃO DEFINIDA (selo oculto na página pública!)') : 'Desativada'}
+- Agenda pública ("Próximo horário"): ${psi.show_public_availability !== false ? `Ativada (${futureSlotsCount} horário(s) futuro(s) cadastrado(s))` : 'Desativada'}
+- Avaliações: ${reviews.length} na Yelo + ${liveGoogle.count} ao vivo no Google Meu Negócio
+- Valor da sessão: ${priceDisplay > 0 ? 'R$ ' + Math.round(priceDisplay) : 'A combinar'} (Referência: ~84% das buscas na Yelo filtram até R$ 90)
+- Formação e experiência: ${psi.formacao_nivel || 'Não informado'} | Tempo de experiência: ${expDisplay} | Descrição: ${stripHtmlText(psi.formacao_desc) ? 'Preenchida' : 'Vazia'}
+- Público-Alvo (dropdown): ${toStringArray(psi.publico_alvo).join(', ') || 'Não preenchido'}
+- Abordagens (dropdown): ${toStringArray(psi.abordagens_tecnicas).join(', ') || 'Não preenchido'}
+- Temas de atuação (dropdown): ${toStringArray(psi.temas_atuacao).join(', ') || 'Não preenchido'}
+- Práticas inclusivas (dropdown): ${toStringArray(psi.praticas_inclusivas).join(', ') || 'Não preenchido'}
+- Turnos disponíveis (dropdown): ${toStringArray(psi.disponibilidade_periodo).join(', ') || 'Não informado'}
 - Gênero/Identidade: ${psi.genero_identidade || 'Não informado'}
-- Práticas Inclusivas/Afirmativas: ${(psi.praticas_inclusivas && psi.praticas_inclusivas.length > 0) ? (Array.isArray(psi.praticas_inclusivas) ? psi.praticas_inclusivas.join(', ') : psi.praticas_inclusivas) : ((psi.praticas_vivencias && psi.praticas_vivencias.length > 0) ? (Array.isArray(psi.praticas_vivencias) ? psi.praticas_vivencias.join(', ') : psi.praticas_vivencias) : 'Não preenchido')}
-- Abordagem: ${psi.abordagens_tecnicas && psi.abordagens_tecnicas.length > 0 ? (Array.isArray(psi.abordagens_tecnicas) ? psi.abordagens_tecnicas.join(', ') : psi.abordagens_tecnicas) : 'Não preenchido'}
-- Especialidades (Tags): ${psi.temas_atuacao && psi.temas_atuacao.length > 0 ? (Array.isArray(psi.temas_atuacao) ? psi.temas_atuacao.join(', ') : psi.temas_atuacao) : 'Não preenchido'}
-- Valor da Sessão: ${psi.valor_sessao_numero ? 'R$ ' + psi.valor_sessao_numero : 'Não preenchido'}
-- Turnos disponíveis: ${toStringArray(psi.disponibilidade_periodo).join(', ') || 'Não informado'}
-- Tem foto? ${psi.fotoUrl ? 'Sim' : 'Não'}
-- Bio: "${psi.bio || 'Não preenchida'}"
+- Redes sociais vinculadas: ${hasAnySocialLink(psi) ? 'Sim' : 'Nenhuma'}
+- Conteúdo e Autoridade: ${blogPosts.length} artigo(s) no Blog | ${qaAnswers.length} resposta(s) no Pergunte ao Psi | ${forumAnswers.length} interação(ões) no Fórum
+- Bio atual: "${stripHtmlText(psi.bio) || 'Não preenchida'}"
 
 [FEEDBACKS DE CONTATOS VIA WHATSAPP]
-- Há feedbacks pendentes (sem resposta)? ${unansweredLogs.length > 0 ? `Sim (${unansweredLogs.length} paciente(s) sem resposta de status)` : 'Não, todos os contatos recentes foram respondidos pelo psicólogo!'}
+- Há feedbacks pendentes (sem resposta)? ${unansweredLogs.length > 0 ? `Sim (${unansweredLogs.length} paciente(s) sem resposta de status)` : 'Não, todos os contatos recentes foram respondidos!'}
 - Em negociação ativa? ${talkingLogs.length > 0 ? `Sim (${talkingLogs.length} em negociação)` : 'Não'}
 - Pacientes fechados (agendados): ${closedLogs.length}
-- Link rápido de resposta de feedback (sem precisar de login): ${magicLink}
+- Link rápido de feedback: ${magicLink}
 
-[USO DE FERRAMENTAS DA YELO E ENGAJAMENTO]
-- Artigos no Blog publicados: ${blogPosts.length}
-- Respostas no Fórum de Dúvidas / Comunidade: ${forumAnswers.length}
-- Avaliações (Reviews): ${reviews.length}
-- Especialidades cadastradas: ${psi.temas_atuacao ? psi.temas_atuacao.length : 0}
-- Tamanho da Bio: ${stripHtmlText(psi.bio).length} caracteres
+ATENÇÃO: Use formatação nativa do WhatsApp (*negrito*, _itálico_) e quebras de linha (\\n\\n) para ficar leve e escaneável.
 
-ATENÇÃO: Use formatação nativa do WhatsApp (*negrito*, _itálico_) e insira quebras de linha (\\n\\n) para tornar o texto escaneável. Separe bem os parágrafos e as dicas. Não retorne um bloco de texto contínuo!
+REGRAS DA CONSULTORIA:
+1. CAMPOS DE EDIÇÃO: Os campos "Temas de Atuação", "Público-Alvo", "Abordagens Técnicas", "Turnos" e "Práticas Inclusivas" SÃO SELEÇÕES FECHADAS (dropdowns) em *Ajustes > Meu Perfil*. Para nichar em texto livre e falar da dor do paciente, o campo é a *Bio*.
+2. SEJA ULTRA ESPECÍFICO COM BASE NO RAIO-X:
+   - Se houver contradição entre Bio e Público-Alvo/Modalidade (ex: cita adolescentes ou casais na bio mas não marcou o filtro), destaque isso primeiro pois é ajuste de 1 minuto que muda o algoritmo.
+   - Se já tiver Vídeo (Reels) ou 1ª conversa gratuita ativa, ELOGIE e sugira melhorar apenas o que falta (ex: título do vídeo ou citar a 1ª conversa gratuita logo no início da Bio). Se NÃO tiver vídeo e tiver visitas sem clique, sugira gravar um vídeo curto.
+   - Se tiver 0 avaliações no Google e na Yelo, lembre dos dois caminhos: *Evolução > Solicitar Avaliações* ou sincronizar o *Google Meu Negócio* em *Ajustes > Meu Perfil*. (Se já tiver avaliações do Google ou Yelo, NÃO diga que está sem avaliações).
+   - Se o valor for > R$ 90 sem avaliações ou início recente, explique com tato que boa parte das buscas atuais está até R$ 90, então o perfil precisa compensar com prova social forte (vídeo, avaliações, abertura acolhedora ou triagem grátis) ou testar uma faixa mais competitiva.
+   - Se Agenda Pública estiver sem horários futuros, sugira cadastrar horários em *Clínica > Agenda* para ativar o aviso de "Próximo horário livre".
+3. ESTRUTURA: Divida claramente em "*O que já está ótimo ✅*" (2-3 pontos reais do Raio-X) e "*O que recomendo ajustar agora 🔧*" (3 ajustes práticos de maior impacto com o caminho exato no painel).
+4. FEEDBACKS WHATSAPP: só peça atualização via ${magicLink} se "Há feedbacks pendentes?" for SIM.
+5. INÍCIO E FECHAMENTO:
+   - Inicie direto com: "Olá, ${psi.nome.split(' ')[0]}! Tudo bem? Fiz uma análise completa do seu desempenho nos últimos 14 dias na Yelo e você teve *${matches14d} aparições em matches*, *${views14d} visitas no perfil* e *${clicks14d} cliques no WhatsApp*."
+   - Finalize com: "Esses ajustes pontuais costumam destravar novos contatos rapidamente. Se quiser revisar comigo por aqui, é só responder! Estamos juntos. 🌿"
 
-REGRAS DA CONSULTORIA (SEJA HIPER-PERSONALIZADO E DIRETO):
-1. ATENÇÃO MÁXIMA SOBRE EDIÇÃO DE PERFIL: Na nossa plataforma, os campos "Temas de Atuação", "Público Alvo", "Abordagem", "Turnos" e "Práticas Inclusivas" SÃO SELEÇÕES FECHADAS (DROPDOWNS). O psicólogo NÃO pode digitar textos livres neles. O ÚNICO campo onde ele pode "nichar", escrever livremente e falar sobre dores específicas é a **BIO**. Nunca mande digitar tags livres nos dropdowns; se faltar tema/turno, diga para revisar as opções disponíveis no dropdown de *Ajustes > Meu Perfil*.
-2. FOQUE NO GARGALO REAL DETECTADO EM [DIAGNÓSTICO AUTOMÁTICO DO GARGALO]:
-   - Se for *Baixo alcance*: explique com empatia por que o perfil está aparecendo pouco (citando o possível motivo real, como falta de foto/bio, valor não definido/alto, poucos temas ou turnos restritos) e sugira os ajustes exatos para liberar mais aparições e visitas.
-   - Se for *Visitas sem clique*: comemore que o perfil está atraindo interesse (*${views14d} visitas nos últimos 14 dias*), aponte o possível atrito na página pública (como bio curricular/curta logo nas 2 primeiras linhas, falta de gênero preenchido ou ausência de avaliações/conteúdos) e dê ajustes cirúrgicos na abertura da Bio e prova social.
-3. ESTRUTURA DA MENSAGEM: Organize o feedback em duas partes claras: "*O que está ótimo ✅*" e "*O que poderia melhorar 🔧*".
-4. Em "*O que está ótimo ✅*": Elogie pontos reais de [DADOS DO PERFIL] (foto, valor competitivo, práticas inclusivas, temas escolhidos ou visitas que já recebeu).
-5. Em "*O que poderia melhorar 🔧*": Liste no máximo 2 ou 3 ajustes práticos alinhados diretamente aos itens detectados em [DIAGNÓSTICO AUTOMÁTICO DO GARGALO].
-
-6. Acompanhamento de Feedbacks de WhatsApp (USE COM ATENÇÃO EXTREMA):
-   - VERIFIQUE em [FEEDBACKS DE CONTATOS VIA WHATSAPP] a situação dos contatos dele:
-   - SE "Há feedbacks pendentes (sem resposta)?" for NÃO (ou seja, ele já respondeu os feedbacks na plataforma): JAMAIS diga que ele "não informou se a sessão foi fechada" ou cobre atualização de status! Se houver pacientes "Em negociação ativa", pergunte amigavelmente como estão as conversas.
-   - SE "Há feedbacks pendentes (sem resposta)?" for SIM: adicione solicitação amigável pedindo atualização via link rápido (sem precisar fazer login): ${magicLink}.
-
-ESTRUTURA OBRIGATÓRIA E TOM DE VOZ:
-7. Inicie com um gatilho direto e amigável, SEM apresentação formal: "Olá, ${psi.nome.split(' ')[0]}! Tudo bem? Fiz uma análise rápida do seu desempenho nos últimos 14 dias na Yelo e você teve *${matches14d} aparições em matches*, *${views14d} visitas no perfil* e *${clicks14d} cliques no WhatsApp*."
-8. Aja de forma EMPÁTICA, PARCEIRA e HUMANIZADA. ZERO GÍRIAS.
-9. Apresente claramente o possível motivo identificado e as sugestões de ajuste.
-10. Finalize com: "Esses pequenos ajustes costumam destravar novos contatos rapidamente. Se quiser revisar comigo por aqui, é só responder! Estamos juntos. 🌿"
-
-Retorne SOMENTE um JSON com a seguinte estrutura (não use blocos markdown de código, apenas o objeto JSON puro):
+Retorne SOMENTE um JSON puro (sem blocos markdown):
 {
-  "diagnosis": "Resumo de 1 linha para o admin sobre o gargalo e o possível motivo identificado",
-  "whatsappCopy": "O texto completo pronto para ser copiado pro whatsapp"
+  "diagnosis": "Resumo objetivo de 1 a 2 linhas para o admin com o gargalo e os 2-3 principais achados",
+  "whatsappCopy": "Texto completo pronto para enviar no WhatsApp"
 }
 `;
 
+        const strengthsBlock = diag.strengths.length > 0
+            ? `*O que já está ótimo ✅*\n${diag.strengths.slice(0, 3).map(s => `• ${s}`).join('\n')}\n\n`
+            : '';
         const fallbackActionsList = diag.suggestedActions
+            .slice(0, 4)
             .map((act, idx) => `*${idx + 1}.* ${act}`)
             .join('\n');
-        const introSegmentText = isTrialSegment
-            ? `acompanhei seus primeiros dias no período de teste na Yelo (*${matches14d} aparições em matches*, *${views14d} visitas no perfil* e *${clicks14d} cliques no WhatsApp* nos últimos dias)`
-            : `acompanhei o desempenho da sua assinatura nos últimos 14 dias na Yelo (*${matches14d} aparições em matches*, *${views14d} visitas no perfil* e *${clicks14d} cliques no WhatsApp*)`;
         const bottleneckNoteText = diag.bottleneckType === 'page_conversion_bottleneck'
-            ? `O seu perfil já está atraindo visitas na página, mas os pacientes ainda não estão avançando para o clique no WhatsApp. *Possível motivo identificado:* ${diag.possibleCause}.`
-            : `Notei que o seu perfil ainda está com pouca visibilidade de alcance nas buscas. *Possível motivo identificado:* ${diag.possibleCause}.`;
+            ? `O seu perfil já está atraindo visitas na página, mas os pacientes ainda não estão avançando para o clique no WhatsApp. *Principais pontos observados:* ${diag.possibleCause}.`
+            : diag.bottleneckType === 'match_to_profile_bottleneck'
+                ? `Você apareceu em *${matches14d} matches*, mas poucos pacientes clicaram para abrir seu perfil completo. *Principais pontos observados:* ${diag.possibleCause}.`
+                : `Notei que o seu perfil ainda está com pouca visibilidade de alcance nas buscas. *Principais pontos observados:* ${diag.possibleCause}.`;
 
-        const fallbackLowPerfCopy = `Olá, ${psi.nome.split(' ')[0]}! Tudo bem? 🌿\n\nEstive olhando seu perfil por aqui e ${introSegmentText}.\n\n${bottleneckNoteText}\n\n*O que recomendo ajustar agora 🔧*\n${fallbackActionsList}\n\nSe quiser revisar esses pontos comigo agora, é só me responder por aqui! Estamos juntos. 🌿`;
+        const fallbackLowPerfCopy = `Olá, ${psi.nome.split(' ')[0]}! Tudo bem? 🌿\n\nAcompanhei o desempenho da sua assinatura nos últimos 14 dias na Yelo (*${matches14d} aparições em matches*, *${views14d} visitas no perfil* e *${clicks14d} cliques no WhatsApp*).\n\n${bottleneckNoteText}\n\n${strengthsBlock}*O que recomendo ajustar agora 🔧*\n${fallbackActionsList}\n\nSe quiser revisar esses pontos comigo agora, é só me responder por aqui! Estamos juntos. 🌿`;
 
         if (psiId === 99999 || !process.env.GEMINI_API_KEY) {
             console.warn("⚠️ MOCK: Utilizando texto gerado localmente para o Diagnóstico IA.");
@@ -644,6 +876,9 @@ Retorne SOMENTE um JSON com a seguinte estrutura (não use blocos markdown de c�
                 diagnosis: diag.diagnosisSummary,
                 possibleCause: diag.possibleCause,
                 bottleneckType: diag.bottleneckType,
+                bottleneckLabel: diag.bottleneckLabel,
+                strengths: diag.strengths,
+                suggestedActions: diag.suggestedActions,
                 whatsappCopy: fallbackLowPerfCopy,
                 history: history
             });
@@ -660,10 +895,10 @@ Retorne SOMENTE um JSON com a seguinte estrutura (não use blocos markdown de c�
                     generationConfig: {
                         responseMimeType: "application/json",
                         temperature: 0.3,
-                        maxOutputTokens: 650
+                        maxOutputTokens: 950
                     }
                 });
-                const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout de IA (7s)')), 7000));
+                const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout de IA (10s)')), 10000));
                 const result = await Promise.race([
                     model.generateContent({
                         contents: [{ role: 'user', parts: [{ text: prompt }] }]
@@ -706,6 +941,9 @@ Retorne SOMENTE um JSON com a seguinte estrutura (não use blocos markdown de c�
             diagnosis: aiData.diagnosis,
             possibleCause: diag.possibleCause,
             bottleneckType: diag.bottleneckType,
+            bottleneckLabel: diag.bottleneckLabel,
+            strengths: diag.strengths,
+            suggestedActions: diag.suggestedActions,
             whatsappCopy: aiData.whatsappCopy,
             history: updatedHistory
         });
@@ -1291,4 +1529,12 @@ Seu perfil obteve:
         console.error('Erro generateAiExpiringTrialMessage:', e);
         res.status(500).json({ error: 'Erro interno ao processar mensagem.' });
     }
+};
+
+exports._test = {
+    diagnoseLowPerformanceProfile,
+    isPayingSubscriber,
+    detectBioFilterMismatches,
+    getLiveGoogleReviewsStats,
+    resolveBottleneckType
 };

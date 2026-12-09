@@ -1421,7 +1421,7 @@ exports.getPendingActions = async (req, res) => {
             });
         }
 
-        // 6. Consultor IA (Performance Baixa no Trial de 7 dias e em Assinaturas Ativas)
+        // 6. Consultor IA (Apenas Assinaturas Pagantes Ativas — Trial já recebe a primeira sugestão)
         try {
             const perfController = require('./adminPerformanceController');
             if (perfController && perfController.getLowPerformanceData) {
@@ -1429,9 +1429,10 @@ exports.getPendingActions = async (req, res) => {
                 if (perfData && perfData.psychologists) {
                     perfData.psychologists.forEach(p => {
                         if (!p.telefone || String(p.telefone).trim() === '') return;
-                        if (p.status !== 'active') return;
+                        if (p.status !== 'active' || p.is_exempt || p.plano === 'Comunidade') return;
+                        if (!p.subscriptionId && !(Number(p.subscription_payments_count || 0) > 0)) return;
                         const pExpiresAt = p.planExpiresAt ? new Date(p.planExpiresAt) : null;
-                        if (!p.is_exempt && (!pExpiresAt || pExpiresAt <= now)) return;
+                        if (!pExpiresAt || pExpiresAt <= now) return;
 
                         pendingList.push({
                             ...p,
@@ -1443,7 +1444,7 @@ exports.getPendingActions = async (req, res) => {
                             suggestedActions: Array.isArray(p.suggestedActions) ? p.suggestedActions : [],
                             metrics: {
                                 ...(p.metrics || {}),
-                                performanceSegment: p.performanceSegment || 'paid',
+                                performanceSegment: 'paid',
                                 matches_14d: p.matches_14d ?? 0,
                                 views_14d: p.views_14d ?? 0,
                                 clicks_14d: p.clicks_14d ?? 0,

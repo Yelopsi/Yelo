@@ -73,17 +73,19 @@ function formatForWhatsApp(text, options = {}) {
     }
 
     cleaned = cleaned
-        // Corrige espaços inválidos dentro de asteriscos do WhatsApp (* texto * -> *texto*)
-        // Usa apenas espaços horizontais [ \t] para jamais colapsar quebras de linha
-        .replace(/\*[ \t]+([^*\n]+?)[ \t]+\*/g, '*$1*')
-        .replace(/\*[ \t]+([^*\n]+?)\*/g, '*$1*')
-        .replace(/\*([^*\n]+?)[ \t]+\*/g, '*$1*')
-        // Garante espaço após *negrito* quando colado a próxima palavra (preserva pontuação como , . :)
-        .replace(/\*([^*\n]+?)\*(?=[A-Za-zÀ-ÿ0-9])/g, '*$1* ')
-        // Corrige espaços inválidos dentro de itálicos do WhatsApp (_ texto _ -> _texto_)
-        .replace(/_[ \t]+([^_\n]+?)[ \t]+_/g, '_$1_')
-        .replace(/_[ \t]+([^_\n]+?)_/g, '_$1_')
-        .replace(/_([^_\n]+?)[ \t]+_/g, '_$1_')
+        // Corrige espaços inválidos dentro de negrito (* texto * -> *texto*) pareado na mesma linha,
+        // sem cruzar fechamentos para o próximo bloco, e garante espaço após *negrito* colado a letra/dígito.
+        .replace(/\*([^*\n]+?)\*([A-Za-zÀ-ÿ0-9])?/g, (match, inner, nextChar) => {
+            const trimmed = inner.replace(/^[ \t]+|[ \t]+$/g, '');
+            if (!trimmed) return match;
+            return `*${trimmed}*${nextChar ? ' ' + nextChar : ''}`;
+        })
+        // Corrige espaços inválidos dentro de itálico (_ texto _ -> _texto_) sem afetar underscores de URLs.
+        .replace(/_([^_\n]+?)_/g, (match, inner) => {
+            if (!/^[ \t]|[ \t]$/.test(inner)) return match;
+            const trimmed = inner.replace(/^[ \t]+|[ \t]+$/g, '');
+            return trimmed ? `_${trimmed}_` : match;
+        })
         // Remove espaços sobrando ao final de cada linha mantendo as quebras intactas
         .replace(/[ \t]+$/gm, '')
         // Limpa quebras de linha triplas ou maiores
