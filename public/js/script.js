@@ -63,6 +63,17 @@ function captureUTMs() {
             hasUTMs = true;
         }
     });
+
+    // Blindagem V6.1: se o clique veio do Google Ads via auto-tagging (gclid/gbraid/wbraid) sem utm_source explícita,
+    // atribui google_ads para o Motor V6.1 sem remover o parâmetro da URL antes do GA4/gtag ler.
+    if (!globalUtms.utm_source && (urlParams.has('gclid') || urlParams.has('gbraid') || urlParams.has('wbraid'))) {
+        globalUtms.utm_source = 'google_ads';
+        localStorage.setItem('yelo_utm_source', 'google_ads');
+        if (!localStorage.getItem('yelo_first_utm_source')) {
+            localStorage.setItem('yelo_first_utm_source', 'google_ads');
+        }
+        hasUTMs = true;
+    }
     
     if (hasUTMs) {
         // Save new global format

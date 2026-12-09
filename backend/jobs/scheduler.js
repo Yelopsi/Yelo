@@ -115,9 +115,10 @@ cron.schedule('0 4 * * *', () => {
 
 /**
  * Tarefa 8: Gestão Inteligente de Tráfego Pago & Reavaliação Estratégica (Ciclos de 14 dias)
- * - Revisão de 24/11/2026 concluída: Google Ads fixado no teto disciplinado de R$ 90,00/dia e Motor V6.1 100% blindado para pagantes.
+ * - Revisão de 09/12/2026 concluída: Busca SP bateu CPC R$ 4,34 (<= R$ 5) e CPA R$ 19,21 (<= R$ 22), Conexão Final 37,5% e 0% vazamento V6.1 pós-virada.
+ * - Otimização aplicada em 09/12: Especialidades Match migrado para TARGET_CPA (R$ 22 / Teto CPC R$ 5) e grupos Psicanálise/Casal pausados.
  * - Balanceador da Black Friday desativado por padrão pós-24/11 (só roda se ENABLE_BLACK_FRIDAY_AUTO='true' explícito).
- * - Próxima Reavaliação Estratégica agendada para 08/12/2026 (nova janela de 14 dias).
+ * - Próxima Reavaliação Estratégica agendada para 23/12/2026 (nova janela de 14 dias).
  */
 async function checkAndExecuteTrafficScalingJobs() {
     try {
@@ -232,15 +233,15 @@ async function checkAndExecuteTrafficScalingJobs() {
             }
         }
 
-        // 4. Próxima Reavaliação Estratégica: 08/12/2026 (Janela de 14 dias pós-24/11)
-        if (brtDateStr >= '2026-12-08') {
+        // 4. Próxima Reavaliação Estratégica: 23/12/2026 (Janela de 14 dias pós-09/12)
+        if (brtDateStr >= '2026-12-23') {
             const existingReviewDec = await db.AdminAdjustment.findOne({
-                where: { title: { [db.Sequelize.Op.like]: '%Reavaliação Estratégica: Tráfego Pago & Motor V6.1 (Ciclo 08/12)%' } }
+                where: { title: { [db.Sequelize.Op.like]: '%Reavaliação Estratégica: Tráfego Pago, Especialidades & Retenção (Ciclo 23/12)%' } }
             });
 
             if (!existingReviewDec) {
                 await db.AdminAdjustment.create({
-                    title: '🎯 Reavaliação Estratégica: Tráfego Pago & Motor V6.1 (Ciclo 08/12)',
+                    title: '🎯 Reavaliação Estratégica: Tráfego Pago, Especialidades & Retenção (Ciclo 23/12)',
                     target_page: 'admin_cmo_metrics.html',
                     file_path: 'admin/admin_cmo_metrics.html',
                     category: 'Marketing & Growth',
@@ -248,9 +249,9 @@ async function checkAndExecuteTrafficScalingJobs() {
                     device: 'todos',
                     priority: 'alta',
                     status: 'pendente',
-                    notes: `Janela de 14 dias (24/11 a 08/12) concluída em ${brtDateStr}. Realizar reavaliação completa no Painel do CMO e no Funil B2C: 1) Impacto do Teto de CPC R$ 5,00 e CPA R$ 22,00 no Google Ads (meta: cair CPC de R$ 7,76 para <= R$ 5,00 e subir volume de cliques/dia com R$ 90/dia); 2) Impacto do botão direto "Chamar no WhatsApp" em /resultados na taxa de Conexão Final (meta: subir de 30,8% para 35-40%); 3) Confirmar 0% de vazamento de cliques pagos para trials no Motor V6.1; 4) Retenção da base pagante e eficiência do Meta Ads (R$ 24/dia).`
+                    notes: `Janela de 14 dias (09/12 a 23/12) concluída em ${brtDateStr}. Avaliar no Painel do CMO e Funil B2C: 1) CPA da campanha Especialidades Match após ativar TARGET_CPA R$ 22 / Teto CPC R$ 5 e pausar Psicanálise e Casal; 2) Manutenção da Busca SP em R$ 90/dia (CPC <= R$ 5, CPA <= R$ 22); 3) Taxa de fechamento (dealClosed) entre cliques de /resultados (match_card) vs perfil (profile_click_funnel); 4) Redução de churn da base pagante (pagantes com 0 cliques) e CPM/CAC do Meta Ads pós-novos criativos paralelos ao Bloco de Notas.`
                 });
-                console.log('🎯 [CRON TRAFFIC] Alerta de Reavaliação Estratégica (08/12) criado no painel admin.');
+                console.log('🎯 [CRON TRAFFIC] Alerta de Reavaliação Estratégica (23/12) criado no painel admin.');
             }
         }
 

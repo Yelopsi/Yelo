@@ -1,5 +1,39 @@
 [
   {
+    "id": "change-git-3cb71a0d",
+    "date": "2026-12-09T22:30:17.000Z",
+    "commit": "3cb71a0d",
+    "author": "Anderson",
+    "title": "Novo: Permitir edicao da propria avaliacao e manter bolinha do hub ativo na bottom nav (reviews,nav)",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "permitir edicao da propria avaliacao e manter bolinha do hub ativo na bottom nav",
+    "description": "Commit registrado no repositório: \"feat(reviews,nav): permitir edicao da propria avaliacao e manter bolinha do hub ativo na bottom nav\". Arquivos modificados: backend/.data/system_changelog.json, backend/controllers/reviewController.js, backend/data/system_changelog.json, backend/routes/reviewRoutes.js, mobile/src/app/(tabs)/_layout.tsx (+7 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #3cb71a0d"
+    },
+    "after": {
+      "nova_versao": "permitir edicao da propria avaliacao e manter bolinha do hub ativo na bottom nav"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/controllers/reviewController.js",
+      "backend/data/system_changelog.json",
+      "backend/routes/reviewRoutes.js",
+      "mobile/src/app/(tabs)/_layout.tsx",
+      "mobile/src/app/[slug].tsx",
+      "public/css/components/psi_nav.css",
+      "public/js/psi_perfil_publico.js",
+      "public/psi/psi_dashboard.js",
+      "security/reports/gate_report.json",
+      "views/partials/psi_reviews_section.ejs",
+      "views/psi_perfil_publico.ejs"
+    ]
+  },
+  {
     "id": "change-git-e3088a24",
     "date": "2026-12-09T01:36:33.000Z",
     "commit": "e3088a24",

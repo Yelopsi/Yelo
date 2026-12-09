@@ -759,9 +759,9 @@ export default function AdminVisaoGeralScreen() {
             <Feather name="chevron-right" size={16} color="#166534" />
           </TouchableOpacity>
 
-          {/* Alerta Programado: Reavaliação Estratégica (08/12) */}
+          {/* Alerta Programado: Reavaliação Estratégica (23/12) */}
           {(() => {
-            const target = new Date('2026-12-08T00:00:00-03:00');
+            const target = new Date('2026-12-23T00:00:00-03:00');
             const diffDays = Math.ceil((target.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
             const isDue = diffDays <= 0;
             const isTomorrow = diffDays === 1;
@@ -780,13 +780,13 @@ export default function AdminVisaoGeralScreen() {
                       <Text className="font-bold text-[#dc2626]">
                         {diffDays === 0 ? '🚨 Hoje é o dia da Reavaliação Estratégica!' : `⚠️ Reavaliação Estratégica Pendente (${Math.abs(diffDays)}d atrás):`}
                       </Text>{' '}
-                      Avalie Teto CPC R$ 5,00 (Google Ads R$ 90/dia), Botão WhatsApp em /resultados, Meta Ads e Motor V6.1.
+                      Avalie Especialidades Match (TARGET_CPA R$ 22), Busca SP R$ 90/dia, match_card vs perfil, Meta Ads e Retenção/Churn.
                     </Text>
                   ) : (
                     <Text className="font-sans text-[#1e293b] text-[13px]">
-                      <Text className="font-bold text-[#1e3a8a]">Reavaliação Estratégica:</Text> Tráfego & Motor V6.1 em{' '}
+                      <Text className="font-bold text-[#1e3a8a]">Reavaliação Estratégica:</Text> Tráfego, Especialidades &amp; Retenção em{' '}
                       <Text className="font-bold" style={{ color: accentColor }}>
-                        {isTomorrow ? 'Amanhã (08/12)!' : `Faltam ${diffDays} dias (08/12)`}
+                        {isTomorrow ? 'Amanhã (23/12)!' : `Faltam ${diffDays} dias (23/12)`}
                       </Text>.
                     </Text>
                   )}

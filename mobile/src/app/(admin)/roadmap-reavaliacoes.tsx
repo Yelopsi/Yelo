@@ -52,7 +52,7 @@ export default function AdminRoadmapReavaliacoesScreen() {
   }, []);
 
   const seoCountdown = formatCountdown('2026-12-14T00:00:00-03:00');
-  const trafficCountdown = formatCountdown('2026-12-08T00:00:00-03:00');
+  const trafficCountdown = formatCountdown('2026-12-23T00:00:00-03:00');
 
   return (
     <ScrollView
@@ -91,7 +91,7 @@ export default function AdminRoadmapReavaliacoesScreen() {
           </View>
           <View className="bg-white/15 border border-white/25 rounded-xl px-3 py-1.5">
             <Text className="font-sans text-white/70 text-[9.5px] uppercase font-bold">Tráfego &amp; V6.1</Text>
-            <Text className="font-sans text-[#FFEE8C] text-[12px] font-bold">08/12 · {trafficCountdown}</Text>
+            <Text className="font-sans text-[#FFEE8C] text-[12px] font-bold">23/12 · {trafficCountdown}</Text>
           </View>
           <View className="bg-white/15 border border-white/25 rounded-xl px-3 py-1.5">
             <Text className="font-sans text-white/70 text-[9.5px] uppercase font-bold">Novos Planos</Text>
@@ -142,7 +142,7 @@ export default function AdminRoadmapReavaliacoesScreen() {
           </Text>
         </TouchableOpacity>
 
-        {/* 08/12 Tráfego & Motor V6.1 */}
+        {/* 23/12 Tráfego, Especialidades & Retenção */}
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={() => router.push('/(admin)/crm-modulo/cmo-metrics')}
@@ -150,7 +150,7 @@ export default function AdminRoadmapReavaliacoesScreen() {
         >
           <View className="flex-row items-center justify-between mb-1.5">
             <View className="bg-[#dbeafe] px-2.5 py-1 rounded-full">
-              <Text className="font-sans font-bold text-[#1e40af] text-[11px]">08/12 · {trafficCountdown}</Text>
+              <Text className="font-sans font-bold text-[#1e40af] text-[11px]">23/12 · {trafficCountdown}</Text>
             </View>
             <View className="flex-row items-center gap-1 bg-white border border-[#bbf7d0] px-2.5 py-1 rounded-full">
               <Text className="font-sans font-bold text-[#1B4332] text-[11px]">Ver no CMO</Text>
@@ -158,10 +158,10 @@ export default function AdminRoadmapReavaliacoesScreen() {
             </View>
           </View>
           <Text className="font-sans font-bold text-[#0f172a] text-[14px] mb-0.5">
-            Tráfego Pago &amp; Motor V6.1
+            Tráfego Pago, Especialidades &amp; Retenção
           </Text>
           <Text className="font-sans text-[#475569] text-[12.5px] leading-[18px]">
-            Avaliar teto CPC R$ 5,00 (Google Ads R$ 90/dia), botão WhatsApp em /resultados, Meta Ads e Motor V6.1.
+            Avaliar Especialidades Match em TARGET_CPA R$ 22, Busca SP (R$ 90/dia), conversão match_card vs perfil, Meta Ads e redução de churn.
           </Text>
         </TouchableOpacity>
 

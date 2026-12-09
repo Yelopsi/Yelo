@@ -604,6 +604,67 @@ class GoogleAdsService {
         }
     }
 
+    /**
+     * Atualiza status de um AdGroup ('ENABLED' ou 'PAUSED') via Google Ads API.
+     */
+    async updateAdGroupStatus(adGroupId, status = 'PAUSED', options = {}) {
+        const validateOnly = Boolean(options.validateOnly);
+        const normalizedStatus = String(status || '').toUpperCase();
+        if (!adGroupId || !['ENABLED', 'PAUSED'].includes(normalizedStatus)) {
+            return { success: false, reason: 'INVALID_AD_GROUP_STATUS_PARAMS' };
+        }
+        if (!this.isConfigured()) {
+            return { success: false, reason: 'GOOGLE_ADS_CONFIGURATION_MISSING' };
+        }
+
+        try {
+            const accessToken = await this.getAccessToken();
+            if (!accessToken) {
+                return { success: false, reason: 'GOOGLE_ADS_AUTH_FAILED' };
+            }
+
+            const customerIdRaw = this.customerId.replace(/-/g, '');
+            const headers = this._buildHeaders(accessToken);
+            const adGroupResourceName = `customers/${customerIdRaw}/adGroups/${String(adGroupId).trim()}`;
+
+            const response = await axios.post(
+                `https://googleads.googleapis.com/v25/customers/${customerIdRaw}/adGroups:mutate`,
+                {
+                    operations: [{
+                        updateMask: 'status',
+                        update: {
+                            resourceName: adGroupResourceName,
+                            status: normalizedStatus
+                        }
+                    }],
+                    validateOnly
+                },
+                { headers }
+            );
+
+            if (!validateOnly) {
+                this.cache.clear();
+            }
+
+            return {
+                success: true,
+                validateOnly,
+                adGroupResourceName,
+                appliedStatus: normalizedStatus,
+                apiResponse: response.data || {}
+            };
+        } catch (error) {
+            const detail = error.response?.data?.error?.message || error.response?.data?.[0]?.error?.message || error.message;
+            console.error('[GoogleAdsService] Falha em updateAdGroupStatus:', detail);
+            return {
+                success: false,
+                validateOnly,
+                reason: 'GOOGLE_ADS_ADGROUP_MUTATE_FAILED',
+                error: detail
+            };
+        }
+    }
+
     mockAccountSpend() {
         return { spend: 850.20, impressions: 110000, clicks: 3200, cpc: 0.26 };
     }

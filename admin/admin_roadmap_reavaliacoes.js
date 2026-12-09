@@ -19,7 +19,7 @@ window.initializePage = async function() {
     }
 
     const seoText = formatCountdown('2026-12-14T00:00:00-03:00');
-    const trafficText = formatCountdown('2026-12-08T00:00:00-03:00');
+    const trafficText = formatCountdown('2026-12-23T00:00:00-03:00');
 
     const seoCd = document.getElementById('rm-cd-seo');
     const trafficCd = document.getElementById('rm-cd-traffic');
@@ -29,7 +29,7 @@ window.initializePage = async function() {
     if (seoCd) seoCd.textContent = seoText;
     if (trafficCd) trafficCd.textContent = trafficText;
     if (chipSeo) chipSeo.textContent = `14/12 · ${seoText}`;
-    if (chipTraffic) chipTraffic.textContent = `08/12 · ${trafficText}`;
+    if (chipTraffic) chipTraffic.textContent = `23/12 · ${trafficText}`;
 
     const marcosEl = document.getElementById('rm-marcos-line');
     if (token) {

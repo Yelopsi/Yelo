@@ -140,8 +140,8 @@ window.initializePage = function() {
 
     function updateScheduledAlerts() {
         updateScheduledAlert({
-            targetIso: '2026-12-08T00:00:00-03:00',
-            shortDate: '08/12',
+            targetIso: '2026-12-23T00:00:00-03:00',
+            shortDate: '23/12',
             cardId: 'card-alert-traffic-review',
             daysId: 'traffic-review-days',
             titleId: 'traffic-review-title',
@@ -152,8 +152,8 @@ window.initializePage = function() {
             defaultBg: '#eff6ff',
             tomorrowAction: 'Preparar análise no CMO',
             dueAction: 'Reavaliar agora no CMO',
-            todayHtml: '<strong>🚨 Hoje é o dia da Reavaliação Estratégica (08/12)!</strong> Avalie Teto CPC R$ 5,00 (Google Ads R$ 90/dia), Botão WhatsApp em /resultados, Meta Ads e Motor V6.1.',
-            overdueHtml: (daysAgo) => `<strong>⚠️ Reavaliação Estratégica Pendente (${daysAgo} dia${daysAgo > 1 ? 's' : ''} atrás):</strong> A janela encerrou em 08/12.`
+            todayHtml: '<strong>🚨 Hoje é o dia da Reavaliação Estratégica (23/12)!</strong> Avalie Especialidades Match (TARGET_CPA R$ 22), Busca SP R$ 90/dia, qualidade match_card vs perfil, Meta Ads e Retenção/Churn.',
+            overdueHtml: (daysAgo) => `<strong>⚠️ Reavaliação Estratégica Pendente (${daysAgo} dia${daysAgo > 1 ? 's' : ''} atrás):</strong> A janela encerrou em 23/12.`
         });
 
         updateScheduledAlert({
