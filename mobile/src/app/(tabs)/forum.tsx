@@ -1246,7 +1246,7 @@ export default function ForumScreen() {
                     </Text>
                     <Text style={styles.closedText}>
                       {activePost.redirectPost?.id
-                        ? 'Este debate foi unificado com o tópico oficial para concentrar as respostas da comunidade. Novos comentários devem ser feitos na discussão principal.'
+                        ? 'Já existe uma discussão ativa sobre este assunto. Encerramos este post para concentrar a troca por lá e você pode continuar a conversa com os colegas na discussão principal.'
                         : 'Este debate foi encerrado para novas interações.'}
                     </Text>
                     {activePost.redirectPost?.id ? (

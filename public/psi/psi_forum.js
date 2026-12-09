@@ -1372,7 +1372,7 @@
                             <div style="background: #f8fafc; border: 1.5px dashed #cbd5e1; border-radius: 14px; padding: 18px 20px; text-align: center; margin: 15px 0;">
                                 <span style="font-size: 1.5rem; display: block; margin-bottom: 6px;">🔒</span>
                                 <p style="color: #475569; font-weight: 700; font-size: 0.92rem; margin: 0 0 6px;">Discussão Encerrada / Redirecionada</p>
-                                <p style="color: #64748b; font-size: 0.84rem; margin: 0 0 12px; max-width: 480px; margin-left: auto; margin-right: auto;">Este debate foi unificado com o tópico oficial para concentrar as respostas da comunidade. Novos comentários devem ser feitos na discussão principal:</p>
+                                <p style="color: #64748b; font-size: 0.84rem; margin: 0 0 12px; max-width: 480px; margin-left: auto; margin-right: auto;">Já existe uma discussão ativa sobre este assunto. Encerramos este post para concentrar a troca por lá e você pode continuar a conversa com os colegas na discussão principal:</p>
                                 <button type="button" class="btn btn-principal" onclick="window.yeloOpenForumPost(${post.redirectPost.id})" style="padding: 8px 20px; border-radius: 50px; font-size: 0.86rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">
                                     <span>Ir para a Discussão Principal</span>
                                     <span>➔</span>
