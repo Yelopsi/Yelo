@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Tabs, useRootNavigation, useRouter } from 'expo-router';
+import { Tabs, useRootNavigation, useRouter, useSegments, usePathname } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   Text,
@@ -97,10 +97,60 @@ const TabLabelWithDot = ({ label, focused, color }: { label: string; focused: bo
   </View>
 );
 
+const CLINICA_HUB_ROUTES = new Set([
+  'clinica',
+  'pacientes',
+  'financeiro',
+  'analytics',
+  'favoritos-analytics',
+  'calculadora',
+  'manual-conversao',
+  'seguranca-clinica',
+]);
+
+const EVOLUCAO_HUB_ROUTES = new Set([
+  'evolucao',
+  'historico_contatos',
+  'forum',
+  'blog',
+  'comunidade',
+  'comunidade_yelo',
+  'jornada',
+]);
+
+const AJUSTES_HUB_ROUTES = new Set([
+  'ajustes',
+  'meu_perfil',
+  'assinatura',
+  'notificacoes',
+  'fale_com_a_yelo',
+  'novidades',
+  'sair',
+]);
+
+function resolveActiveHub(segments: string[], pathname: string): 'index' | 'clinica' | 'evolucao' | 'ajustes' | null {
+  let currentSegment = '';
+  if (Array.isArray(segments) && segments.length > 0) {
+    currentSegment = segments[0] === '(tabs)' ? (segments[1] || 'index') : segments[0];
+  } else {
+    const cleanPath = String(pathname || '').replace(/^\/+|\/+$/g, '');
+    currentSegment = cleanPath.split('/')[0] || 'index';
+  }
+
+  if (CLINICA_HUB_ROUTES.has(currentSegment)) return 'clinica';
+  if (EVOLUCAO_HUB_ROUTES.has(currentSegment)) return 'evolucao';
+  if (AJUSTES_HUB_ROUTES.has(currentSegment)) return 'ajustes';
+  if (currentSegment === 'index' || currentSegment === '') return 'index';
+  return null;
+}
+
 export default function TabLayout() {
   const { user, loading, signOut } = useAuth();
   const router = useRouter();
   const rootNavigation = useRootNavigation();
+  const segments = useSegments();
+  const pathname = usePathname();
+  const activeHub = resolveActiveHub(segments as string[], pathname);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const hasRedirectedRef = useRef(false);
@@ -228,32 +278,44 @@ export default function TabLayout() {
           name="index"
           options={{
             title: 'Início',
-            tabBarIcon: ({ focused }) => <HomeIcon color={focused ? '#1B4332' : '#9ca3af'} />,
-            tabBarLabel: ({ focused }) => <TabLabelWithDot label="Início" focused={focused} />,
+            tabBarIcon: ({ focused }) => {
+              const isActive = focused || activeHub === 'index';
+              return <HomeIcon color={isActive ? '#1B4332' : '#9ca3af'} />;
+            },
+            tabBarLabel: ({ focused }) => <TabLabelWithDot label="Início" focused={focused || activeHub === 'index'} />,
           }}
         />
         <Tabs.Screen
           name="clinica"
           options={{
             title: 'Clínica',
-            tabBarIcon: ({ focused }) => <ClinicaIcon color={focused ? '#1B4332' : '#9ca3af'} />,
-            tabBarLabel: ({ focused }) => <TabLabelWithDot label="Clínica" focused={focused} />,
+            tabBarIcon: ({ focused }) => {
+              const isActive = focused || activeHub === 'clinica';
+              return <ClinicaIcon color={isActive ? '#1B4332' : '#9ca3af'} />;
+            },
+            tabBarLabel: ({ focused }) => <TabLabelWithDot label="Clínica" focused={focused || activeHub === 'clinica'} />,
           }}
         />
         <Tabs.Screen
           name="evolucao"
           options={{
             title: 'Evolução',
-            tabBarIcon: ({ focused }) => <EvolucaoIcon color={focused ? '#1B4332' : '#9ca3af'} />,
-            tabBarLabel: ({ focused }) => <TabLabelWithDot label="Evolução" focused={focused} />,
+            tabBarIcon: ({ focused }) => {
+              const isActive = focused || activeHub === 'evolucao';
+              return <EvolucaoIcon color={isActive ? '#1B4332' : '#9ca3af'} />;
+            },
+            tabBarLabel: ({ focused }) => <TabLabelWithDot label="Evolução" focused={focused || activeHub === 'evolucao'} />,
           }}
         />
         <Tabs.Screen
           name="ajustes"
           options={{
             title: 'Ajustes',
-            tabBarIcon: ({ focused }) => <AjustesIcon color={focused ? '#1B4332' : '#9ca3af'} />,
-            tabBarLabel: ({ focused }) => <TabLabelWithDot label="Ajustes" focused={focused} />,
+            tabBarIcon: ({ focused }) => {
+              const isActive = focused || activeHub === 'ajustes';
+              return <AjustesIcon color={isActive ? '#1B4332' : '#9ca3af'} />;
+            },
+            tabBarLabel: ({ focused }) => <TabLabelWithDot label="Ajustes" focused={focused || activeHub === 'ajustes'} />,
           }}
         />
         <Tabs.Screen

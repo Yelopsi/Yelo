@@ -758,16 +758,17 @@ document.addEventListener('DOMContentLoaded', function () {
             dMainPad.style.paddingRight = '';
         }
 
-        let activeLink = document.querySelector(`.sidebar-nav a[data-page="${url}"]`);
-        let activeBottomLink = document.querySelector(`.bottom-nav-item[data-target-page="${url}"]`);
+        const cleanUrl = String(url || '').split('?')[0].split('#')[0].replace(/^\/psi\//, '');
+        let activeLink = document.querySelector(`.sidebar-nav a[data-page="${cleanUrl}"]`);
+        let activeBottomLink = document.querySelector(`.bottom-nav-item[data-target-page="${cleanUrl}"]`);
 
         if (!activeLink || !activeBottomLink) {
             let hubPage = '';
-            if (['psi_pacientes.html', 'psi_financeiro.html', 'psi_analytics.html', 'psi_favoritos_analytics.html', 'psi_calculadora_honorarios.html', 'psi_manual_conversao.html', 'psi_seguranca_clinica.html'].includes(url)) {
+            if (['psi_pacientes.html', 'psi_financeiro.html', 'psi_analytics.html', 'psi_favoritos_analytics.html', 'psi_calculadora_honorarios.html', 'psi_manual_conversao.html', 'psi_seguranca_clinica.html'].includes(cleanUrl)) {
                 hubPage = 'psi_clinica_hub.html';
-            } else if (['psi_jornada.html', 'psi_blog.html', 'psi_forum.html', 'psi_comunidade.html', 'psi_hub.html', 'psi_lista_espera.html'].includes(url)) {
+            } else if (['psi_historico_contatos.html', 'psi_jornada.html', 'psi_blog.html', 'psi_forum.html', 'psi_forum_modern.html', 'psi_comunidade.html', 'psi_hub.html', 'psi_lista_espera.html'].includes(cleanUrl)) {
                 hubPage = 'psi_evolucao_hub.html';
-            } else if (['psi_meu_perfil.html', 'psi_assinatura.html', 'psi_caixa_de_entrada.html', 'psi_excluir_conta.html', 'psi_novidades.html'].includes(url)) {
+            } else if (['psi_meu_perfil.html', 'psi_assinatura.html', 'psi_caixa_de_entrada.html', 'psi_excluir_conta.html', 'psi_novidades.html'].includes(cleanUrl)) {
                 hubPage = 'psi_ajustes_hub.html';
             }
 
@@ -783,7 +784,7 @@ document.addEventListener('DOMContentLoaded', function () {
         // Destaca o sino no header se for a página de avisos
         const mobileAvisosTrigger = document.getElementById('mobile-avisos-trigger');
         if (mobileAvisosTrigger) {
-            if (url === 'psi_avisos.html') {
+            if (cleanUrl === 'psi_avisos.html') {
                 mobileAvisosTrigger.style.backgroundColor = '#f0fdf4';
                 mobileAvisosTrigger.style.color = 'var(--verde-escuro)';
             } else {

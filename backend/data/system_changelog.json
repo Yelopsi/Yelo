@@ -1,5 +1,33 @@
 [
   {
+    "id": "change-git-e3088a24",
+    "date": "2026-12-09T01:36:33.000Z",
+    "commit": "e3088a24",
+    "author": "Anderson",
+    "title": "Correção: Adequar texto de redirecionamento da Yara e cards Web/App ao fluxo real (forum)",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "adequar texto de redirecionamento da Yara e cards Web/App ao fluxo real",
+    "description": "Commit registrado no repositório: \"fix(forum): adequar texto de redirecionamento da Yara e cards Web/App ao fluxo real\". Arquivos modificados: backend/.data/system_changelog.json, backend/data/system_changelog.json, backend/services/forumMediatorService.js, mobile/src/app/(tabs)/forum.tsx, public/psi/psi_forum.js (+1 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #e3088a24"
+    },
+    "after": {
+      "nova_versao": "adequar texto de redirecionamento da Yara e cards Web/App ao fluxo real"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/data/system_changelog.json",
+      "backend/services/forumMediatorService.js",
+      "mobile/src/app/(tabs)/forum.tsx",
+      "public/psi/psi_forum.js",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
     "id": "change-git-fa3eded6",
     "date": "2026-12-09T01:31:12.000Z",
     "commit": "fa3eded6",

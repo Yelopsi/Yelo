@@ -709,6 +709,47 @@
             color: #1B4332;
             white-space: nowrap;
         }
+        .review-card.is-own-review {
+            border-color: #86efac;
+            background: #f0fdf4;
+        }
+        .review-own-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            background: #dcfce7;
+            color: #166534;
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 999px;
+            border: 1px solid #bbf7d0;
+            white-space: nowrap;
+        }
+        .review-edit-inline-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            background: #ffffff;
+            color: #1B4332;
+            border: 1px solid #1B4332;
+            border-radius: 999px;
+            padding: 3px 10px;
+            font-size: 0.74rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.15s ease, color 0.15s ease;
+            white-space: nowrap;
+            font-family: var(--font-principal);
+        }
+        .review-edit-inline-btn:hover {
+            background: #1B4332;
+            color: #ffffff;
+        }
+        .all-reviews-yelo-item.is-own-review {
+            border-color: #86efac !important;
+            background: #f0fdf4 !important;
+        }
         .btn-more-reviews {
             display: flex;
             align-items: center;
@@ -2142,7 +2183,7 @@
                             reviewStars += `<span style="color: ${i <= review.rating ? '#f59e0b' : '#e5e7eb'};">★</span>`;
                         }
                     %>
-                    <div style="background: #fff; border: 1px solid #e9ecef; border-radius: 16px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.02); box-sizing: border-box; width: 100%;">
+                    <div class="all-reviews-yelo-item" data-review-id="<%= review.id %>" style="background: #fff; border: 1px solid #e9ecef; border-radius: 16px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.02); box-sizing: border-box; width: 100%;">
                         <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px;">
                             <h4 style="margin: 0; font-family: var(--font-principal); color: #333; font-size: 1rem;"><%= review.patientName %></h4>
                             <div><%- reviewStars %></div>
@@ -2278,7 +2319,7 @@
             
             <div id="review-form-container" class="review-form-box" style="margin-top: 0; margin-bottom: 0;">
                 <div class="review-form-header" style="margin-bottom: 20px; display: flex; flex-direction: column; align-items: center; text-align: center;">
-                    <h4 class="review-form-title" style="margin: 0; font-size: 1.4rem; color: #1B4332;">Deixe sua avaliação</h4>
+                    <h4 id="review-modal-title" class="review-form-title" style="margin: 0; font-size: 1.4rem; color: #1B4332;">Deixe sua avaliação</h4>
                     <div class="google-validation-badge" style="margin-top: 10px;" title="Para evitar perfis falsos, todas as avaliações exigem validação do Google."><svg version="1.1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="16" height="16"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.7 17.74 9.5 24 9.5z"></path><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"></path><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"></path><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"></path></svg><span>Validadas pelo <strong>Google</strong></span></div>
                 </div>
                 <form id="form-nova-avaliacao">
@@ -2292,6 +2333,10 @@
                     <textarea name="comentario" placeholder="Escreva como foi sua experiência (opcional)" style="width: 100%; border: 1px solid #ddd; border-radius: 12px; padding: 15px; font-family: var(--font-principal); margin-top: 15px; resize: vertical; min-height: 80px; box-sizing: border-box;"></textarea>
                     <button type="submit" id="btn-submit-review" class="btn btn-principal" style="margin: 15px auto 0 auto; display: block; width: 100%; background: var(--verde-escuro); color: white; border: none; padding: 14px 32px; border-radius: 50px; font-weight: bold; font-size: 1.05rem; cursor: pointer; transition: transform 0.2s; box-shadow: 0 4px 15px rgba(27,67,50,0.2);">Avaliar Profissional</button>
                 </form>
+                <div id="review-edit-auth-hint" style="margin-top: 14px; text-align: center; font-size: 0.84rem; color: #64748b;">
+                    Já avaliou este profissional?
+                    <button type="button" id="btn-auth-edit-review" style="background: none; border: none; padding: 0; color: #1B4332; font-weight: 700; text-decoration: underline; cursor: pointer; font-family: inherit; font-size: inherit;">Entrar com Google para editar</button>
+                </div>
             </div>
         </div>
     </div>

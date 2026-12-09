@@ -51,7 +51,7 @@
                                         const authorInitial = (authorLabel.trim()[0] || 'A').toUpperCase();
                                         const formattedDate = review.createdAt ? new Date(review.createdAt).toLocaleDateString('pt-BR') : '';
                                 %>
-                                <article class="review-card" onclick="document.getElementById('all-reviews-view').style.display='block'; document.body.style.overflow='hidden';">
+                                <article class="review-card" data-review-id="<%= review.id %>" onclick="document.getElementById('all-reviews-view').style.display='block'; document.body.style.overflow='hidden';">
                                     <div>
                                         <div class="review-card-head">
                                             <div class="review-card-author">

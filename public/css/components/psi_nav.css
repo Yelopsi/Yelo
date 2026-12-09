@@ -196,6 +196,17 @@ a.nav-item-modern.btn-logout-sidebar:hover svg { color: #dc2626; }
     border-radius: 20px; overflow: hidden;
 }
 
+.bottom-nav-item::after {
+    content: '';
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background-color: transparent;
+    margin-top: 2px;
+    transition: background-color 0.2s ease;
+    flex-shrink: 0;
+}
+
 .bottom-nav-item span {
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     max-height: 15px; opacity: 1; transform: scale(1); display: block;
@@ -206,6 +217,7 @@ a.nav-item-modern.btn-logout-sidebar:hover svg { color: #dc2626; }
 .bottom-nav-item svg { width: 22px; height: 22px; stroke-width: 2px; transition: transform 0.3s ease; flex-shrink: 0; }
 
 .bottom-nav-item.active { color: var(--verde-escuro); font-weight: 600; background-color: #f0fdf4; }
+.bottom-nav-item.active::after { background-color: var(--verde-escuro, #1B4332); }
 .bottom-nav-item.active svg { transform: translateY(-2px); }
 
 /* --- BOTÃO HAMBÚRGUER ANTIGO E AJUSTES EXTRAS MOBILE --- */

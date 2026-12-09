@@ -476,11 +476,8 @@ document.addEventListener('DOMContentLoaded', () => {
         // Redes Sociais
         populateSocialLinks(psi);
 
-        // Configura o formulário de avaliação
-        setupReviewForm(psi.id);
-        
-        // Configura modal de avaliação
-        setupReviewModal();
+        // Configura o formulário e modal de avaliação (inclui edição da própria avaliação)
+        setupReviewSection(psi.id);
 
         // Próximo Horário Disponível (A partir de 1h) — respeita preferência de exibição do psicólogo
         if (psi.show_public_availability === false) {
@@ -1087,37 +1084,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    function setupReviewModal() {
-        const btnOpen = document.getElementById('btn-open-review-modal');
-        const modal = document.getElementById('modal-review');
-        const btnClose = document.getElementById('btn-close-review-modal');
-        
-        if (btnOpen && modal) {
-            btnOpen.onclick = () => {
-                modal.style.display = 'flex';
-            };
-        }
-
-        // Se URL tiver ?review=true, abre o modal automaticamente (Link Mágico)
-        try {
-            const urlParams = new URLSearchParams(window.location.search);
-            if (modal && urlParams.get('review') === 'true') {
-                modal.style.display = 'flex';
-                // Remove o parâmetro da URL para não reabrir em refresh
-                window.history.replaceState({}, document.title, window.location.pathname);
-            }
-        } catch(e) {}
-        
-        if (btnClose && modal) {
-            btnClose.onclick = () => { modal.style.display = 'none'; };
-        }
-        if (modal) {
-            modal.addEventListener('click', (e) => {
-                if (e.target === modal) modal.style.display = 'none';
-            });
-        }
-    }
-
     function showToast(message, type = 'success') {
         let container = document.getElementById('pill-notification-container');
         if (!container) {
@@ -1166,28 +1132,204 @@ document.addEventListener('DOMContentLoaded', () => {
         overlay.onclick = (e) => { if(e.target === overlay) closeModal(); };
     }
 
-    function setupReviewForm(psychologistId) {
+    function setupReviewSection(psychologistId) {
         const form = document.getElementById('form-nova-avaliacao');
+        const btnOpen = document.getElementById('btn-open-review-modal');
+        const modal = document.getElementById('modal-review');
+        const btnClose = document.getElementById('btn-close-review-modal');
+        const modalTitle = document.getElementById('review-modal-title');
+        const btnSubmit = document.getElementById('btn-submit-review');
+        const authHint = document.getElementById('review-edit-auth-hint');
+        const btnAuthEdit = document.getElementById('btn-auth-edit-review');
+        const allReviewsView = document.getElementById('all-reviews-view');
+
         if (!form) return;
 
         const draftKey = `review_draft_${psychologistId}`;
-        const savedDraft = localStorage.getItem(draftKey);
+        let myReview = null;
+        let isPatientAuthenticated = false;
 
-        if (savedDraft) {
+        const getAuthHeaders = (explicitToken = null) => {
+            const headers = { 'Content-Type': 'application/json' };
+            const storedToken = explicitToken || localStorage.getItem('Yelo_token');
+            if (storedToken && storedToken !== 'cookie_auth_active' && storedToken !== 'null' && storedToken !== 'undefined') {
+                headers['Authorization'] = `Bearer ${storedToken}`;
+            }
+            return headers;
+        };
+
+        const syncReviewModalFields = (targetReview = myReview) => {
+            const isEditing = Boolean(targetReview && targetReview.id);
+            if (modalTitle) {
+                modalTitle.textContent = isEditing ? 'Editar sua avaliação' : 'Deixe sua avaliação';
+            }
+            if (btnSubmit) {
+                btnSubmit.textContent = isEditing ? 'Salvar alterações' : 'Avaliar Profissional';
+            }
+            if (authHint) {
+                authHint.style.display = (isEditing || isPatientAuthenticated) ? 'none' : 'block';
+            }
+
+            const commentInput = form.querySelector('textarea[name="comentario"]');
+            form.querySelectorAll('input[name="rating"]').forEach((r) => { r.checked = false; });
+
+            if (isEditing) {
+                if (commentInput) commentInput.value = targetReview.comment || '';
+                const starEl = form.querySelector(`input[name="rating"][value="${targetReview.rating}"]`);
+                if (starEl) starEl.checked = true;
+                return;
+            }
+
+            if (commentInput) commentInput.value = '';
+            const savedDraft = localStorage.getItem(draftKey);
+            if (savedDraft) {
+                try {
+                    const { rating, comment } = JSON.parse(savedDraft);
+                    if (comment && commentInput) commentInput.value = comment;
+                    const draftStar = rating ? form.querySelector(`input[name="rating"][value="${rating}"]`) : null;
+                    if (draftStar) draftStar.checked = true;
+                } catch (e) { }
+            }
+        };
+
+        const openReviewModal = (useExisting = Boolean(myReview && myReview.id)) => {
+            if (!modal) return;
+            syncReviewModalFields(useExisting ? myReview : null);
+            modal.style.display = 'flex';
+        };
+
+        const highlightOwnReviewCards = () => {
+            document.querySelectorAll('.review-card.is-own-review, .all-reviews-yelo-item.is-own-review').forEach((el) => {
+                el.classList.remove('is-own-review');
+            });
+            document.querySelectorAll('.review-own-badge, .review-edit-inline-btn, .all-reviews-own-footer').forEach((el) => {
+                el.remove();
+            });
+
+            if (btnOpen) {
+                btnOpen.textContent = (myReview && myReview.id) ? '✏️ Editar minha avaliação' : '+ Escrever avaliação';
+            }
+
+            if (!myReview || !myReview.id) return;
+
+            const selectorId = String(myReview.id);
+
+            // Cards do carrossel horizontal
+            document.querySelectorAll(`#reviews-list-container .review-card[data-review-id="${selectorId}"]`).forEach((card) => {
+                card.classList.add('is-own-review');
+                const footer = card.querySelector('.review-card-footer');
+                if (footer) {
+                    const badge = document.createElement('span');
+                    badge.className = 'review-own-badge';
+                    badge.textContent = 'Sua avaliação';
+
+                    const editBtn = document.createElement('button');
+                    editBtn.type = 'button';
+                    editBtn.className = 'review-edit-inline-btn';
+                    editBtn.textContent = '✏️ Editar';
+                    editBtn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        openReviewModal(true);
+                    });
+
+                    footer.insertBefore(badge, footer.firstChild);
+                    footer.appendChild(editBtn);
+                }
+            });
+
+            // Cards do modal "Todas as Avaliações"
+            document.querySelectorAll(`#all-reviews-view .all-reviews-yelo-item[data-review-id="${selectorId}"]`).forEach((item) => {
+                item.classList.add('is-own-review');
+                const ownBar = document.createElement('div');
+                ownBar.className = 'all-reviews-own-footer';
+                ownBar.style.cssText = 'display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:12px; padding-top:10px; border-top:1px solid rgba(22,101,52,0.12);';
+
+                const badge = document.createElement('span');
+                badge.className = 'review-own-badge';
+                badge.textContent = 'Sua avaliação';
+
+                const editBtn = document.createElement('button');
+                editBtn.type = 'button';
+                editBtn.className = 'review-edit-inline-btn';
+                editBtn.textContent = '✏️ Editar avaliação';
+                editBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if (allReviewsView) {
+                        allReviewsView.style.display = 'none';
+                        document.body.style.overflow = '';
+                    }
+                    openReviewModal(true);
+                });
+
+                ownBar.appendChild(badge);
+                ownBar.appendChild(editBtn);
+                item.appendChild(ownBar);
+            });
+        };
+
+        const fetchMyReview = async (explicitToken = null) => {
             try {
-                const { rating, comment } = JSON.parse(savedDraft);
-                if (comment) form.querySelector('textarea[name="comentario"]').value = comment;
-                if (rating) form.querySelector(`input[name="rating"][value="${rating}"]`).checked = true;
-            } catch (e) { }
+                const headers = {};
+                const storedToken = explicitToken || localStorage.getItem('Yelo_token');
+                if (storedToken && storedToken !== 'cookie_auth_active' && storedToken !== 'null' && storedToken !== 'undefined') {
+                    headers['Authorization'] = `Bearer ${storedToken}`;
+                }
+                const res = await fetch(`${API_BASE_URL}/api/reviews/my/${psychologistId}`, {
+                    method: 'GET',
+                    headers,
+                    credentials: 'include'
+                });
+                if (!res.ok) return null;
+                const data = await res.json().catch(() => ({}));
+                isPatientAuthenticated = Boolean(data.authenticated);
+                myReview = data.review || null;
+                highlightOwnReviewCards();
+                if (modal && modal.style.display === 'flex') {
+                    syncReviewModalFields(myReview);
+                } else if (authHint) {
+                    authHint.style.display = (myReview || isPatientAuthenticated) ? 'none' : 'block';
+                }
+                return myReview;
+            } catch (e) {
+                return null;
+            }
+        };
+
+        if (btnOpen && modal) {
+            btnOpen.onclick = () => openReviewModal(Boolean(myReview && myReview.id));
         }
 
-        const promptGoogleValidation = (currentRating, currentComment) => {
-            localStorage.setItem(draftKey, JSON.stringify({ rating: currentRating, comment: currentComment }));
+        // Se URL tiver ?review=true, abre o modal automaticamente (Link Mágico)
+        try {
+            const urlParams = new URLSearchParams(window.location.search);
+            if (modal && urlParams.get('review') === 'true') {
+                openReviewModal(Boolean(myReview && myReview.id));
+                window.history.replaceState({}, document.title, window.location.pathname);
+            }
+        } catch (e) {}
+
+        if (btnClose && modal) {
+            btnClose.onclick = () => { modal.style.display = 'none'; };
+        }
+        if (modal) {
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) modal.style.display = 'none';
+            });
+        }
+
+        const promptGoogleValidation = (currentRating, currentComment, mode = 'submit') => {
+            if (mode === 'submit' && currentRating) {
+                localStorage.setItem(draftKey, JSON.stringify({ rating: currentRating, comment: currentComment }));
+            }
+
+            const modalSubtitle = mode === 'lookup'
+                ? 'Entre com a mesma conta Google usada ao avaliar para localizar e editar sua avaliação.'
+                : 'Para garantir autenticidade e evitar perfis falsos, confirme sua identidade com o Google para enviar sua avaliação.';
 
             showModernModal(
                 '🔒',
                 'Identificação Necessária',
-                'Para garantir autenticidade e evitar perfis falsos, confirme sua identidade com o Google para enviar sua avaliação.',
+                modalSubtitle,
                 null,
                 null,
                 'Cancelar',
@@ -1201,11 +1343,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!btnContainer || typeof google === 'undefined' || !google.accounts || !google.accounts.id) return;
                 btnContainer.innerHTML = '';
                 const btnWidth = Math.min(window.innerWidth - 80, 300);
-                google.accounts.id.renderButton(btnContainer, { 
+                google.accounts.id.renderButton(btnContainer, {
                     type: 'standard',
-                    theme: 'outline', 
-                    size: 'large', 
-                    shape: 'pill', 
+                    theme: 'outline',
+                    size: 'large',
+                    shape: 'pill',
                     text: 'continue_with',
                     logo_alignment: 'left',
                     width: btnWidth
@@ -1225,13 +1367,13 @@ document.addEventListener('DOMContentLoaded', () => {
                                     if (btnContainer) {
                                         btnContainer.innerHTML = '<span style="color:#1B4332; font-weight:600; font-size:0.95rem;">Validando identidade...</span>';
                                     }
-                                    const authRes = await fetch(`${API_BASE_URL}/api/patients/google`, { 
-                                        method: 'POST', 
-                                        headers: { 'Content-Type': 'application/json' }, 
+                                    const authRes = await fetch(`${API_BASE_URL}/api/patients/google`, {
+                                        method: 'POST',
+                                        headers: { 'Content-Type': 'application/json' },
                                         credentials: 'include',
-                                        body: JSON.stringify({ token: response.credential, isReviewValidation: true }) 
+                                        body: JSON.stringify({ token: response.credential, isReviewValidation: true })
                                     });
-                                    
+
                                     const authData = await authRes.json().catch(() => ({}));
 
                                     if (authRes.ok && authData.token) {
@@ -1242,15 +1384,26 @@ document.addEventListener('DOMContentLoaded', () => {
                                         const modernOverlay = document.getElementById('modern-modal-overlay');
                                         if (modernOverlay) modernOverlay.remove();
 
-                                        enviarAvaliacao(authData.token, currentRating, currentComment);
-                                    } else { 
+                                        if (mode === 'lookup') {
+                                            const found = await fetchMyReview(authData.token);
+                                            if (found) {
+                                                openReviewModal(true);
+                                                showToast('Sua avaliação foi carregada para edição.', 'success');
+                                            } else {
+                                                syncReviewModalFields(null);
+                                                showToast('Você ainda não avaliou este profissional. Pode enviar sua avaliação agora!', 'info');
+                                            }
+                                        } else {
+                                            enviarAvaliacao(authData.token, currentRating, currentComment);
+                                        }
+                                    } else {
                                         console.error('[Google Auth Error]:', authRes.status, authData);
-                                        showToast(authData.error || "Falha na autenticação com Google.", "error"); 
+                                        showToast(authData.error || 'Falha na autenticação com Google.', 'error');
                                         renderButtonOnly();
                                     }
-                                } catch (error) { 
+                                } catch (error) {
                                     console.error('[Google Auth Connection Error]:', error);
-                                    showToast("Erro de conexão ao validar Google.", "error"); 
+                                    showToast('Erro de conexão ao validar Google.', 'error');
                                     renderButtonOnly();
                                 }
                             },
@@ -1286,43 +1439,90 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         };
 
+        if (btnAuthEdit) {
+            btnAuthEdit.onclick = () => promptGoogleValidation(null, null, 'lookup');
+        }
+
         const enviarAvaliacao = async (authToken, ratingVal, commentVal) => {
+            const isEditing = Boolean(myReview && myReview.id);
             const btn = form.querySelector('button[type="submit"]');
-            const originalText = btn ? btn.textContent : 'Avaliar Profissional';
-            if (btn) { btn.disabled = true; btn.textContent = "Enviando..."; }
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = isEditing ? 'Salvando...' : 'Enviando...';
+            }
 
             try {
-                const headers = { 'Content-Type': 'application/json' };
-                if (authToken && authToken !== 'cookie_auth_active') {
-                    headers['Authorization'] = `Bearer ${authToken}`;
-                }
+                const headers = getAuthHeaders(authToken);
+                const endpoint = isEditing
+                    ? `${API_BASE_URL}/api/reviews/${myReview.id}`
+                    : `${API_BASE_URL}/api/reviews`;
+                const method = isEditing ? 'PUT' : 'POST';
+                const payload = isEditing
+                    ? { rating: parseInt(ratingVal, 10), comment: commentVal }
+                    : { psychologistId, rating: parseInt(ratingVal, 10), comment: commentVal };
 
-                const response = await fetch(`${API_BASE_URL}/api/reviews`, {
-                    method: 'POST',
+                const response = await fetch(endpoint, {
+                    method,
                     headers,
                     credentials: 'include',
-                    body: JSON.stringify({ psychologistId, rating: parseInt(ratingVal, 10), comment: commentVal })
+                    body: JSON.stringify(payload)
                 });
 
                 if (response.ok) {
-                    showToast("Avaliação enviada com sucesso!", "success");
+                    showToast(isEditing ? 'Avaliação atualizada com sucesso!' : 'Avaliação enviada com sucesso!', 'success');
                     localStorage.removeItem(draftKey);
-                    const modalReview = document.getElementById('modal-review');
-                    if (modalReview) modalReview.style.display = 'none';
-                    setTimeout(() => window.location.reload(), 1500);
+                    if (modal) modal.style.display = 'none';
+                    setTimeout(() => window.location.reload(), 1200);
                 } else if (response.status === 409) {
-                    showToast("Você já avaliou este profissional. Não é possível enviar avaliações duplicadas.", "error");
+                    const errData = await response.json().catch(() => ({}));
+                    if (errData.existingReview && errData.existingReview.id) {
+                        myReview = errData.existingReview;
+                        isPatientAuthenticated = true;
+                        highlightOwnReviewCards();
+                        if (modalTitle) modalTitle.textContent = 'Editar sua avaliação';
+                        if (authHint) authHint.style.display = 'none';
+
+                        showModernModal(
+                            '✏️',
+                            'Você já avaliou este profissional',
+                            'Encontramos sua avaliação anterior. Deseja substituí-la pelo que acabou de preencher ou carregar a anterior para editar?',
+                            'Atualizar minha avaliação',
+                            null,
+                            'Carregar avaliação anterior'
+                        );
+
+                        const primaryBtn = document.getElementById('modal-primary-btn');
+                        const secondaryBtn = document.getElementById('modal-secondary-btn');
+                        const modernOverlay = document.getElementById('modern-modal-overlay');
+
+                        if (primaryBtn) {
+                            primaryBtn.onclick = () => {
+                                if (modernOverlay) modernOverlay.remove();
+                                enviarAvaliacao(authToken, ratingVal, commentVal);
+                            };
+                        }
+                        if (secondaryBtn) {
+                            secondaryBtn.onclick = () => {
+                                if (modernOverlay) modernOverlay.remove();
+                                openReviewModal(true);
+                            };
+                        }
+                    } else {
+                        showToast('Você já avaliou este profissional.', 'info');
+                    }
                 } else if (response.status === 401) {
-                    // Não autenticado: abre validação Google
-                    promptGoogleValidation(ratingVal, commentVal);
+                    promptGoogleValidation(ratingVal, commentVal, 'submit');
                 } else {
                     const errData = await response.json().catch(() => ({}));
-                    showToast(errData.error || "Erro ao enviar avaliação.", "error");
+                    showToast(errData.error || 'Erro ao enviar avaliação.', 'error');
                 }
             } catch (error) {
-                showToast("Erro de conexão.", "error");
+                showToast('Erro de conexão.', 'error');
             } finally {
-                if (btn) { btn.disabled = false; btn.textContent = originalText; }
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = (myReview && myReview.id) ? 'Salvar alterações' : 'Avaliar Profissional';
+                }
             }
         };
 
@@ -1335,17 +1535,18 @@ document.addEventListener('DOMContentLoaded', () => {
             const comment = commentInput ? commentInput.value.trim() : '';
 
             if (!rating) {
-                showToast("Por favor, selecione uma nota (estrelas).", "error");
+                showToast('Por favor, selecione uma nota (estrelas).', 'error');
                 return;
             }
 
             const storedToken = localStorage.getItem('Yelo_token');
             const hasAuthToken = storedToken && storedToken !== 'cookie_auth_active';
 
-            // Tenta enviar diretamente caso o usuário já esteja autenticado via cookie ou token
-            // Se retornar 401, a função enviarAvaliacao automaticamente abre o promptGoogleValidation
             await enviarAvaliacao(hasAuthToken ? storedToken : null, rating, comment);
         };
+
+        syncReviewModalFields(null);
+        fetchMyReview();
     }
 
     function populateSocialLinks(psi) {

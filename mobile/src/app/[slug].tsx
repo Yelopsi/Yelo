@@ -242,6 +242,7 @@ export default function PerfilPublicoScreen() {
   const [reviewRating, setReviewRating] = useState<number>(0);
   const [reviewComment, setReviewComment] = useState('');
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
+  const [myReview, setMyReview] = useState<{ id: number; rating: number; comment: string } | null>(null);
 
   const [nameModalVisible, setNameModalVisible] = useState(false);
   const [guestName, setGuestName] = useState('');
@@ -263,6 +264,13 @@ export default function PerfilPublicoScreen() {
         const data = profileRes.data;
         setPsicologo(data);
         setReviews(Array.isArray(data?.reviews) ? data.reviews : []);
+
+        if (data?.id) {
+          const myRevRes = await api.get(`/api/reviews/my/${data.id}`).catch(() => ({ data: { review: null } }));
+          setMyReview(myRevRes?.data?.review || null);
+        } else {
+          setMyReview(null);
+        }
 
         const slots =
           data?.show_public_availability === false
@@ -538,6 +546,17 @@ export default function PerfilPublicoScreen() {
     }
   };
 
+  const openReviewModal = (useExisting = Boolean(myReview)) => {
+    if (useExisting && myReview) {
+      setReviewRating(Number(myReview.rating) || 0);
+      setReviewComment(myReview.comment || '');
+    } else {
+      setReviewRating(0);
+      setReviewComment('');
+    }
+    setReviewModalVisible(true);
+  };
+
   const handleSubmitReview = async () => {
     if (!psicologo) return;
     if (!reviewRating || reviewRating < 1) {
@@ -545,24 +564,32 @@ export default function PerfilPublicoScreen() {
       return;
     }
 
+    const isEditing = Boolean(myReview?.id);
     setIsSubmittingReview(true);
     try {
-      await api.post('/api/reviews', {
-        psychologistId: psicologo.id,
-        rating: reviewRating,
-        comment: reviewComment.trim(),
-      });
+      if (isEditing && myReview) {
+        await api.put(`/api/reviews/${myReview.id}`, {
+          rating: reviewRating,
+          comment: reviewComment.trim(),
+        });
+      } else {
+        await api.post('/api/reviews', {
+          psychologistId: psicologo.id,
+          rating: reviewRating,
+          comment: reviewComment.trim(),
+        });
+      }
       setReviewModalVisible(false);
       setReviewRating(0);
       setReviewComment('');
-      Alert.alert('Obrigado!', 'Avaliação enviada com sucesso.');
+      Alert.alert('Obrigado!', isEditing ? 'Avaliação atualizada com sucesso.' : 'Avaliação enviada com sucesso.');
       loadProfileData(false);
     } catch (err: any) {
       const status = err?.response?.status;
       if (status === 401) {
         Alert.alert(
           'Identificação Necessária',
-          'Apenas pacientes autenticados podem publicar avaliações. Deseja fazer login agora?',
+          'Apenas pacientes autenticados podem publicar ou editar avaliações. Deseja fazer login agora?',
           [
             { text: 'Cancelar', style: 'cancel' },
             {
@@ -575,7 +602,46 @@ export default function PerfilPublicoScreen() {
           ]
         );
       } else if (status === 409) {
-        Alert.alert('Aviso', 'Você já avaliou este profissional.');
+        const existing = err?.response?.data?.existingReview;
+        if (existing?.id) {
+          setMyReview(existing);
+          Alert.alert(
+            'Você já avaliou este profissional',
+            'Encontramos sua avaliação anterior. Deseja substituí-la pelo que acabou de preencher ou carregar a anterior para editar?',
+            [
+              {
+                text: 'Carregar anterior',
+                onPress: () => {
+                  setReviewRating(Number(existing.rating) || 0);
+                  setReviewComment(existing.comment || '');
+                },
+              },
+              {
+                text: 'Atualizar agora',
+                onPress: async () => {
+                  try {
+                    setIsSubmittingReview(true);
+                    await api.put(`/api/reviews/${existing.id}`, {
+                      rating: reviewRating,
+                      comment: reviewComment.trim(),
+                    });
+                    setReviewModalVisible(false);
+                    setReviewRating(0);
+                    setReviewComment('');
+                    Alert.alert('Obrigado!', 'Avaliação atualizada com sucesso.');
+                    loadProfileData(false);
+                  } catch (putErr: any) {
+                    Alert.alert('Erro', putErr?.response?.data?.error || 'Não foi possível atualizar sua avaliação.');
+                  } finally {
+                    setIsSubmittingReview(false);
+                  }
+                },
+              },
+            ]
+          );
+        } else {
+          Alert.alert('Aviso', 'Você já avaliou este profissional.');
+        }
       } else {
         Alert.alert('Erro', err?.response?.data?.error || 'Não foi possível enviar sua avaliação.');
       }
@@ -765,13 +831,14 @@ export default function PerfilPublicoScreen() {
       const authorLabel = r.patientName || 'Paciente Verificado';
       const authorInitial = (authorLabel.trim()[0] || 'P').toUpperCase();
       const formattedDate = r.createdAt ? new Date(r.createdAt).toLocaleDateString('pt-BR') : '';
+      const isOwn = Boolean(myReview && Number(r.id) === Number(myReview.id));
 
       return (
         <TouchableOpacity
           key={`y-${r.id || i}`}
           activeOpacity={0.85}
           onPress={() => setAllReviewsModalVisible(true)}
-          className={`bg-[#f8faf9] border border-[#e6ece8] rounded-[16px] p-4 justify-between ${cardSizeClass}`}
+          className={`${isOwn ? 'bg-[#f0fdf4] border-[#86efac]' : 'bg-[#f8faf9] border-[#e6ece8]'} border rounded-[16px] p-4 justify-between ${cardSizeClass}`}
         >
           <View>
             <View className="flex-row justify-between items-start gap-2.5 mb-2.5">
@@ -802,8 +869,21 @@ export default function PerfilPublicoScreen() {
           </View>
 
           <View className="pt-2.5 border-t border-black/5 flex-row items-center justify-between gap-2">
-            <Text className="font-sans font-semibold text-[#166534] text-[11.5px]">✓ Avaliação Yelo</Text>
-            {trimmedComment.length > 135 ? (
+            {isOwn ? (
+              <View className="bg-[#dcfce7] border border-[#bbf7d0] px-2 py-0.5 rounded-full">
+                <Text className="font-sans font-bold text-[#166534] text-[11px]">Sua avaliação</Text>
+              </View>
+            ) : (
+              <Text className="font-sans font-semibold text-[#166534] text-[11.5px]">✓ Avaliação Yelo</Text>
+            )}
+            {isOwn ? (
+              <TouchableOpacity
+                onPress={() => openReviewModal(true)}
+                className="bg-white border border-[#1B4332] px-2.5 py-0.5 rounded-full"
+              >
+                <Text className="font-sans font-bold text-[#1B4332] text-[11.5px]">✏️ Editar</Text>
+              </TouchableOpacity>
+            ) : trimmedComment.length > 135 ? (
               <Text className="font-sans font-bold text-[#1B4332] text-[12px]">Ler completo →</Text>
             ) : null}
           </View>
@@ -889,10 +969,12 @@ export default function PerfilPublicoScreen() {
           </View>
 
           <TouchableOpacity
-            onPress={() => setReviewModalVisible(true)}
+            onPress={() => openReviewModal(Boolean(myReview))}
             className="border-[1.5px] border-[#1B4332] rounded-full px-3.5 py-1.5"
           >
-            <Text className="font-sans font-bold text-[#1B4332] text-[12.5px]">+ Escrever avaliação</Text>
+            <Text className="font-sans font-bold text-[#1B4332] text-[12.5px]">
+              {myReview ? '✏️ Editar minha avaliação' : '+ Escrever avaliação'}
+            </Text>
           </TouchableOpacity>
         </View>
 
@@ -1803,27 +1885,49 @@ export default function PerfilPublicoScreen() {
               </View>
             ))}
 
-            {sortedYeloReviews.map((rev, idx) => (
-              <View key={`all-y-${rev.id || idx}`} className="bg-white border border-[#e9ecef] rounded-[16px] p-4">
-                <View className="flex-row justify-between items-center mb-2">
-                  <Text className="font-sans font-semibold text-[#333] text-[15px]">
-                    {rev.patientName || 'Paciente Verificado'}
-                  </Text>
-                  <Text className="text-[#f59e0b] text-[13px]">{'★'.repeat(Number(rev.rating) || 5)}</Text>
-                </View>
-                <Text
-                  className={`font-sans italic leading-5 ${
-                    rev.comment && String(rev.comment).trim()
-                      ? 'text-[#555] text-[14px]'
-                      : 'text-[#888] text-[13px]'
-                  }`}
+            {sortedYeloReviews.map((rev, idx) => {
+              const isOwn = Boolean(myReview && Number(rev.id) === Number(myReview.id));
+              return (
+                <View
+                  key={`all-y-${rev.id || idx}`}
+                  className={`${isOwn ? 'bg-[#f0fdf4] border-[#86efac]' : 'bg-white border-[#e9ecef]'} border rounded-[16px] p-4`}
                 >
-                  {rev.comment && String(rev.comment).trim()
-                    ? `"${String(rev.comment).trim()}"`
-                    : 'Avaliação sem comentário por escrito'}
-                </Text>
-              </View>
-            ))}
+                  <View className="flex-row justify-between items-center mb-2">
+                    <Text className="font-sans font-semibold text-[#333] text-[15px]">
+                      {rev.patientName || 'Paciente Verificado'}
+                    </Text>
+                    <Text className="text-[#f59e0b] text-[13px]">{'★'.repeat(Number(rev.rating) || 5)}</Text>
+                  </View>
+                  <Text
+                    className={`font-sans italic leading-5 ${
+                      rev.comment && String(rev.comment).trim()
+                        ? 'text-[#555] text-[14px]'
+                        : 'text-[#888] text-[13px]'
+                    }`}
+                  >
+                    {rev.comment && String(rev.comment).trim()
+                      ? `"${String(rev.comment).trim()}"`
+                      : 'Avaliação sem comentário por escrito'}
+                  </Text>
+                  {isOwn && (
+                    <View className="flex-row items-center justify-between mt-3 pt-2.5 border-t border-[#166534]/15">
+                      <View className="bg-[#dcfce7] border border-[#bbf7d0] px-2.5 py-0.5 rounded-full">
+                        <Text className="font-sans font-bold text-[#166534] text-[11px]">Sua avaliação</Text>
+                      </View>
+                      <TouchableOpacity
+                        onPress={() => {
+                          setAllReviewsModalVisible(false);
+                          setTimeout(() => openReviewModal(true), 200);
+                        }}
+                        className="bg-white border border-[#1B4332] px-3 py-1 rounded-full"
+                      >
+                        <Text className="font-sans font-bold text-[#1B4332] text-[12px]">✏️ Editar avaliação</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                </View>
+              );
+            })}
           </ScrollView>
 
           {/* Barra Fixa Inferior do Modal (igual psi_perfil_publico.ejs) */}
@@ -1883,7 +1987,9 @@ export default function PerfilPublicoScreen() {
 
               <View className="bg-[#f8f9fa] border border-[#e9ecef] rounded-[16px] p-5">
                 <View className="items-center mb-4">
-                  <Text className="font-title text-[#1B4332] text-[22px] text-center">Deixe sua avaliação</Text>
+                  <Text className="font-title text-[#1B4332] text-[22px] text-center">
+                    {myReview ? 'Editar sua avaliação' : 'Deixe sua avaliação'}
+                  </Text>
                   <View className="mt-2.5 flex-row items-center gap-1.5 bg-white border border-[#e0e0e0] px-3 py-1.5 rounded-full">
                     <GoogleLogoSvg size={15} />
                     <Text className="font-sans text-[#555] text-[12.5px]">
@@ -1919,7 +2025,9 @@ export default function PerfilPublicoScreen() {
                   {isSubmittingReview ? (
                     <ActivityIndicator color="white" />
                   ) : (
-                    <Text className="font-sans font-bold text-white text-[15.5px]">Avaliar Profissional</Text>
+                    <Text className="font-sans font-bold text-white text-[15.5px]">
+                      {myReview ? 'Salvar alterações' : 'Avaliar Profissional'}
+                    </Text>
                   )}
                 </TouchableOpacity>
               </View>
