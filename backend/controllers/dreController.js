@@ -439,10 +439,27 @@ exports.markCnpjNfStatus = async (req, res) => {
         if (!paymentId) {
             return res.status(400).json({ error: 'ID do pagamento inválido.' });
         }
-        const { issued = true, nfNumber = null } = req.body || {};
+        const rawIssued = req.body?.issued;
+        const issued = rawIssued === undefined ? true : (rawIssued === true || rawIssued === 'true');
+        const rawSendEmail = req.body?.sendEmail;
+        const sendEmail = rawSendEmail === true || rawSendEmail === 'true';
+        const nfNumber = req.body?.nfNumber ?? null;
+        const nfUrl = req.body?.nfUrl ?? null;
+
+        if (req.file && req.file.buffer) {
+            const buf = req.file.buffer;
+            const isValidPdf = buf.length >= 5 && buf.subarray(0, 5).toString('ascii') === '%PDF-';
+            if (!isValidPdf) {
+                return res.status(415).json({ error: 'Arquivo inválido. Anexe um PDF válido da NFS-e.' });
+            }
+        }
+
         const result = await dreService.markCnpjNfStatus(paymentId, {
-            issued: Boolean(issued),
-            nfNumber
+            issued,
+            nfNumber,
+            nfUrl,
+            sendEmail,
+            pdfFile: req.file || null
         });
         if (!result) {
             return res.status(404).json({ error: 'Pagamento CNPJ pago não encontrado.' });

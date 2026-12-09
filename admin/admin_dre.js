@@ -125,6 +125,49 @@
         }, 3600);
     }
 
+    function openYeloConfirmModal(title, bodyHtml, onConfirm) {
+        if (typeof window.openConfirmationModal === 'function') {
+            window.openConfirmationModal(title, bodyHtml, onConfirm);
+            return;
+        }
+        const modal = document.getElementById('dre-confirm-fallback-modal');
+        if (!modal) return;
+        const titleEl = document.getElementById('dre-confirm-fallback-title');
+        const bodyEl = document.getElementById('dre-confirm-fallback-body');
+        const okBtn = document.getElementById('dre-confirm-fallback-ok');
+        const cancelBtn = document.getElementById('dre-confirm-fallback-cancel');
+        if (titleEl) titleEl.textContent = title;
+        if (bodyEl) bodyEl.innerHTML = bodyHtml;
+        const close = () => { modal.style.display = 'none'; };
+        if (okBtn) okBtn.onclick = () => { close(); if (typeof onConfirm === 'function') onConfirm(); };
+        if (cancelBtn) cancelBtn.onclick = close;
+        modal.onclick = (e) => { if (e.target === modal) close(); };
+        modal.style.display = 'flex';
+    }
+
+    function formatIsoDateBr(iso) {
+        return iso ? String(iso).split('-').reverse().join('/') : '--';
+    }
+
+    function getPsiFirstName(nome) {
+        const raw = String(nome || '').trim();
+        if (!raw) return 'Profissional';
+        return raw.split(/\s+/)[0] || 'Profissional';
+    }
+
+    function buildMissingNfDataCopy(item) {
+        const firstName = getPsiFirstName(item?.psiNome);
+        const missing = Array.isArray(item?.missingNfFields) ? item.missingNfFields : [];
+        const fieldsList = missing.length > 0
+            ? missing.map(f => `• *${f}*`).join('\n')
+            : '• *Endereço completo e Razão Social*';
+        const hasEmailMissing = missing.includes('E-mail');
+        const valueFmt = fmtCurrency(item?.value || 0);
+        const paidBr = formatIsoDateBr(item?.paidDate);
+
+        return `Olá, ${firstName}! Tudo bem?\n\nPara emitirmos a Nota Fiscal (NFS-e) do seu pagamento na Yelo (referente a ${paidBr}, no valor de *${valueFmt}*, CNPJ ${item?.cnpjFormatted || ''}), identificamos que alguns dados cadastrais obrigatórios para o Emissor Nacional estão incompletos:\n\n${fieldsList}\n\nVocê consegue atualizar esses campos rapidinho em *Ajustes > Meu Perfil* (seção Dados Cadastrais / Endereço)${hasEmailMissing ? '' : ' ou me enviar por aqui'}?\n\nAssim que estiver completo, já emitimos a nota e enviamos diretamente para o seu e-mail. Obrigado! 🌿`;
+    }
+
     function on(el, event, handler) {
         if (!el) return;
         el.addEventListener(event, handler);
@@ -618,16 +661,21 @@
     async function handleClearCardMonth() {
         if (!state.report) return;
         const mk = state.report.meta.selectedMonthKey;
-        if (!window.confirm(`Remover todos os itens da fatura CSV importada de ${mk}?`)) return;
-        try {
-            const res = await apiFetch(`/api/admin/dre/card-transactions?invoiceMonth=${encodeURIComponent(mk)}`, {
-                method: 'DELETE'
-            });
-            showToast(`${res.deletedCount || 0} item(ns) removido(s) da fatura de ${mk}.`);
-            await loadDreData();
-        } catch (err) {
-            showToast(err.message || 'Erro ao limpar fatura importada.', true);
-        }
+        openYeloConfirmModal(
+            'Limpar Fatura Importada',
+            `Deseja remover todos os itens da fatura CSV importada de <strong>${escapeHtml(mk)}</strong>?`,
+            async () => {
+                try {
+                    const res = await apiFetch(`/api/admin/dre/card-transactions?invoiceMonth=${encodeURIComponent(mk)}`, {
+                        method: 'DELETE'
+                    });
+                    showToast(`${res.deletedCount || 0} item(ns) removido(s) da fatura de ${mk}.`);
+                    await loadDreData();
+                } catch (err) {
+                    showToast(err.message || 'Erro ao limpar fatura importada.', true);
+                }
+            }
+        );
     }
 
     function renderAnnualMatrixTable(report) {
@@ -927,27 +975,182 @@
         renderRevenueLedgerRows(report);
     }
 
-    async function toggleCnpjNfMark(paymentId, issued) {
-        let nfNumber = null;
-        if (issued) {
-            const promptVal = window.prompt('Nº da NFS-e emitida no Emissor Nacional (opcional):', '');
-            if (promptVal === null) return;
-            nfNumber = promptVal.trim() || null;
-        } else if (!window.confirm('Voltar este pagamento CNPJ para a fila de NFS-e pendentes?')) {
-            return;
+    function findCnpjItemByPaymentId(paymentId) {
+        const items = (state.report && state.report.cnpjNf && state.report.cnpjNf.items) || [];
+        return items.find(i => String(i.paymentId) === String(paymentId)) || null;
+    }
+
+    function closeCnpjNfIssueModal() {
+        const modal = document.getElementById('dre-nf-issue-modal');
+        if (modal) modal.style.display = 'none';
+        const fileEl = document.getElementById('dre-nf-pdf-file');
+        if (fileEl) fileEl.value = '';
+    }
+
+    function openCnpjNfIssueModal(paymentId) {
+        const item = findCnpjItemByPaymentId(paymentId);
+        if (!item) return;
+        const modal = document.getElementById('dre-nf-issue-modal');
+        if (!modal) return;
+
+        document.getElementById('dre-nf-payment-id').value = item.paymentId;
+        document.getElementById('dre-nf-number').value = item.nfNumber || '';
+        document.getElementById('dre-nf-url').value = item.nfUrl || '';
+        const fileEl = document.getElementById('dre-nf-pdf-file');
+        if (fileEl) fileEl.value = '';
+        const hintEl = document.getElementById('dre-nf-pdf-hint');
+        if (hintEl) hintEl.textContent = 'Se anexado, o PDF segue em anexo automático no e-mail do profissional.';
+
+        const sendChk = document.getElementById('dre-nf-send-email');
+        const targetEl = document.getElementById('dre-nf-email-target');
+        const submitBtn = document.getElementById('dre-nf-issue-submit');
+        const hasEmail = Boolean(item.psiEmail && String(item.psiEmail).trim());
+        if (sendChk) {
+            sendChk.checked = hasEmail;
+            sendChk.disabled = !hasEmail;
+        }
+        if (targetEl) {
+            targetEl.textContent = hasEmail
+                ? `Destinatário: ${item.psiEmail}`
+                : 'Profissional sem e-mail cadastrado — apenas registrará a emissão.';
+        }
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = hasEmail ? '✓ Confirmar e Enviar E-mail' : '✓ Salvar Emissão';
+        }
+
+        const tomadorCard = document.getElementById('dre-nf-tomador-card');
+        if (tomadorCard) {
+            const addrHtml = item.hasFullAddress
+                ? `${escapeHtml(item.addressLine)}${item.cityState ? ` - ${escapeHtml(item.cityState)}` : ''}`
+                : `<span style="color:#b45309; font-weight:600;">Endereço incompleto</span>`;
+            tomadorCard.innerHTML = `
+                <div style="font-weight: 700; color: #0f172a;">${escapeHtml(item.razaoSocial || item.psiNome)}</div>
+                <div style="margin-top: 3px;">CNPJ: <strong>${escapeHtml(item.cnpjFormatted)}</strong> • Valor: <strong>${escapeHtml(fmtCurrency(item.value))}</strong></div>
+                <div style="margin-top: 2px; font-size: 0.78rem; color: #64748b;">${addrHtml}</div>
+            `;
+        }
+
+        modal.style.display = 'flex';
+    }
+
+    async function handleCnpjNfIssueSubmit(e) {
+        e.preventDefault();
+        const paymentId = document.getElementById('dre-nf-payment-id')?.value;
+        if (!paymentId) return;
+
+        const nfNumber = (document.getElementById('dre-nf-number')?.value || '').trim();
+        const nfUrl = (document.getElementById('dre-nf-url')?.value || '').trim();
+        const sendEmail = Boolean(document.getElementById('dre-nf-send-email')?.checked);
+        const fileEl = document.getElementById('dre-nf-pdf-file');
+        const pdfFile = fileEl && fileEl.files && fileEl.files[0] ? fileEl.files[0] : null;
+        const submitBtn = document.getElementById('dre-nf-issue-submit');
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = sendEmail ? 'Enviando...' : 'Salvando...';
         }
 
         try {
-            await apiFetch(`/api/admin/dre/cnpj-nf/${encodeURIComponent(paymentId)}`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ issued, nfNumber })
-            });
-            showToast(issued ? 'NFS-e marcada como emitida.' : 'Pagamento retornado para a fila pendente.');
+            let res;
+            if (pdfFile) {
+                const formData = new FormData();
+                formData.append('issued', 'true');
+                formData.append('sendEmail', sendEmail ? 'true' : 'false');
+                if (nfNumber) formData.append('nfNumber', nfNumber);
+                if (nfUrl) formData.append('nfUrl', nfUrl);
+                formData.append('nfPdf', pdfFile);
+                res = await apiFetch(`/api/admin/dre/cnpj-nf/${encodeURIComponent(paymentId)}`, {
+                    method: 'POST',
+                    body: formData
+                });
+            } else {
+                res = await apiFetch(`/api/admin/dre/cnpj-nf/${encodeURIComponent(paymentId)}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ issued: true, nfNumber: nfNumber || null, nfUrl: nfUrl || null, sendEmail })
+                });
+            }
+
+            const itemRes = res?.item || {};
+            closeCnpjNfIssueModal();
+            if (sendEmail && itemRes.emailSent) {
+                showToast('NFS-e registrada e enviada por e-mail ao profissional!');
+            } else if (sendEmail && itemRes.emailError) {
+                showToast(`NFS-e registrada, mas e-mail falhou: ${itemRes.emailError}`, true);
+            } else {
+                showToast('NFS-e marcada como emitida.');
+            }
             await loadDreData();
         } catch (err) {
-            showToast(err.message || 'Erro ao atualizar status da NFS-e.', true);
+            showToast(err.message || 'Erro ao registrar NFS-e.', true);
+        } finally {
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = '✓ Confirmar e Enviar E-mail';
+            }
         }
+    }
+
+    function confirmUndoCnpjNf(paymentId) {
+        const item = findCnpjItemByPaymentId(paymentId);
+        const label = item ? escapeHtml(item.razaoSocial || item.psiNome) : 'este CNPJ';
+        openYeloConfirmModal(
+            'Desfazer Marcação de NFS-e',
+            `Deseja voltar o pagamento de <strong>${label}</strong> para a fila de NFS-e pendentes?`,
+            async () => {
+                try {
+                    await apiFetch(`/api/admin/dre/cnpj-nf/${encodeURIComponent(paymentId)}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ issued: false })
+                    });
+                    showToast('Pagamento retornado para a fila pendente.');
+                    await loadDreData();
+                } catch (err) {
+                    showToast(err.message || 'Erro ao atualizar status da NFS-e.', true);
+                }
+            }
+        );
+    }
+
+    let activeMissingNfItem = null;
+    function closeCnpjNfMissingModal() {
+        const modal = document.getElementById('dre-nf-missing-modal');
+        if (modal) modal.style.display = 'none';
+        activeMissingNfItem = null;
+    }
+
+    function openCnpjNfMissingModal(paymentId) {
+        const item = findCnpjItemByPaymentId(paymentId);
+        if (!item) return;
+        activeMissingNfItem = item;
+        const modal = document.getElementById('dre-nf-missing-modal');
+        if (!modal) return;
+
+        const psiEl = document.getElementById('dre-nf-missing-psi');
+        const pillsEl = document.getElementById('dre-nf-missing-pills');
+        const copyEl = document.getElementById('dre-nf-missing-copy');
+        const wppBtn = document.getElementById('dre-nf-missing-wpp-btn');
+
+        if (psiEl) {
+            psiEl.innerHTML = `<strong>${escapeHtml(item.razaoSocial || item.psiNome)}</strong> • CNPJ ${escapeHtml(item.cnpjFormatted)}${item.psiTelefone ? ` • ${escapeHtml(item.psiTelefone)}` : ''}`;
+        }
+        if (pillsEl) {
+            const missing = Array.isArray(item.missingNfFields) ? item.missingNfFields : [];
+            pillsEl.innerHTML = missing.length > 0
+                ? missing.map(f => `<span class="dre-pill pill-amber">Falta: ${escapeHtml(f)}</span>`).join('')
+                : '<span class="dre-pill pill-green">Todos os dados principais preenchidos</span>';
+        }
+        if (copyEl) {
+            copyEl.value = buildMissingNfDataCopy(item);
+        }
+        if (wppBtn) {
+            const phoneDigits = String(item.psiTelefone || '').replace(/\D/g, '');
+            wppBtn.disabled = !phoneDigits;
+            wppBtn.title = phoneDigits ? 'Enviar via WhatsApp Web/App' : 'Profissional sem telefone cadastrado';
+        }
+
+        modal.style.display = 'flex';
     }
 
     function renderCnpjNfSection(report) {
@@ -985,7 +1188,7 @@
             return;
         }
 
-        const fmtDateBr = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '--');
+        const fmtDateBr = (iso) => formatIsoDateBr(iso);
 
         tbody.innerHTML = filtered.map(item => {
             let statusPill = '';
@@ -995,20 +1198,37 @@
                 statusPill = `<span class="dre-pill pill-gray">Aguarda ${item.daysRemaining}d</span>`;
             } else {
                 const nfNumTag = item.nfNumber ? ` #${escapeHtml(item.nfNumber)}` : '';
-                statusPill = `<span class="dre-pill pill-green">Emitida${nfNumTag}</span><div style="font-size:0.74rem; color:#64748b; margin-top:3px;">Em ${escapeHtml(fmtDateBr(item.nfIssuedAt))}</div>`;
+                const mailTag = item.nfEmailSentAt
+                    ? `<div style="font-size:0.72rem; color:#15803d; font-weight:600; margin-top:2px;">✉️ E-mail enviado (${escapeHtml(fmtDateBr(item.nfEmailSentAt))})</div>`
+                    : `<div style="font-size:0.72rem; color:#64748b; margin-top:2px;">E-mail não enviado</div>`;
+                statusPill = `<span class="dre-pill pill-green">Emitida${nfNumTag}</span><div style="font-size:0.74rem; color:#64748b; margin-top:3px;">Em ${escapeHtml(fmtDateBr(item.nfIssuedAt))}</div>${mailTag}`;
             }
 
             const titleName = escapeHtml(item.razaoSocial || item.psiNome);
             const subName = item.razaoSocial && item.psiNome && item.razaoSocial !== item.psiNome
                 ? `<div style="font-size:0.75rem; color:#64748b;">Resp.: ${escapeHtml(item.psiNome)}</div>`
                 : '';
+            const missingList = Array.isArray(item.missingNfFields) ? item.missingNfFields : [];
             const addrTxt = item.hasFullAddress
                 ? `${escapeHtml(item.addressLine)}${item.cityState ? ` - ${escapeHtml(item.cityState)}` : ''}${item.cep ? ` (CEP ${escapeHtml(item.cep)})` : ''}`
                 : `<span style="color:#b45309; font-weight:600;">⚠️ Endereço incompleto${item.cep ? ` (CEP ${escapeHtml(item.cep)})` : ''}</span>`;
+            const missingHintHtml = missingList.length > 0 && item.nfStatus !== 'ISSUED'
+                ? `<div style="font-size:0.73rem; color:#b45309; margin-top:3px;"><strong>Faltam para NF:</strong> ${escapeHtml(missingList.join(', '))}</div>`
+                : '';
+
+            const askDataBtn = missingList.length > 0 && item.nfStatus !== 'ISSUED'
+                ? `<button type="button" class="dre-btn dre-btn-outline dre-cnpj-missing-btn" data-pid="${escapeHtml(item.paymentId)}" style="border-color:#f59e0b; color:#b45309; background:#fffbeb;">📋 Pedir dados</button>`
+                : '';
 
             const actionBtn = item.nfStatus === 'ISSUED'
-                ? `<button type="button" class="dre-btn dre-btn-outline dre-cnpj-undo-btn" data-pid="${escapeHtml(item.paymentId)}">Desfazer</button>`
-                : `<button type="button" class="dre-btn ${item.nfStatus === 'READY' ? 'dre-btn-primary' : 'dre-btn-outline'} dre-cnpj-mark-btn" data-pid="${escapeHtml(item.paymentId)}">✓ Marcar NF emitida</button>`;
+                ? `<div style="display:inline-flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+                    <button type="button" class="dre-btn dre-btn-outline dre-cnpj-mark-btn" data-pid="${escapeHtml(item.paymentId)}">✉️ Enviar / Editar</button>
+                    <button type="button" class="dre-btn dre-btn-outline dre-cnpj-undo-btn" data-pid="${escapeHtml(item.paymentId)}">Desfazer</button>
+                   </div>`
+                : `<div style="display:inline-flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+                    ${askDataBtn}
+                    <button type="button" class="dre-btn ${item.nfStatus === 'READY' ? 'dre-btn-primary' : 'dre-btn-outline'} dre-cnpj-mark-btn" data-pid="${escapeHtml(item.paymentId)}">✓ Marcar NF emitida</button>
+                   </div>`;
 
             return `
                 <tr>
@@ -1025,6 +1245,7 @@
                             <button type="button" class="dre-btn dre-btn-outline dre-copy-cnpj-btn" data-cnpj="${escapeHtml(item.cnpj)}" style="padding:2px 8px; font-size:0.72rem;">Copiar</button>
                         </div>
                         <div style="font-size:0.74rem; color:#64748b; margin-top:3px;">${addrTxt}</div>
+                        ${missingHintHtml}
                     </td>
                     <td>
                         <div>${escapeHtml(item.plano)}</div>
@@ -1047,11 +1268,14 @@
                 }
             });
         });
+        tbody.querySelectorAll('.dre-cnpj-missing-btn').forEach(btn => {
+            btn.addEventListener('click', () => openCnpjNfMissingModal(btn.getAttribute('data-pid')));
+        });
         tbody.querySelectorAll('.dre-cnpj-mark-btn').forEach(btn => {
-            btn.addEventListener('click', () => toggleCnpjNfMark(btn.getAttribute('data-pid'), true));
+            btn.addEventListener('click', () => openCnpjNfIssueModal(btn.getAttribute('data-pid')));
         });
         tbody.querySelectorAll('.dre-cnpj-undo-btn').forEach(btn => {
-            btn.addEventListener('click', () => toggleCnpjNfMark(btn.getAttribute('data-pid'), false));
+            btn.addEventListener('click', () => confirmUndoCnpjNf(btn.getAttribute('data-pid')));
         });
     }
 
@@ -1174,13 +1398,19 @@
     }
 
     async function removeRecurringRule(ruleId) {
-        if (!state.report || !window.confirm('Desativar esta automação mensal para os próximos meses? (Lançamentos antigos permanecem salvos.)')) return;
-        const currentRules = (state.report.autoRecurringExpenses || []).filter(r => r.id !== ruleId);
-        try {
-            await saveRecurringRulesList(currentRules, 'Automação recorrente removida.');
-        } catch (err) {
-            showToast(err.message || 'Erro ao remover automação.', true);
-        }
+        if (!state.report) return;
+        openYeloConfirmModal(
+            'Desativar Automação Mensal',
+            'Desativar esta automação mensal para os próximos meses? (Lançamentos antigos permanecem salvos.)',
+            async () => {
+                const currentRules = (state.report.autoRecurringExpenses || []).filter(r => r.id !== ruleId);
+                try {
+                    await saveRecurringRulesList(currentRules, 'Automação recorrente removida.');
+                } catch (err) {
+                    showToast(err.message || 'Erro ao remover automação.', true);
+                }
+            }
+        );
     }
 
     async function loadDreData(forceRefresh) {
@@ -1289,14 +1519,19 @@
     }
 
     async function deleteExpense(id) {
-        if (!window.confirm('Deseja realmente excluir este lançamento contábil?')) return;
-        try {
-            await apiFetch(`/api/admin/dre/expenses/${encodeURIComponent(id)}`, { method: 'DELETE' });
-            showToast('Lançamento removido.');
-            await loadDreData();
-        } catch (err) {
-            showToast(err.message || 'Erro ao excluir lançamento.', true);
-        }
+        openYeloConfirmModal(
+            'Excluir Lançamento Contábil',
+            'Deseja realmente excluir este lançamento contábil da DRE?',
+            async () => {
+                try {
+                    await apiFetch(`/api/admin/dre/expenses/${encodeURIComponent(id)}`, { method: 'DELETE' });
+                    showToast('Lançamento removido.');
+                    await loadDreData();
+                } catch (err) {
+                    showToast(err.message || 'Erro ao excluir lançamento.', true);
+                }
+            }
+        );
     }
 
     async function handleCopyPreviousFixed() {
@@ -1412,21 +1647,25 @@
 
     async function toggleMonthLock(monthYear, action) {
         const promptMsg = action === 'close'
-            ? `Fechar contabilmente ${monthYear}? Lançamentos e edições ficarão travados até reabertura.`
-            : `Reabrir o mês contábil ${monthYear} para novos lançamentos/ajustes?`;
-        if (!window.confirm(promptMsg)) return;
-
-        try {
-            const res = await apiFetch('/api/admin/dre/fiscal-config', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ monthYear, action })
-            });
-            showToast(res.message || 'Status do mês atualizado.');
-            await loadDreData();
-        } catch (err) {
-            showToast(err.message || 'Erro ao alterar fechamento mensal.', true);
-        }
+            ? `Fechar contabilmente <strong>${escapeHtml(monthYear)}</strong>? Lançamentos e edições ficarão travados até reabertura.`
+            : `Reabrir o mês contábil <strong>${escapeHtml(monthYear)}</strong> para novos lançamentos/ajustes?`;
+        openYeloConfirmModal(
+            action === 'close' ? 'Fechar Mês Contábil' : 'Reabrir Mês Contábil',
+            promptMsg,
+            async () => {
+                try {
+                    const res = await apiFetch('/api/admin/dre/fiscal-config', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ monthYear, action })
+                    });
+                    showToast(res.message || 'Status do mês atualizado.');
+                    await loadDreData();
+                } catch (err) {
+                    showToast(err.message || 'Erro ao alterar fechamento mensal.', true);
+                }
+            }
+        );
     }
 
     async function downloadProtectedExport(url, fallbackFilename) {
@@ -1622,9 +1861,55 @@
             submitFiscalConfig('save');
         });
         on(document.getElementById('dre-btn-save-and-close-month'), 'click', () => {
-            if (window.confirm('Salvar configurações fiscais e FECHAR contabilmente este mês?')) {
-                submitFiscalConfig('close');
+            openYeloConfirmModal(
+                'Fechar Mês Contábil',
+                'Deseja salvar as configurações fiscais e <strong>fechar contabilmente</strong> este mês?',
+                () => submitFiscalConfig('close')
+            );
+        });
+
+        on(document.getElementById('dre-nf-issue-close'), 'click', closeCnpjNfIssueModal);
+        on(document.getElementById('dre-nf-issue-cancel'), 'click', closeCnpjNfIssueModal);
+        on(document.getElementById('dre-nf-issue-modal'), 'click', (e) => {
+            if (e.target && e.target.id === 'dre-nf-issue-modal') closeCnpjNfIssueModal();
+        });
+        on(document.getElementById('dre-nf-issue-form'), 'submit', handleCnpjNfIssueSubmit);
+        on(document.getElementById('dre-nf-pdf-file'), 'change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            const hintEl = document.getElementById('dre-nf-pdf-hint');
+            if (!hintEl) return;
+            hintEl.textContent = file
+                ? `PDF selecionado: ${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)`
+                : 'Se anexado, o PDF segue em anexo automático no e-mail do profissional.';
+        });
+
+        on(document.getElementById('dre-nf-missing-close'), 'click', closeCnpjNfMissingModal);
+        on(document.getElementById('dre-nf-missing-cancel'), 'click', closeCnpjNfMissingModal);
+        on(document.getElementById('dre-nf-missing-modal'), 'click', (e) => {
+            if (e.target && e.target.id === 'dre-nf-missing-modal') closeCnpjNfMissingModal();
+        });
+        on(document.getElementById('dre-nf-missing-copy-btn'), 'click', async () => {
+            const text = document.getElementById('dre-nf-missing-copy')?.value || '';
+            if (!text) return;
+            try {
+                await navigator.clipboard.writeText(text);
+                showToast('Mensagem copiada!');
+            } catch (_) {
+                showToast('Copie o texto manualmente da caixa acima.', true);
             }
+        });
+        on(document.getElementById('dre-nf-missing-wpp-btn'), 'click', () => {
+            const text = document.getElementById('dre-nf-missing-copy')?.value || '';
+            let phone = String(activeMissingNfItem?.psiTelefone || '').replace(/\D/g, '');
+            if (!phone || !text) return;
+            if ((phone.length === 10 || phone.length === 11) && !phone.startsWith('55')) {
+                phone = `55${phone}`;
+            }
+            const isMob = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+            const url = isMob
+                ? `https://wa.me/${phone}?text=${encodeURIComponent(text)}`
+                : `https://api.whatsapp.com/send?phone=${phone}&text=${encodeURIComponent(text)}`;
+            window.open(url, '_blank', 'noopener,noreferrer');
         });
 
         on(document.getElementById('dre-btn-open-card-import'), 'click', openCardImportModal);

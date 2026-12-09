@@ -1061,9 +1061,19 @@
         .dre-form-grid {
             grid-template-columns: 1fr;
         }
+        .dre-modal-backdrop {
+            padding: 0;
+            align-items: flex-end;
+        }
         .dre-modal {
-            padding: 16px;
-            border-radius: 14px;
+            padding: 20px 16px calc(90px + env(safe-area-inset-bottom));
+            border-radius: 24px 24px 0 0;
+            max-height: 92vh;
+            animation: slideUpSheet 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .dre-custom-modal-box {
+            max-width: 100% !important;
+            overflow-y: auto;
         }
         .dre-toast {
             left: 14px;
@@ -1884,6 +1894,89 @@
                 <button type="submit" class="dre-btn dre-btn-primary" id="dre-card-import-submit">📥 Importar e Conciliar</button>
             </div>
         </form>
+    </div>
+</div>
+
+<!-- Modal: Registrar e Enviar NFS-e por E-mail (Padrão Yelo Desktop/Mobile) -->
+<div id="dre-nf-issue-modal" class="custom-modal-overlay dre-no-print" style="display: none;">
+    <div class="custom-modal-box dre-custom-modal-box" style="max-width: 540px; padding: 26px;">
+        <div class="sheet-drag-handle"></div>
+        <div class="dre-modal-header" style="margin-bottom: 14px; padding-bottom: 10px;">
+            <h3 style="margin: 0; color: #1B4332; font-size: 1.08rem;">🧾 Registrar e Enviar NFS-e</h3>
+            <button type="button" class="dre-modal-close" id="dre-nf-issue-close" aria-label="Fechar modal">✕</button>
+        </div>
+
+        <form id="dre-nf-issue-form">
+            <input type="hidden" id="dre-nf-payment-id">
+            <div id="dre-nf-tomador-card" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; font-size: 0.84rem; color: #334155;"></div>
+
+            <div class="dre-field" style="margin-bottom: 12px;">
+                <label for="dre-nf-number">Nº da NFS-e emitida no Emissor Nacional (opcional)</label>
+                <input type="text" id="dre-nf-number" class="dre-input" maxlength="80" placeholder="Ex: 1042">
+            </div>
+
+            <div class="dre-field" style="margin-bottom: 12px;">
+                <label for="dre-nf-pdf-file">Anexar PDF da NFS-e / DANFSE (opcional, até 5 MB)</label>
+                <input type="file" id="dre-nf-pdf-file" class="dre-input" accept="application/pdf,.pdf">
+                <div id="dre-nf-pdf-hint" style="font-size: 0.74rem; color: #64748b; margin-top: 4px;">Se anexado, o PDF segue em anexo automático no e-mail do profissional.</div>
+            </div>
+
+            <div class="dre-field" style="margin-bottom: 14px;">
+                <label for="dre-nf-url">Link público de consulta da NFS-e (opcional)</label>
+                <input type="url" id="dre-nf-url" class="dre-input" maxlength="500" placeholder="https://www.nfse.gov.br/...">
+            </div>
+
+            <label style="display: flex; align-items: flex-start; gap: 10px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: 11px 13px; margin-bottom: 16px; cursor: pointer;">
+                <input type="checkbox" id="dre-nf-send-email" checked style="margin-top: 3px; width: 16px; height: 16px; accent-color: #1B4332;">
+                <span style="font-size: 0.83rem; color: #14532d; line-height: 1.4;">
+                    <strong>Enviar NFS-e automaticamente por e-mail</strong><br>
+                    <span id="dre-nf-email-target" style="color: #166534;">Destinatário: —</span>
+                </span>
+            </label>
+
+            <div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap;">
+                <button type="button" class="dre-btn dre-btn-outline" id="dre-nf-issue-cancel">Cancelar</button>
+                <button type="submit" class="dre-btn dre-btn-primary" id="dre-nf-issue-submit">✓ Confirmar e Enviar E-mail</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Solicitar Dados Incompletos para NFS-e -->
+<div id="dre-nf-missing-modal" class="custom-modal-overlay dre-no-print" style="display: none;">
+    <div class="custom-modal-box dre-custom-modal-box" style="max-width: 540px; padding: 26px;">
+        <div class="sheet-drag-handle"></div>
+        <div class="dre-modal-header" style="margin-bottom: 12px; padding-bottom: 10px;">
+            <h3 style="margin: 0; color: #1B4332; font-size: 1.08rem;">📋 Pedir Dados para Emissão de NF</h3>
+            <button type="button" class="dre-modal-close" id="dre-nf-missing-close" aria-label="Fechar modal">✕</button>
+        </div>
+
+        <div id="dre-nf-missing-psi" style="font-size: 0.84rem; color: #334155; margin-bottom: 10px;"></div>
+        <div id="dre-nf-missing-pills" style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px;"></div>
+
+        <div class="dre-field" style="margin-bottom: 14px;">
+            <label for="dre-nf-missing-copy">Mensagem personalizada (editável)</label>
+            <textarea id="dre-nf-missing-copy" rows="9" style="font-size: 0.84rem; line-height: 1.45;"></textarea>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="dre-btn dre-btn-outline" id="dre-nf-missing-cancel">Fechar</button>
+            <button type="button" class="dre-btn dre-btn-outline" id="dre-nf-missing-copy-btn">📋 Copiar Mensagem</button>
+            <button type="button" class="dre-btn dre-btn-primary" id="dre-nf-missing-wpp-btn">💬 Abrir no WhatsApp</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Fallback de Confirmação Yelo (caso admin_modais.js não esteja montado) -->
+<div id="dre-confirm-fallback-modal" class="custom-modal-overlay dre-no-print" style="display: none;">
+    <div class="custom-modal-box dre-custom-modal-box" style="max-width: 440px; padding: 24px;">
+        <div class="sheet-drag-handle"></div>
+        <h3 id="dre-confirm-fallback-title" style="margin: 0 0 12px; color: #1B4332; font-size: 1.05rem;">Confirmação</h3>
+        <div id="dre-confirm-fallback-body" style="color: #475569; font-size: 0.88rem; line-height: 1.5; margin-bottom: 18px;"></div>
+        <div style="display: flex; justify-content: flex-end; gap: 8px;">
+            <button type="button" class="dre-btn dre-btn-outline" id="dre-confirm-fallback-cancel">Cancelar</button>
+            <button type="button" class="dre-btn dre-btn-primary" id="dre-confirm-fallback-ok">Confirmar</button>
+        </div>
     </div>
 </div>
 

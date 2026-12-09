@@ -1,5 +1,36 @@
 [
   {
+    "id": "change-git-eedcc18e",
+    "date": "2026-12-09T23:42:28.000Z",
+    "commit": "eedcc18e",
+    "author": "Anderson",
+    "title": "Novo: Aprofunda diagnostico de baixa performance apenas para pagantes e corrige formatador WhatsApp (crm)",
+    "category": "CRM & Mensageria",
+    "badgeColor": "#8b5cf6",
+    "status": "Em Produção",
+    "summary": "aprofunda diagnostico de baixa performance apenas para pagantes e corrige formatador WhatsApp",
+    "description": "Commit registrado no repositório: \"feat(crm): aprofunda diagnostico de baixa performance apenas para pagantes e corrige formatador WhatsApp\". Arquivos modificados: admin/admin_crm_psicologos.js, admin/admin_cs_drawer.js, backend/.data/system_changelog.json, backend/controllers/adminPerformanceController.js, backend/controllers/adminUsersController.js (+4 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #eedcc18e"
+    },
+    "after": {
+      "nova_versao": "aprofunda diagnostico de baixa performance apenas para pagantes e corrige formatador WhatsApp"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "admin/admin_crm_psicologos.js",
+      "admin/admin_cs_drawer.js",
+      "backend/.data/system_changelog.json",
+      "backend/controllers/adminPerformanceController.js",
+      "backend/controllers/adminUsersController.js",
+      "backend/data/system_changelog.json",
+      "backend/utils/whatsappFormatter.js",
+      "mobile/src/app/(admin)/crm-modulo/psicologos.tsx",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
     "id": "change-git-3c280deb",
     "date": "2026-12-09T22:39:46.000Z",
     "commit": "3c280deb",

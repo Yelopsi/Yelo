@@ -187,6 +187,8 @@ async function ensureDreSchema() {
         `ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "credit_card_closing_day" INTEGER DEFAULT 26;`,
         `ALTER TABLE "Payments" ADD COLUMN IF NOT EXISTS "nfIssuedAt" TIMESTAMPTZ;`,
         `ALTER TABLE "Payments" ADD COLUMN IF NOT EXISTS "nfNumber" VARCHAR(80);`,
+        `ALTER TABLE "Payments" ADD COLUMN IF NOT EXISTS "nfEmailSentAt" TIMESTAMPTZ;`,
+        `ALTER TABLE "Payments" ADD COLUMN IF NOT EXISTS "nfUrl" TEXT;`,
         cardTableSql,
         `CREATE INDEX IF NOT EXISTS idx_yelo_card_tx_invoice_month ON "YeloCardTransactions" ("invoiceMonth");`
     ];
@@ -1019,8 +1021,8 @@ async function getCnpjNfQueue() {
     const rows = await db.sequelize.query(
         `SELECT p."id", p."subscriptionId", p."psychologistId", p."status", p."value",
                 p."billingType", p."dueDate", p."paymentDate", p."createdAt",
-                p."nfIssuedAt", p."nfNumber",
-                psi."nome" AS "psiNome", psi."email" AS "psiEmail", psi."plano" AS "psiPlano",
+                p."nfIssuedAt", p."nfNumber", p."nfEmailSentAt", p."nfUrl",
+                psi."nome" AS "psiNome", psi."email" AS "psiEmail", psi."telefone" AS "psiTelefone", psi."plano" AS "psiPlano",
                 psi."razao_social" AS "razaoSocial", psi."cpf" AS "psiCpf", psi."cnpj" AS "psiCnpj",
                 psi."cep", psi."rua", psi."numero", psi."bairro", psi."complemento", psi."cidade", psi."estado"
          FROM "Payments" p
@@ -1043,7 +1045,6 @@ async function getCnpjNfQueue() {
     let waitingCount = 0;
     let waitingAmount = 0;
     let issuedCount = 0;
-    let nextReadyMs = null;
 
     for (const r of rows) {
         const docCnpj = String(r.psiCnpj || '').replace(/\D/g, '');
@@ -1086,6 +1087,15 @@ async function getCnpjNfQueue() {
             && String(r.cidade || '').trim()
             && String(r.estado || '').trim()
         );
+        const missingNfFields = [];
+        if (!String(r.razaoSocial || '').trim()) missingNfFields.push('Razão Social');
+        if (!String(r.cep || '').trim()) missingNfFields.push('CEP');
+        if (!String(r.rua || '').trim()) missingNfFields.push('Rua / Logradouro');
+        if (!String(r.numero || '').trim()) missingNfFields.push('Número');
+        if (!String(r.bairro || '').trim()) missingNfFields.push('Bairro');
+        if (!String(r.cidade || '').trim()) missingNfFields.push('Cidade');
+        if (!String(r.estado || '').trim()) missingNfFields.push('Estado (UF)');
+        if (!String(r.psiEmail || '').trim()) missingNfFields.push('E-mail');
 
         items.push({
             id: r.id,
@@ -1094,6 +1104,7 @@ async function getCnpjNfQueue() {
             psiNome: r.psiNome || 'Psicólogo',
             razaoSocial: r.razaoSocial || null,
             psiEmail: r.psiEmail || null,
+            psiTelefone: r.psiTelefone || null,
             cnpj,
             cnpjFormatted: formatCnpjStr(cnpj),
             plano: r.psiPlano || 'Essencial',
@@ -1105,10 +1116,14 @@ async function getCnpjNfQueue() {
             nfStatus,
             nfIssuedAt: r.nfIssuedAt ? toIsoDateBRT(r.nfIssuedAt) : null,
             nfNumber: r.nfNumber || null,
+            nfEmailSentAt: r.nfEmailSentAt ? toIsoDateBRT(r.nfEmailSentAt) : null,
+            nfUrl: r.nfUrl || null,
             cep: r.cep || null,
             addressLine: addrParts.join(', '),
             cityState: [r.cidade, r.estado].filter(Boolean).join('/'),
-            hasFullAddress
+            hasFullAddress,
+            missingNfFields,
+            hasCompleteNfData: missingNfFields.length === 0
         });
     }
 
@@ -1134,7 +1149,20 @@ async function getCnpjNfQueue() {
     };
 }
 
-async function markCnpjNfStatus(paymentId, { issued = true, nfNumber = null } = {}) {
+function sanitizeNfUrl(rawUrl) {
+    const trimmed = String(rawUrl || '').trim();
+    if (!trimmed) return null;
+    if (!/^https?:\/\//i.test(trimmed)) return null;
+    return trimmed.slice(0, 500);
+}
+
+async function markCnpjNfStatus(paymentId, {
+    issued = true,
+    nfNumber = null,
+    nfUrl = null,
+    sendEmail = false,
+    pdfFile = null
+} = {}) {
     await ensureDreSchema();
     const cleanId = String(paymentId || '').trim();
     if (!cleanId) return null;
@@ -1148,29 +1176,104 @@ async function markCnpjNfStatus(paymentId, { issued = true, nfNumber = null } = 
     }
 
     const psi = payment.psychologistId
-        ? await db.Psychologist.findByPk(payment.psychologistId, { attributes: ['id', 'cpf', 'cnpj'] })
+        ? await db.Psychologist.findByPk(payment.psychologistId, {
+            attributes: ['id', 'nome', 'email', 'razao_social', 'cpf', 'cnpj', 'plano']
+        })
         : null;
     if (!psi) return null;
 
-    const hasCnpj = String(psi.cnpj || '').replace(/\D/g, '').length === 14
-        || String(psi.cpf || '').replace(/\D/g, '').length === 14;
-    if (!hasCnpj) return null;
+    const docCnpj = String(psi.cnpj || '').replace(/\D/g, '');
+    const docCpf = String(psi.cpf || '').replace(/\D/g, '');
+    const cnpjDigits = docCnpj.length === 14 ? docCnpj : (docCpf.length === 14 ? docCpf : '');
+    if (!cnpjDigits) return null;
 
     const cleanNfNum = issued && nfNumber ? String(nfNumber).trim().slice(0, 80) : null;
-    const issuedAt = issued ? new Date() : null;
-    await db.sequelize.query(
-        `UPDATE "Payments" SET "nfIssuedAt" = :nfIssuedAt, "nfNumber" = :nfNumber WHERE id = :id`,
-        {
-            replacements: { nfIssuedAt: issuedAt, nfNumber: cleanNfNum || null, id: payment.id },
-            type: db.sequelize.QueryTypes.UPDATE
+    const cleanNfUrl = issued ? sanitizeNfUrl(nfUrl) : null;
+    const issuedAt = issued ? (payment.nfIssuedAt ? new Date(payment.nfIssuedAt) : new Date()) : null;
+
+    if (issued) {
+        await db.sequelize.query(
+            `UPDATE "Payments" SET "nfIssuedAt" = :nfIssuedAt, "nfNumber" = :nfNumber, "nfUrl" = :nfUrl WHERE id = :id`,
+            {
+                replacements: {
+                    nfIssuedAt: issuedAt,
+                    nfNumber: cleanNfNum || null,
+                    nfUrl: cleanNfUrl || null,
+                    id: payment.id
+                },
+                type: db.sequelize.QueryTypes.UPDATE
+            }
+        );
+    } else {
+        await db.sequelize.query(
+            `UPDATE "Payments" SET "nfIssuedAt" = NULL, "nfNumber" = NULL, "nfUrl" = NULL, "nfEmailSentAt" = NULL WHERE id = :id`,
+            {
+                replacements: { id: payment.id },
+                type: db.sequelize.QueryTypes.UPDATE
+            }
+        );
+    }
+
+    let emailSent = false;
+    let emailError = null;
+    let nfEmailSentAt = issued && payment.nfEmailSentAt ? toIsoDateBRT(payment.nfEmailSentAt) : null;
+
+    if (issued && sendEmail) {
+        if (!psi.email || !String(psi.email).trim()) {
+            emailError = 'Psicólogo sem e-mail cadastrado.';
+        } else {
+            try {
+                const emailService = require('./emailService');
+                const safeTag = (cleanNfNum || payment.id).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40) || 'Yelo';
+                const pdfAttachment = pdfFile && pdfFile.buffer
+                    ? {
+                        filename: `NFS-e_Yelo_${safeTag}.pdf`,
+                        content: pdfFile.buffer,
+                        contentType: 'application/pdf'
+                    }
+                    : null;
+
+                const sendRes = await emailService.sendNfseIssuedEmail(psi, {
+                    nfNumber: cleanNfNum,
+                    nfIssuedAt: toIsoDateBRT(issuedAt),
+                    value: round2(payment.value),
+                    plano: psi.plano || 'Essencial',
+                    paidDate: toIsoDateBRT(payment.paymentDate || payment.dueDate || payment.createdAt),
+                    cnpjFormatted: formatCnpjStr(cnpjDigits),
+                    razaoSocial: psi.razao_social || psi.nome,
+                    nfUrl: cleanNfUrl,
+                    pdfAttachment
+                });
+
+                if (sendRes && sendRes.skippedByQuota) {
+                    emailError = 'Cota diária de e-mail atingida; tente reenviar mais tarde.';
+                } else {
+                    const sentNow = new Date();
+                    await db.sequelize.query(
+                        `UPDATE "Payments" SET "nfEmailSentAt" = :sentAt WHERE id = :id`,
+                        {
+                            replacements: { sentAt: sentNow, id: payment.id },
+                            type: db.sequelize.QueryTypes.UPDATE
+                        }
+                    );
+                    emailSent = true;
+                    nfEmailSentAt = toIsoDateBRT(sentNow);
+                }
+            } catch (mailErr) {
+                emailError = mailErr.message || 'Erro ao enviar e-mail da NFS-e.';
+            }
         }
-    );
+    }
 
     return {
         paymentId: payment.id,
         nfIssuedAt: issuedAt ? toIsoDateBRT(issuedAt) : null,
         nfNumber: cleanNfNum || null,
-        nfStatus: issued ? 'ISSUED' : 'READY'
+        nfUrl: cleanNfUrl || null,
+        nfEmailSentAt,
+        nfStatus: issued ? 'ISSUED' : 'READY',
+        emailSent,
+        emailError
     };
 }
 

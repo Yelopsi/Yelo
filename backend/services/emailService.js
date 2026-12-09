@@ -350,7 +350,7 @@ const sendEmail = async (to, subject, html, options = {}) => {
     try {
         const frontendUrl = process.env.FRONTEND_URL || 'https://www.yelopsi.com.br';
         const unsubUrl = `${frontendUrl}/unsubscribe?email=${encodeURIComponent(to)}`;
-        await transporter.sendMail({
+        const mailPayload = {
             from: process.env.EMAIL_FROM || '"Yelo Saúde Mental" <contato@yelopsi.com.br>', 
             to,
             subject,
@@ -359,7 +359,11 @@ const sendEmail = async (to, subject, html, options = {}) => {
                 'List-Unsubscribe': `<${unsubUrl}>`,
                 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click'
             }
-        });
+        };
+        if (Array.isArray(options.attachments) && options.attachments.length > 0) {
+            mailPayload.attachments = options.attachments;
+        }
+        await transporter.sendMail(mailPayload);
         await recordBrevoQuotaUsage(to, subject, priority);
         console.log(`📧 E-mail enviado para ${to}: ${subject}`);
     } catch (error) {
@@ -1325,6 +1329,67 @@ exports.sendBlackFridayEmail = async (user, variant = 'ex_payer', options = {}) 
         tagColor,
         toEmail
     }));
+};
+
+exports.sendNfseIssuedEmail = async (psychologist, nfData = {}) => {
+    const toEmail = psychologist && psychologist.email ? String(psychologist.email).trim() : '';
+    if (!toEmail) {
+        throw new Error('Psicólogo sem e-mail cadastrado.');
+    }
+
+    const frontendUrl = process.env.FRONTEND_URL || 'https://www.yelopsi.com.br';
+    const firstName = escapeHtml(getPsiFirstName(psychologist));
+    const nfNumber = nfData.nfNumber ? String(nfData.nfNumber).trim() : '';
+    const razaoSocial = escapeHtml(nfData.razaoSocial || psychologist?.razao_social || psychologist?.nome || 'Profissional');
+    const cnpjFormatted = escapeHtml(nfData.cnpjFormatted || '');
+    const plano = escapeHtml(nfData.plano || psychologist?.plano || 'Assinatura Yelo');
+    const valFormatted = Number(nfData.value || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const paidDateBr = nfData.paidDate ? formatBillingDueDateBR(nfData.paidDate, '--') : '--';
+    const issuedDateBr = nfData.nfIssuedAt ? formatBillingDueDateBR(nfData.nfIssuedAt, 'Hoje') : formatBillingDueDateBR(new Date().toISOString());
+    const nfUrl = nfData.nfUrl ? String(nfData.nfUrl).trim() : '';
+    const hasAttachment = Boolean(nfData.pdfAttachment && nfData.pdfAttachment.content);
+
+    const subject = nfNumber
+        ? `Sua Nota Fiscal (NFS-e nº ${nfNumber}) chegou — Yelo Psi`
+        : 'Sua Nota Fiscal de Serviço (NFS-e) está disponível — Yelo Psi';
+
+    const title = 'Sua Nota Fiscal de Serviço foi emitida';
+    const content = `
+        <p>Olá, <strong>${firstName}</strong>!</p>
+        <p>A Nota Fiscal de Serviço Eletrônica (NFS-e) referente à sua assinatura na <strong>Yelo Saúde Mental</strong> já foi emitida para o seu CNPJ.</p>
+
+        <div class="highlight-box">
+            <p style="margin: 0 0 10px 0 !important;"><strong>Resumo da NFS-e</strong></p>
+            <p style="margin: 0 0 6px 0 !important;"><strong>Tomador:</strong> ${razaoSocial}</p>
+            ${cnpjFormatted ? `<p style="margin: 0 0 6px 0 !important;"><strong>CNPJ:</strong> ${cnpjFormatted}</p>` : ''}
+            ${nfNumber ? `<p style="margin: 0 0 6px 0 !important;"><strong>Número da NFS-e:</strong> ${escapeHtml(nfNumber)}</p>` : ''}
+            <p style="margin: 0 0 6px 0 !important;"><strong>Serviço / Plano:</strong> ${plano}</p>
+            <p style="margin: 0 0 6px 0 !important;"><strong>Data do pagamento:</strong> ${escapeHtml(paidDateBr)}</p>
+            <p style="margin: 0 0 6px 0 !important;"><strong>Valor:</strong> ${escapeHtml(valFormatted)}</p>
+            <p style="margin: 0 !important;"><strong>Emissão:</strong> ${escapeHtml(issuedDateBr)}</p>
+        </div>
+
+        ${hasAttachment
+            ? '<p>O arquivo PDF oficial da sua Nota Fiscal (DANFSE) segue em anexo neste e-mail para a sua contabilidade.</p>'
+            : ''}
+
+        ${nfUrl
+            ? emailCtaBtn(nfUrl, 'Visualizar Nota Fiscal')
+            : emailCtaBtn(`${frontendUrl}/psi/dashboard`, 'Acessar meu Painel')}
+
+        <p style="font-size: 13px !important; color: #718096 !important;">Caso precise corrigir algum dado cadastral (Razão Social ou endereço do CNPJ) para as próximas notas, basta atualizar em <strong>Ajustes &gt; Meu Perfil</strong> ou responder para <a href="mailto:financeiro@yelopsi.com.br" style="color: #1B4332;">financeiro@yelopsi.com.br</a>.</p>
+    `;
+
+    const html = getBaseTemplate(title, content, {
+        tagText: 'Nota Fiscal Disponível',
+        preheader: subject,
+        toEmail
+    });
+
+    return sendEmail(toEmail, subject, html, {
+        priority: 'critical',
+        attachments: hasAttachment ? [nfData.pdfAttachment] : []
+    });
 };
 
 
