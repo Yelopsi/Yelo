@@ -55,12 +55,31 @@ function extractAuthorFirstName(fullName) {
  * - Não registrado ou post anônimo -> "bem-vindo(a)"
  */
 function resolveAuthorGenderProfile(post = {}) {
+    let resolvedIsFirstPost;
+    if (post?.isAnonymous) {
+        resolvedIsFirstPost = false;
+    } else if (typeof post?.isFirstPost === 'boolean') {
+        resolvedIsFirstPost = post.isFirstPost;
+    } else if (typeof post?.priorPostCount === 'number') {
+        resolvedIsFirstPost = post.priorPostCount === 0;
+    } else if (typeof post?.authorPostCount === 'number') {
+        resolvedIsFirstPost = post.authorPostCount <= 1;
+    }
+
+    const authorPostCount = !post?.isAnonymous
+        ? (typeof post?.authorPostCount === 'number'
+            ? post.authorPostCount
+            : (typeof post?.priorPostCount === 'number' ? post.priorPostCount + 1 : null))
+        : null;
+
     if (post?.isAnonymous) {
         return {
             firstName: '',
             genderKey: 'unknown',
             welcomeForm: 'bem-vindo(a)',
-            greetingLine: 'Olá!'
+            greetingLine: 'Olá!',
+            isFirstPost: false,
+            authorPostCount: null
         };
     }
 
@@ -93,7 +112,9 @@ function resolveAuthorGenderProfile(post = {}) {
         firstName,
         genderKey,
         welcomeForm,
-        greetingLine: firstName ? `Olá, ${firstName}.` : 'Olá!'
+        greetingLine: firstName ? `Olá, ${firstName}.` : 'Olá!',
+        isFirstPost: resolvedIsFirstPost,
+        authorPostCount
     };
 }
 
@@ -123,6 +144,34 @@ function sanitizeModeratorCopy(text) {
         );
 
     return out.replace(/\s{2,}/g, ' ').trim();
+}
+
+function stripNonFirstPostWelcome(text) {
+    const out = String(text || '');
+    if (!out.trim()) return out;
+
+    const greetingMatch = out.match(/^(Olá(?:,\s*[^.!?\n]+)?[.!]\s+)/i);
+    const greeting = greetingMatch ? greetingMatch[1] : '';
+    let body = greetingMatch ? out.slice(greeting.length) : out;
+
+    const leadingSentenceRe = /^(?:seja(?:m)?\s+(?:muito\s+)?)?(?:bem[-\s]?vind(?:o\s*\(\s*a\s*\)|o\s*\/\s*a|[oae]s?)|boas[-\s]?vindas)(?:\s+(?:de\s+volta|novamente))?(?:\s+(?:à|a)\s+(?:nossa\s+)?(?:comunidade(?:\s+yelo(?:\s+psi)?)?|f[óo]rum(?:\s+da\s+yelo)?|yelo(?:\s+psi)?)|\s+por\s+aqui)?\s*[.!:]+\s*/i;
+    const leadingClauseRe = /^(?:seja(?:m)?\s+(?:muito\s+)?)?(?:bem[-\s]?vind(?:o\s*\(\s*a\s*\)|o\s*\/\s*a|[oae]s?)|boas[-\s]?vindas)(?:\s+(?:de\s+volta|novamente))?(?:\s+(?:à|a)\s+(?:nossa\s+)?(?:comunidade(?:\s+yelo(?:\s+psi)?)?|f[óo]rum(?:\s+da\s+yelo)?|yelo(?:\s+psi)?)|\s+por\s+aqui)?(?:\s*,\s*|\s+e\s+)/i;
+    const midWelcomeSentenceRe = /(?:^|(?<=[.!?]\s+))(?:seja(?:m)?\s+(?:muito\s+)?)?(?:bem[-\s]?vind(?:o\s*\(\s*a\s*\)|o\s*\/\s*a|[oae]s?)|boas[-\s]?vindas)\s+(?:à|a)\s+(?:nossa\s+)?(?:comunidade(?:\s+yelo(?:\s+psi)?)?|f[óo]rum(?:\s+da\s+yelo)?|yelo(?:\s+psi)?)\s*[.!]*\s*/gi;
+
+    let changed = true;
+    while (changed) {
+        const before = body;
+        body = body.replace(leadingSentenceRe, '').replace(leadingClauseRe, '');
+        changed = body !== before;
+    }
+
+    body = body.replace(midWelcomeSentenceRe, '').replace(/^[,.;:\s]+/, '').trim();
+    if (!body) {
+        return out;
+    }
+
+    body = body.replace(/^(\p{Ll})/u, (ch) => ch.toUpperCase());
+    return `${greeting}${body}`;
 }
 
 function personalizeMediatorMessage(message, postOrCtx = {}) {
@@ -158,6 +207,10 @@ function personalizeMediatorMessage(message, postOrCtx = {}) {
             return token;
         }
     );
+
+    if (ctx.isFirstPost === false) {
+        out = stripNonFirstPostWelcome(out);
+    }
 
     out = out.replace(/\bbem[-\s]?vind(?:o\s*\(\s*a\s*\)|o\s*\/\s*a|[oae]\b)/gi, (match) => {
         if (match.charAt(0) === 'B') {
@@ -330,6 +383,30 @@ async function analyzePostWithAI(post, contextPosts = [], options = {}) {
 
     const virtualIntroHubNote = '';
     const authorProfile = resolveAuthorGenderProfile(post);
+    if (typeof authorProfile.isFirstPost !== 'boolean') {
+        if (post.isAnonymous || !post.PsychologistId) {
+            authorProfile.isFirstPost = false;
+        } else {
+            const hasOtherPostInContext = contextPosts.some(
+                c => c && Number(c.PsychologistId) === Number(post.PsychologistId) && Number(c.id) !== Number(post.id)
+            );
+            authorProfile.isFirstPost = !hasOtherPostInContext && false;
+        }
+    }
+    const isFirstPost = authorProfile.isFirstPost === true;
+    const genderLabelMap = {
+        masculino: 'masculino',
+        feminino: 'feminino',
+        outro: 'neutro/inclusivo',
+        unknown: 'não informado (evite marcações de gênero como "(a)")'
+    };
+    const genderLabel = genderLabelMap[authorProfile.genderKey] || genderLabelMap.unknown;
+    const historyBlock = isFirstPost
+        ? `- Histórico no fórum: PRIMEIRO post do(a) autor(a) na comunidade.\n- Forma de boas-vindas conforme gênero registrado: "${authorProfile.welcomeForm}"`
+        : `- Histórico no fórum: ${post.isAnonymous ? 'Post anônimo (NÃO dê boas-vindas de primeiro acesso)' : `Autor(a) já participante da comunidade (${authorProfile.authorPostCount ? `${authorProfile.authorPostCount}º post` : 'não é o primeiro post'})`}.\n- Gênero registrado para concordância: ${genderLabel}`;
+    const welcomeConstraint = isFirstPost
+        ? `- BOAS-VINDAS (PRIMEIRO POST): Como este é o primeiro tópico do(a) autor(a) na comunidade, inclua uma breve frase calorosa de boas-vindas usando exatamente "${authorProfile.welcomeForm}" (masculino = "bem-vindo", feminino = "bem-vinda", demais gêneros registrados = "bem-vinde", e "bem-vindo(a)" SOMENTE se o gênero não tiver sido registrado) e, na sequência, conecte a orientação ao tema específico do post.`
+        : `- BOAS-VINDAS PROIBIDAS NESTE POST: Este NÃO é o primeiro post do(a) autor(a) (ou é anônimo). É ESTRITAMENTE PROIBIDO usar "Seja bem-vindo", "Seja bem-vinda", "Seja bem-vinde", "Bem-vindo(a) à comunidade" ou qualquer saudação de boas-vindas de primeiro acesso (a única exceção é citar literalmente o título oficial "Apresente-se aqui! Bem-vindo(a) à Comunidade Yelo" caso redirecione para ele).\n- TOM PERSONALIZADO E VARIADO: Vá direto ao ponto com acolhimento natural, mencionando brevemente o tema específico do post em vez de frases robóticas repetitivas. Exemplos de variação por ação: para unificação, "Como já temos uma troca ativa sobre [tema], reuni seu relato em \\"[Título]\\". Confira clicando no botão acima." ou "Ótimo ponto sobre [tema]! Para concentrar as respostas em um só lugar, unifiquei seu post em \\"[Título]\\". Acompanhe no botão acima."; para mudança de categoria, "Para que mais colegas encontrem sua dúvida sobre [tema], movi seu tópico para [Categoria]."; para dividir temas, "Você trouxe questões importantes aqui. Para que cada ponto receba a atenção merecida, encerrei este post e sugiro abrir um tópico para cada assunto."; para fora do escopo, direcione de forma objetiva e cordial ao canal adequado.`;
 
     const prompt = `Você é a Yara, Mediadora Oficial da Comunidade Yelo Psi (fórum exclusivo de psicólogos clínicos no Brasil).
 Analise a publicação abaixo e decida com bom senso clínico, ética e acolhimento se ela deve permanecer como está ou se precisa de organização.
@@ -339,7 +416,7 @@ POST EM ANÁLISE:
 - Título: "${post.title}"
 - Categoria atual: "${post.category}"
 - Autor(a): ${authorProfile.firstName ? authorProfile.firstName : 'Anônimo(a) (NÃO cite nome)'}
-- Forma de boas-vindas conforme gênero registrado: "${authorProfile.welcomeForm}"
+${historyBlock}
 - Comentários existentes: ${Number(post.commentCount || 0)}
 - Conteúdo: "${stripHtmlAndCompact(post.content, 1200)}"
 
@@ -360,7 +437,8 @@ REGRAS DE MEDIAÇÃO (SIGA ESTRITAMENTE):
 5. "CLOSE_OFF_SCOPE": O post NÃO pertence ao fórum aberto da comunidade (ex.: suporte técnico individual de conta/pagamento que deve ir na Central de Ajuda/Suporte, manifestação político-partidária fora do escopo da psicologia, propaganda comercial externa, ou mensagem vazia/teste). Escreva um comentário respeitoso e breve direcionando para o canal correto e informando o encerramento deste tópico.
 
 TRAVAS IMPORTANTES:
-- SAUDAÇÃO PERSONALIZADA OBRIGATÓRIA: ${authorProfile.firstName ? `Comece "commentMessage" com "Olá, ${authorProfile.firstName}."` : 'Como o post é anônimo ou sem nome, comece com "Olá!" e NÃO cite nome.'} Ao dar boas-vindas, use exatamente "${authorProfile.welcomeForm}" (masculino = "bem-vindo", feminino = "bem-vinda", demais gêneros registrados = "bem-vinde", e "bem-vindo(a)" SOMENTE se o gênero não tiver sido registrado ou se o post for anônimo).
+- SAUDAÇÃO PERSONALIZADA OBRIGATÓRIA: ${authorProfile.firstName ? `Comece "commentMessage" com "Olá, ${authorProfile.firstName}."` : 'Como o post é anônimo ou sem nome, comece com "Olá!" e NÃO cite nome.'}
+${welcomeConstraint}
 - SEJA SUCINTO: escreva no máximo 2 frases curtas e diretas em "commentMessage" (idealmente entre 110 e 210 caracteres), com tom acolhedor e humano, sem rodeios ou frases repetitivas.
 - PROIBIDO TRAVESSÃO: NUNCA use travessão (meia-risca, travessão longo ou hífen isolado com espaços " - ") em "commentMessage". Use apenas vírgula ou ponto final (hífens internos de palavras como "bem-vindo" ou "off-topic" são permitidos).
 - POSIÇÃO DO BOTÃO: se orientar a clicar no botão ou card de redirecionamento, diga sempre que ele fica ACIMA dos comentários (ex.: "clique no botão acima"). NUNCA escreva "abaixo".
@@ -676,6 +754,64 @@ async function runMediatorBatch(options = {}) {
     }
     targets = targets.slice(0, limit);
 
+    const targetAuthorIds = Array.from(new Set(
+        targets.filter(p => !p.isAnonymous && p.PsychologistId).map(p => Number(p.PsychologistId))
+    ));
+    const authorPostsMap = new Map();
+    const recordAuthorPost = (psychId, postId, createdAt) => {
+        const pid = Number(psychId);
+        const idNum = Number(postId);
+        if (!pid || !idNum) return;
+        if (!authorPostsMap.has(pid)) authorPostsMap.set(pid, new Map());
+        const ts = createdAt ? new Date(createdAt).getTime() : 0;
+        authorPostsMap.get(pid).set(idNum, Number.isFinite(ts) ? ts : 0);
+    };
+
+    if (targetAuthorIds.length > 0) {
+        const targetAuthorSet = new Set(targetAuthorIds);
+        for (const p of allOpenPosts) {
+            if (p.PsychologistId && targetAuthorSet.has(Number(p.PsychologistId))) {
+                recordAuthorPost(p.PsychologistId, p.id, p.createdAt);
+            }
+        }
+        const historyRows = await db.ForumPost.findAll({
+            where: {
+                PsychologistId: { [Op.in]: targetAuthorIds },
+                [Op.or]: [
+                    { status: null },
+                    { status: { [Op.notIn]: ['hidden_by_admin', 'hidden', 'deleted'] } }
+                ]
+            },
+            attributes: ['id', 'PsychologistId', 'createdAt']
+        }).catch(() => []);
+        for (const row of historyRows) {
+            recordAuthorPost(row.PsychologistId, row.id, row.createdAt);
+        }
+    }
+
+    for (const post of targets) {
+        if (post.isAnonymous || !post.PsychologistId) {
+            post.priorPostCount = null;
+            post.authorPostCount = null;
+            post.isFirstPost = false;
+        } else {
+            const postsForAuthor = authorPostsMap.get(Number(post.PsychologistId)) || new Map();
+            const postTimeMs = post.createdAt ? new Date(post.createdAt).getTime() : 0;
+            const validPostTime = Number.isFinite(postTimeMs) ? postTimeMs : 0;
+            let priorCount = 0;
+            for (const [otherId, otherTimeMs] of postsForAuthor.entries()) {
+                if (otherId === Number(post.id)) continue;
+                const isPrior = (otherTimeMs && validPostTime && otherTimeMs !== validPostTime)
+                    ? otherTimeMs < validPostTime
+                    : otherId < Number(post.id);
+                if (isPrior) priorCount += 1;
+            }
+            post.priorPostCount = priorCount;
+            post.authorPostCount = priorCount + 1;
+            post.isFirstPost = priorCount === 0;
+        }
+    }
+
     const mediatorUser = targets.length > 0 ? await ensureMediatorAccount(db, dryRun) : null;
     const results = [];
 
@@ -692,6 +828,8 @@ async function runMediatorBatch(options = {}) {
                 title: post.title,
                 currentCategory: post.category,
                 commentCount: post.commentCount,
+                isFirstPost: Boolean(post.isFirstPost),
+                authorPostCount: post.authorPostCount ?? null,
                 action: decision.action,
                 confidence: decision.confidence,
                 targetPostId: decision.targetPostId || null,
@@ -855,6 +993,7 @@ module.exports = {
     extractAuthorFirstName,
     resolveAuthorGenderProfile,
     sanitizeModeratorCopy,
+    stripNonFirstPostWelcome,
     personalizeMediatorMessage,
     normalizeAiDecision,
     analyzePostWithAI,

@@ -1,5 +1,51 @@
 [
   {
+    "id": "change-git-ddca6f97",
+    "date": "2026-12-09T01:17:59.000Z",
+    "commit": "ddca6f97",
+    "author": "Anderson",
+    "title": "Novo: Recalibrar forca do perfil, padronizar tooltips, limpar avisos e parear app profissionais (psi)",
+    "category": "Financeiro & Estornos",
+    "badgeColor": "#ef4444",
+    "status": "Em Produção",
+    "summary": "recalibrar forca do perfil, padronizar tooltips, limpar avisos e parear app profissionais",
+    "description": "Commit registrado no repositório: \"feat(psi): recalibrar forca do perfil, padronizar tooltips, limpar avisos e parear app profissionais\". Arquivos modificados: backend/.data/system_changelog.json, backend/controllers/psiDashboardController.js, backend/data/system_changelog.json, backend/services/notificationService.js, mobile/src/app/(tabs)/analytics.tsx (+19 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #ddca6f97"
+    },
+    "after": {
+      "nova_versao": "recalibrar forca do perfil, padronizar tooltips, limpar avisos e parear app profissionais"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/controllers/psiDashboardController.js",
+      "backend/data/system_changelog.json",
+      "backend/services/notificationService.js",
+      "mobile/src/app/(tabs)/analytics.tsx",
+      "mobile/src/app/(tabs)/avisos.tsx",
+      "mobile/src/app/(tabs)/financeiro.tsx",
+      "mobile/src/app/(tabs)/historico_contatos.tsx",
+      "mobile/src/app/(tabs)/index.tsx",
+      "mobile/src/app/profissionais.tsx",
+      "mobile/src/components/YeloMetricTipModal.tsx",
+      "public/css/components/psi_avisos.css",
+      "public/css/components/psi_ui.css",
+      "public/css/psi_dashboard.css",
+      "public/psi/psi_analytics.html",
+      "public/psi/psi_analytics.js",
+      "public/psi/psi_avisos.html",
+      "public/psi/psi_dashboard.html",
+      "public/psi/psi_dashboard.js",
+      "public/psi/psi_financeiro.html",
+      "public/psi/psi_historico_contatos.html",
+      "public/psi/psi_visao_geral.html",
+      "public/psi/psi_visao_geral.js",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
     "id": "change-git-09f09382",
     "date": "2026-12-06T21:00:43.000Z",
     "commit": "09f09382",
