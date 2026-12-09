@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -8,14 +8,20 @@ import {
   Platform,
   StyleSheet,
   ScrollView,
+  Animated,
 } from 'react-native';
 import YeloScrollView from '../../components/YeloScrollView';
 import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import * as SecureStore from 'expo-secure-store';
 import api from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 
 const BOTTOM_NAV_CLEARANCE = Platform.OS === 'ios' ? 102 : 96;
+const AVISOS_UPDATE_PILL_EXPIRES_MS = new Date('2026-12-15T23:59:59-03:00').getTime();
+const AVISOS_UPDATE_PILL_DISMISS_KEY = 'yelo_avisos_cleanup_pill_dismissed_2026_12';
+
+type AvisoCategory = 'financeiro' | 'interacao' | 'novidade' | 'comunicado';
 
 interface Announcement {
   id: number;
@@ -25,15 +31,14 @@ interface Announcement {
   createdAt: string;
   read?: boolean;
   psychologistId?: number | null;
+  category?: AvisoCategory;
+  priority?: number;
 }
 
 interface ParsedAvisoTarget {
-  type: 'forum' | 'blog' | 'novidades' | 'meu_perfil' | 'pacientes' | 'none';
+  type: 'forum' | 'novidades' | 'meu_perfil' | 'pacientes' | 'assinatura' | 'none';
   forumPostId?: number;
   commentId?: number;
-  blogPostId?: number;
-  blogSlug?: string;
-  blogTitle?: string;
   linkLabel?: string;
   isButton?: boolean;
 }
@@ -45,17 +50,16 @@ export default function AvisosScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [avisos, setAvisos] = useState<Announcement[]>([]);
-  const [filter, setFilter] = useState<'all' | 'unread' | 'personal'>('all');
+  const [filter, setFilter] = useState<'all' | 'unread' | 'personal' | 'comunicados'>('all');
   const [visibleCount, setVisibleCount] = useState(10);
   const [expandedIds, setExpandedIds] = useState<Record<number, boolean>>({});
   const [markingAll, setMarkingAll] = useState(false);
+  const [showUpdatePill, setShowUpdatePill] = useState(false);
+  const floatAnim = useRef(new Animated.Value(0)).current;
 
-  // Mapas de posts para substituir o texto genérico pelo início real do post publicado
+  // Mapas de posts do fórum para substituir o texto genérico pelo início real do post publicado
   const [forumPostsById, setForumPostsById] = useState<Record<number, any>>({});
   const [forumPostsByTitle, setForumPostsByTitle] = useState<Record<string, any>>({});
-  const [blogPostsById, setBlogPostsById] = useState<Record<number, any>>({});
-  const [blogPostsBySlug, setBlogPostsBySlug] = useState<Record<string, any>>({});
-  const [blogPostsByTitle, setBlogPostsByTitle] = useState<Record<string, any>>({});
 
   const cleanHtmlToText = (html?: string) => {
     if (!html) return '';
@@ -82,10 +86,9 @@ export default function AvisosScreen() {
       if (isRefresh) setIsRefreshing(true);
       else setIsLoading(true);
 
-      const [avisosRes, forumRes, blogRes] = await Promise.all([
+      const [avisosRes, forumRes] = await Promise.all([
         api.get(`/api/psychologists/me/announcements?t=${Date.now()}`).catch(() => ({ data: [] })),
         api.get('/api/forum/posts?limit=100&page=1').catch(() => ({ data: [] })),
-        api.get('/api/public/posts').catch(() => ({ data: [] })),
       ]);
 
       const rawAvisos: Announcement[] = Array.isArray(avisosRes.data) ? avisosRes.data : [];
@@ -94,7 +97,6 @@ export default function AvisosScreen() {
         : Array.isArray(forumRes.data?.posts)
           ? forumRes.data.posts
           : [];
-      const rawBlog: any[] = Array.isArray(blogRes.data) ? blogRes.data : [];
 
       const fById: Record<number, any> = {};
       const fByTitle: Record<string, any> = {};
@@ -136,21 +138,8 @@ export default function AvisosScreen() {
         });
       }
 
-      const bById: Record<number, any> = {};
-      const bBySlug: Record<string, any> = {};
-      const bByTitle: Record<string, any> = {};
-      rawBlog.forEach((bp) => {
-        if (bp?.id) bById[Number(bp.id)] = bp;
-        if (bp?.slug) bBySlug[String(bp.slug).trim().toLowerCase()] = bp;
-        const bt = String(bp?.titulo || bp?.title || '').trim().toLowerCase();
-        if (bt) bByTitle[bt] = bp;
-      });
-
       setForumPostsById(fById);
       setForumPostsByTitle(fByTitle);
-      setBlogPostsById(bById);
-      setBlogPostsBySlug(bBySlug);
-      setBlogPostsByTitle(bByTitle);
       setAvisos(rawAvisos);
     } catch (e) {
       console.warn('Erro ao carregar avisos:', e);
@@ -163,6 +152,59 @@ export default function AvisosScreen() {
   useEffect(() => {
     fetchAnnouncements();
   }, [fetchAnnouncements]);
+
+  useEffect(() => {
+    let mounted = true;
+    let loopAnim: Animated.CompositeAnimation | null = null;
+
+    const checkUpdatePill = async () => {
+      if (Date.now() > AVISOS_UPDATE_PILL_EXPIRES_MS) return;
+      let dismissed = false;
+      try {
+        if (Platform.OS === 'web' && typeof localStorage !== 'undefined') {
+          dismissed = localStorage.getItem(AVISOS_UPDATE_PILL_DISMISS_KEY) === '1';
+        } else {
+          dismissed = (await SecureStore.getItemAsync(AVISOS_UPDATE_PILL_DISMISS_KEY)) === '1';
+        }
+      } catch {}
+
+      if (!mounted || dismissed) return;
+      setShowUpdatePill(true);
+
+      loopAnim = Animated.loop(
+        Animated.sequence([
+          Animated.timing(floatAnim, {
+            toValue: -4,
+            duration: 1500,
+            useNativeDriver: true,
+          }),
+          Animated.timing(floatAnim, {
+            toValue: 0,
+            duration: 1500,
+            useNativeDriver: true,
+          }),
+        ])
+      );
+      loopAnim.start();
+    };
+
+    checkUpdatePill();
+    return () => {
+      mounted = false;
+      if (loopAnim) loopAnim.stop();
+    };
+  }, [floatAnim]);
+
+  const handleDismissUpdatePill = async () => {
+    setShowUpdatePill(false);
+    try {
+      if (Platform.OS === 'web' && typeof localStorage !== 'undefined') {
+        localStorage.setItem(AVISOS_UPDATE_PILL_DISMISS_KEY, '1');
+      } else {
+        await SecureStore.setItemAsync(AVISOS_UPDATE_PILL_DISMISS_KEY, '1');
+      }
+    } catch {}
+  };
 
   const handleMarkAsRead = async (avisoId: number) => {
     try {
@@ -197,42 +239,107 @@ export default function AvisosScreen() {
     }
   };
 
-  // Identifica o ícone circular exatamente como em psi_avisos.html
-  const getIconConfig = (aviso: Announcement) => {
+  // Classifica categoria visual e ícone exatamente como em psi_avisos.html
+  const resolveAvisoCategory = (aviso: Announcement) => {
     const lowerTitle = (aviso.title || '').toLowerCase();
-    const isUnread = !aviso.read;
+    const lowerAuthor = (aviso.author || '').toLowerCase();
+    let category: AvisoCategory | undefined = aviso.category;
 
-    if (
-      lowerTitle.includes('instabilidade') ||
-      lowerTitle.includes('manutenção') ||
-      lowerTitle.includes('importante')
-    ) {
+    if (!category) {
+      if (
+        lowerAuthor.includes('financeiro') ||
+        lowerTitle.includes('assinatura') ||
+        lowerTitle.includes('vence') ||
+        lowerTitle.includes('fatura') ||
+        lowerTitle.includes('pagamento') ||
+        lowerTitle.includes('instabilidade') ||
+        lowerTitle.includes('manutenção') ||
+        lowerTitle.includes('importante') ||
+        lowerTitle.includes('urgente')
+      ) {
+        category = 'financeiro';
+      } else if (
+        aviso.psychologistId ||
+        lowerAuthor.includes('moderadora') ||
+        lowerAuthor.includes('comunidade') ||
+        lowerTitle.includes('resposta') ||
+        lowerTitle.includes('comentário') ||
+        lowerTitle.includes('discussão') ||
+        lowerTitle.includes('tópico')
+      ) {
+        category = 'interacao';
+      } else if (
+        lowerTitle.includes('novidade') ||
+        lowerTitle.includes('lançamento') ||
+        lowerTitle.includes('compilado') ||
+        lowerTitle.includes('ajustes') ||
+        lowerTitle.includes('melhorias')
+      ) {
+        category = 'novidade';
+      } else {
+        category = 'comunicado';
+      }
+    }
+
+    const isBilling =
+      lowerAuthor.includes('financeiro') ||
+      lowerTitle.includes('assinatura') ||
+      lowerTitle.includes('vence') ||
+      lowerTitle.includes('fatura') ||
+      lowerTitle.includes('pagamento');
+
+    if (category === 'financeiro') {
       return {
+        category,
         emoji: '⚠️',
-        bg: '#fffbeb',
+        bg: '#FFFBEB',
+        badgeBg: '#FEF3C7',
+        badgeBorder: '#FDE68A',
+        badgeTextColor: '#B45309',
+        label: isBilling ? 'Financeiro' : 'Importante',
+        urgent: true,
+        isBilling,
       };
     }
-    if (
-      lowerTitle.includes('novidade') ||
-      lowerTitle.includes('lançamento') ||
-      lowerTitle.includes('compilado') ||
-      lowerTitle.includes('ajustes') ||
-      lowerTitle.includes('melhorias')
-    ) {
+
+    if (category === 'interacao') {
       return {
-        emoji: '🚀',
-        bg: '#ecfdf5',
-      };
-    }
-    if (lowerTitle.includes('resposta') || lowerTitle.includes('comentário')) {
-      return {
+        category,
         emoji: '💬',
-        bg: '#e0f2fe',
+        bg: '#E0F2FE',
+        badgeBg: '#E0F2FE',
+        badgeBorder: '#BAE6FD',
+        badgeTextColor: '#0284C7',
+        label: 'Para você',
+        urgent: false,
+        isBilling: false,
       };
     }
+
+    if (category === 'novidade') {
+      return {
+        category,
+        emoji: '🚀',
+        bg: '#ECFDF5',
+        badgeBg: '#DCFCE7',
+        badgeBorder: '#BBF7D0',
+        badgeTextColor: '#15803D',
+        label: 'Novidade',
+        urgent: false,
+        isBilling: false,
+      };
+    }
+
     return {
-      emoji: '🔔',
-      bg: isUnread ? '#16a34a' : '#e8f5e9',
+      category: 'comunicado' as AvisoCategory,
+      emoji: '📢',
+      bg: '#F3E8FF',
+      badgeBg: '#F3E8FF',
+      badgeBorder: '#E9D5FF',
+      badgeTextColor: '#7E22CE',
+      label: 'Comunicado',
+      urgent: false,
+      isBilling: false,
     };
   };
 
@@ -240,6 +347,7 @@ export default function AvisosScreen() {
   const parseAvisoTarget = (aviso: Announcement): ParsedAvisoTarget => {
     const content = aviso.content || '';
     const lowerTitle = (aviso.title || '').toLowerCase();
+    const catCfg = resolveAvisoCategory(aviso);
 
     // 0. Destino direto para Meu Perfil ou Agenda / Pacientes
     if (content.includes('psi_meu_perfil.html')) {
@@ -254,6 +362,14 @@ export default function AvisosScreen() {
       return {
         type: 'pacientes',
         linkLabel: 'Configurar Horários na Agenda ➔',
+        isButton: true,
+      };
+    }
+
+    if (catCfg.isBilling) {
+      return {
+        type: 'assinatura',
+        linkLabel: 'Ver Minha Assinatura ➔',
         isButton: true,
       };
     }
@@ -290,7 +406,7 @@ export default function AvisosScreen() {
       };
     }
 
-    // Fallback de Fórum por título (ex: "Novo Tópico no Fórum: <Título>")
+    // Fallback de Fórum por título
     if (
       lowerTitle.includes('fórum') ||
       lowerTitle.includes('tópico') ||
@@ -306,31 +422,6 @@ export default function AvisosScreen() {
         type: 'forum',
         forumPostId: matchedPost?.id ? Number(matchedPost.id) : undefined,
         linkLabel: 'Clique aqui para acessar o tópico',
-      };
-    }
-
-    // 3. Artigo no Blog
-    const blogIdMatch = content.match(/data-blog-id="(\d+)"/);
-    const blogHrefMatch = content.match(/href="\/blog\/post\/([^"#?]+)"/i);
-
-    if (blogIdMatch || blogHrefMatch || lowerTitle.includes('novo artigo no blog') || lowerTitle.includes('artigo')) {
-      const bId = blogIdMatch && blogIdMatch[1] ? Number(blogIdMatch[1]) : undefined;
-      const bSlug = blogHrefMatch && blogHrefMatch[1] ? blogHrefMatch[1] : undefined;
-      const extractedBlogTitle = (aviso.title || '')
-        .replace(/^Novo Artigo no Blog:\s*/i, '')
-        .trim();
-      const matchedBlog =
-        (bId && blogPostsById[bId]) ||
-        (bSlug && blogPostsBySlug[bSlug.toLowerCase()]) ||
-        (extractedBlogTitle && blogPostsByTitle[extractedBlogTitle.toLowerCase()]) ||
-        null;
-
-      return {
-        type: 'blog',
-        blogPostId: matchedBlog?.id || bId,
-        blogSlug: matchedBlog?.slug || bSlug,
-        blogTitle: extractedBlogTitle || matchedBlog?.titulo,
-        linkLabel: 'Clique aqui para ler o artigo',
       };
     }
 
@@ -364,14 +455,6 @@ export default function AvisosScreen() {
         if (forumPost) {
           postExcerpt = makeExcerpt(forumPost.content || forumPost.conteudo);
         }
-      } else if (target.type === 'blog') {
-        const blogPost =
-          (target.blogPostId && blogPostsById[target.blogPostId]) ||
-          (target.blogSlug && blogPostsBySlug[target.blogSlug.toLowerCase()]) ||
-          (target.blogTitle && blogPostsByTitle[target.blogTitle.toLowerCase()]);
-        if (blogPost) {
-          postExcerpt = makeExcerpt(blogPost.conteudo || blogPost.resumo || blogPost.content);
-        }
       }
 
       if (postExcerpt) {
@@ -379,7 +462,6 @@ export default function AvisosScreen() {
       } else {
         const fallbackTitle = (aviso.title || '')
           .replace(/^Novo Tópico no Fórum:\s*/i, '')
-          .replace(/^Novo Artigo no Blog:\s*/i, '')
           .trim();
         bodyText = fallbackTitle ? `"${fallbackTitle}"` : '';
       }
@@ -403,6 +485,11 @@ export default function AvisosScreen() {
       return true;
     }
 
+    if (target.type === 'assinatura') {
+      router.navigate('/(tabs)/assinatura' as any);
+      return true;
+    }
+
     if (target.type === 'novidades') {
       router.navigate('/(tabs)/novidades');
       return true;
@@ -421,19 +508,6 @@ export default function AvisosScreen() {
       } else {
         router.navigate('/(tabs)/forum');
       }
-      return true;
-    }
-
-    if (target.type === 'blog') {
-      router.push({
-        pathname: '/blog',
-        params: {
-          ...(target.blogPostId ? { postId: String(target.blogPostId) } : {}),
-          ...(target.blogSlug ? { slug: target.blogSlug } : {}),
-          ...(target.blogTitle ? { title: target.blogTitle } : {}),
-          t: String(Date.now()),
-        },
-      } as any);
       return true;
     }
 
@@ -474,7 +548,13 @@ export default function AvisosScreen() {
 
   const filteredAvisos = avisos.filter((a) => {
     if (filter === 'unread') return !a.read;
-    if (filter === 'personal') return !!a.psychologistId;
+    const catCfg = resolveAvisoCategory(a);
+    if (filter === 'personal') {
+      return !!a.psychologistId || catCfg.category === 'financeiro' || catCfg.category === 'interacao';
+    }
+    if (filter === 'comunicados') {
+      return !a.psychologistId && (catCfg.category === 'comunicado' || catCfg.category === 'novidade');
+    }
     return true;
   });
 
@@ -518,6 +598,30 @@ export default function AvisosScreen() {
             Fique por dentro das atualizações, avisos importantes e novidades da plataforma.
           </Text>
         </View>
+
+        {/* PÍLULA FLUTUANTE TEMPORÁRIA (1 SEMANA) */}
+        {showUpdatePill && (
+          <Animated.View
+            style={[
+              styles.floatingPill,
+              { transform: [{ translateY: floatAnim }] },
+            ]}
+          >
+            <Feather name="bell" size={14} color="#15803D" style={{ marginRight: 7, flexShrink: 0 }} />
+            <Text style={styles.floatingPillText}>
+              Mural atualizado: removemos avisos de posts do blog e tópicos gerais para destacar só o que importa.
+            </Text>
+            <TouchableOpacity
+              onPress={handleDismissUpdatePill}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityRole="button"
+              accessibilityLabel="Fechar aviso de atualização"
+              style={styles.floatingPillClose}
+            >
+              <Feather name="x" size={14} color="#15803D" />
+            </TouchableOpacity>
+          </Animated.View>
+        )}
 
         {/* FILTROS (.avisos-filters de psi_avisos.html) */}
         <View style={styles.filtersContainer}>
@@ -585,7 +689,28 @@ export default function AvisosScreen() {
                   filter === 'personal' && styles.filterBtnTextActive,
                 ]}
               >
-                Pessoais
+                Para você
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => {
+                setFilter('comunicados');
+                setVisibleCount(10);
+              }}
+              style={[
+                styles.filterBtn,
+                filter === 'comunicados' && styles.filterBtnActive,
+              ]}
+              activeOpacity={0.8}
+            >
+              <Text
+                style={[
+                  styles.filterBtnText,
+                  filter === 'comunicados' && styles.filterBtnTextActive,
+                ]}
+              >
+                Comunicados
               </Text>
             </TouchableOpacity>
           </ScrollView>
@@ -621,7 +746,7 @@ export default function AvisosScreen() {
             {visibleAvisos.map((aviso) => {
               const isUnread = !aviso.read;
               const isExpanded = !!expandedIds[aviso.id];
-              const iconCfg = getIconConfig(aviso);
+              const catCfg = resolveAvisoCategory(aviso);
               const target = parseAvisoTarget(aviso);
               const bodyText = getDisplayBodyText(aviso, target);
               const dateStr = formatDateFull(aviso.createdAt);
@@ -634,6 +759,7 @@ export default function AvisosScreen() {
                   style={[
                     styles.feedItem,
                     isUnread && styles.feedItemUnread,
+                    isUnread && catCfg.urgent && styles.feedItemUrgent,
                   ]}
                 >
                   {/* SETA INDICADORA (▼ / ▲) */}
@@ -651,10 +777,10 @@ export default function AvisosScreen() {
                     <View
                       style={[
                         styles.iconWrapper,
-                        { backgroundColor: iconCfg.bg },
+                        { backgroundColor: catCfg.bg },
                       ]}
                     >
-                      <Text style={styles.iconEmoji}>{iconCfg.emoji}</Text>
+                      <Text style={styles.iconEmoji}>{catCfg.emoji}</Text>
                     </View>
 
                     <View style={styles.titleGroup}>
@@ -663,17 +789,31 @@ export default function AvisosScreen() {
                           style={[
                             styles.avisoTitle,
                             isUnread && styles.avisoTitleUnread,
+                            isUnread && catCfg.urgent && styles.avisoTitleUrgent,
                           ]}
                           numberOfLines={isExpanded ? undefined : 1}
                         >
                           {aviso.title}
                         </Text>
 
-                        {aviso.psychologistId ? (
-                          <View style={styles.personalBadge}>
-                            <Text style={styles.personalBadgeText}>Pessoal</Text>
-                          </View>
-                        ) : null}
+                        <View
+                          style={[
+                            styles.personalBadge,
+                            {
+                              backgroundColor: catCfg.badgeBg,
+                              borderColor: catCfg.badgeBorder,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.personalBadgeText,
+                              { color: catCfg.badgeTextColor },
+                            ]}
+                          >
+                            {catCfg.label}
+                          </Text>
+                        </View>
                       </View>
 
                       <View style={styles.metaWrap}>
@@ -785,6 +925,37 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.88)',
     lineHeight: 21,
   },
+  floatingPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'center',
+    backgroundColor: '#DCFCE7',
+    borderWidth: 1,
+    borderColor: '#86EFAC',
+    borderRadius: 20,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    marginBottom: 16,
+    maxWidth: '100%',
+    shadowColor: '#16A34A',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 10,
+    elevation: 3,
+  },
+  floatingPillText: {
+    fontFamily: 'Inter_700Bold',
+    fontSize: 12.5,
+    color: '#15803D',
+    lineHeight: 17,
+    flexShrink: 1,
+  },
+  floatingPillClose: {
+    marginLeft: 8,
+    padding: 2,
+    opacity: 0.75,
+    flexShrink: 0,
+  },
   filtersContainer: {
     borderBottomWidth: 1,
     borderBottomColor: '#E2E8F0',
@@ -874,6 +1045,12 @@ const styles = StyleSheet.create({
     borderLeftWidth: 5,
     borderLeftColor: '#16A34A',
   },
+  feedItemUrgent: {
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FCD34D',
+    borderLeftWidth: 5,
+    borderLeftColor: '#D97706',
+  },
   chevronArrow: {
     position: 'absolute',
     right: 14,
@@ -921,6 +1098,9 @@ const styles = StyleSheet.create({
   avisoTitleUnread: {
     fontFamily: 'Inter_700Bold',
     color: '#1B4332',
+  },
+  avisoTitleUrgent: {
+    color: '#92400E',
   },
   personalBadge: {
     backgroundColor: '#E0F2FE',

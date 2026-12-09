@@ -1794,6 +1794,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
             // --- NOVO: INICIA A LÓGICA DE TOOLTIPS MOBILE ---
             setupMobileBadgeTooltips();
+            if (typeof window.initYeloMetricPopovers === 'function') {
+                window.initYeloMetricPopovers();
+            }
 
             // --- NOVO: INICIA A LÓGICA DE NOTIFICAÇÕES DE NAVEGADOR ---
             if (typeof window.setupSessionNotifications === 'function') {
@@ -1883,6 +1886,146 @@ document.addEventListener('DOMContentLoaded', function () {
             const target = e.target.closest('.badge-card, .badge-item');
             if (target) removeTooltip();
         });
+    };
+
+    window.initYeloMetricPopovers = function () {
+        if (document.body.dataset.metricPopoversSetup) return;
+        document.body.dataset.metricPopoversSetup = 'true';
+
+        let activePopover = null;
+        let activeTrigger = null;
+        let pinnedTrigger = null;
+
+        const closePopover = () => {
+            if (activePopover) {
+                activePopover.remove();
+                activePopover = null;
+            }
+            activeTrigger = null;
+            pinnedTrigger = null;
+        };
+
+        const openPopover = (trigger) => {
+            const bodyText = trigger.getAttribute('data-metric-tip');
+            if (!bodyText) return;
+
+            if (activePopover) {
+                activePopover.remove();
+                activePopover = null;
+            }
+
+            const titleText = trigger.getAttribute('data-metric-tip-title');
+            const footerText = trigger.getAttribute('data-metric-tip-footer');
+
+            const pop = document.createElement('div');
+            pop.className = 'yelo-metric-popover';
+            pop.setAttribute('role', 'tooltip');
+
+            if (titleText) {
+                const titleEl = document.createElement('div');
+                titleEl.className = 'yelo-metric-popover-title';
+                titleEl.textContent = titleText;
+                pop.appendChild(titleEl);
+            }
+
+            const bodyEl = document.createElement('div');
+            bodyEl.className = 'yelo-metric-popover-body';
+            bodyEl.textContent = bodyText;
+            pop.appendChild(bodyEl);
+
+            if (footerText) {
+                const footerEl = document.createElement('div');
+                footerEl.className = 'yelo-metric-popover-footer';
+                footerEl.textContent = footerText;
+                pop.appendChild(footerEl);
+            }
+
+            pop.style.visibility = 'hidden';
+            document.body.appendChild(pop);
+
+            const rect = trigger.getBoundingClientRect();
+            const popRect = pop.getBoundingClientRect();
+
+            let top = rect.top - popRect.height - 10;
+            if (top < 12) {
+                top = rect.bottom + 10;
+                if (top + popRect.height > window.innerHeight - 12) {
+                    top = Math.max(12, window.innerHeight - popRect.height - 12);
+                }
+            }
+
+            let left = rect.left + (rect.width / 2) - (popRect.width / 2);
+            left = Math.max(12, Math.min(left, window.innerWidth - popRect.width - 12));
+
+            pop.style.top = `${Math.round(top)}px`;
+            pop.style.left = `${Math.round(left)}px`;
+            pop.style.visibility = 'visible';
+
+            activePopover = pop;
+            activeTrigger = trigger;
+        };
+
+        document.body.addEventListener('click', function (e) {
+            const trigger = e.target.closest('[data-metric-tip]');
+            if (trigger) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (pinnedTrigger === trigger && activePopover) {
+                    closePopover();
+                } else {
+                    openPopover(trigger);
+                    pinnedTrigger = trigger;
+                }
+                return;
+            }
+            if (activePopover && !e.target.closest('.yelo-metric-popover')) {
+                closePopover();
+            }
+        });
+
+        const supportsHover = window.matchMedia && window.matchMedia('(hover: hover)').matches;
+        if (supportsHover) {
+            document.body.addEventListener('mouseover', function (e) {
+                const trigger = e.target.closest('[data-metric-tip]');
+                if (!trigger || pinnedTrigger) return;
+                if (activeTrigger !== trigger) {
+                    openPopover(trigger);
+                }
+            });
+
+            document.body.addEventListener('mouseout', function (e) {
+                const trigger = e.target.closest('[data-metric-tip]');
+                if (!trigger || pinnedTrigger) return;
+                if (e.relatedTarget && trigger.contains(e.relatedTarget)) return;
+                if (activeTrigger === trigger) {
+                    closePopover();
+                }
+            });
+        }
+
+        document.body.addEventListener('focusin', function (e) {
+            const trigger = e.target.closest('[data-metric-tip]');
+            if (!trigger || pinnedTrigger) return;
+            openPopover(trigger);
+        });
+
+        document.body.addEventListener('focusout', function (e) {
+            const trigger = e.target.closest('[data-metric-tip]');
+            if (!trigger || pinnedTrigger) return;
+            if (activeTrigger === trigger) {
+                closePopover();
+            }
+        });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && activePopover) {
+                closePopover();
+            }
+        });
+
+        window.addEventListener('scroll', function () {
+            if (activePopover) closePopover();
+        }, true);
     };
 
 });     

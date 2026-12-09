@@ -26,55 +26,182 @@ function formatPeerOpportunityResult(scope, peerCount, rawMatches30d, rawMatches
     };
 }
 
-async function computeProfileStrength({ psychologist, myAvgRating, myPostCount }) {
-    const myEngagement = psychologist?.xp || 0;
-    const myCompletion = gamificationService.calculateProfileCompletionScore(psychologist);
+const PROFILE_STRENGTH_CATEGORIES = [
+    'Completude do Perfil',
+    'Avaliações de Pacientes',
+    'Engajamento & Comunidade',
+    'Publicação de Artigos',
+    'Atração & Conversão'
+];
 
-    let platformStrength = {};
-    try {
-        const [pStrength] = await db.sequelize.query(
-            `SELECT AVG(xp) as "avgEngagement", (SELECT AVG(rating) FROM "Reviews") as "avgRating", (SELECT CAST(COUNT(*) AS FLOAT) / NULLIF((SELECT COUNT(*) FROM "Psychologists" WHERE status='active'), 0) FROM posts) as "avgPosts" FROM "Psychologists" WHERE status = 'active'`,
+const STRENGTH_PSYCHOLOGIST_ATTRIBUTES = Array.from(new Set([
+    ...gamificationService.REQUIRED_PROFILE_ATTRIBUTES,
+    'id', 'xp', 'google_reviews_data', 'video_url',
+    'show_public_availability', 'free_session_active',
+    'instagram_url', 'linkedin_url', 'tiktok_url', 'facebook_url', 'x_url'
+]));
+
+/**
+ * Combina avaliações internas da Yelo e avaliações ao vivo do Google Meu Negócio
+ * retornando média ponderada e contagem total.
+ */
+function getCombinedReviewStats(psychologist, yeloStats) {
+    let gData = psychologist?.google_reviews_data;
+    if (typeof gData === 'string') {
+        try { gData = JSON.parse(gData); } catch (e) { gData = null; }
+    }
+    const hasGoogle = Boolean(gData && gData.success && !gData.is_simulated && gData.is_live === true);
+    const gCnt = hasGoogle
+        ? Number(gData.user_ratings_total || (Array.isArray(gData.reviews) ? gData.reviews.length : 0) || 0)
+        : 0;
+    const gRating = hasGoogle ? Number(gData.rating || 0) : 0;
+
+    const yeloCnt = Number(yeloStats?.cnt || 0);
+    const yeloAvg = Number(yeloStats?.avg || 0);
+    const totalReviews = yeloCnt + gCnt;
+
+    if (totalReviews <= 0) {
+        return { combinedRating: 0, totalReviews: 0 };
+    }
+    const combinedRating = ((yeloAvg * yeloCnt) + (gRating * gCnt)) / totalReviews;
+    return { combinedRating, totalReviews };
+}
+
+/**
+ * Calcula a pontuação nos 5 pilares (0–10 cada) de forma determinística e resistente a outliers.
+ */
+function computeIndividualStrengthScores(psi, { reviewStats, postCount = 0, answerCount = 0, hasActiveAgenda = false } = {}) {
+    const completionScore = gamificationService.calculateProfileCompletionScore(psi);
+
+    const { combinedRating, totalReviews } = getCombinedReviewStats(psi, reviewStats);
+    const reviewConfidence = Math.min(1, 0.65 + 0.35 * (Math.min(totalReviews, 5) / 5));
+    const reviewScore = totalReviews === 0 || combinedRating <= 0
+        ? 0
+        : Math.round(Math.min(10, Math.max(0, (combinedRating / 5) * 10 * reviewConfidence)));
+
+    const xp = Math.max(0, Number(psi?.xp || 0));
+    const answers = Math.max(0, Number(answerCount || 0));
+    const xpPts = xp > 0 ? Math.min(7, (Math.log1p(xp) / Math.log1p(2500)) * 7) : 0;
+    const qaPts = answers > 0 ? Math.min(4, (Math.log1p(answers) / Math.log1p(5)) * 4) : 0;
+    const communityScore = Math.round(Math.min(10, xpPts + qaPts));
+
+    const posts = Math.max(0, Number(postCount || 0));
+    const articleScore = posts <= 0
+        ? 0
+        : Math.min(10, Math.round((Math.log1p(posts) / Math.log1p(5)) * 10));
+
+    const hasVideo = Boolean(psi?.video_url && String(psi.video_url).trim() !== '');
+    const allowsPublicAgenda = psi?.show_public_availability !== false;
+    const hasSocial = ['instagram_url', 'linkedin_url', 'tiktok_url', 'facebook_url', 'x_url']
+        .some((f) => psi?.[f] && String(psi[f]).trim() !== '');
+    const hasFreeSession = psi?.free_session_active === true;
+
+    const conversionScore = (hasVideo ? 4 : 0)
+        + (allowsPublicAgenda && hasActiveAgenda ? 4 : 0)
+        + (hasSocial ? 1 : 0)
+        + (hasFreeSession ? 1 : 0);
+
+    return [completionScore, reviewScore, communityScore, articleScore, conversionScore];
+}
+
+exports.PROFILE_STRENGTH_CATEGORIES = PROFILE_STRENGTH_CATEGORIES;
+exports.getCombinedReviewStats = getCombinedReviewStats;
+exports.computeIndividualStrengthScores = computeIndividualStrengthScores;
+
+async function computeProfileStrength({ psychologist }) {
+    const targetId = Number(psychologist?.id || 0);
+
+    const [activePsis, reviewRows, postRows, answerRows, agendaRows] = await Promise.all([
+        db.Psychologist.findAll({
+            where: { status: 'active' },
+            attributes: STRENGTH_PSYCHOLOGIST_ATTRIBUTES,
+            raw: true
+        }).catch(() => []),
+        db.sequelize.query(
+            `SELECT "psychologistId" AS id, COUNT(*)::int AS cnt, AVG(rating)::float AS avg_rating FROM "Reviews" WHERE status IS NULL OR status != 'rejected' GROUP BY "psychologistId"`,
             { type: db.sequelize.QueryTypes.SELECT }
-        );
-        platformStrength = pStrength || {};
-    } catch (e) {}
+        ).catch(() => []),
+        db.sequelize.query(
+            `SELECT psychologist_id AS id, COUNT(*)::int AS cnt FROM posts WHERE status IS NULL OR status = 'published' GROUP BY psychologist_id`,
+            { type: db.sequelize.QueryTypes.SELECT }
+        ).catch(() => []),
+        db.sequelize.query(
+            `SELECT "psychologistId" AS id, COUNT(*)::int AS cnt FROM answers GROUP BY "psychologistId"`,
+            { type: db.sequelize.QueryTypes.SELECT }
+        ).catch(() => []),
+        db.sequelize.query(
+            `SELECT DISTINCT "psychologistId" AS id FROM "Appointments" WHERE status = 'available' AND ("start" > NOW() OR (recurrence IS NOT NULL AND recurrence != 'none' AND ("recurrenceUntil" IS NULL OR "recurrenceUntil" > NOW())))`,
+            { type: db.sequelize.QueryTypes.SELECT }
+        ).catch(() => [])
+    ]);
 
-    const avgRating = parseFloat(platformStrength.avgRating || 0);
-    const avgEngagement = parseFloat(platformStrength.avgEngagement || 0);
-    const avgPosts = parseFloat(platformStrength.avgPosts || 0);
-    const normalize = (value, avg, max) => {
-        const denom = max === 5 && avg > 0 ? Math.min(max, avg * 1.5) : (avg * 1.5 || max);
-        return Math.round(Math.min(10, Math.max(0, (value / denom) * 10)));
+    const reviewMap = new Map();
+    for (const r of reviewRows) {
+        reviewMap.set(Number(r.id), { cnt: Number(r.cnt || 0), avg: Number(r.avg_rating || 0) });
+    }
+    const postMap = new Map();
+    for (const p of postRows) {
+        postMap.set(Number(p.id), Number(p.cnt || 0));
+    }
+    const answerMap = new Map();
+    for (const a of answerRows) {
+        answerMap.set(Number(a.id), Number(a.cnt || 0));
+    }
+    const agendaSet = new Set(agendaRows.map((row) => Number(row.id)));
+
+    const getMetricsFor = (psi) => {
+        const id = Number(psi?.id || 0);
+        return {
+            reviewStats: reviewMap.get(id),
+            postCount: postMap.get(id) || 0,
+            answerCount: answerMap.get(id) || 0,
+            hasActiveAgenda: agendaSet.has(id)
+        };
     };
 
-    const myScores = [
-        myCompletion,
-        normalize(myAvgRating, avgRating, 5),
-        normalize(myEngagement, avgEngagement, 5000),
-        normalize(myPostCount, avgPosts, 10),
-        8
-    ];
+    const myScores = computeIndividualStrengthScores(psychologist, getMetricsFor(psychologist));
+    const myTotal = myScores.reduce((a, b) => a + b, 0);
 
-    const averageScores = [
-        7,
-        normalize(avgRating, avgRating, 5),
-        normalize(avgEngagement, avgEngagement, 5000),
-        normalize(avgPosts, avgPosts, 10),
-        7
-    ];
+    const scoreBuckets = [0, 0, 0, 0, 0];
+    const otherTotals = [];
+    for (const peer of activePsis) {
+        const peerScores = computeIndividualStrengthScores(peer, getMetricsFor(peer));
+        for (let i = 0; i < 5; i++) {
+            scoreBuckets[i] += peerScores[i];
+        }
+        if (Number(peer.id) !== targetId) {
+            otherTotals.push(peerScores.reduce((a, b) => a + b, 0));
+        }
+    }
 
-    const myScoreTotal = myScores.reduce((a, b) => a + b, 0);
-    const avgScoreTotal = averageScores.reduce((a, b) => a + b, 0);
-    let percentage = 50;
-    if (myScoreTotal <= avgScoreTotal) {
-        percentage = (myScoreTotal / (avgScoreTotal || 1)) * 50;
-    } else {
-        percentage = 50 + ((myScoreTotal - avgScoreTotal) / (50 - avgScoreTotal)) * 49;
+    const totalPeers = activePsis.length;
+    const averageScores = totalPeers > 0
+        ? scoreBuckets.map((sum) => Math.round(sum / totalPeers))
+        : [7, 6, 4, 4, 4];
+
+    let betterThanPercentage = 0;
+    if (myTotal > 0) {
+        if (otherTotals.length === 0) {
+            betterThanPercentage = Math.min(99, Math.max(1, Math.round((myTotal / 50) * 100)));
+        } else {
+            let belowCount = 0;
+            let equalCount = 0;
+            for (const total of otherTotals) {
+                if (total < myTotal) belowCount++;
+                else if (total === myTotal) equalCount++;
+            }
+            const rawPct = ((belowCount + 0.5 * equalCount) / otherTotals.length) * 100;
+            betterThanPercentage = Math.min(99, Math.max(1, Math.round(rawPct)));
+        }
     }
 
     return {
-        betterThanPercentage: Math.round(percentage),
-        profileStrength: { myScores, averageScores }
+        betterThanPercentage,
+        profileStrength: {
+            categories: PROFILE_STRENGTH_CATEGORIES,
+            myScores,
+            averageScores
+        }
     };
 }
 
@@ -428,8 +555,8 @@ exports.getStats = async (req, res) => {
         const { period } = req.query; 
 
         const overviewAttributes = Array.from(new Set([
-            ...gamificationService.REQUIRED_PROFILE_ATTRIBUTES,
-            'temas_atuacao', 'xp', 'profile_appearances', 'whatsapp_clicks', 'plano',
+            ...STRENGTH_PSYCHOLOGIST_ATTRIBUTES,
+            'temas_atuacao', 'profile_appearances', 'whatsapp_clicks', 'plano',
             'is_exempt', 'subscriptionId', 'subscribedAt', 'firstPaidAt', 'canceledAt'
         ]));
         const psychologist = await db.Psychologist.findByPk(psychologistId, {
@@ -553,7 +680,6 @@ exports.getStats = async (req, res) => {
             finalConversion: safeCalc(whatsappClicks, matchImpressions)
         };
 
-        let myAvgRating = 0;
         let reviewCount = 0;
         try {
             if (db.Review) {
@@ -568,15 +694,9 @@ exports.getStats = async (req, res) => {
                 }).catch(async () => await db.Review.count({ where: { psychologistId } }).catch(() => 0));
                 reviewCount = parseInt(reviewCount || 0, 10);
             }
-            const myReviews = await db.Review.findAll({ where: { psychologistId }, attributes: [[db.sequelize.fn('AVG', db.sequelize.col('rating')), 'avgRating']] });
-            myAvgRating = parseFloat(myReviews[0]?.dataValues.avgRating || 0);
         } catch(e) {}
 
-        const { betterThanPercentage } = await computeProfileStrength({
-            psychologist,
-            myAvgRating,
-            myPostCount: community.blogPostCount
-        });
+        const { betterThanPercentage } = await computeProfileStrength({ psychologist });
 
         res.json({
             whatsappClicks, profileViews, matchImpressions, favoritesCount, funnelRates, topDemands, betterThanPercentage, xpHistory: xpHistoryResult,
@@ -702,16 +822,7 @@ exports.getAnalyticsData = async (req, res) => {
         const [visibilityRaw] = await db.sequelize.query(`SELECT TO_CHAR(d.day, 'DD/MM') as label, COALESCE(COUNT(p.id), 0) as appearances FROM (SELECT generate_series(CURRENT_DATE - INTERVAL '6 days', CURRENT_DATE, '1 day')::date AS day) d LEFT JOIN "ProfileAppearanceLogs" p ON p."createdAt"::date = d.day AND p."psychologistId" = :psychologistId GROUP BY d.day ORDER BY d.day ASC;`, { replacements: { psychologistId } });
         const visibility = { labels: visibilityRaw.map(v => v.label), appearances: visibilityRaw.map(v => parseInt(v.appearances, 10)) };
 
-        const myReviews = await db.Review.findAll({ where: { psychologistId }, attributes: [[db.sequelize.fn('AVG', db.sequelize.col('rating')), 'avgRating']] });
-        let myPostCount = 0;
-        if (db.Post) myPostCount = await db.Post.count({ where: { psychologistId } }).catch(async () => await db.Post.count({ where: { psychologist_id: psychologistId } }).catch(() => 0));
-        
-        const myAvgRating = parseFloat(myReviews[0]?.dataValues.avgRating || 0);
-        const { betterThanPercentage, profileStrength } = await computeProfileStrength({
-            psychologist,
-            myAvgRating,
-            myPostCount
-        });
+        const { betterThanPercentage, profileStrength } = await computeProfileStrength({ psychologist });
 
         res.json({
             priceComparison: { myPrice, cityAverage, platformAverage },
@@ -809,15 +920,121 @@ async function syncFeatureAnnouncementsToAvisos() {
     }
 }
 
+const ANNOUNCEMENTS_SYNC_TTL_MS = 10 * 60 * 1000;
+let avisoTablesSynced = false;
+let avisoTablesSyncPromise = null;
+let lastAnnouncementsSyncAt = 0;
+let announcementsSyncPromise = null;
+
+async function ensureAvisoTablesSynced() {
+    if (avisoTablesSynced) return;
+    if (!avisoTablesSyncPromise) {
+        avisoTablesSyncPromise = Promise.all([
+            db.Aviso ? db.Aviso.sync() : Promise.resolve(),
+            db.AvisoLido ? db.AvisoLido.sync() : Promise.resolve()
+        ])
+            .then(() => {
+                avisoTablesSynced = true;
+            })
+            .catch((err) => {
+                avisoTablesSyncPromise = null;
+                throw err;
+            });
+    }
+    await avisoTablesSyncPromise;
+}
+
+async function ensurePeriodicAnnouncementsSynced() {
+    const now = Date.now();
+    if (now - lastAnnouncementsSyncAt < ANNOUNCEMENTS_SYNC_TTL_MS) return;
+    if (!announcementsSyncPromise) {
+        announcementsSyncPromise = Promise.all([
+            syncFridayEditionsToAvisos(),
+            syncFeatureAnnouncementsToAvisos()
+        ])
+            .then(() => {
+                lastAnnouncementsSyncAt = Date.now();
+            })
+            .catch((err) => {
+                console.error('Erro ao sincronizar avisos periódicos:', err);
+            })
+            .finally(() => {
+                announcementsSyncPromise = null;
+            });
+    }
+    await announcementsSyncPromise;
+}
+
+function isSuppressedGlobalContentAviso(aviso) {
+    if (!aviso || aviso.psychologistId) return false;
+    const lowerTitle = String(aviso.title || '').trim().toLowerCase();
+    const content = String(aviso.content || '');
+    if (lowerTitle.startsWith('novo artigo no blog:') || /data-blog-id="\d+"/.test(content)) {
+        return true;
+    }
+    if (
+        lowerTitle.startsWith('novo tópico no fórum:') ||
+        lowerTitle.startsWith('novo post no fórum:') ||
+        lowerTitle.startsWith('novo debate no fórum:')
+    ) {
+        return true;
+    }
+    return false;
+}
+
+function classifyAviso(aviso) {
+    const lowerTitle = String(aviso?.title || '').toLowerCase();
+    const lowerAuthor = String(aviso?.author || '').toLowerCase();
+
+    if (
+        lowerAuthor.includes('financeiro') ||
+        lowerTitle.includes('assinatura') ||
+        lowerTitle.includes('vence') ||
+        lowerTitle.includes('fatura') ||
+        lowerTitle.includes('pagamento') ||
+        lowerTitle.includes('instabilidade') ||
+        lowerTitle.includes('manutenção') ||
+        lowerTitle.includes('importante') ||
+        lowerTitle.includes('urgente')
+    ) {
+        return { category: 'financeiro', priority: 1 };
+    }
+
+    if (
+        Boolean(aviso?.psychologistId) ||
+        lowerAuthor.includes('moderadora') ||
+        lowerAuthor.includes('comunidade') ||
+        lowerTitle.includes('resposta') ||
+        lowerTitle.includes('comentário') ||
+        lowerTitle.includes('discussão') ||
+        lowerTitle.includes('tópico')
+    ) {
+        return { category: 'interacao', priority: 2 };
+    }
+
+    if (
+        lowerTitle.includes('compilado') ||
+        lowerTitle.includes('novidade') ||
+        lowerTitle.includes('lançamento') ||
+        lowerTitle.includes('melhorias') ||
+        lowerTitle.includes('ajustes')
+    ) {
+        return { category: 'novidade', priority: 3 };
+    }
+
+    return { category: 'comunicado', priority: 4 };
+}
+
+exports._isSuppressedGlobalContentAviso = isSuppressedGlobalContentAviso;
+exports._classifyAviso = classifyAviso;
+
 exports.getAnnouncements = async (req, res) => {
     try {
         const psychologistId = req.psychologist?.id || req.userDecoded?.id || req.user?.id;
-        if (db.Aviso) await db.Aviso.sync();
-        if (db.AvisoLido) await db.AvisoLido.sync();
+        await ensureAvisoTablesSynced();
 
-        // Sincroniza notificação da edição semanal de sexta-feira e avisos de recursos
-        await syncFridayEditionsToAvisos();
-        await syncFeatureAnnouncementsToAvisos();
+        // Sincroniza edição semanal e avisos de novos recursos com cache de 10 min
+        await ensurePeriodicAnnouncementsSynced();
 
         const psiRecord = psychologistId
             ? await db.Psychologist.findByPk(psychologistId, { attributes: ['id', 'createdAt'] })
@@ -876,6 +1093,10 @@ exports.getAnnouncements = async (req, res) => {
         const avisosToHide = [];
 
         for (const aviso of avisos) {
+            if (isSuppressedGlobalContentAviso(aviso)) {
+                continue;
+            }
+
             const content = aviso.content || '';
             const lowerTitle = (aviso.title || '').toLowerCase();
 
@@ -983,7 +1204,8 @@ exports.getAnnouncements = async (req, res) => {
                 }
             }
 
-            return { ...avisoObj, read: lidosIds.has(avisoObj.id) };
+            const { category, priority } = classifyAviso(avisoObj);
+            return { ...avisoObj, category, priority, read: lidosIds.has(avisoObj.id) };
         });
         res.status(200).json(responseData);
     } catch (error) {
@@ -996,8 +1218,7 @@ exports.markAllAnnouncementsAsRead = async (req, res) => {
     try {
         const psychologistId = req.psychologist?.id || req.userDecoded?.id || req.user?.id;
         if (!psychologistId) return res.status(401).json({ error: 'Não autorizado.' });
-        if (db.Aviso) await db.Aviso.sync();
-        if (db.AvisoLido) await db.AvisoLido.sync();
+        await ensureAvisoTablesSynced();
 
         const requestedIds = Array.isArray(req.body?.avisoIds)
             ? [...new Set(req.body.avisoIds.map(id => parseInt(id, 10)).filter(id => Number.isInteger(id) && id > 0))]
@@ -1012,10 +1233,12 @@ exports.markAllAnnouncementsAsRead = async (req, res) => {
                 ],
                 ...(requestedIds.length > 0 ? { id: requestedIds } : {})
             },
-            attributes: ['id']
+            attributes: ['id', 'title', 'content', 'psychologistId']
         });
 
-        const targetIds = visibleAvisos.map(a => a.id);
+        const targetIds = visibleAvisos
+            .filter(a => !isSuppressedGlobalContentAviso(a))
+            .map(a => a.id);
         if (targetIds.length === 0) {
             return res.status(200).json({ message: 'Nenhum aviso pendente.', markedCount: 0 });
         }
@@ -1050,7 +1273,7 @@ exports.markAnnouncementAsRead = async (req, res) => {
         if (!Number.isInteger(avisoId) || avisoId <= 0) {
             return res.status(400).json({ error: 'ID de aviso inválido.' });
         }
-        if (db.AvisoLido) await db.AvisoLido.sync();
+        await ensureAvisoTablesSynced();
         await db.AvisoLido.findOrCreate({ where: { avisoId, psychologistId } });
         res.status(200).json({ message: 'Aviso marcado como lido.' });
     } catch (error) { res.status(500).json({ error: 'Erro interno no servidor.' }); }

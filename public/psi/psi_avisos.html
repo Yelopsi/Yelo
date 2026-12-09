@@ -6,6 +6,64 @@
 </div>
 
 <style>
+    @keyframes avisos-float-badge {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-4px); }
+    }
+
+    .avisos-floating-pill-wrapper {
+        display: none;
+        justify-content: center;
+        align-items: center;
+        width: 100%;
+        margin: -4px 0 18px 0;
+    }
+
+    .avisos-floating-pill {
+        pointer-events: auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        background: #dcfce7;
+        padding: 7px 14px;
+        border-radius: 50px;
+        border: 1px solid #86efac;
+        text-align: center;
+        animation: avisos-float-badge 3s ease-in-out infinite;
+        box-shadow: 0 4px 10px rgba(22, 163, 74, 0.15);
+        transition: transform 0.3s ease-out, opacity 0.3s ease-out;
+        touch-action: pan-y;
+        width: fit-content;
+        max-width: 100%;
+    }
+
+    .avisos-floating-pill-text {
+        color: #15803d;
+        font-size: 0.78rem;
+        font-weight: 700;
+        line-height: 1.35;
+    }
+
+    #close-avisos-update-pill {
+        background: transparent;
+        border: none;
+        padding: 2px 4px;
+        margin-left: 2px;
+        color: #15803d;
+        opacity: 0.7;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        transition: opacity 0.15s ease;
+    }
+
+    #close-avisos-update-pill:hover {
+        opacity: 1;
+    }
+
     .avisos-load-more-wrapper {
         display: flex;
         justify-content: center;
@@ -73,14 +131,36 @@
             padding: 13px 24px;
             font-size: 0.95rem;
         }
+        .avisos-floating-pill {
+            border-radius: 20px;
+            padding: 8px 14px;
+            text-align: left;
+        }
     }
 </style>
+
+<div id="avisos-update-pill-wrapper" class="avisos-floating-pill-wrapper">
+    <div id="avisos-update-pill" class="avisos-floating-pill" role="status">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+        </svg>
+        <span class="avisos-floating-pill-text">Mural atualizado: removemos avisos de posts do blog e tópicos gerais para destacar só o que importa.</span>
+        <button id="close-avisos-update-pill" type="button" aria-label="Fechar aviso de atualização">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+        </button>
+    </div>
+</div>
 
 <div class="widget avisos-feed-widget">
     <div class="avisos-filters" style="display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;">
         <button class="aviso-filter-btn active" data-filter="all">Todos</button>
         <button class="aviso-filter-btn" data-filter="unread">Não lidos</button>
-        <button class="aviso-filter-btn" data-filter="personal">Pessoais</button>
+        <button class="aviso-filter-btn" data-filter="personal">Para você</button>
+        <button class="aviso-filter-btn" data-filter="comunicados">Comunicados</button>
     </div>
     
     <div class="avisos-feed-actions-top" style="display: flex; justify-content: flex-end; margin-bottom: 15px;">
@@ -112,9 +192,9 @@
                 <!-- Icon will be set by JS -->
             </div>
             <div class="aviso-title-group">
-                <div style="display: flex; align-items: center; gap: 8px;">
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                     <h4 class="aviso-title" style="margin: 0;"></h4>
-                    <span class="aviso-personal-badge" style="display: none; background: #e0f2fe; color: #0284c7; padding: 2px 8px; border-radius: 12px; font-size: 0.7rem; font-weight: bold; white-space: nowrap;">Pessoal</span>
+                    <span class="aviso-category-badge" style="display: none;"></span>
                 </div>
                 <span class="aviso-meta"></span>
             </div>
@@ -131,6 +211,70 @@
     let allAvisos = [];
     let currentFilter = 'all';
     let visibleCount = 10;
+
+    function resolveAvisoCategory(aviso) {
+        const lowerTitle = (aviso.title || '').toLowerCase();
+        const lowerAuthor = (aviso.author || '').toLowerCase();
+        let category = aviso.category;
+        if (!category) {
+            if (
+                lowerAuthor.includes('financeiro') ||
+                lowerTitle.includes('assinatura') ||
+                lowerTitle.includes('vence') ||
+                lowerTitle.includes('fatura') ||
+                lowerTitle.includes('pagamento') ||
+                lowerTitle.includes('instabilidade') ||
+                lowerTitle.includes('manutenção') ||
+                lowerTitle.includes('importante') ||
+                lowerTitle.includes('urgente')
+            ) {
+                category = 'financeiro';
+            } else if (
+                aviso.psychologistId ||
+                lowerAuthor.includes('moderadora') ||
+                lowerAuthor.includes('comunidade') ||
+                lowerTitle.includes('resposta') ||
+                lowerTitle.includes('comentário') ||
+                lowerTitle.includes('discussão') ||
+                lowerTitle.includes('tópico')
+            ) {
+                category = 'interacao';
+            } else if (
+                lowerTitle.includes('novidade') ||
+                lowerTitle.includes('lançamento') ||
+                lowerTitle.includes('compilado') ||
+                lowerTitle.includes('ajustes') ||
+                lowerTitle.includes('melhorias')
+            ) {
+                category = 'novidade';
+            } else {
+                category = 'comunicado';
+            }
+        }
+        const isBilling = lowerAuthor.includes('financeiro') || lowerTitle.includes('assinatura') || lowerTitle.includes('vence') || lowerTitle.includes('fatura') || lowerTitle.includes('pagamento');
+        if (category === 'financeiro') {
+            return { category, emoji: '⚠️', bg: '#fffbeb', color: '#b45309', label: isBilling ? 'Financeiro' : 'Importante', urgent: true, isBilling };
+        }
+        if (category === 'interacao') {
+            return { category, emoji: '💬', bg: '#e0f2fe', color: '#0284c7', label: 'Para você', urgent: false, isBilling: false };
+        }
+        if (category === 'novidade') {
+            return { category, emoji: '🚀', bg: '#ecfdf5', color: '#047857', label: 'Novidade', urgent: false, isBilling: false };
+        }
+        return { category: 'comunicado', emoji: '📢', bg: '#f3e8ff', color: '#7e22ce', label: 'Comunicado', urgent: false, isBilling: false };
+    }
+
+    function matchesCurrentFilter(aviso) {
+        if (currentFilter === 'unread') return !aviso.read;
+        const meta = resolveAvisoCategory(aviso);
+        if (currentFilter === 'personal') {
+            return Boolean(aviso.psychologistId) || meta.category === 'financeiro' || meta.category === 'interacao';
+        }
+        if (currentFilter === 'comunicados') {
+            return !aviso.psychologistId && (meta.category === 'comunicado' || meta.category === 'novidade');
+        }
+        return true;
+    }
 
     function renderAvisos(avisos) {
         container.innerHTML = '';
@@ -149,34 +293,24 @@
             const title = item.querySelector('.aviso-title');
             const meta = item.querySelector('.aviso-meta');
             const fullContent = item.querySelector('.aviso-full-content');
-            const personalBadge = item.querySelector('.aviso-personal-badge');
+            const categoryBadge = item.querySelector('.aviso-category-badge');
+            const catCfg = resolveAvisoCategory(aviso);
 
             if (!aviso.read) {
                 item.classList.add('unread');
+                if (catCfg.urgent) {
+                    item.classList.add('aviso-urgent');
+                }
             }
 
-            const lowerTitle = aviso.title.toLowerCase();
-            if (lowerTitle.includes('instabilidade') || lowerTitle.includes('manutenção') || lowerTitle.includes('importante')) {
-                iconWrapper.innerHTML = '⚠️';
-                iconWrapper.style.backgroundColor = '#fffbeb';
-                iconWrapper.style.color = '#b45309';
-            } else if (lowerTitle.includes('novidade') || lowerTitle.includes('lançamento') || lowerTitle.includes('compilado') || lowerTitle.includes('ajustes') || lowerTitle.includes('melhorias')) {
-                iconWrapper.innerHTML = '🚀';
-                iconWrapper.style.backgroundColor = '#ecfdf5';
-                iconWrapper.style.color = '#047857';
-            } else if (lowerTitle.includes('resposta') || lowerTitle.includes('comentário')) {
-                iconWrapper.innerHTML = '💬';
-                iconWrapper.style.backgroundColor = '#e0f2fe';
-                iconWrapper.style.color = '#0284c7';
-            } else {
-                iconWrapper.innerHTML = '🔔';
-                iconWrapper.style.backgroundColor = '';
-                iconWrapper.style.color = '';
-            }
+            iconWrapper.innerHTML = catCfg.emoji;
+            iconWrapper.style.backgroundColor = catCfg.bg;
+            iconWrapper.style.color = catCfg.color;
 
-            // Mostra a tag "Pessoal" se o aviso foi direcionado especificamente a este psicólogo
-            if (aviso.psychologistId) {
-                personalBadge.style.display = 'inline-block';
+            if (categoryBadge) {
+                categoryBadge.textContent = catCfg.label;
+                categoryBadge.className = `aviso-category-badge aviso-category-badge--${catCfg.category}`;
+                categoryBadge.style.display = 'inline-block';
             }
 
             title.textContent = aviso.title;
@@ -226,15 +360,14 @@
                             window.open(linkDireto.getAttribute('href'), '_blank');
                             return;
                         }
+                    } else if (catCfg.isBilling && typeof window.loadPage === 'function') {
+                        window.loadPage('psi_assinatura.html');
+                        return;
                     } else if (aviso.title.toLowerCase().includes('compilado') || aviso.title.toLowerCase().includes('novidade')) {
                         if (typeof window.loadPage === 'function') {
                             window.loadPage('psi_novidades.html');
                             return;
                         }
-                    } else if (aviso.title.toLowerCase().includes('novo artigo no blog')) {
-                        // Fallback para notificações antigas que não tinham o link injetado
-                        window.open('/blog', '_blank');
-                        return;
                     } else if (aviso.title.toLowerCase().includes('fórum') || aviso.title.toLowerCase().includes('tópico') || aviso.title.toLowerCase().includes('comentário') || aviso.title.toLowerCase().includes('resposta')) {
                         // Fallback para notificações antigas do fórum
                         if (typeof window.loadPage === 'function') {
@@ -253,7 +386,7 @@
         // Botão "Ver mais" (Controla exibição do container centralizado)
         const loadMoreWrapper = document.getElementById('avisos-load-more-wrapper');
         const loadMoreBtn = document.getElementById('btn-load-more-avisos');
-        const filteredCount = allAvisos.filter(a => (currentFilter === 'all') || (currentFilter === 'unread' && !a.read) || (currentFilter === 'personal' && a.psychologistId)).length;
+        const filteredCount = allAvisos.filter(matchesCurrentFilter).length;
         const hasMore = filteredCount > visibleCount;
 
         if (loadMoreWrapper) {
@@ -347,10 +480,7 @@
     }
 
     function filterAndRender() {
-        let avisosToRender = allAvisos;
-        if (currentFilter === 'unread') avisosToRender = allAvisos.filter(a => !a.read);
-        if (currentFilter === 'personal') avisosToRender = allAvisos.filter(a => a.psychologistId);
-        
+        const avisosToRender = allAvisos.filter(matchesCurrentFilter);
         renderAvisos(avisosToRender.slice(0, visibleCount));
     }
 
@@ -366,6 +496,39 @@
     
     document.getElementById('btn-marcar-todos-lidos').addEventListener('click', markAllAsRead);
 
+    function initAvisosUpdatePill() {
+        const wrapper = document.getElementById('avisos-update-pill-wrapper');
+        const pill = document.getElementById('avisos-update-pill');
+        const closeBtn = document.getElementById('close-avisos-update-pill');
+        if (!wrapper || !pill) return;
+
+        const EXPIRES_AT_MS = new Date('2026-12-15T23:59:59-03:00').getTime();
+        const DISMISS_KEY = 'yelo_avisos_cleanup_pill_dismissed_2026_12';
+        let isDismissed = false;
+        try {
+            isDismissed = localStorage.getItem(DISMISS_KEY) === '1';
+        } catch (e) {}
+
+        if (Date.now() > EXPIRES_AT_MS || isDismissed) {
+            return;
+        }
+
+        wrapper.style.display = 'flex';
+        if (closeBtn) {
+            closeBtn.addEventListener('click', () => {
+                try {
+                    localStorage.setItem(DISMISS_KEY, '1');
+                } catch (e) {}
+                pill.style.opacity = '0';
+                pill.style.transform = 'translateY(-6px)';
+                setTimeout(() => {
+                    wrapper.style.display = 'none';
+                }, 260);
+            });
+        }
+    }
+
+    initAvisosUpdatePill();
     fetchAvisos();
 })();
 </script>

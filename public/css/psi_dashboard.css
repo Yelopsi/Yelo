@@ -5,10 +5,10 @@
 @import url('components/perfil.css');
 @import url('components/psi_perfil_edit.css');
 @import url('components/psi_nav.css');
-@import url('components/psi_ui.css');
+@import url('components/psi_ui.css?v=1.2');
 @import url('components/psi_patients.css');
 @import url('components/alerts-banners.css');
-@import url('components/psi_avisos.css');
+@import url('components/psi_avisos.css?v=1.1');
 @import url('components/psi_modern_dashboard.css');
 @import url('components/psi_analytics.css');
 @import url('components/psi_hub.css');

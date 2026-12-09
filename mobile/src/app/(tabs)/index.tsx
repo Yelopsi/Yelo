@@ -12,6 +12,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import api from '../../services/api';
 import { isMobileNewPricingActive, isMobileTrialEligible } from '../../utils/pricingLaunch';
 import ComunidadeLockedCard from '../../components/ComunidadeLockedCard';
+import YeloMetricTipModal, { MetricTipData, YeloMetricTipButton } from '../../components/YeloMetricTipModal';
 
 export default function HomeScreen() {
   const { user, updateUser } = useAuth();
@@ -27,6 +28,7 @@ export default function HomeScreen() {
   const [showPricingNotice, setShowPricingNotice] = useState(false);
   const [savingPricingNotice, setSavingPricingNotice] = useState(false);
   const [dismissedLegacyBanner, setDismissedLegacyBanner] = useState(false);
+  const [activeMetricTip, setActiveMetricTip] = useState<MetricTipData | null>(null);
 
   const getLocalPricingAck = async (psiId: number | string) => {
     const key = `yelo_pricing_notice_jan27_ack_${psiId}`;
@@ -235,8 +237,20 @@ export default function HomeScreen() {
     : (stats?.betterThanPercentage !== undefined ? Math.min(stats.betterThanPercentage, 99) : null);
 
   // KPIs do card Pacientes
-  const contatosTotal = isRestrictedComunidade ? null : (stats?.whatsappClicks ?? null);
-  const taxaClique = isRestrictedComunidade ? null : (stats?.funnelRates?.finalConversion ?? null);
+  const contatosTotal = isRestrictedComunidade ? null : (stats?.whatsappClicks ?? 0);
+  const viewsMatch = isRestrictedComunidade ? null : (stats?.profileViewsMatch ?? 0);
+  const viewsDirect = isRestrictedComunidade ? null : (stats?.profileViewsDirect ?? 0);
+  const matchToViewRate = stats?.funnelRates?.matchToProfileViewRate ?? 0;
+  const directToWppRate = stats?.funnelRates?.directViewToWhatsappRate ?? 0;
+
+  // Variação diária pseudoaleatória igual a psi_visao_geral.js
+  const todayStr = new Date().toISOString().split('T')[0];
+  const dailySeed = parseInt(todayStr.replace(/-/g, ''), 10) || 0;
+  const pseudoRandom = (dailySeed % 15) - 7;
+  const baseMatches = psiData?.globalStats?.matches30d > 20 ? psiData.globalStats.matches30d : 150;
+  const baseClicks = psiData?.globalStats?.clicks30d > 5 ? psiData.globalStats.clicks30d : 37;
+  const displayMatches = Math.max(10, baseMatches + pseudoRandom * 4);
+  const displayClicks = Math.max(2, baseClicks + pseudoRandom);
 
   // Comunidade
   const artigos = stats?.blogPostCount ?? null;
@@ -602,11 +616,36 @@ export default function HomeScreen() {
 
               {/* Benchmark — espelho da web */}
               {betterThan !== null && (
-                <View className="bg-white/15 self-start px-3.5 py-1.5 rounded-full mt-1">
-                  <Text className="font-sans text-[#d1fae5] text-[12px] font-semibold">
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={() =>
+                    setActiveMetricTip({
+                      title: 'Como calculamos esse comparativo?',
+                      body: 'Comparamos a sua Força do Perfil com a de todos os outros psicólogos ativos na Yelo. Ela considera 5 pontos: perfil completo, avaliações (Yelo e Google), engajamento na Comunidade, artigos no blog e recursos de atração (vídeo de apresentação, agenda pública, redes sociais e 1ª sessão grátis).',
+                      footer: 'Veja o detalhamento nota a nota em Analytics → Força do seu Perfil.',
+                      actionLabel: 'Ver em Analytics',
+                      onAction: () => router.navigate('/analytics'),
+                    })
+                  }
+                  className="bg-white/15 self-start px-3.5 py-1.5 rounded-full mt-1 flex-row items-center"
+                >
+                  <Text className="font-sans text-[#d1fae5] text-[12px] font-semibold flex-shrink">
                     🔥 Seu perfil tem um histórico melhor que <Text className="font-bold">{betterThan}%</Text> dos psicólogos
                   </Text>
-                </View>
+                  <YeloMetricTipButton
+                    variant="hero"
+                    accessibilityLabel="Como calculamos esse comparativo?"
+                    onPress={() =>
+                      setActiveMetricTip({
+                        title: 'Como calculamos esse comparativo?',
+                        body: 'Comparamos a sua Força do Perfil com a de todos os outros psicólogos ativos na Yelo. Ela considera 5 pontos: perfil completo, avaliações (Yelo e Google), engajamento na Comunidade, artigos no blog e recursos de atração (vídeo de apresentação, agenda pública, redes sociais e 1ª sessão grátis).',
+                        footer: 'Veja o detalhamento nota a nota em Analytics → Força do seu Perfil.',
+                        actionLabel: 'Ver em Analytics',
+                        onAction: () => router.navigate('/analytics'),
+                      })
+                    }
+                  />
+                </TouchableOpacity>
               )}
             </>
           )}
@@ -801,10 +840,12 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* BLOCO 2: PACIENTES — espelho de psi_visao_geral.html */}
-        {/* kpi-whatsapp-clicks = "Novos contatos", kpi-match-impressions = "Aparições no match", kpi-taxa-escolha = "Taxa de clique" */}
+        {/* BLOCO 2: PACIENTES — espelho de psi_visao_geral.html / psi_visao_geral.js */}
         <View className="bg-white rounded-[24px] p-[22px] border border-[#e5e7eb] mb-6">
-          <Text className="font-title text-[#1B4332] text-[20px] mb-5">💬 Pacientes</Text>
+          <View className="flex-row items-center justify-between mb-5">
+            <Text className="font-title text-[#1B4332] text-[20px]">💬 Pacientes</Text>
+            <Text className="font-sans text-[#666] text-[12px]">Últimos 30 dias</Text>
+          </View>
           {isRestrictedComunidade ? (
             <View className="mb-5">
               <ComunidadeLockedCard
@@ -815,24 +856,99 @@ export default function HomeScreen() {
               />
             </View>
           ) : (
-            <View className="flex-row flex-wrap gap-3 mb-5">
-              <View className="bg-[#f8f9fa] rounded-[14px] p-4 flex-1" style={{ minWidth: '44%' }}>
-                <Text className="font-title text-[#1B4332] text-[30px] leading-tight">
-                  {contatosTotal !== null ? contatosTotal : '-'}
-                </Text>
-                <Text className="font-sans text-[#555] text-[11px] mt-1">Novos contatos</Text>
+            <View className="mb-5">
+              <View className="flex-row flex-wrap gap-3 mb-4">
+                <View className="bg-[#f8f9fa] rounded-[14px] p-4 flex-1" style={{ minWidth: '44%' }}>
+                  <Text className="font-title text-[#1B4332] text-[30px] leading-tight">
+                    {contatosTotal !== null ? contatosTotal : 0}
+                  </Text>
+                  <View className="flex-row items-center mt-1">
+                    <Text className="font-sans text-[#555] text-[11px] flex-shrink">Cliques no WhatsApp</Text>
+                    <YeloMetricTipButton
+                      accessibilityLabel="Como funciona Cliques no WhatsApp?"
+                      onPress={() =>
+                        setActiveMetricTip({
+                          title: 'Cliques no WhatsApp',
+                          body: 'Total de pacientes que clicaram para falar com você no WhatsApp.',
+                        })
+                      }
+                    />
+                  </View>
+                </View>
+
+                <View className="bg-[#f8f9fa] rounded-[14px] p-4 flex-1" style={{ minWidth: '44%' }}>
+                  <Text className="font-title text-[#1B4332] text-[30px] leading-tight">
+                    {matchImpressions !== null ? matchImpressions : 0}
+                  </Text>
+                  <View className="flex-row items-center mt-1">
+                    <Text className="font-sans text-[#555] text-[11px] flex-shrink">Aparições no match</Text>
+                    <YeloMetricTipButton
+                      accessibilityLabel="Como funciona Aparições no match?"
+                      onPress={() =>
+                        setActiveMetricTip({
+                          title: 'Aparições no match',
+                          body: 'Vezes que seu perfil foi recomendado na tela de resultados após o questionário.',
+                        })
+                      }
+                    />
+                  </View>
+                </View>
+
+                <View className="bg-[#f8f9fa] rounded-[14px] p-4 flex-1" style={{ minWidth: '44%' }}>
+                  <Text className="font-title text-[#1B4332] text-[30px] leading-tight">
+                    {viewsMatch !== null ? viewsMatch : 0}
+                  </Text>
+                  <View className="flex-row items-center mt-1">
+                    <Text className="font-sans text-[#555] text-[11px] flex-shrink">Visualizações pelo Match</Text>
+                    <YeloMetricTipButton
+                      accessibilityLabel="Como funciona Visualizações pelo Match?"
+                      onPress={() =>
+                        setActiveMetricTip({
+                          title: 'Visualizações pelo Match',
+                          body: 'Quantas vezes abriram seu perfil clicando na lista de resultados.',
+                        })
+                      }
+                    />
+                  </View>
+                  <Text className="font-sans text-[#16a34a] font-bold text-[12px] mt-1">
+                    Conversão: {matchToViewRate}%
+                  </Text>
+                </View>
+
+                <View className="bg-[#f8f9fa] rounded-[14px] p-4 flex-1" style={{ minWidth: '44%' }}>
+                  <Text className="font-title text-[#1B4332] text-[30px] leading-tight">
+                    {viewsDirect !== null ? viewsDirect : 0}
+                  </Text>
+                  <View className="flex-row items-center mt-1">
+                    <Text className="font-sans text-[#555] text-[11px] flex-shrink">Visualizações Diretas</Text>
+                    <YeloMetricTipButton
+                      accessibilityLabel="Como funciona Visualizações Diretas?"
+                      onPress={() =>
+                        setActiveMetricTip({
+                          title: 'Visualizações Diretas',
+                          body: 'Quantas vezes abriram seu perfil por outros meios (Busca Orgânica, Link Direto, Comunidade, Blog).',
+                        })
+                      }
+                    />
+                  </View>
+                  <Text className="font-sans text-[#16a34a] font-bold text-[12px] mt-1">
+                    Conversão p/ WhatsApp: {directToWppRate}%
+                  </Text>
+                </View>
               </View>
-              <View className="bg-[#f8f9fa] rounded-[14px] p-4 flex-1" style={{ minWidth: '44%' }}>
-                <Text className="font-title text-[#1B4332] text-[30px] leading-tight">
-                  {matchImpressions !== null ? matchImpressions : '-'}
-                </Text>
-                <Text className="font-sans text-[#555] text-[11px] mt-1">Aparições no match</Text>
-              </View>
-              <View className="bg-[#f8f9fa] rounded-[14px] p-4 flex-1" style={{ minWidth: '44%' }}>
-                <Text className="font-title text-[#1B4332] text-[30px] leading-tight">
-                  {taxaClique !== null ? `${taxaClique}%` : '-'}
-                </Text>
-                <Text className="font-sans text-[#555] text-[11px] mt-1">Taxa de clique</Text>
+
+              {/* Card Oportunidades na Yelo */}
+              <View className="bg-[#f0fdf4] border border-[#bbf7d0] rounded-[12px] p-3.5 flex-row items-center gap-3">
+                <Text className="text-[26px]">🔥</Text>
+                <View className="flex-1">
+                  <Text className="font-sans font-bold text-[#166534] text-[13px] mb-1">
+                    Oportunidades na Yelo
+                  </Text>
+                  <Text className="font-sans text-[#14532d] text-[12.5px] leading-[18px]">
+                    Nos últimos 30 dias, geramos <Text className="font-bold">{displayMatches} matches</Text> e{' '}
+                    <Text className="font-bold">{displayClicks} cliques</Text> no WhatsApp para perfis como o seu.
+                  </Text>
+                </View>
               </View>
             </View>
           )}
@@ -1176,6 +1292,12 @@ export default function HomeScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* Modal padronizado de explicação de métricas */}
+      <YeloMetricTipModal
+        tip={activeMetricTip}
+        onClose={() => setActiveMetricTip(null)}
+      />
 
       {/* Toast flutuante de baixo pra cima */}
       <YeloToast message={toastMessage} onDismiss={() => setToastMessage(null)} />

@@ -12,10 +12,11 @@ import {
   Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import Svg, { Circle, Path, Line, Polyline } from 'react-native-svg';
+import Svg, { Line, Polyline } from 'react-native-svg';
 import api from '../../services/api';
 import YeloScrollView from '../../components/YeloScrollView';
 import YeloToast from '../../components/YeloToast';
+import YeloMetricTipModal, { MetricTipData, YeloMetricTipButton } from '../../components/YeloMetricTipModal';
 
 interface ContactLog {
   id: string | number;
@@ -123,9 +124,11 @@ export default function HistoricoContatosScreen() {
     }
   };
 
+  const [activeMetricTip, setActiveMetricTip] = useState<MetricTipData | null>(null);
+
   // Exibição de Tooltip explicativo dos KPIs
-  const showKpiTooltip = (title: string, desc: string) => {
-    Alert.alert(title, desc);
+  const showKpiTooltip = (title: string, body: string) => {
+    setActiveMetricTip({ title, body });
   };
 
   // Abre Modal de Status para o item clicado
@@ -301,11 +304,15 @@ export default function HistoricoContatosScreen() {
               style={styles.kpiLabelRow}
             >
               <Text style={styles.kpiLabel}>Cliques Totais</Text>
-              <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
-                <Circle cx="12" cy="12" r="10" stroke="#94A3B8" strokeWidth={2} />
-                <Path d="M12 16v-4" stroke="#94A3B8" strokeWidth={2} strokeLinecap="round" />
-                <Path d="M12 8h.01" stroke="#94A3B8" strokeWidth={2} strokeLinecap="round" />
-              </Svg>
+              <YeloMetricTipButton
+                accessibilityLabel="Como funciona Cliques Totais?"
+                onPress={() =>
+                  showKpiTooltip(
+                    'Cliques Totais',
+                    'Total de pessoas que clicaram no seu perfil para falar com você no WhatsApp.'
+                  )
+                }
+              />
             </TouchableOpacity>
           </View>
 
@@ -323,11 +330,15 @@ export default function HistoricoContatosScreen() {
               style={styles.kpiLabelRow}
             >
               <Text style={styles.kpiLabel}>Mensagens Reais</Text>
-              <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
-                <Circle cx="12" cy="12" r="10" stroke="#94A3B8" strokeWidth={2} />
-                <Path d="M12 16v-4" stroke="#94A3B8" strokeWidth={2} strokeLinecap="round" />
-                <Path d="M12 8h.01" stroke="#94A3B8" strokeWidth={2} strokeLinecap="round" />
-              </Svg>
+              <YeloMetricTipButton
+                accessibilityLabel="Como funciona Mensagens Reais?"
+                onPress={() =>
+                  showKpiTooltip(
+                    'Mensagens Reais',
+                    "De todos os cliques, quantos de fato chegaram a te mandar um 'Oi' no WhatsApp."
+                  )
+                }
+              />
             </TouchableOpacity>
           </View>
 
@@ -345,11 +356,15 @@ export default function HistoricoContatosScreen() {
               style={styles.kpiLabelRow}
             >
               <Text style={styles.kpiLabel}>Negócios Fechados</Text>
-              <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
-                <Circle cx="12" cy="12" r="10" stroke="#94A3B8" strokeWidth={2} />
-                <Path d="M12 16v-4" stroke="#94A3B8" strokeWidth={2} strokeLinecap="round" />
-                <Path d="M12 8h.01" stroke="#94A3B8" strokeWidth={2} strokeLinecap="round" />
-              </Svg>
+              <YeloMetricTipButton
+                accessibilityLabel="Como funciona Negócios Fechados?"
+                onPress={() =>
+                  showKpiTooltip(
+                    'Negócios Fechados',
+                    'Total de pacientes que agendaram e iniciaram sessões com você.'
+                  )
+                }
+              />
             </TouchableOpacity>
           </View>
 
@@ -367,11 +382,15 @@ export default function HistoricoContatosScreen() {
               style={styles.kpiLabelRow}
             >
               <Text style={styles.kpiLabel}>Taxa Fechamento</Text>
-              <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
-                <Circle cx="12" cy="12" r="10" stroke="#94A3B8" strokeWidth={2} />
-                <Path d="M12 16v-4" stroke="#94A3B8" strokeWidth={2} strokeLinecap="round" />
-                <Path d="M12 8h.01" stroke="#94A3B8" strokeWidth={2} strokeLinecap="round" />
-              </Svg>
+              <YeloMetricTipButton
+                accessibilityLabel="Como funciona Taxa de Fechamento?"
+                onPress={() =>
+                  showKpiTooltip(
+                    'Taxa de Fechamento',
+                    'Dentre as pessoas que te mandaram mensagem, qual porcentagem virou paciente (Fechados / Mensagens Reais).'
+                  )
+                }
+              />
             </TouchableOpacity>
           </View>
         </View>
@@ -604,6 +623,11 @@ export default function HistoricoContatosScreen() {
           </TouchableOpacity>
         </TouchableOpacity>
       </Modal>
+
+      <YeloMetricTipModal
+        tip={activeMetricTip}
+        onClose={() => setActiveMetricTip(null)}
+      />
     </View>
   );
 }

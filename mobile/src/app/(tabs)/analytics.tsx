@@ -13,6 +13,7 @@ import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import api from '../../services/api';
 import ComunidadeLockedCard from '../../components/ComunidadeLockedCard';
+import YeloMetricTipModal, { MetricTipData, YeloMetricTipButton } from '../../components/YeloMetricTipModal';
 
 interface PriceComparisonData {
   myPrice?: number;
@@ -34,6 +35,7 @@ interface VisibilityData {
 }
 
 interface ProfileStrengthData {
+  categories?: string[];
   myScores: number[];
   averageScores: number[];
 }
@@ -53,9 +55,30 @@ interface AnalyticsResponse {
 const STRENGTH_CATEGORIES = [
   'Completude do Perfil',
   'Avaliações de Pacientes',
-  'Engajamento no Fórum',
+  'Engajamento & Comunidade',
   'Publicação de Artigos',
-  'Tempo de Resposta',
+  'Atração & Conversão',
+];
+
+const STRENGTH_CATEGORY_TIPS: Record<string, string> = {
+  'Completude do Perfil':
+    'Mede quantos campos essenciais do seu perfil estão preenchidos: foto, bio, CRP, valor da sessão, especialidades, abordagens, localização e disponibilidade.',
+  'Avaliações de Pacientes':
+    'Combina a média das suas avaliações na Yelo com as do Google Meu Negócio. A nota máxima é atingida com boas avaliações e pelo menos 5 relatos de pacientes.',
+  'Engajamento & Comunidade':
+    'Soma a sua pontuação (XP) acumulada na plataforma com a sua participação respondendo dúvidas de pacientes na Comunidade.',
+  'Publicação de Artigos':
+    'Considera a quantidade de artigos publicados no blog da Yelo. Você atinge a nota máxima (10/10) a partir de 5 artigos publicados.',
+  'Atração & Conversão':
+    'Avalia recursos que ajudam pacientes a escolherem você: Vídeo de Apresentação (+4), Agenda Pública com horários ativos (+4), redes sociais (+1) e 1ª sessão grátis (+1).',
+};
+
+const FALLBACK_CATEGORY_TIPS = [
+  STRENGTH_CATEGORY_TIPS['Completude do Perfil'],
+  STRENGTH_CATEGORY_TIPS['Avaliações de Pacientes'],
+  STRENGTH_CATEGORY_TIPS['Engajamento & Comunidade'],
+  STRENGTH_CATEGORY_TIPS['Publicação de Artigos'],
+  STRENGTH_CATEGORY_TIPS['Atração & Conversão'],
 ];
 
 export default function AnalyticsScreen() {
@@ -64,6 +87,7 @@ export default function AnalyticsScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [data, setData] = useState<AnalyticsResponse | null>(null);
+  const [activeTip, setActiveTip] = useState<MetricTipData | null>(null);
 
   // Largura do termômetro para posicionamento milimétrico
   const [thermometerWidth, setThermometerWidth] = useState(0);
@@ -549,12 +573,23 @@ export default function AnalyticsScreen() {
             <View className="w-[45px] h-[45px] bg-[#f3e8ff] rounded-[12px] items-center justify-center mr-3">
               <Text className="text-[22px]">💪</Text>
             </View>
-            <Text className="font-title text-[20px] text-[#1B4332]">
-              Força do seu Perfil
-            </Text>
+            <View className="flex-row items-center flex-1">
+              <Text className="font-title text-[20px] text-[#1B4332]">
+                Força do seu Perfil
+              </Text>
+              <YeloMetricTipButton
+                accessibilityLabel="Como funciona a Força do Perfil?"
+                onPress={() =>
+                  setActiveTip({
+                    title: 'Como funciona a Força do Perfil?',
+                    body: 'Seu índice vai de 0% a 100% e soma 5 critérios (até 10 pontos cada, totalizando 50 pontos). Essa pontuação também define a sua posição no comparativo com os demais psicólogos da Yelo.',
+                  })
+                }
+              />
+            </View>
           </View>
           <Text className="font-sans text-[14px] text-[#666] mb-5 leading-relaxed">
-            Uma comparação do quão completo está o seu perfil em relação à média dos psicólogos da Yelo.
+            Veja como o seu perfil pontua nos 5 critérios que formam o seu índice e o seu comparativo na Yelo.
           </Text>
 
           {/* Barra de Progresso do Índice de Força */}
@@ -584,14 +619,19 @@ export default function AnalyticsScreen() {
 
             {/* As 5 Categorias Detalhadas */}
             <View>
-              {STRENGTH_CATEGORIES.map((cat, idx) => {
+              {(strengthData?.categories?.length ? strengthData.categories : STRENGTH_CATEGORIES).map((cat, idx) => {
                 const score = strengthData?.myScores?.[idx] ?? 7;
                 const avg = strengthData?.averageScores?.[idx] ?? 7;
                 const isGood = score >= avg || score >= 7;
+                const tipBody = STRENGTH_CATEGORY_TIPS[cat] || FALLBACK_CATEGORY_TIPS[idx] || '';
 
                 return (
-                  <View
+                  <TouchableOpacity
                     key={cat}
+                    activeOpacity={0.75}
+                    onPress={() => {
+                      if (tipBody) setActiveTip({ title: cat, body: tipBody });
+                    }}
                     className="flex-row items-center justify-between bg-[#f8fafc] px-3.5 py-2.5 rounded-[10px] mb-2"
                   >
                     <View className="flex-row items-center flex-1 mr-2">
@@ -599,18 +639,24 @@ export default function AnalyticsScreen() {
                         {isGood ? '✅' : '⚠️'}
                       </Text>
                       <Text
-                        className={`font-sans text-[13px] ${
+                        className={`font-sans text-[13px] flex-shrink ${
                           isGood ? 'text-[#475569] font-medium' : 'text-[#ef4444] font-semibold'
                         }`}
                         numberOfLines={1}
                       >
                         {cat}
                       </Text>
+                      {!!tipBody && (
+                        <YeloMetricTipButton
+                          accessibilityLabel={`Como funciona ${cat}?`}
+                          onPress={() => setActiveTip({ title: cat, body: tipBody })}
+                        />
+                      )}
                     </View>
                     <Text className="font-sans font-bold text-[12px] text-[#64748b]">
                       {Math.round(score)}/10
                     </Text>
-                  </View>
+                  </TouchableOpacity>
                 );
               })}
             </View>
@@ -620,9 +666,9 @@ export default function AnalyticsScreen() {
           <View className="bg-[#f8f9fa] border-l-4 border-[#7e22ce] p-4 rounded-r-[8px]">
             <Text className="font-sans text-[13px] text-[#444] leading-relaxed">
               {myScoreTotal >= avgScoreTotal ? (
-                '✅ Parabéns! A força do seu perfil está acima da média da plataforma. Mantenha as boas avaliações e publicações para continuar no topo!'
+                '✅ Parabéns! A força do seu perfil está acima da média da plataforma. Mantenha avaliações, publicações, vídeo e agenda atualizados para continuar no topo!'
               ) : (
-                '💪 Seu perfil tem bastante espaço para crescer em relação à concorrência. Foque nos itens marcados com alerta acima para melhorar seu posicionamento nas buscas.'
+                '💪 Seu perfil tem bastante espaço para crescer em relação à concorrência. Foque nos itens marcados com alerta acima (como avaliações, vídeo Reels, agenda pública ou artigos) para melhorar seu posicionamento.'
               )}
             </Text>
           </View>
@@ -631,6 +677,11 @@ export default function AnalyticsScreen() {
         )}
 
       </YeloScrollView>
+
+      <YeloMetricTipModal
+        tip={activeTip}
+        onClose={() => setActiveTip(null)}
+      />
     </View>
   );
 }

@@ -323,7 +323,25 @@ function renderProfileStrengthChart(data) {
         return;
     }
 
-    const categories = ['Completude do Perfil', 'Avaliações de Pacientes', 'Engajamento no Fórum', 'Publicação de Artigos', 'Tempo de Resposta'];
+    const defaultCategories = ['Completude do Perfil', 'Avaliações de Pacientes', 'Engajamento & Comunidade', 'Publicação de Artigos', 'Atração & Conversão'];
+    const categories = Array.isArray(data.categories) && data.categories.length === data.myScores.length
+        ? data.categories
+        : defaultCategories;
+    const pillarTooltips = {
+        'Completude do Perfil': 'Mede quantos campos essenciais do seu perfil estão preenchidos: foto, bio, CRP, valor da sessão, especialidades, abordagens, localização e disponibilidade.',
+        'Avaliações de Pacientes': 'Combina a média das suas avaliações na Yelo com as do Google Meu Negócio. A nota máxima é atingida com boas avaliações e pelo menos 5 relatos de pacientes.',
+        'Engajamento & Comunidade': 'Soma a sua pontuação (XP) acumulada na plataforma com a sua participação respondendo dúvidas de pacientes na Comunidade.',
+        'Publicação de Artigos': 'Considera a quantidade de artigos publicados no blog da Yelo. Você atinge a nota máxima (10/10) a partir de 5 artigos publicados.',
+        'Atração & Conversão': 'Avalia recursos que ajudam pacientes a escolherem você: Vídeo de Apresentação (+4), Agenda Pública com horários ativos (+4), redes sociais (+1) e 1ª sessão grátis (+1).'
+    };
+    const fallbackPillarTips = [
+        pillarTooltips['Completude do Perfil'],
+        pillarTooltips['Avaliações de Pacientes'],
+        pillarTooltips['Engajamento & Comunidade'],
+        pillarTooltips['Publicação de Artigos'],
+        pillarTooltips['Atração & Conversão']
+    ];
+    const escapeAttr = (str) => String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const totalMax = categories.length * 10;
     const myTotal = data.myScores.reduce((a, b) => a + b, 0);
     const percentage = Math.round((myTotal / totalMax) * 100);
@@ -351,14 +369,18 @@ function renderProfileStrengthChart(data) {
         const isGood = score >= avg || score >= 7;
         const icon = isGood ? '✅' : '⚠️';
         const colorText = isGood ? '#475569' : '#ef4444';
+        const tipText = pillarTooltips[cat] || fallbackPillarTips[idx] || '';
+        const safeCat = escapeAttr(cat);
+        const safeTip = escapeAttr(tipText);
         
         html += `
                 <div style="display: flex; align-items: center; justify-content: space-between; font-size: 0.9rem; color: ${colorText}; background: #f8fafc; padding: 8px 12px; border-radius: 8px;">
-                    <div style="display: flex; align-items: center; gap: 8px;">
+                    <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
                         <span>${icon}</span>
                         <span style="${!isGood ? 'font-weight: 600;' : 'font-weight: 500;'}">${cat}</span>
+                        ${tipText ? `<button type="button" class="yelo-metric-tip-btn" aria-label="Como funciona ${safeCat}" data-metric-tip-title="${safeCat}" data-metric-tip="${safeTip}">?</button>` : ''}
                     </div>
-                    <span style="font-size: 0.8rem; font-weight: 700; opacity: 0.7;">${score}/10</span>
+                    <span style="font-size: 0.8rem; font-weight: 700; opacity: 0.7; flex-shrink: 0; margin-left: 8px;">${score}/10</span>
                 </div>
         `;
     });
@@ -373,10 +395,10 @@ function renderProfileStrengthChart(data) {
     const analysisText = document.getElementById('profile-analysis-text');
     if (analysisText) {
         const avgTotal = data.averageScores.reduce((a, b) => a + b, 0);
-        if (myTotal > avgTotal) {
-            analysisText.innerHTML = `✅ <strong>Parabéns!</strong> A força do seu perfil está <strong>acima da média</strong> da plataforma. Mantenha as boas avaliações e publicações para continuar no topo!`;
+        if (myTotal >= avgTotal) {
+            analysisText.innerHTML = `✅ <strong>Parabéns!</strong> A força do seu perfil está <strong>acima da média</strong> da plataforma. Mantenha avaliações, publicações, vídeo e agenda atualizados para continuar no topo!`;
         } else {
-            analysisText.innerHTML = `💪 Seu perfil tem bastante <strong>espaço para crescer</strong> em relação à concorrência. Foque nos itens marcados com alerta acima para melhorar seu posicionamento nas buscas.`;
+            analysisText.innerHTML = `💪 Seu perfil tem bastante <strong>espaço para crescer</strong> em relação à concorrência. Foque nos itens marcados com alerta acima (como avaliações, vídeo Reels, agenda pública ou artigos) para melhorar seu posicionamento.`;
         }
     }
 }

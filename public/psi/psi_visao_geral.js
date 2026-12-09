@@ -196,11 +196,17 @@
                 }
                 
                 const realScore = stats.betterThanPercentage !== undefined ? Math.min(stats.betterThanPercentage, 99) : 0;
-                if(document.getElementById('hero-benchmark-text')) {
+                const benchmarkEl = document.getElementById('hero-benchmark-text');
+                if (benchmarkEl) {
+                    const benchmarkTipTitle = 'Como calculamos esse comparativo?';
+                    const benchmarkTipBody = 'Comparamos a sua Força do Perfil com a de todos os outros psicólogos ativos na Yelo. Ela considera 5 pontos: perfil completo, avaliações (Yelo e Google), engajamento na Comunidade, artigos no blog e recursos de atração (vídeo de apresentação, agenda pública, redes sociais e 1ª sessão grátis).';
+                    const benchmarkTipFooter = 'Veja o detalhamento nota a nota em Analytics → Força do seu Perfil.';
+                    const tipBtnHtml = `<button type="button" class="yelo-metric-tip-btn yelo-metric-tip-btn--hero" aria-label="${benchmarkTipTitle}" data-metric-tip-title="${benchmarkTipTitle}" data-metric-tip="${benchmarkTipBody}" data-metric-tip-footer="${benchmarkTipFooter}">?</button>`;
+
                     if (realScore > 0) {
-                        document.getElementById('hero-benchmark-text').innerHTML = `🔥 Seu perfil tem um histórico melhor que <strong>${realScore}%</strong> dos psicólogos`;
+                        benchmarkEl.innerHTML = `<span>🔥 Seu perfil tem um histórico melhor que <strong>${realScore}%</strong> dos psicólogos</span>${tipBtnHtml}`;
                     } else {
-                        document.getElementById('hero-benchmark-text').innerHTML = `🔥 Seu perfil tem um histórico crescente na plataforma`;
+                        benchmarkEl.innerHTML = `<span>🔥 Seu perfil tem um histórico crescente na plataforma</span>${tipBtnHtml}`;
                     }
                 }
             }
@@ -238,21 +244,21 @@
                             <div class="p-metric-val" id="kpi-whatsapp-clicks">${stats.whatsappClicks || 0}</div>
                             <div class="p-metric-label">
                                 Cliques no WhatsApp
-                                <span class="info-tooltip" style="margin-left: 0; width: 16px; height: 16px;" data-tooltip="Total de pacientes que clicaram para falar com você no WhatsApp." tabindex="0"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg></span>
+                                <button type="button" class="yelo-metric-tip-btn" aria-label="Como funciona Cliques no WhatsApp?" data-metric-tip-title="Cliques no WhatsApp" data-metric-tip="Total de pacientes que clicaram para falar com você no WhatsApp.">?</button>
                             </div>
                         </div>
                         <div class="p-metric" style="min-width: 45%; margin-bottom: 15px;">
                             <div class="p-metric-val" id="kpi-match-impressions">${stats.matchImpressions || 0}</div>
                             <div class="p-metric-label">
                                 Aparições no match
-                                <span class="info-tooltip" style="margin-left: 0; width: 16px; height: 16px;" data-tooltip="Vezes que seu perfil foi recomendado na tela de resultados após o questionário." tabindex="0"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg></span>
+                                <button type="button" class="yelo-metric-tip-btn" aria-label="Como funciona Aparições no match?" data-metric-tip-title="Aparições no match" data-metric-tip="Vezes que seu perfil foi recomendado na tela de resultados após o questionário.">?</button>
                             </div>
                         </div>
                         <div class="p-metric" style="min-width: 45%; border-top: 1px solid #e9ecef; padding-top: 15px;">
                             <div class="p-metric-val" id="kpi-views-match">${stats.profileViewsMatch || 0}</div>
                             <div class="p-metric-label">
                                 Visualizações pelo Match
-                                <span class="info-tooltip" style="margin-left: 0; width: 16px; height: 16px;" data-tooltip="Quantas vezes abriram seu perfil clicando na lista de resultados." tabindex="0"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg></span>
+                                <button type="button" class="yelo-metric-tip-btn" aria-label="Como funciona Visualizações pelo Match?" data-metric-tip-title="Visualizações pelo Match" data-metric-tip="Quantas vezes abriram seu perfil clicando na lista de resultados.">?</button>
                             </div>
                             <div style="font-size: 0.8rem; color: #16a34a; font-weight: bold; margin-top: 4px;">Conversão: ${stats.funnelRates?.matchToProfileViewRate || 0}%</div>
                         </div>
@@ -260,7 +266,7 @@
                             <div class="p-metric-val" id="kpi-views-direct">${stats.profileViewsDirect || 0}</div>
                             <div class="p-metric-label">
                                 Visualizações Diretas
-                                <span class="info-tooltip" style="margin-left: 0; width: 16px; height: 16px;" data-tooltip="Quantas vezes abriram seu perfil por outros meios (Busca Orgânica, Link Direto, Comunidade, Blog)." tabindex="0"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg></span>
+                                <button type="button" class="yelo-metric-tip-btn" aria-label="Como funciona Visualizações Diretas?" data-metric-tip-title="Visualizações Diretas" data-metric-tip="Quantas vezes abriram seu perfil por outros meios (Busca Orgânica, Link Direto, Comunidade, Blog).">?</button>
                             </div>
                             <div style="font-size: 0.8rem; color: #16a34a; font-weight: bold; margin-top: 4px;">Conversão p/ WhatsApp: ${stats.funnelRates?.directViewToWhatsappRate || 0}%</div>
                         </div>
@@ -719,17 +725,36 @@
                     const resAvisos = await apiFetch(`${API_BASE_URL}/api/psychologists/me/announcements?t=${new Date().getTime()}`);
                     if (resAvisos.ok) {
                         const allAvisos = await resAvisos.json();
-                        const unreadAvisos = allAvisos.filter(a => !a.read).slice(0, 3);
+                        const unreadAvisos = allAvisos
+                            .filter(a => !a.read)
+                            .sort((a, b) => {
+                                const prioA = a.priority ?? (a.psychologistId ? 2 : 4);
+                                const prioB = b.priority ?? (b.psychologistId ? 2 : 4);
+                                if (prioA !== prioB) return prioA - prioB;
+                                return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+                            })
+                            .slice(0, 3);
                         
                         unreadAvisos.forEach(aviso => {
-                            let icon = '🔔';
+                            let icon = '📢';
                             let type = 'interaction';
-                            const lowerTitle = aviso.title.toLowerCase();
-                            if (lowerTitle.includes('resposta') || lowerTitle.includes('comentário') || lowerTitle.includes('discussão')) {
-                                icon = '💬';
-                            } else if (lowerTitle.includes('instabilidade') || lowerTitle.includes('importante')) {
+                            const lowerTitle = (aviso.title || '').toLowerCase();
+                            const category = aviso.category || (
+                                lowerTitle.includes('assinatura') || lowerTitle.includes('vence') || lowerTitle.includes('fatura') || lowerTitle.includes('pagamento') || lowerTitle.includes('instabilidade') || lowerTitle.includes('manutenção') || lowerTitle.includes('importante')
+                                    ? 'financeiro'
+                                    : (aviso.psychologistId || lowerTitle.includes('resposta') || lowerTitle.includes('comentário') || lowerTitle.includes('discussão')
+                                        ? 'interacao'
+                                        : (lowerTitle.includes('compilado') || lowerTitle.includes('novidade') || lowerTitle.includes('lançamento') || lowerTitle.includes('melhorias') || lowerTitle.includes('ajustes')
+                                            ? 'novidade'
+                                            : 'comunicado'))
+                            );
+                            if (category === 'financeiro') {
                                 icon = '⚠️';
                                 type = 'reminder';
+                            } else if (category === 'interacao') {
+                                icon = '💬';
+                            } else if (category === 'novidade') {
+                                icon = '🚀';
                             }
                             
                             let cleanContent = aviso.content.replace(/<[^>]*>?/gm, ' ').replace(/\s+/g, ' ').trim();
@@ -741,6 +766,10 @@
                             const linkDireto = tempDiv.querySelector('.aviso-link-direto');
                             if (linkDireto && linkDireto.dataset.postId) {
                                 notifLink = `psi_forum.html?postId=${linkDireto.dataset.postId}`;
+                            } else if (linkDireto && linkDireto.dataset.page) {
+                                notifLink = linkDireto.dataset.page;
+                            } else if (category === 'financeiro' && (lowerTitle.includes('assinatura') || lowerTitle.includes('vence') || lowerTitle.includes('fatura') || lowerTitle.includes('pagamento'))) {
+                                notifLink = 'psi_assinatura.html';
                             }
 
                             notifications.push({

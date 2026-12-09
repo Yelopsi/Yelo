@@ -25,71 +25,18 @@ const notifyNewPost = async (post, type) => {
     try {
         console.log(`[NotificationService] Iniciando notificação de novo post no ${type}. ID: ${post.id}`);
 
-        const authorId = post.PsychologistId || post.psychologistId || post.authorId || null;
-
-        // 1. Criar o Aviso no Dashboard (Aviso Global - psychologistId: null)
-        const tituloAviso = type === 'blog' ? `Novo Artigo no Blog: ${post.titulo || post.title}` : `Novo Tópico no Fórum: ${post.titulo || post.title}`;
-        const rawPostBody = String(post.content || post.conteudo || post.resumo || '')
-            .replace(/<[^>]*>?/gm, ' ')
-            .replace(/&nbsp;/gi, ' ')
-            .replace(/\s+/g, ' ')
-            .trim();
-        const postExcerpt = rawPostBody.length > 180 ? `${rawPostBody.substring(0, 180).trim()}...` : rawPostBody;
-        let conteudoAviso = postExcerpt
-            ? `"${postExcerpt}"`
-            : `Confira a nova publicação na comunidade da Yelo.`;
-        
+        // Avisos e e-mails de novos artigos do blog foram desativados para evitar ruído no mural do psicólogo
         if (type === 'blog') {
-            const blogIdentifier = post.slug || post.id;
-            conteudoAviso += `<br><br><a href="/blog/post/${blogIdentifier}" target="_blank" class="aviso-link-direto" data-blog-id="${post.id}" data-author-id="${authorId || ''}" style="color: #1B4332; font-weight: bold; text-decoration: underline;">Clique aqui para ler o artigo</a>.`;
-        } else if (type === 'forum') {
-            conteudoAviso += `<br><br><a href="#" class="aviso-link-direto" data-post-id="${post.id}" data-author-id="${authorId || ''}" onclick="window.loadPage('psi_forum.html?postId=${post.id}'); return false;" style="color: #1B4332; font-weight: bold; text-decoration: underline;">Clique aqui para acessar o tópico</a>.`;
-        }
-        
-        if (db.Aviso) {
-            let shouldCreateAviso = true;
-            if (type === 'blog' && authorId) {
-                const gamificationService = require('./gamificationService');
-                const startOfDayBRT = gamificationService.getStartOfDayBRT();
-                const alreadyNotifiedToday = await db.Aviso.count({
-                    where: {
-                        title: { [Op.like]: 'Novo Artigo no Blog:%' },
-                        createdAt: { [Op.gte]: startOfDayBRT },
-                        content: { [Op.like]: `%data-author-id="${authorId}"%` }
-                    }
-                }).catch(() => 0);
-                if (alreadyNotifiedToday > 0) {
-                    shouldCreateAviso = false;
-                }
-            }
-
-            if (shouldCreateAviso) {
-                const novoAviso = await db.Aviso.create({
-                    title: tituloAviso,
-                    content: conteudoAviso,
-                    author: 'Equipe Yelo',
-                    status: 'published',
-                    psychologistId: null // Aviso global
-                });
-                console.log(`[NotificationService] Aviso global criado com sucesso no dashboard.`);
-
-                // Marca previamente como lido para o autor
-                if (authorId && db.AvisoLido) {
-                    await db.AvisoLido.findOrCreate({
-                        where: { avisoId: novoAviso.id, psychologistId: authorId }
-                    }).catch(() => {});
-                }
-            }
-        }
-
-        // 2. Bloqueio de e-mail para Blog a pedido do usuário (redução de custos)
-        if (type === 'blog') {
-            console.log('[NotificationService] Envio de e-mail para blog desativado para redução de custos.');
+            console.log('[NotificationService] Aviso de novo artigo no blog e e-mail desativados para evitar ruído no mural.');
             return;
         }
 
+        const authorId = post.PsychologistId || post.psychologistId || post.authorId || null;
+
+        // 1. Não criamos mais aviso global no mural para cada novo tópico de terceiros no Fórum;
+        //    apenas respostas diretas e orientações da moderação geram aviso pessoal no painel.
         // 2.5 Governança de cota diária Brevo (300/dia):
-        // Máximo 1 disparo em massa por dia para novos tópicos do fórum (os Avisos no painel continuam para 100% dos posts)
+        // Máximo 1 disparo em massa por dia para novos tópicos do fórum
         const todayBrt = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
         if (db.SystemLog) {
             const alreadyDispatchedForumToday = await db.SystemLog.findOne({

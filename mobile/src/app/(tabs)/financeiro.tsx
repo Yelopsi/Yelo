@@ -24,6 +24,7 @@ import api from '../../services/api';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as Clipboard from 'expo-clipboard';
+import YeloMetricTipModal, { MetricTipData, YeloMetricTipButton } from '../../components/YeloMetricTipModal';
 
 // Configuração do calendário para Português do Brasil
 if (!LocaleConfig.locales['pt-br']) {
@@ -125,6 +126,7 @@ export default function FinanceiroScreen() {
 
   // Estados principais
   const [showTip, setShowTip] = useState(true);
+  const [activeMetricTip, setActiveMetricTip] = useState<MetricTipData | null>(null);
   const [periodo, setPeriodo] = useState('este_mes');
   const [isSyncing, setIsSyncing] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -571,6 +573,15 @@ export default function FinanceiroScreen() {
                 <Text className="font-sans font-bold text-[#333] text-[12px] flex-1" numberOfLines={1}>
                   Receita Realizada
                 </Text>
+                <YeloMetricTipButton
+                  accessibilityLabel="Como funciona Receita Realizada?"
+                  onPress={() =>
+                    setActiveMetricTip({
+                      title: 'Receita Realizada',
+                      body: "Soma das sessões marcadas como 'Realizado' na agenda.",
+                    })
+                  }
+                />
               </View>
               <Text className="font-title text-[#1B4332] text-[19px] mb-1">
                 {formatCurrency(income)}
@@ -587,6 +598,15 @@ export default function FinanceiroScreen() {
                 <Text className="font-sans font-bold text-[#333] text-[12px] flex-1" numberOfLines={1}>
                   A Receber
                 </Text>
+                <YeloMetricTipButton
+                  accessibilityLabel="Como funciona A Receber?"
+                  onPress={() =>
+                    setActiveMetricTip({
+                      title: 'A Receber',
+                      body: 'Soma das sessões agendadas que ainda não foram realizadas.',
+                    })
+                  }
+                />
               </View>
               <Text className="font-title text-[#d97706] text-[19px] mb-1">
                 {formatCurrency(pending)}
@@ -605,6 +625,15 @@ export default function FinanceiroScreen() {
                 <Text className="font-sans font-bold text-[#333] text-[12px] flex-1" numberOfLines={1}>
                   Despesas
                 </Text>
+                <YeloMetricTipButton
+                  accessibilityLabel="Como funciona Despesas?"
+                  onPress={() =>
+                    setActiveMetricTip({
+                      title: 'Despesas',
+                      body: 'Total de despesas lançadas manualmente no sistema.',
+                    })
+                  }
+                />
               </View>
               <Text className="font-title text-[#e63946] text-[19px] mb-1">
                 {formatCurrency(totalExpenses)}
@@ -627,6 +656,15 @@ export default function FinanceiroScreen() {
                 <Text className="font-sans font-bold text-[#333] text-[12px] flex-1" numberOfLines={1}>
                   Saldo Líquido
                 </Text>
+                <YeloMetricTipButton
+                  accessibilityLabel="Como funciona Saldo Líquido?"
+                  onPress={() =>
+                    setActiveMetricTip({
+                      title: 'Saldo Líquido',
+                      body: 'Resultado da Receita Realizada menos as Despesas.',
+                    })
+                  }
+                />
               </View>
               <Text
                 className={`font-title text-[19px] mb-1 ${
@@ -1157,6 +1195,11 @@ export default function FinanceiroScreen() {
           </View>
         </View>
       </Modal>
+
+      <YeloMetricTipModal
+        tip={activeMetricTip}
+        onClose={() => setActiveMetricTip(null)}
+      />
     </View>
   );
 }

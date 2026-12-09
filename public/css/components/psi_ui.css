@@ -188,6 +188,84 @@ textarea#bio { min-height: 80px; text-align: justify; white-space: pre-wrap; lin
     .info-tooltip:hover::after, .info-tooltip:focus::after, .info-tooltip:hover::before, .info-tooltip:focus::before { transform: translateY(0); }
 }
 
+.yelo-metric-tip-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1;
+    padding: 0;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 0.15s ease;
+    vertical-align: middle;
+    text-transform: none;
+    letter-spacing: 0;
+}
+.kpi-label .yelo-metric-tip-btn,
+.p-metric-label .yelo-metric-tip-btn {
+    margin-left: 4px;
+}
+.yelo-metric-tip-btn:hover,
+.yelo-metric-tip-btn:focus {
+    color: var(--verde-escuro);
+    border-color: var(--verde-escuro);
+    background: #f0fdf4;
+    outline: none;
+}
+.yelo-metric-tip-btn--hero {
+    background: rgba(255, 255, 255, 0.22);
+    border-color: rgba(255, 255, 255, 0.45);
+    color: #FFEE8C;
+}
+.yelo-metric-tip-btn--hero:hover,
+.yelo-metric-tip-btn--hero:focus {
+    background: rgba(255, 255, 255, 0.34);
+    border-color: rgba(255, 255, 255, 0.75);
+    color: #ffffff;
+}
+.yelo-metric-popover {
+    position: fixed;
+    z-index: 9999;
+    max-width: 310px;
+    width: calc(100vw - 24px);
+    background: #0f172a;
+    color: #f8fafc;
+    border-radius: 12px;
+    padding: 12px 14px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.28);
+    font-size: 0.82rem;
+    line-height: 1.5;
+    text-align: left;
+    pointer-events: auto;
+}
+.yelo-metric-popover-title {
+    font-weight: 700;
+    color: #FFEE8C;
+    margin-bottom: 4px;
+    font-size: 0.84rem;
+}
+.yelo-metric-popover-body {
+    color: #f1f5f9;
+    font-size: 0.8rem;
+    line-height: 1.5;
+}
+.yelo-metric-popover-footer {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    color: #cbd5e1;
+    font-size: 0.75rem;
+    line-height: 1.4;
+}
+
 /* ==========================================================================
    6. OVERLAYS DE BLOQUEIO E AVISOS (PAYWALL)
    ========================================================================== */

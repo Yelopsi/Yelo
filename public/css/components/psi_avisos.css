@@ -101,6 +101,18 @@
     border-color: #4ade80;
     border-left-color: #15803d;
 }
+.aviso-feed-item.unread.aviso-urgent {
+    background: #fffbeb;
+    border: 1.5px solid #fcd34d;
+    border-left: 5px solid #d97706;
+}
+.aviso-feed-item.unread.aviso-urgent:hover {
+    border-color: #f59e0b;
+    border-left-color: #b45309;
+}
+.aviso-feed-item.unread.aviso-urgent .aviso-title {
+    color: #92400e;
+}
 .aviso-feed-item.unread .aviso-title {
     font-weight: 700;
     color: var(--verde-escuro);
@@ -182,15 +194,36 @@
     vertical-align: middle;
 }
 
-.aviso-personal-badge {
+.aviso-personal-badge,
+.aviso-category-badge {
     background: #e0f2fe;
     color: #0284c7;
     border: 1px solid #bae6fd;
     padding: 2px 8px;
     border-radius: 12px;
     font-size: 0.7rem;
-    font-weight: bold;
+    font-weight: 700;
     white-space: nowrap;
+}
+.aviso-category-badge--financeiro {
+    background: #fef3c7;
+    color: #b45309;
+    border-color: #fde68a;
+}
+.aviso-category-badge--interacao {
+    background: #e0f2fe;
+    color: #0284c7;
+    border-color: #bae6fd;
+}
+.aviso-category-badge--novidade {
+    background: #dcfce7;
+    color: #15803d;
+    border-color: #bbf7d0;
+}
+.aviso-category-badge--comunicado {
+    background: #f3e8ff;
+    color: #7e22ce;
+    border-color: #e9d5ff;
 }
 
 /* Prévia e Conteúdo Expandido */
