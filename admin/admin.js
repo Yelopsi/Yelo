@@ -143,6 +143,12 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         // --- LÓGICA DE HUB: Sincronizar estado ativo na Sidebar e Bottom Nav ---
+        const topHubs = ['admin_visao_geral.html', 'admin_crm_hub.html', 'admin_conteudo_hub.html', 'admin_dados_hub.html', 'admin_configuracoes_hub.html'];
+        if (topHubs.includes(pageUrl)) {
+            window.__yeloLastAdminHub = pageUrl;
+        }
+        const lastHub = window.__yeloLastAdminHub || '';
+
         document.querySelectorAll('.sidebar-nav li').forEach(li => li.classList.remove('active'));
         document.querySelectorAll('.bottom-nav-item').forEach(b => b.classList.remove('active'));
 
@@ -151,10 +157,35 @@ document.addEventListener('DOMContentLoaded', function() {
         
         if (!activeLink || !activeBottomLink) {
             let hubPage = '';
-            if (['admin_crm_leads.html', 'admin_crm_pacientes.html', 'admin_crm_psicologos.html', 'admin_crm_analytics.html', 'admin_dre.html', 'admin_analytics_funil.html', 'admin_lista_espera.html', 'admin_avaliacoes.html', 'admin_avaliacoes_psi.html', 'admin_caixa_entrada.html', 'admin_avisos.html', 'admin_followup.html', 'admin_copilot_wpp.html'].includes(pageUrl)) hubPage = 'admin_crm_hub.html';
-            else if (['admin_gestao_conteudo.html', 'admin_comunidade_gestao.html', 'admin_moderacao_forum.html'].includes(pageUrl)) hubPage = 'admin_conteudo_hub.html';
-            else if (['admin_indicadores.html', 'admin_downloads.html'].includes(pageUrl)) hubPage = 'admin_dados_hub.html';
-            else if (['admin_minha_conta.html', 'admin_configuracoes.html', 'admin_logs_sistema.html', 'admin_backlog_ajustes.html', 'admin_historico_alteracoes.html', 'admin_roadmap_reavaliacoes.html'].includes(pageUrl)) hubPage = 'admin_configuracoes_hub.html';
+            if (['admin_crm_analytics.html', 'admin_dre.html', 'admin_analytics_funil.html', 'admin_growth_dashboard.html'].includes(pageUrl)) {
+                hubPage = (lastHub === 'admin_crm_hub.html' || lastHub === 'admin_dados_hub.html') ? lastHub : 'admin_dados_hub.html';
+            } else if (pageUrl === 'admin_roadmap_reavaliacoes.html') {
+                hubPage = (lastHub === 'admin_crm_hub.html' || lastHub === 'admin_configuracoes_hub.html') ? lastHub : 'admin_configuracoes_hub.html';
+            } else if ([
+                'admin_crm_leads.html',
+                'admin_crm_pacientes.html',
+                'admin_crm_psicologos.html',
+                'admin_detalhes_psicologo.html',
+                'admin_lista_espera.html',
+                'admin_avaliacoes.html',
+                'admin_avaliacoes_psi.html',
+                'admin_caixa_entrada.html',
+                'admin_avisos.html',
+                'admin_followup.html',
+                'admin_copilot_wpp.html',
+                'admin_cmo_metrics.html',
+                'admin_distribuicao.html',
+                'admin_automacao_wa.html',
+                'admin_verificacoes.html'
+            ].includes(pageUrl)) {
+                hubPage = 'admin_crm_hub.html';
+            } else if (['admin_gestao_conteudo.html', 'admin_comunidade_gestao.html', 'admin_moderacao_forum.html', 'admin_editar_pagina.html'].includes(pageUrl)) {
+                hubPage = 'admin_conteudo_hub.html';
+            } else if (['admin_indicadores.html', 'admin_downloads.html'].includes(pageUrl)) {
+                hubPage = 'admin_dados_hub.html';
+            } else if (['admin_minha_conta.html', 'admin_configuracoes.html', 'admin_logs_sistema.html', 'admin_backlog_ajustes.html', 'admin_historico_alteracoes.html'].includes(pageUrl)) {
+                hubPage = 'admin_configuracoes_hub.html';
+            }
 
             if (hubPage) {
                 if (!activeLink) activeLink = document.querySelector(`.sidebar-nav a[data-page="${hubPage}"]`);

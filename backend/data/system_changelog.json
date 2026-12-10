@@ -1,5 +1,38 @@
 [
   {
+    "id": "change-git-fef3967d",
+    "date": "2026-12-10T00:22:18.000Z",
+    "commit": "fef3967d",
+    "author": "Anderson",
+    "title": "Novo: Define padroes MEI (Sao Paulo, 17.06.01) e campos IBS/CBS 2027 no guia NFS-e (dre)",
+    "category": "CRM & Mensageria",
+    "badgeColor": "#8b5cf6",
+    "status": "Em Produção",
+    "summary": "define padroes MEI (Sao Paulo, 17.06.01) e campos IBS/CBS 2027 no guia NFS-e",
+    "description": "Commit registrado no repositório: \"feat(dre): define padroes MEI (Sao Paulo, 17.06.01) e campos IBS/CBS 2027 no guia NFS-e\". Arquivos modificados: admin/admin_dre.html, admin/admin_dre.js, backend/.data/system_changelog.json, backend/config/dbFixes.js, backend/controllers/dreController.js (+6 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #fef3967d"
+    },
+    "after": {
+      "nova_versao": "define padroes MEI (Sao Paulo, 17.06.01) e campos IBS/CBS 2027 no guia NFS-e"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "admin/admin_dre.html",
+      "admin/admin_dre.js",
+      "backend/.data/system_changelog.json",
+      "backend/config/dbFixes.js",
+      "backend/controllers/dreController.js",
+      "backend/data/system_changelog.json",
+      "backend/models/SystemSetting.js",
+      "backend/server.js",
+      "backend/services/dreService.js",
+      "mobile/src/app/(admin)/crm-modulo/dre.tsx",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
     "id": "change-git-fcebf614",
     "date": "2026-12-10T00:05:40.000Z",
     "commit": "fcebf614",

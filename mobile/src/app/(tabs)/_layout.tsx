@@ -128,15 +128,28 @@ const AJUSTES_HUB_ROUTES = new Set([
   'sair',
 ]);
 
-function resolveActiveHub(segments: string[], pathname: string): 'index' | 'clinica' | 'evolucao' | 'ajustes' | null {
-  let currentSegment = '';
-  if (Array.isArray(segments) && segments.length > 0) {
-    currentSegment = segments[0] === '(tabs)' ? (segments[1] || 'index') : segments[0];
-  } else {
-    const cleanPath = String(pathname || '').replace(/^\/+|\/+$/g, '');
-    currentSegment = cleanPath.split('/')[0] || 'index';
-  }
+type PsiHubKey = 'index' | 'clinica' | 'evolucao' | 'ajustes';
 
+const PSI_TOP_HUBS = new Set<PsiHubKey>(['index', 'clinica', 'evolucao', 'ajustes']);
+
+function extractPsiSegment(segments: string[], pathname: string): string {
+  if (Array.isArray(segments) && segments.length > 0) {
+    return segments[0] === '(tabs)' ? (segments[1] || 'index') : segments[0];
+  }
+  const cleanPath = String(pathname || '').replace(/^\/+|\/+$/g, '');
+  return cleanPath.split('/')[0] || 'index';
+}
+
+function resolveActiveHub(
+  segments: string[],
+  pathname: string,
+  lastHub: PsiHubKey = 'index'
+): PsiHubKey | null {
+  const currentSegment = extractPsiSegment(segments, pathname);
+
+  if (currentSegment === 'avisos') {
+    return lastHub === 'ajustes' ? 'ajustes' : 'index';
+  }
   if (CLINICA_HUB_ROUTES.has(currentSegment)) return 'clinica';
   if (EVOLUCAO_HUB_ROUTES.has(currentSegment)) return 'evolucao';
   if (AJUSTES_HUB_ROUTES.has(currentSegment)) return 'ajustes';
@@ -150,7 +163,12 @@ export default function TabLayout() {
   const rootNavigation = useRootNavigation();
   const segments = useSegments();
   const pathname = usePathname();
-  const activeHub = resolveActiveHub(segments as string[], pathname);
+  const lastHubRef = useRef<PsiHubKey>('index');
+  const currentSegment = extractPsiSegment(segments as string[], pathname);
+  if (PSI_TOP_HUBS.has(currentSegment as PsiHubKey)) {
+    lastHubRef.current = currentSegment as PsiHubKey;
+  }
+  const activeHub = resolveActiveHub(segments as string[], pathname, lastHubRef.current);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const hasRedirectedRef = useRef(false);
@@ -279,10 +297,10 @@ export default function TabLayout() {
           options={{
             title: 'Início',
             tabBarIcon: ({ focused }) => {
-              const isActive = focused || activeHub === 'index';
+              const isActive = activeHub ? activeHub === 'index' : focused;
               return <HomeIcon color={isActive ? '#1B4332' : '#9ca3af'} />;
             },
-            tabBarLabel: ({ focused }) => <TabLabelWithDot label="Início" focused={focused || activeHub === 'index'} />,
+            tabBarLabel: ({ focused }) => <TabLabelWithDot label="Início" focused={activeHub ? activeHub === 'index' : focused} />,
           }}
         />
         <Tabs.Screen
@@ -290,10 +308,10 @@ export default function TabLayout() {
           options={{
             title: 'Clínica',
             tabBarIcon: ({ focused }) => {
-              const isActive = focused || activeHub === 'clinica';
+              const isActive = activeHub ? activeHub === 'clinica' : focused;
               return <ClinicaIcon color={isActive ? '#1B4332' : '#9ca3af'} />;
             },
-            tabBarLabel: ({ focused }) => <TabLabelWithDot label="Clínica" focused={focused || activeHub === 'clinica'} />,
+            tabBarLabel: ({ focused }) => <TabLabelWithDot label="Clínica" focused={activeHub ? activeHub === 'clinica' : focused} />,
           }}
         />
         <Tabs.Screen
@@ -301,10 +319,10 @@ export default function TabLayout() {
           options={{
             title: 'Evolução',
             tabBarIcon: ({ focused }) => {
-              const isActive = focused || activeHub === 'evolucao';
+              const isActive = activeHub ? activeHub === 'evolucao' : focused;
               return <EvolucaoIcon color={isActive ? '#1B4332' : '#9ca3af'} />;
             },
-            tabBarLabel: ({ focused }) => <TabLabelWithDot label="Evolução" focused={focused || activeHub === 'evolucao'} />,
+            tabBarLabel: ({ focused }) => <TabLabelWithDot label="Evolução" focused={activeHub ? activeHub === 'evolucao' : focused} />,
           }}
         />
         <Tabs.Screen
@@ -312,10 +330,10 @@ export default function TabLayout() {
           options={{
             title: 'Ajustes',
             tabBarIcon: ({ focused }) => {
-              const isActive = focused || activeHub === 'ajustes';
+              const isActive = activeHub ? activeHub === 'ajustes' : focused;
               return <AjustesIcon color={isActive ? '#1B4332' : '#9ca3af'} />;
             },
-            tabBarLabel: ({ focused }) => <TabLabelWithDot label="Ajustes" focused={focused || activeHub === 'ajustes'} />,
+            tabBarLabel: ({ focused }) => <TabLabelWithDot label="Ajustes" focused={activeHub ? activeHub === 'ajustes' : focused} />,
           }}
         />
         <Tabs.Screen

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, Image, ActivityIndicator, Alert, Platform } from 'react-native';
-import { Tabs, useRootNavigation, useRouter } from 'expo-router';
+import { Tabs, usePathname, useRootNavigation, useRouter, useSegments } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,11 +11,73 @@ import ProfileSwitcherModal from '../../components/ProfileSwitcherModal';
 import { APP_TAB_BAR_TRANSITION } from '../../utils/transitions';
 import { clearExplicitLogoutFlag, isExplicitLogoutInProgress, logoutToHome, navigateToRootHome } from '../../utils/navigation';
 
+type AdminHubKey = 'index' | 'crm' | 'conteudo' | 'dados' | 'ajustes';
+
+const ADMIN_TOP_HUBS = new Set<AdminHubKey>(['index', 'crm', 'conteudo', 'dados', 'ajustes']);
+const CRM_OR_DADOS_SUBROUTES = new Set(['receita', 'dre', 'analytics-crescimento', 'analytics-funil']);
+const CONTEUDO_HUB_ROUTES = new Set(['conteudo', 'gestao-conteudo', 'moderacao-forum', 'comunidade-gestao']);
+const DADOS_HUB_ROUTES = new Set(['dados', 'metricas-match', 'exportar']);
+const AJUSTES_HUB_ROUTES = new Set([
+  'ajustes',
+  'perfil-admin',
+  'configuracoes',
+  'backlog-ajustes',
+  'historico-alteracoes',
+  'logs-sistema',
+  'sair',
+]);
+
+function extractAdminParts(segments: string[], pathname: string): string[] {
+  if (Array.isArray(segments) && segments.length > 0) {
+    return segments[0] === '(admin)' ? segments.slice(1) : segments;
+  }
+  const cleanPath = String(pathname || '').replace(/^\/+|\/+$/g, '');
+  if (!cleanPath) return ['index'];
+  const pathParts = cleanPath.split('/');
+  return pathParts[0] === '(admin)' ? pathParts.slice(1) : pathParts;
+}
+
+function resolveAdminActiveHub(
+  segments: string[],
+  pathname: string,
+  lastHub: AdminHubKey
+): AdminHubKey | null {
+  const parts = extractAdminParts(segments, pathname);
+  const first = parts[0] || 'index';
+  const second = parts[1] || '';
+
+  if (ADMIN_TOP_HUBS.has(first as AdminHubKey)) {
+    return first as AdminHubKey;
+  }
+  if (first === 'crm-modulo') {
+    if (CRM_OR_DADOS_SUBROUTES.has(second)) {
+      return lastHub === 'crm' || lastHub === 'dados' ? lastHub : 'dados';
+    }
+    return 'crm';
+  }
+  if (first === 'roadmap-reavaliacoes') {
+    return lastHub === 'crm' || lastHub === 'ajustes' ? lastHub : 'ajustes';
+  }
+  if (CONTEUDO_HUB_ROUTES.has(first)) return 'conteudo';
+  if (DADOS_HUB_ROUTES.has(first)) return 'dados';
+  if (AJUSTES_HUB_ROUTES.has(first)) return 'ajustes';
+  if (first === '' || first === 'index') return 'index';
+  return null;
+}
+
 export default function AdminLayout() {
   const insets = useSafeAreaInsets();
   const { user, loading, signOut } = useAuth();
   const router = useRouter();
   const rootNavigation = useRootNavigation();
+  const segments = useSegments();
+  const pathname = usePathname();
+  const lastHubRef = useRef<AdminHubKey>('index');
+  const currentRootPart = extractAdminParts(segments as string[], pathname)[0] || 'index';
+  if (ADMIN_TOP_HUBS.has(currentRootPart as AdminHubKey)) {
+    lastHubRef.current = currentRootPart as AdminHubKey;
+  }
+  const activeHub = resolveAdminActiveHub(segments as string[], pathname, lastHubRef.current);
   const [switcherVisible, setSwitcherVisible] = useState(false);
   const hasRedirectedRef = useRef(false);
 
@@ -205,40 +267,40 @@ export default function AdminLayout() {
           name="index" 
           options={{ 
             title: 'Início',
-            tabBarIcon: ({ focused }) => <AdminTabIcon name="home" focused={focused} />,
-            tabBarLabel: ({ focused }) => <AdminTabLabel label="Início" focused={focused} />,
+            tabBarIcon: ({ focused }) => <AdminTabIcon name="home" focused={activeHub ? activeHub === 'index' : focused} />,
+            tabBarLabel: ({ focused }) => <AdminTabLabel label="Início" focused={activeHub ? activeHub === 'index' : focused} />,
           }} 
         />
         <Tabs.Screen 
           name="crm" 
           options={{ 
             title: 'CRM',
-            tabBarIcon: ({ focused }) => <AdminTabIcon name="users" focused={focused} />,
-            tabBarLabel: ({ focused }) => <AdminTabLabel label="CRM" focused={focused} />,
+            tabBarIcon: ({ focused }) => <AdminTabIcon name="users" focused={activeHub ? activeHub === 'crm' : focused} />,
+            tabBarLabel: ({ focused }) => <AdminTabLabel label="CRM" focused={activeHub ? activeHub === 'crm' : focused} />,
           }} 
         />
         <Tabs.Screen 
           name="conteudo" 
           options={{ 
             title: 'Conteúdo',
-            tabBarIcon: ({ focused }) => <AdminTabIcon name="layout" focused={focused} />,
-            tabBarLabel: ({ focused }) => <AdminTabLabel label="Conteúdo" focused={focused} />,
+            tabBarIcon: ({ focused }) => <AdminTabIcon name="layout" focused={activeHub ? activeHub === 'conteudo' : focused} />,
+            tabBarLabel: ({ focused }) => <AdminTabLabel label="Conteúdo" focused={activeHub ? activeHub === 'conteudo' : focused} />,
           }} 
         />
         <Tabs.Screen 
           name="dados" 
           options={{ 
             title: 'Dados',
-            tabBarIcon: ({ focused }) => <AdminTabIcon name="bar-chart-2" focused={focused} />,
-            tabBarLabel: ({ focused }) => <AdminTabLabel label="Dados" focused={focused} />,
+            tabBarIcon: ({ focused }) => <AdminTabIcon name="bar-chart-2" focused={activeHub ? activeHub === 'dados' : focused} />,
+            tabBarLabel: ({ focused }) => <AdminTabLabel label="Dados" focused={activeHub ? activeHub === 'dados' : focused} />,
           }} 
         />
         <Tabs.Screen 
           name="ajustes" 
           options={{ 
             title: 'Ajustes',
-            tabBarIcon: ({ focused }) => <AdminTabIcon name="settings" focused={focused} />,
-            tabBarLabel: ({ focused }) => <AdminTabLabel label="Ajustes" focused={focused} />,
+            tabBarIcon: ({ focused }) => <AdminTabIcon name="settings" focused={activeHub ? activeHub === 'ajustes' : focused} />,
+            tabBarLabel: ({ focused }) => <AdminTabLabel label="Ajustes" focused={activeHub ? activeHub === 'ajustes' : focused} />,
           }} 
         />
         <Tabs.Screen
