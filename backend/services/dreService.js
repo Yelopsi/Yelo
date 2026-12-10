@@ -185,6 +185,9 @@ async function ensureDreSchema() {
         `ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "tax_regime" VARCHAR(40) DEFAULT 'SIMPLES_NACIONAL';`,
         `ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "auto_recurring_expenses" TEXT;`,
         `ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "credit_card_closing_day" INTEGER DEFAULT 26;`,
+        `ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "nf_service_municipality" VARCHAR(120) DEFAULT 'São Paulo/SP';`,
+        `ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "nf_ctrib_nac" VARCHAR(120);`,
+        `ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "nf_service_nbs" VARCHAR(120);`,
         `ALTER TABLE "Payments" ADD COLUMN IF NOT EXISTS "nfIssuedAt" TIMESTAMPTZ;`,
         `ALTER TABLE "Payments" ADD COLUMN IF NOT EXISTS "nfNumber" VARCHAR(80);`,
         `ALTER TABLE "Payments" ADD COLUMN IF NOT EXISTS "nfEmailSentAt" TIMESTAMPTZ;`,
@@ -1045,6 +1048,7 @@ async function getCnpjNfQueue() {
     let waitingCount = 0;
     let waitingAmount = 0;
     let issuedCount = 0;
+    let nextReadyMs = null;
 
     for (const r of rows) {
         const docCnpj = String(r.psiCnpj || '').replace(/\D/g, '');
@@ -1087,14 +1091,9 @@ async function getCnpjNfQueue() {
             && String(r.cidade || '').trim()
             && String(r.estado || '').trim()
         );
+        // No Emissor Nacional, a busca pelo CNPJ puxa Razão Social e Endereço direto da Receita Federal.
+        // Portanto, só bloqueia como pendente se faltar o e-mail para envio automático da NFS-e.
         const missingNfFields = [];
-        if (!String(r.razaoSocial || '').trim()) missingNfFields.push('Razão Social');
-        if (!String(r.cep || '').trim()) missingNfFields.push('CEP');
-        if (!String(r.rua || '').trim()) missingNfFields.push('Rua / Logradouro');
-        if (!String(r.numero || '').trim()) missingNfFields.push('Número');
-        if (!String(r.bairro || '').trim()) missingNfFields.push('Bairro');
-        if (!String(r.cidade || '').trim()) missingNfFields.push('Cidade');
-        if (!String(r.estado || '').trim()) missingNfFields.push('Estado (UF)');
         if (!String(r.psiEmail || '').trim()) missingNfFields.push('E-mail');
 
         items.push({
@@ -2317,7 +2316,12 @@ async function buildDreReport({ year, month = null, regime = 'accrual' }) {
             taxRegime: settings.tax_regime || 'SIMPLES_NACIONAL',
             defaultTaxVariableRate: fallbackVarTax,
             defaultTaxFixedMonthly: fallbackFixedTax,
-            creditCardClosingDay
+            creditCardClosingDay,
+            nfDefaults: {
+                municipality: settings.nf_service_municipality || 'São Paulo/SP',
+                cTribNac: settings.nf_ctrib_nac || '',
+                nbs: settings.nf_service_nbs || ''
+            }
         },
         selectedMonthSummary: {
             ...selData.summary,

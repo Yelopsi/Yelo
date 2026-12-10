@@ -253,6 +253,10 @@ export default function AdminDreScreen() {
   const [cfgDefaultVarTax, setCfgDefaultVarTax] = useState<string>('');
   const [cfgDefaultFixedTax, setCfgDefaultFixedTax] = useState<string>('');
   const [cfgCardClosingDay, setCfgCardClosingDay] = useState<string>('26');
+  const [cfgNfMunicipality, setCfgNfMunicipality] = useState<string>('São Paulo/SP');
+  const [cfgNfCtrib, setCfgNfCtrib] = useState<string>('');
+  const [cfgNfNbs, setCfgNfNbs] = useState<string>('');
+  const [nfGuideItem, setNfGuideItem] = useState<any>(null);
   const [cfgMonthVarTax, setCfgMonthVarTax] = useState<string>('');
   const [cfgMonthFixedTax, setCfgMonthFixedTax] = useState<string>('');
   const [cfgMonthProfitTax, setCfgMonthProfitTax] = useState<string>('');
@@ -311,14 +315,14 @@ export default function AdminDreScreen() {
   const buildMissingNfDataCopy = useCallback((item: any) => {
     const rawName = String(item?.psiNome || '').trim();
     const firstName = rawName ? rawName.split(/\s+/)[0] : 'Profissional';
-    const missing: string[] = Array.isArray(item?.missingNfFields) ? item.missingNfFields : [];
-    const fieldsList =
-      missing.length > 0
-        ? missing.map((f) => `• *${f}*`).join('\n')
-        : '• *Endereço completo e Razão Social*';
-    const hasEmailMissing = missing.includes('E-mail');
     const paidBr = item?.paidDate ? String(item.paidDate).split('-').reverse().join('/') : '--';
-    return `Olá, ${firstName}! Tudo bem?\n\nPara emitirmos a Nota Fiscal (NFS-e) do seu pagamento na Yelo (referente a ${paidBr}, no valor de *${fmtCurrency(item?.value || 0)}*, CNPJ ${item?.cnpjFormatted || ''}), identificamos que alguns dados cadastrais obrigatórios para o Emissor Nacional estão incompletos:\n\n${fieldsList}\n\nVocê consegue atualizar esses campos rapidinho em *Ajustes > Meu Perfil* (seção Dados Cadastrais / Endereço)${hasEmailMissing ? '' : ' ou me enviar por aqui'}?\n\nAssim que estiver completo, já emitimos a nota e enviamos diretamente para o seu e-mail. Obrigado! 🌿`;
+    return `Olá, ${firstName}! Tudo bem?\n\nEmitimos a Nota Fiscal (NFS-e) do seu pagamento na Yelo (referente a ${paidBr}, no valor de *${fmtCurrency(item?.value || 0)}*, CNPJ ${item?.cnpjFormatted || ''}), mas o seu cadastro está sem o *e-mail* atualizado para o envio automático.\n\nVocê consegue conferir/atualizar o e-mail em *Ajustes > Meu Perfil* ou me confirmar por aqui para enviarmos o PDF da nota? Obrigado! 🌿`;
+  }, []);
+
+  const buildNfServiceDescription = useCallback((item: any) => {
+    const paidBr = item?.paidDate ? String(item.paidDate).split('-').reverse().join('/') : '--';
+    const plano = item?.plano || 'Essencial';
+    return `Assinatura mensal da plataforma Yelo Saude Mental (Plano ${plano}) - Ref. pagamento ${paidBr} (${fmtCurrency(item?.value || 0)}) - ID ${item?.paymentId || ''}. Documento emitido por MEI optante pelo Simples Nacional (LC 123/2006), sem retencao de ISSQN ou tributos federais na fonte.`;
   }, []);
 
   const openNfIssueModal = useCallback((item: any) => {
@@ -555,6 +559,9 @@ export default function AdminDreScreen() {
         : ''
     );
     setCfgCardClosingDay(String(company?.creditCardClosingDay || report?.meta?.creditCardClosingDay || 26));
+    setCfgNfMunicipality(company?.nfDefaults?.municipality || 'São Paulo/SP');
+    setCfgNfCtrib(company?.nfDefaults?.cTribNac || '');
+    setCfgNfNbs(company?.nfDefaults?.nbs || '');
 
     setCfgMonthVarTax(
       cfg.taxSource === 'MONTH_SNAPSHOT' && cfg.variableRate !== null
@@ -595,6 +602,9 @@ export default function AdminDreScreen() {
         defaultTaxVariableRate: pctToDecimal(cfgDefaultVarTax),
         defaultTaxFixedMonthly: numOrEmpty(cfgDefaultFixedTax),
         creditCardClosingDay: Math.min(28, Math.max(1, parseInt(cfgCardClosingDay, 10) || 26)),
+        nfServiceMunicipality: cfgNfMunicipality.trim() || 'São Paulo/SP',
+        nfCtribNac: cfgNfCtrib.trim(),
+        nfServiceNbs: cfgNfNbs.trim(),
         monthYear: report.meta.selectedMonthKey,
         monthTaxVariableRate: pctToDecimal(cfgMonthVarTax),
         monthTaxFixedMonthly: numOrEmpty(cfgMonthFixedTax),
@@ -3056,10 +3066,27 @@ export default function AdminDreScreen() {
                                   marginTop: 4,
                                 }}
                               >
-                                ⚠️ Faltam para NF: {item.missingNfFields.join(', ')}
+                                ⚠️ Sem e-mail p/ envio automático: {item.missingNfFields.join(', ')}
                               </Text>
                             )}
                             <View style={{ flexDirection: 'row', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                              {!isIssued && (
+                                <TouchableOpacity
+                                  onPress={() => setNfGuideItem(item)}
+                                  style={{
+                                    backgroundColor: '#ffffff',
+                                    borderWidth: 1,
+                                    borderColor: '#cbd5e1',
+                                    borderRadius: 8,
+                                    paddingHorizontal: 10,
+                                    paddingVertical: 6,
+                                  }}
+                                >
+                                  <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 11, color: '#0f172a' }}>
+                                    📋 Dados p/ emitir
+                                  </Text>
+                                </TouchableOpacity>
+                              )}
                               {!isIssued && Array.isArray(item.missingNfFields) && item.missingNfFields.length > 0 && (
                                 <TouchableOpacity
                                   onPress={() => openNfMissingModal(item)}
@@ -3073,7 +3100,7 @@ export default function AdminDreScreen() {
                                   }}
                                 >
                                   <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 11, color: '#b45309' }}>
-                                    📋 Pedir dados
+                                    📋 Pedir e-mail
                                   </Text>
                                 </TouchableOpacity>
                               )}
@@ -3595,6 +3622,39 @@ export default function AdminDreScreen() {
                   />
                 </View>
 
+                <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 11, color: '#1B4332', marginTop: 4 }}>
+                  Padrões Emissor Nacional (Copiar &amp; Colar)
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 11, color: '#475569', marginBottom: 4 }}>Município Prestação</Text>
+                    <TextInput
+                      value={cfgNfMunicipality}
+                      onChangeText={setCfgNfMunicipality}
+                      placeholder="São Paulo/SP"
+                      style={{ borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 12 }}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 11, color: '#475569', marginBottom: 4 }}>Cód. Trib. Nacional</Text>
+                    <TextInput
+                      value={cfgNfCtrib}
+                      onChangeText={setCfgNfCtrib}
+                      placeholder="Ex: 17.06.01"
+                      style={{ borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 12 }}
+                    />
+                  </View>
+                </View>
+                <View>
+                  <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 11, color: '#475569', marginBottom: 4 }}>Item NBS (opcional / 2027+)</Text>
+                  <TextInput
+                    value={cfgNfNbs}
+                    onChangeText={setCfgNfNbs}
+                    placeholder="Opcional em 2026"
+                    style={{ borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 12 }}
+                  />
+                </View>
+
                 <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 12, color: '#1B4332', marginTop: 6 }}>
                   Exceção Específica — {meta.selectedMonthLabel}/{meta.year} (opcional)
                 </Text>
@@ -3989,6 +4049,113 @@ export default function AdminDreScreen() {
                 </View>
               </ScrollView>
             )}
+          </View>
+        </View>
+      </Modal>
+
+      {/* ==================== MODAL: GUIA COPIAR & COLAR NFS-E ==================== */}
+      <Modal visible={!!nfGuideItem} transparent animationType="slide" onRequestClose={() => setNfGuideItem(null)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.55)', justifyContent: 'flex-end' }}>
+          <View style={{ backgroundColor: '#ffffff', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 18, maxHeight: '88%' }}>
+            <View style={{ width: 40, height: 4, backgroundColor: '#cbd5e1', borderRadius: 2, alignSelf: 'center', marginBottom: 12 }} />
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 16, color: '#1B4332', flex: 1 }}>
+                📋 Dados p/ Emitir NFS-e (Copiar & Colar)
+              </Text>
+              <TouchableOpacity onPress={() => setNfGuideItem(null)} style={{ padding: 6 }}>
+                <Feather name="x" size={20} color="#64748b" />
+              </TouchableOpacity>
+            </View>
+
+            {nfGuideItem && (() => {
+              const nfDef = report?.company?.nfDefaults || {};
+              const municipality = nfDef.municipality || 'São Paulo/SP';
+              const cTribNac = nfDef.cTribNac || '';
+              const nbs = nfDef.nbs || '';
+              const compBr = nfGuideItem.paidDate ? String(nfGuideItem.paidDate).split('-').reverse().join('/') : '--';
+              const valStr = Number(nfGuideItem.value || 0).toFixed(2).replace('.', ',');
+              const desc = buildNfServiceDescription(nfGuideItem);
+              const copyField = async (label: string, val: string) => {
+                await Clipboard.setStringAsync(val);
+                showToast(`${label} copiado!`);
+              };
+              const copyRows = [
+                { step: '1️⃣ Competência', label: 'Data de Competência', display: compBr, copy: compBr },
+                { step: '1️⃣ Pessoas', label: 'CNPJ do Tomador (lupa 🔍)', display: nfGuideItem.cnpjFormatted, copy: nfGuideItem.cnpj },
+                ...(nfGuideItem.psiEmail ? [{ step: '1️⃣ Pessoas', label: 'E-mail do Tomador', display: nfGuideItem.psiEmail, copy: nfGuideItem.psiEmail }] : []),
+                { step: '2️⃣ Serviço', label: 'Município da Prestação', display: municipality, copy: municipality },
+                ...(cTribNac ? [{ step: '2️⃣ Serviço', label: 'Código Trib. Nacional (MEI)', display: cTribNac, copy: cTribNac }] : []),
+                ...(nbs ? [{ step: '2️⃣ Serviço', label: 'Item da NBS', display: nbs, copy: nbs }] : []),
+                { step: '2️⃣ Serviço', label: 'Descrição do Serviço', display: desc, copy: desc },
+                { step: '3️⃣ Valores', label: 'Valor do Serviço (R$)', display: `R$ ${valStr}`, copy: valStr },
+              ];
+              return (
+                <>
+                  <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 420 }}>
+                    <View style={{ backgroundColor: '#eff6ff', borderColor: '#bfdbfe', borderWidth: 1, borderRadius: 12, padding: 10, marginBottom: 10 }}>
+                      <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 11, color: '#1e3a8a', lineHeight: 16 }}>
+                        <Text style={{ fontFamily: 'Inter_700Bold' }}>Dica 2026: </Text>
+                        deixe IBS/CBS = Não e Intermediário = Não informado. Ao colar o CNPJ na lupa 🔍, Razão Social e Endereço preenchem automaticamente.
+                      </Text>
+                    </View>
+
+                    {!cTribNac && (
+                      <TouchableOpacity
+                        onPress={() => {
+                          setNfGuideItem(null);
+                          openFiscalModal();
+                        }}
+                        style={{ backgroundColor: '#fffbeb', borderColor: '#f59e0b', borderWidth: 1, borderRadius: 10, padding: 10, marginBottom: 10 }}
+                      >
+                        <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 11, color: '#92400e' }}>
+                          ⚙️ Defina o Código de Tributação Nacional em Config. Fiscal para copiar aqui com 1 toque.
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+
+                    <View style={{ gap: 8, paddingBottom: 8 }}>
+                      {copyRows.map((row, rIdx) => (
+                        <View key={rIdx} style={{ backgroundColor: '#f8fafc', borderColor: '#e2e8f0', borderWidth: 1, borderRadius: 10, padding: 10, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 10, color: '#64748b' }}>
+                              {row.step} • {row.label}
+                            </Text>
+                            <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 12, color: '#0f172a', marginTop: 2 }}>
+                              {row.display}
+                            </Text>
+                          </View>
+                          <TouchableOpacity
+                            onPress={() => copyField(row.label, row.copy)}
+                            style={{ backgroundColor: '#ffffff', borderColor: '#cbd5e1', borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 }}
+                          >
+                            <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 11, color: '#1B4332' }}>Copiar</Text>
+                          </TouchableOpacity>
+                        </View>
+                      ))}
+                    </View>
+                  </ScrollView>
+
+                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+                    <TouchableOpacity
+                      onPress={() => Linking.openURL('https://www.nfse.gov.br/EmissorNacional').catch(() => {})}
+                      style={{ flex: 1, borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, paddingVertical: 11, alignItems: 'center' }}
+                    >
+                      <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 12, color: '#0f172a' }}>🌐 Emissor ↗</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => {
+                        const targetItem = nfGuideItem;
+                        setNfGuideItem(null);
+                        openNfIssueModal(targetItem);
+                      }}
+                      style={{ flex: 1.4, backgroundColor: '#1B4332', borderRadius: 12, paddingVertical: 11, alignItems: 'center' }}
+                    >
+                      <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 12, color: '#ffffff' }}>✓ Já emiti — Registrar</Text>
+                    </TouchableOpacity>
+                  </View>
+                </>
+              );
+            })()}
           </View>
         </View>
       </Modal>

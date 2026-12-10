@@ -157,15 +157,17 @@
 
     function buildMissingNfDataCopy(item) {
         const firstName = getPsiFirstName(item?.psiNome);
-        const missing = Array.isArray(item?.missingNfFields) ? item.missingNfFields : [];
-        const fieldsList = missing.length > 0
-            ? missing.map(f => `• *${f}*`).join('\n')
-            : '• *Endereço completo e Razão Social*';
-        const hasEmailMissing = missing.includes('E-mail');
         const valueFmt = fmtCurrency(item?.value || 0);
         const paidBr = formatIsoDateBr(item?.paidDate);
 
-        return `Olá, ${firstName}! Tudo bem?\n\nPara emitirmos a Nota Fiscal (NFS-e) do seu pagamento na Yelo (referente a ${paidBr}, no valor de *${valueFmt}*, CNPJ ${item?.cnpjFormatted || ''}), identificamos que alguns dados cadastrais obrigatórios para o Emissor Nacional estão incompletos:\n\n${fieldsList}\n\nVocê consegue atualizar esses campos rapidinho em *Ajustes > Meu Perfil* (seção Dados Cadastrais / Endereço)${hasEmailMissing ? '' : ' ou me enviar por aqui'}?\n\nAssim que estiver completo, já emitimos a nota e enviamos diretamente para o seu e-mail. Obrigado! 🌿`;
+        return `Olá, ${firstName}! Tudo bem?\n\nEmitimos a Nota Fiscal (NFS-e) do seu pagamento na Yelo (referente a ${paidBr}, no valor de *${valueFmt}*, CNPJ ${item?.cnpjFormatted || ''}), mas o seu cadastro está sem o *e-mail* atualizado para o envio automático.\n\nVocê consegue conferir/atualizar o e-mail em *Ajustes > Meu Perfil* ou me confirmar por aqui para enviarmos o PDF da nota? Obrigado! 🌿`;
+    }
+
+    function buildNfServiceDescription(item) {
+        const valueFmt = fmtCurrency(item?.value || 0);
+        const paidBr = formatIsoDateBr(item?.paidDate);
+        const plano = item?.plano || 'Essencial';
+        return `Assinatura mensal da plataforma Yelo Saude Mental (Plano ${plano}) - Ref. pagamento ${paidBr} (${valueFmt}) - ID ${item?.paymentId || ''}. Documento emitido por MEI optante pelo Simples Nacional (LC 123/2006), sem retencao de ISSQN ou tributos federais na fonte.`;
     }
 
     function on(el, event, handler) {
@@ -1120,6 +1122,111 @@
         activeMissingNfItem = null;
     }
 
+    let activeGuideNfPaymentId = null;
+    function closeCnpjNfGuideModal() {
+        const modal = document.getElementById('dre-nf-guide-modal');
+        if (modal) modal.style.display = 'none';
+        activeGuideNfPaymentId = null;
+    }
+
+    function renderCopyRowHtml(label, value, rawCopyValue) {
+        const safeVal = escapeHtml(value || '—');
+        const canCopy = Boolean(rawCopyValue);
+        const copyBtn = canCopy
+            ? `<button type="button" class="dre-btn dre-btn-outline dre-guide-copy-btn" data-copy="${escapeHtml(rawCopyValue)}" style="padding:4px 10px; font-size:0.74rem;">Copiar</button>`
+            : '';
+        return `
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:7px 10px; background:#ffffff; border:1px solid #e2e8f0; border-radius:9px;">
+                <div style="min-width:0; flex:1;">
+                    <div style="font-size:0.71rem; font-weight:700; color:#64748b; text-transform:uppercase;">${escapeHtml(label)}</div>
+                    <div style="font-size:0.83rem; font-weight:600; color:#0f172a; word-break:break-word;">${safeVal}</div>
+                </div>
+                ${copyBtn}
+            </div>
+        `;
+    }
+
+    function openCnpjNfGuideModal(paymentId) {
+        const item = findCnpjItemByPaymentId(paymentId);
+        if (!item) return;
+        activeGuideNfPaymentId = paymentId;
+        const modal = document.getElementById('dre-nf-guide-modal');
+        const body = document.getElementById('dre-nf-guide-body');
+        if (!modal || !body) return;
+
+        const nfDefaults = (state.report && state.report.company && state.report.company.nfDefaults) || {};
+        const municipality = nfDefaults.municipality || 'São Paulo/SP';
+        const cTribNac = nfDefaults.cTribNac || '';
+        const nbs = nfDefaults.nbs || '';
+        const competenciaBr = formatIsoDateBr(item.paidDate);
+        const valueNumStr = Number(item.value || 0).toFixed(2).replace('.', ',');
+        const description = buildNfServiceDescription(item);
+        const phoneDigits = String(item.psiTelefone || '').replace(/\D/g, '');
+
+        body.innerHTML = `
+            <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:12px; padding:11px 13px; font-size:0.8rem; color:#1e3a8a; line-height:1.45;">
+                <strong>Dica Emissor Nacional (2026):</strong> em <em>Pessoas</em>, deixe <strong>IBS/CBS = Não</strong> (só é obrigatório em 2027) e <strong>Intermediário = Não informado</strong>. Ao colar o CNPJ na lupa 🔍, Razão Social e Endereço preenchem pela Receita Federal — os campos cinzas de Destinatário/CST/NBS travam automaticamente até você selecionar País/Município/Código de Tributação.
+            </div>
+
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:7px;">
+                <div style="font-size:0.82rem; font-weight:800; color:#1B4332;">1️⃣ Etapa Pessoas</div>
+                ${renderCopyRowHtml('Data de Competência', competenciaBr, competenciaBr)}
+                ${renderCopyRowHtml('CNPJ do Tomador (buscar na lupa 🔍)', item.cnpjFormatted, item.cnpj)}
+                ${renderCopyRowHtml('E-mail do Tomador (opcional no portal / p/ Yelo enviar)', item.psiEmail || 'Sem e-mail cadastrado', item.psiEmail || '')}
+                ${renderCopyRowHtml('Telefone (opcional no portal)', item.psiTelefone || 'Não informado', phoneDigits)}
+            </div>
+
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:7px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <span style="font-size:0.82rem; font-weight:800; color:#1B4332;">2️⃣ Etapa Serviço</span>
+                    <button type="button" class="dre-btn dre-btn-outline" id="dre-guide-edit-defaults-btn" style="padding:3px 9px; font-size:0.72rem;">⚙️ Definir padrões</button>
+                </div>
+                ${renderCopyRowHtml('País / Município da Prestação', `Brasil • ${municipality}`, municipality)}
+                ${cTribNac
+                    ? renderCopyRowHtml('Código de Tributação Nacional (MEI)', cTribNac, cTribNac)
+                    : renderCopyRowHtml('Código de Tributação Nacional (MEI)', 'Não configurado (defina em Config. Fiscal para copiar com 1 clique)', '')}
+                <div style="font-size:0.75rem; color:#475569; padding:2px 4px;">
+                    Imunidade / Exportação / Não Incidência ISSQN: <strong>Não</strong>
+                </div>
+                ${nbs ? renderCopyRowHtml('Item da NBS', nbs, nbs) : ''}
+                ${renderCopyRowHtml('Descrição do Serviço / Fornecimento', description, description)}
+            </div>
+
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:7px;">
+                <div style="font-size:0.82rem; font-weight:800; color:#1B4332;">3️⃣ Etapa Valores</div>
+                ${renderCopyRowHtml('Valor do Serviço (R$)', `R$ ${valueNumStr}`, valueNumStr)}
+                <div style="font-size:0.75rem; color:#475569; padding:2px 4px;">
+                    Retenção ISSQN / PIS / COFINS / IRRF / CSLL: <strong>Não / R$ 0,00</strong> (MEI).
+                </div>
+            </div>
+        `;
+
+        body.querySelectorAll('.dre-guide-copy-btn').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const txt = btn.getAttribute('data-copy') || '';
+                if (!txt) return;
+                try {
+                    await navigator.clipboard.writeText(txt);
+                    const old = btn.textContent;
+                    btn.textContent = 'Copiado!';
+                    setTimeout(() => { btn.textContent = old; }, 1200);
+                    showToast('Copiado para a área de transferência!');
+                } catch (_) {
+                    showToast('Não foi possível copiar automaticamente.', true);
+                }
+            });
+        });
+        const cfgShortcutBtn = document.getElementById('dre-guide-edit-defaults-btn');
+        if (cfgShortcutBtn) {
+            cfgShortcutBtn.addEventListener('click', () => {
+                closeCnpjNfGuideModal();
+                openFiscalModal();
+            });
+        }
+
+        modal.style.display = 'flex';
+    }
+
     function openCnpjNfMissingModal(paymentId) {
         const item = findCnpjItemByPaymentId(paymentId);
         if (!item) return;
@@ -1211,13 +1318,13 @@
             const missingList = Array.isArray(item.missingNfFields) ? item.missingNfFields : [];
             const addrTxt = item.hasFullAddress
                 ? `${escapeHtml(item.addressLine)}${item.cityState ? ` - ${escapeHtml(item.cityState)}` : ''}${item.cep ? ` (CEP ${escapeHtml(item.cep)})` : ''}`
-                : `<span style="color:#b45309; font-weight:600;">⚠️ Endereço incompleto${item.cep ? ` (CEP ${escapeHtml(item.cep)})` : ''}</span>`;
+                : `<span style="color:#64748b;">Endereço preenchido automaticamente pelo CNPJ no Emissor Nacional</span>`;
             const missingHintHtml = missingList.length > 0 && item.nfStatus !== 'ISSUED'
-                ? `<div style="font-size:0.73rem; color:#b45309; margin-top:3px;"><strong>Faltam para NF:</strong> ${escapeHtml(missingList.join(', '))}</div>`
+                ? `<div style="font-size:0.73rem; color:#b45309; margin-top:3px;"><strong>Sem e-mail p/ envio automático:</strong> ${escapeHtml(missingList.join(', '))}</div>`
                 : '';
 
             const askDataBtn = missingList.length > 0 && item.nfStatus !== 'ISSUED'
-                ? `<button type="button" class="dre-btn dre-btn-outline dre-cnpj-missing-btn" data-pid="${escapeHtml(item.paymentId)}" style="border-color:#f59e0b; color:#b45309; background:#fffbeb;">📋 Pedir dados</button>`
+                ? `<button type="button" class="dre-btn dre-btn-outline dre-cnpj-missing-btn" data-pid="${escapeHtml(item.paymentId)}" style="border-color:#f59e0b; color:#b45309; background:#fffbeb;">📋 Pedir e-mail</button>`
                 : '';
 
             const actionBtn = item.nfStatus === 'ISSUED'
@@ -1226,6 +1333,7 @@
                     <button type="button" class="dre-btn dre-btn-outline dre-cnpj-undo-btn" data-pid="${escapeHtml(item.paymentId)}">Desfazer</button>
                    </div>`
                 : `<div style="display:inline-flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+                    <button type="button" class="dre-btn dre-btn-outline dre-cnpj-guide-btn" data-pid="${escapeHtml(item.paymentId)}">📋 Dados p/ emitir</button>
                     ${askDataBtn}
                     <button type="button" class="dre-btn ${item.nfStatus === 'READY' ? 'dre-btn-primary' : 'dre-btn-outline'} dre-cnpj-mark-btn" data-pid="${escapeHtml(item.paymentId)}">✓ Marcar NF emitida</button>
                    </div>`;
@@ -1267,6 +1375,9 @@
                     showToast(`CNPJ: ${cnpj}`);
                 }
             });
+        });
+        tbody.querySelectorAll('.dre-cnpj-guide-btn').forEach(btn => {
+            btn.addEventListener('click', () => openCnpjNfGuideModal(btn.getAttribute('data-pid')));
         });
         tbody.querySelectorAll('.dre-cnpj-missing-btn').forEach(btn => {
             btn.addEventListener('click', () => openCnpjNfMissingModal(btn.getAttribute('data-pid')));
@@ -1585,6 +1696,13 @@
         if (closingDayEl) {
             closingDayEl.value = company.creditCardClosingDay || meta.creditCardClosingDay || 26;
         }
+        const nfDefaults = company.nfDefaults || {};
+        const nfMunEl = document.getElementById('cfg-nf-municipality');
+        const nfCtribEl = document.getElementById('cfg-nf-ctrib');
+        const nfNbsEl = document.getElementById('cfg-nf-nbs');
+        if (nfMunEl) nfMunEl.value = nfDefaults.municipality || 'São Paulo/SP';
+        if (nfCtribEl) nfCtribEl.value = nfDefaults.cTribNac || '';
+        if (nfNbsEl) nfNbsEl.value = nfDefaults.nbs || '';
 
         document.getElementById('cfg-month-label').textContent = `${meta.selectedMonthLabel}/${meta.year}`;
         document.getElementById('cfg-month-var-tax').value = cfg.taxSource === 'MONTH_SNAPSHOT' && cfg.variableRate !== null
@@ -1623,6 +1741,9 @@
             defaultTaxVariableRate: pctToDecimal(document.getElementById('cfg-default-var-tax').value),
             defaultTaxFixedMonthly: document.getElementById('cfg-default-fixed-tax').value,
             creditCardClosingDay: Number(document.getElementById('cfg-card-closing-day')?.value || 26),
+            nfServiceMunicipality: document.getElementById('cfg-nf-municipality')?.value.trim() || 'São Paulo/SP',
+            nfCtribNac: document.getElementById('cfg-nf-ctrib')?.value.trim() || '',
+            nfServiceNbs: document.getElementById('cfg-nf-nbs')?.value.trim() || '',
             monthYear: state.report.meta.selectedMonthKey,
             monthTaxVariableRate: pctToDecimal(document.getElementById('cfg-month-var-tax').value),
             monthTaxFixedMonthly: document.getElementById('cfg-month-fixed-tax').value,
@@ -1881,6 +2002,17 @@
             hintEl.textContent = file
                 ? `PDF selecionado: ${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)`
                 : 'Se anexado, o PDF segue em anexo automático no e-mail do profissional.';
+        });
+
+        on(document.getElementById('dre-nf-guide-close'), 'click', closeCnpjNfGuideModal);
+        on(document.getElementById('dre-nf-guide-cancel'), 'click', closeCnpjNfGuideModal);
+        on(document.getElementById('dre-nf-guide-modal'), 'click', (e) => {
+            if (e.target && e.target.id === 'dre-nf-guide-modal') closeCnpjNfGuideModal();
+        });
+        on(document.getElementById('dre-nf-guide-issued-btn'), 'click', () => {
+            const pid = activeGuideNfPaymentId;
+            closeCnpjNfGuideModal();
+            if (pid) openCnpjNfIssueModal(pid);
         });
 
         on(document.getElementById('dre-nf-missing-close'), 'click', closeCnpjNfMissingModal);

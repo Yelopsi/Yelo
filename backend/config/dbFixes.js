@@ -253,8 +253,14 @@ const applyDatabaseFixes = async (db, sequelize) => {
             `ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "company_cnpj" VARCHAR(32);`,
             `ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "tax_regime" VARCHAR(40) DEFAULT 'SIMPLES_NACIONAL';`,
             `ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "auto_recurring_expenses" TEXT;`,
+            `ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "credit_card_closing_day" INTEGER DEFAULT 26;`,
+            `ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "nf_service_municipality" VARCHAR(120) DEFAULT 'São Paulo/SP';`,
+            `ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "nf_ctrib_nac" VARCHAR(120);`,
+            `ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "nf_service_nbs" VARCHAR(120);`,
             `ALTER TABLE "Payments" ADD COLUMN IF NOT EXISTS "nfIssuedAt" TIMESTAMPTZ;`,
             `ALTER TABLE "Payments" ADD COLUMN IF NOT EXISTS "nfNumber" VARCHAR(80);`,
+            `ALTER TABLE "Payments" ADD COLUMN IF NOT EXISTS "nfEmailSentAt" TIMESTAMPTZ;`,
+            `ALTER TABLE "Payments" ADD COLUMN IF NOT EXISTS "nfUrl" TEXT;`,
             `ALTER TABLE "Psychologists" ADD COLUMN IF NOT EXISTS "pricing_notice_jan27_status" VARCHAR(32);`,
             `ALTER TABLE "Psychologists" ADD COLUMN IF NOT EXISTS "pricing_notice_jan27_snooze_until" TIMESTAMPTZ;`
         ];

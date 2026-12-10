@@ -129,6 +129,21 @@ module.exports = (sequelize, DataTypes) => {
       allowNull: true,
       defaultValue: 26
     },
+    nf_service_municipality: {
+      type: DataTypes.STRING(120),
+      allowNull: true,
+      defaultValue: 'São Paulo/SP'
+    },
+    nf_ctrib_nac: {
+      type: DataTypes.STRING(120),
+      allowNull: true,
+      defaultValue: null
+    },
+    nf_service_nbs: {
+      type: DataTypes.STRING(120),
+      allowNull: true,
+      defaultValue: null
+    },
     system_changelog_data: {
       type: DataTypes.TEXT,
       allowNull: true,

@@ -1829,6 +1829,18 @@
                     <label for="cfg-card-closing-day">Dia Fechamento Cartão (1 a 28)</label>
                     <input type="number" id="cfg-card-closing-day" class="dre-input" step="1" min="1" max="28" placeholder="26">
                 </div>
+                <div class="dre-field">
+                    <label for="cfg-nf-municipality">Município Prestação (NFS-e)</label>
+                    <input type="text" id="cfg-nf-municipality" class="dre-input" maxlength="120" placeholder="Ex: São Paulo/SP">
+                </div>
+                <div class="dre-field">
+                    <label for="cfg-nf-ctrib">Código Trib. Nacional (MEI)</label>
+                    <input type="text" id="cfg-nf-ctrib" class="dre-input" maxlength="120" placeholder="Ex: 17.06.01">
+                </div>
+                <div class="dre-field">
+                    <label for="cfg-nf-nbs">Item da NBS (opcional / 2027+)</label>
+                    <input type="text" id="cfg-nf-nbs" class="dre-input" maxlength="120" placeholder="Opcional em 2026">
+                </div>
             </div>
 
             <h4 style="margin:0 0 10px; font-size:0.88rem; color:#1B4332;">
@@ -1947,7 +1959,7 @@
     <div class="custom-modal-box dre-custom-modal-box" style="max-width: 540px; padding: 26px;">
         <div class="sheet-drag-handle"></div>
         <div class="dre-modal-header" style="margin-bottom: 12px; padding-bottom: 10px;">
-            <h3 style="margin: 0; color: #1B4332; font-size: 1.08rem;">📋 Pedir Dados para Emissão de NF</h3>
+            <h3 style="margin: 0; color: #1B4332; font-size: 1.08rem;">📋 Pedir E-mail para Envio da NF</h3>
             <button type="button" class="dre-modal-close" id="dre-nf-missing-close" aria-label="Fechar modal">✕</button>
         </div>
 
@@ -1963,6 +1975,27 @@
             <button type="button" class="dre-btn dre-btn-outline" id="dre-nf-missing-cancel">Fechar</button>
             <button type="button" class="dre-btn dre-btn-outline" id="dre-nf-missing-copy-btn">📋 Copiar Mensagem</button>
             <button type="button" class="dre-btn dre-btn-primary" id="dre-nf-missing-wpp-btn">💬 Abrir no WhatsApp</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Guia Copiar & Colar para Emissor Nacional -->
+<div id="dre-nf-guide-modal" class="custom-modal-overlay dre-no-print" style="display: none;">
+    <div class="custom-modal-box dre-custom-modal-box" style="max-width: 640px; padding: 26px;">
+        <div class="sheet-drag-handle"></div>
+        <div class="dre-modal-header" style="margin-bottom: 12px; padding-bottom: 10px;">
+            <h3 style="margin: 0; color: #1B4332; font-size: 1.08rem;">📋 Dados para Emitir NFS-e (Copiar &amp; Colar)</h3>
+            <button type="button" class="dre-modal-close" id="dre-nf-guide-close" aria-label="Fechar modal">✕</button>
+        </div>
+
+        <div id="dre-nf-guide-body" style="display: flex; flex-direction: column; gap: 12px; max-height: 68vh; overflow-y: auto; padding-right: 2px;"></div>
+
+        <div style="display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 16px; padding-top: 12px; border-top: 1px solid #e2e8f0;">
+            <a href="https://www.nfse.gov.br/EmissorNacional" target="_blank" rel="noopener noreferrer" class="dre-btn dre-btn-outline" style="text-decoration: none;">🌐 Abrir Emissor Nacional ↗</a>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" class="dre-btn dre-btn-outline" id="dre-nf-guide-cancel">Fechar</button>
+                <button type="button" class="dre-btn dre-btn-primary" id="dre-nf-guide-issued-btn">✓ Já emiti — Registrar &amp; Enviar</button>
+            </div>
         </div>
     </div>
 </div>

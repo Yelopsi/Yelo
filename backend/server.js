@@ -366,6 +366,11 @@ const startServer = async () => {
             await db.sequelize.query('ALTER TABLE "Appointments" ADD COLUMN IF NOT EXISTS "seriesId" INTEGER NULL;');
             await db.sequelize.query('ALTER TABLE "Payments" ADD COLUMN IF NOT EXISTS "nfIssuedAt" TIMESTAMP WITH TIME ZONE NULL;');
             await db.sequelize.query('ALTER TABLE "Payments" ADD COLUMN IF NOT EXISTS "nfNumber" VARCHAR(80) NULL;');
+            await db.sequelize.query('ALTER TABLE "Payments" ADD COLUMN IF NOT EXISTS "nfEmailSentAt" TIMESTAMP WITH TIME ZONE NULL;');
+            await db.sequelize.query('ALTER TABLE "Payments" ADD COLUMN IF NOT EXISTS "nfUrl" TEXT NULL;');
+            await db.sequelize.query('ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "nf_service_municipality" VARCHAR(120) DEFAULT \'São Paulo/SP\';');
+            await db.sequelize.query('ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "nf_ctrib_nac" VARCHAR(120) NULL;');
+            await db.sequelize.query('ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "nf_service_nbs" VARCHAR(120) NULL;');
         } catch(e) {
             console.warn('⚠️ Aviso ao tentar criar colunas manualmente (podem já existir ou banco travado):', e.message);
         }

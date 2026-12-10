@@ -1,5 +1,37 @@
 [
   {
+    "id": "change-git-eeb5da54",
+    "date": "2026-12-09T23:53:57.000Z",
+    "commit": "eeb5da54",
+    "author": "Anderson",
+    "title": "Novo: Modais padrao Yelo, envio automatico de NFS-e por e-mail e pedido de dados incompletos (dre)",
+    "category": "CRM & Mensageria",
+    "badgeColor": "#8b5cf6",
+    "status": "Em Produção",
+    "summary": "modais padrao Yelo, envio automatico de NFS-e por e-mail e pedido de dados incompletos",
+    "description": "Commit registrado no repositório: \"feat(dre): modais padrao Yelo, envio automatico de NFS-e por e-mail e pedido de dados incompletos\". Arquivos modificados: admin/admin_dre.html, admin/admin_dre.js, backend/.data/system_changelog.json, backend/controllers/dreController.js, backend/data/system_changelog.json (+5 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #eeb5da54"
+    },
+    "after": {
+      "nova_versao": "modais padrao Yelo, envio automatico de NFS-e por e-mail e pedido de dados incompletos"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "admin/admin_dre.html",
+      "admin/admin_dre.js",
+      "backend/.data/system_changelog.json",
+      "backend/controllers/dreController.js",
+      "backend/data/system_changelog.json",
+      "backend/routes/dreRoutes.js",
+      "backend/services/dreService.js",
+      "backend/services/emailService.js",
+      "mobile/src/app/(admin)/crm-modulo/dre.tsx",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
     "id": "change-git-eedcc18e",
     "date": "2026-12-09T23:42:28.000Z",
     "commit": "eedcc18e",

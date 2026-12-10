@@ -325,6 +325,9 @@ exports.saveFiscalConfig = async (req, res) => {
             defaultTaxVariableRate,
             defaultTaxFixedMonthly,
             creditCardClosingDay,
+            nfServiceMunicipality,
+            nfCtribNac,
+            nfServiceNbs,
             monthYear,
             monthTaxVariableRate,
             monthTaxFixedMonthly,
@@ -369,6 +372,15 @@ exports.saveFiscalConfig = async (req, res) => {
                 return res.status(400).json({ error: 'Dia de fechamento do cartão inválido (1 a 28).' });
             }
             sysUpdates.credit_card_closing_day = d;
+        }
+        if (nfServiceMunicipality !== undefined) {
+            sysUpdates.nf_service_municipality = String(nfServiceMunicipality).trim().slice(0, 120) || 'São Paulo/SP';
+        }
+        if (nfCtribNac !== undefined) {
+            sysUpdates.nf_ctrib_nac = String(nfCtribNac).trim().slice(0, 120) || null;
+        }
+        if (nfServiceNbs !== undefined) {
+            sysUpdates.nf_service_nbs = String(nfServiceNbs).trim().slice(0, 120) || null;
         }
         if (Object.keys(sysUpdates).length > 0) {
             await settings.update(sysUpdates);
