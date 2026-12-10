@@ -1,5 +1,34 @@
 [
   {
+    "id": "change-git-e26bb7d0",
+    "date": "2026-12-10T00:29:52.000Z",
+    "commit": "e26bb7d0",
+    "author": "Anderson",
+    "title": "Correção: Manter indicador ativo da bottom nav em todas as telas internas",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "manter indicador ativo da bottom nav em todas as telas internas",
+    "description": "Commit registrado no repositório: \"fix(nav): manter indicador ativo da bottom nav em todas as telas internas\". Arquivos modificados: admin/admin.html, admin/admin.js, backend/.data/system_changelog.json, backend/data/system_changelog.json, mobile/src/app/(admin)/_layout.tsx (+2 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #e26bb7d0"
+    },
+    "after": {
+      "nova_versao": "manter indicador ativo da bottom nav em todas as telas internas"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "admin/admin.html",
+      "admin/admin.js",
+      "backend/.data/system_changelog.json",
+      "backend/data/system_changelog.json",
+      "mobile/src/app/(admin)/_layout.tsx",
+      "mobile/src/app/(tabs)/_layout.tsx",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
     "id": "change-git-fef3967d",
     "date": "2026-12-10T00:22:18.000Z",
     "commit": "fef3967d",

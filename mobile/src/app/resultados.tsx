@@ -22,10 +22,17 @@ import { resolvePhotoUrl } from '../utils/imageUrl';
 function decodeBioEscapes(raw?: string | null): string {
   if (!raw) return '';
   return String(raw)
+    .replace(/<br\s*[\/]?>/gi, ' ')
+    .replace(/<\/(p|div|li|h[1-6]|tr)>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
     .replace(/&(?:amp;)?_x([0-9a-fA-F]{4})_/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
     .replace(/&#(\d+);/g, (_, num) => String.fromCharCode(parseInt(num, 10)))
     .replace(/&nbsp;/gi, ' ')
     .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -326,10 +333,10 @@ export default function ResultadosScreen() {
                     </View>
 
                     {/* Top: Avatar circular + Nome + CRP verificado */}
-                    <View className="flex-row items-center gap-3.5 mb-3">
+                    <View className="flex-row items-center gap-4 mb-3">
                       <Image
                         source={{ uri: resolvePhotoUrl(profile.fotoUrl) }}
-                        className="w-[66px] h-[66px] rounded-full border-2 border-[#E6F4F1]"
+                        className="w-[88px] h-[88px] rounded-full border-[3px] border-[#E6F4F1]"
                         resizeMode="cover"
                       />
                       <View className="flex-1">

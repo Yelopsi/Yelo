@@ -653,39 +653,6 @@ exports.calculateMatches = async (preferences = {}) => {
                 r.matchScore = r.displayMatchScore; 
             });
         }
-        
-        if (results.length > 0) {
-            try {
-                const psiDataForAI = results.map(r => ({
-                    id: r.id,
-                    nome: r.nome,
-                    temas_atuacao: r.temas_atuacao,
-                    modalidade: r.modalidade,
-                    bio: r.bio || ''
-                }));
-                
-                const timeoutPromise = new Promise((resolve) => setTimeout(() => resolve({ error: "Gemini Timeout após 30 segundos" }), 30000));
-                
-                const aiReasons = await Promise.race([
-                    seoService.generateMatchCopy(preferences, psiDataForAI), 
-                    timeoutPromise
-                ]);
-
-                if (aiReasons && aiReasons.error) {
-                    results.forEach(r => r.aiError = aiReasons.error);
-                } else if (aiReasons) {
-                    results.forEach(r => {
-                        const psiAi = aiReasons[r.id] || aiReasons[String(r.id)];
-                        if (psiAi) {
-                            r.matchReasons = psiAi.reasons || psiAi; // Fallback se retornar array antigo
-                            r.miniBio = psiAi.miniBio || null;
-                        }
-                    });
-                }
-            } catch (aiErr) {
-                debugLog.push(`[${Date.now() - startTime}ms] ⚠️ Fallback da IA de Match: ${aiErr.message}`);
-            }
-        }
 
         debugLog.push(`[${Date.now() - startTime}ms] 🏁 Match finalizado.`);
         console.log(debugLog.join('\n'));

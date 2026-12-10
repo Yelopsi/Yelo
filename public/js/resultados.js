@@ -440,14 +440,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 temas_atuacao: p.temas_atuacao,
                 reviewCount: Number(p.reviewCount || 0),
                 averageRating: p.averageRating || null,
-                bio: p.bio || "Sem biografia.",
-                miniBio: p.miniBio,
+                bio: p.bio || "",
                 slug: p.slug,
-                matchReasons: p.matchReasons || [], // Puxa os motivos da IA
                 tags: p.matchDetails || p.temas_atuacao || [],
                 score: p.matchScore || 90,
                 isFavorited: p.isFavorited || false,
-                aiError: p.aiError || null,
                 animationDelay: index * 0.15
             }));
         }
@@ -549,11 +546,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 const bioEl = document.getElementById(`bio-text-${profile.id}`);
                 if (bioEl) {
-                    const cleanMini = cleanCardText(profile.miniBio, 165);
-                    const cleanFull = cleanCardText(profile.bio, 180);
-                    const finalBio = cleanMini || cleanFull;
-                    if (finalBio) {
-                        bioEl.textContent = finalBio;
+                    const cleanBio = cleanCardText(profile.bio, 0);
+                    if (cleanBio) {
+                        bioEl.textContent = cleanBio;
                         bioEl.style.display = '-webkit-box';
                     } else {
                         bioEl.textContent = '';
