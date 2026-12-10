@@ -185,9 +185,12 @@ async function ensureDreSchema() {
         `ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "tax_regime" VARCHAR(40) DEFAULT 'SIMPLES_NACIONAL';`,
         `ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "auto_recurring_expenses" TEXT;`,
         `ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "credit_card_closing_day" INTEGER DEFAULT 26;`,
-        `ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "nf_service_municipality" VARCHAR(120) DEFAULT 'São Paulo/SP';`,
-        `ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "nf_ctrib_nac" VARCHAR(120);`,
-        `ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "nf_service_nbs" VARCHAR(120);`,
+        `ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "nf_service_municipality" VARCHAR(120) DEFAULT 'São Paulo';`,
+        `ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "nf_ctrib_nac" VARCHAR(120) DEFAULT '17.06.01';`,
+        `ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "nf_service_nbs" VARCHAR(120) DEFAULT '1.1406.19.00';`,
+        `ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "nf_ibs_cst" VARCHAR(40) DEFAULT '000';`,
+        `ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "nf_ibs_class_trib" VARCHAR(40) DEFAULT '000001';`,
+        `ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "nf_ibs_ind_op" VARCHAR(40) DEFAULT '100301';`,
         `ALTER TABLE "Payments" ADD COLUMN IF NOT EXISTS "nfIssuedAt" TIMESTAMPTZ;`,
         `ALTER TABLE "Payments" ADD COLUMN IF NOT EXISTS "nfNumber" VARCHAR(80);`,
         `ALTER TABLE "Payments" ADD COLUMN IF NOT EXISTS "nfEmailSentAt" TIMESTAMPTZ;`,
@@ -2318,9 +2321,14 @@ async function buildDreReport({ year, month = null, regime = 'accrual' }) {
             defaultTaxFixedMonthly: fallbackFixedTax,
             creditCardClosingDay,
             nfDefaults: {
-                municipality: settings.nf_service_municipality || 'São Paulo/SP',
-                cTribNac: settings.nf_ctrib_nac || '',
-                nbs: settings.nf_service_nbs || ''
+                municipality: (settings.nf_service_municipality && settings.nf_service_municipality !== 'São Paulo/SP')
+                    ? settings.nf_service_municipality
+                    : 'São Paulo',
+                cTribNac: settings.nf_ctrib_nac || '17.06.01',
+                nbs: settings.nf_service_nbs || '1.1406.19.00',
+                cst: settings.nf_ibs_cst || '000',
+                cClassTrib: settings.nf_ibs_class_trib || '000001',
+                cIndOp: settings.nf_ibs_ind_op || '100301'
             }
         },
         selectedMonthSummary: {

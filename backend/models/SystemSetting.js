@@ -132,17 +132,32 @@ module.exports = (sequelize, DataTypes) => {
     nf_service_municipality: {
       type: DataTypes.STRING(120),
       allowNull: true,
-      defaultValue: 'São Paulo/SP'
+      defaultValue: 'São Paulo'
     },
     nf_ctrib_nac: {
       type: DataTypes.STRING(120),
       allowNull: true,
-      defaultValue: null
+      defaultValue: '17.06.01'
     },
     nf_service_nbs: {
       type: DataTypes.STRING(120),
       allowNull: true,
-      defaultValue: null
+      defaultValue: '1.1406.19.00'
+    },
+    nf_ibs_cst: {
+      type: DataTypes.STRING(40),
+      allowNull: true,
+      defaultValue: '000'
+    },
+    nf_ibs_class_trib: {
+      type: DataTypes.STRING(40),
+      allowNull: true,
+      defaultValue: '000001'
+    },
+    nf_ibs_ind_op: {
+      type: DataTypes.STRING(40),
+      allowNull: true,
+      defaultValue: '100301'
     },
     system_changelog_data: {
       type: DataTypes.TEXT,

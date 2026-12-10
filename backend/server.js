@@ -368,9 +368,12 @@ const startServer = async () => {
             await db.sequelize.query('ALTER TABLE "Payments" ADD COLUMN IF NOT EXISTS "nfNumber" VARCHAR(80) NULL;');
             await db.sequelize.query('ALTER TABLE "Payments" ADD COLUMN IF NOT EXISTS "nfEmailSentAt" TIMESTAMP WITH TIME ZONE NULL;');
             await db.sequelize.query('ALTER TABLE "Payments" ADD COLUMN IF NOT EXISTS "nfUrl" TEXT NULL;');
-            await db.sequelize.query('ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "nf_service_municipality" VARCHAR(120) DEFAULT \'São Paulo/SP\';');
-            await db.sequelize.query('ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "nf_ctrib_nac" VARCHAR(120) NULL;');
-            await db.sequelize.query('ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "nf_service_nbs" VARCHAR(120) NULL;');
+            await db.sequelize.query('ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "nf_service_municipality" VARCHAR(120) DEFAULT \'São Paulo\';');
+            await db.sequelize.query('ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "nf_ctrib_nac" VARCHAR(120) DEFAULT \'17.06.01\';');
+            await db.sequelize.query('ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "nf_service_nbs" VARCHAR(120) DEFAULT \'1.1406.19.00\';');
+            await db.sequelize.query('ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "nf_ibs_cst" VARCHAR(40) DEFAULT \'000\';');
+            await db.sequelize.query('ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "nf_ibs_class_trib" VARCHAR(40) DEFAULT \'000001\';');
+            await db.sequelize.query('ALTER TABLE "SystemSettings" ADD COLUMN IF NOT EXISTS "nf_ibs_ind_op" VARCHAR(40) DEFAULT \'100301\';');
         } catch(e) {
             console.warn('⚠️ Aviso ao tentar criar colunas manualmente (podem já existir ou banco travado):', e.message);
         }

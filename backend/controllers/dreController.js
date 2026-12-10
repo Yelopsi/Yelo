@@ -328,6 +328,9 @@ exports.saveFiscalConfig = async (req, res) => {
             nfServiceMunicipality,
             nfCtribNac,
             nfServiceNbs,
+            nfIbsCst,
+            nfIbsClassTrib,
+            nfIbsIndOp,
             monthYear,
             monthTaxVariableRate,
             monthTaxFixedMonthly,
@@ -374,13 +377,23 @@ exports.saveFiscalConfig = async (req, res) => {
             sysUpdates.credit_card_closing_day = d;
         }
         if (nfServiceMunicipality !== undefined) {
-            sysUpdates.nf_service_municipality = String(nfServiceMunicipality).trim().slice(0, 120) || 'São Paulo/SP';
+            const rawMun = String(nfServiceMunicipality).trim().slice(0, 120);
+            sysUpdates.nf_service_municipality = (rawMun && rawMun !== 'São Paulo/SP') ? rawMun : 'São Paulo';
         }
         if (nfCtribNac !== undefined) {
-            sysUpdates.nf_ctrib_nac = String(nfCtribNac).trim().slice(0, 120) || null;
+            sysUpdates.nf_ctrib_nac = String(nfCtribNac).trim().slice(0, 120) || '17.06.01';
         }
         if (nfServiceNbs !== undefined) {
-            sysUpdates.nf_service_nbs = String(nfServiceNbs).trim().slice(0, 120) || null;
+            sysUpdates.nf_service_nbs = String(nfServiceNbs).trim().slice(0, 120) || '1.1406.19.00';
+        }
+        if (nfIbsCst !== undefined) {
+            sysUpdates.nf_ibs_cst = String(nfIbsCst).trim().slice(0, 40) || '000';
+        }
+        if (nfIbsClassTrib !== undefined) {
+            sysUpdates.nf_ibs_class_trib = String(nfIbsClassTrib).trim().slice(0, 40) || '000001';
+        }
+        if (nfIbsIndOp !== undefined) {
+            sysUpdates.nf_ibs_ind_op = String(nfIbsIndOp).trim().slice(0, 40) || '100301';
         }
         if (Object.keys(sysUpdates).length > 0) {
             await settings.update(sysUpdates);

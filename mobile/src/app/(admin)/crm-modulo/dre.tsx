@@ -253,9 +253,12 @@ export default function AdminDreScreen() {
   const [cfgDefaultVarTax, setCfgDefaultVarTax] = useState<string>('');
   const [cfgDefaultFixedTax, setCfgDefaultFixedTax] = useState<string>('');
   const [cfgCardClosingDay, setCfgCardClosingDay] = useState<string>('26');
-  const [cfgNfMunicipality, setCfgNfMunicipality] = useState<string>('São Paulo/SP');
-  const [cfgNfCtrib, setCfgNfCtrib] = useState<string>('');
-  const [cfgNfNbs, setCfgNfNbs] = useState<string>('');
+  const [cfgNfMunicipality, setCfgNfMunicipality] = useState<string>('São Paulo');
+  const [cfgNfCtrib, setCfgNfCtrib] = useState<string>('17.06.01');
+  const [cfgNfNbs, setCfgNfNbs] = useState<string>('1.1406.19.00');
+  const [cfgNfCst, setCfgNfCst] = useState<string>('000');
+  const [cfgNfClassTrib, setCfgNfClassTrib] = useState<string>('000001');
+  const [cfgNfIndOp, setCfgNfIndOp] = useState<string>('100301');
   const [nfGuideItem, setNfGuideItem] = useState<any>(null);
   const [cfgMonthVarTax, setCfgMonthVarTax] = useState<string>('');
   const [cfgMonthFixedTax, setCfgMonthFixedTax] = useState<string>('');
@@ -559,9 +562,12 @@ export default function AdminDreScreen() {
         : ''
     );
     setCfgCardClosingDay(String(company?.creditCardClosingDay || report?.meta?.creditCardClosingDay || 26));
-    setCfgNfMunicipality(company?.nfDefaults?.municipality || 'São Paulo/SP');
-    setCfgNfCtrib(company?.nfDefaults?.cTribNac || '');
-    setCfgNfNbs(company?.nfDefaults?.nbs || '');
+    setCfgNfMunicipality(company?.nfDefaults?.municipality || 'São Paulo');
+    setCfgNfCtrib(company?.nfDefaults?.cTribNac || '17.06.01');
+    setCfgNfNbs(company?.nfDefaults?.nbs || '1.1406.19.00');
+    setCfgNfCst(company?.nfDefaults?.cst || '000');
+    setCfgNfClassTrib(company?.nfDefaults?.cClassTrib || '000001');
+    setCfgNfIndOp(company?.nfDefaults?.cIndOp || '100301');
 
     setCfgMonthVarTax(
       cfg.taxSource === 'MONTH_SNAPSHOT' && cfg.variableRate !== null
@@ -602,9 +608,12 @@ export default function AdminDreScreen() {
         defaultTaxVariableRate: pctToDecimal(cfgDefaultVarTax),
         defaultTaxFixedMonthly: numOrEmpty(cfgDefaultFixedTax),
         creditCardClosingDay: Math.min(28, Math.max(1, parseInt(cfgCardClosingDay, 10) || 26)),
-        nfServiceMunicipality: cfgNfMunicipality.trim() || 'São Paulo/SP',
-        nfCtribNac: cfgNfCtrib.trim(),
-        nfServiceNbs: cfgNfNbs.trim(),
+        nfServiceMunicipality: cfgNfMunicipality.trim() || 'São Paulo',
+        nfCtribNac: cfgNfCtrib.trim() || '17.06.01',
+        nfServiceNbs: cfgNfNbs.trim() || '1.1406.19.00',
+        nfIbsCst: cfgNfCst.trim() || '000',
+        nfIbsClassTrib: cfgNfClassTrib.trim() || '000001',
+        nfIbsIndOp: cfgNfIndOp.trim() || '100301',
         monthYear: report.meta.selectedMonthKey,
         monthTaxVariableRate: pctToDecimal(cfgMonthVarTax),
         monthTaxFixedMonthly: numOrEmpty(cfgMonthFixedTax),
@@ -3631,7 +3640,7 @@ export default function AdminDreScreen() {
                     <TextInput
                       value={cfgNfMunicipality}
                       onChangeText={setCfgNfMunicipality}
-                      placeholder="São Paulo/SP"
+                      placeholder="São Paulo"
                       style={{ borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 12 }}
                     />
                   </View>
@@ -3640,19 +3649,50 @@ export default function AdminDreScreen() {
                     <TextInput
                       value={cfgNfCtrib}
                       onChangeText={setCfgNfCtrib}
-                      placeholder="Ex: 17.06.01"
+                      placeholder="17.06.01"
                       style={{ borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 12 }}
                     />
                   </View>
                 </View>
-                <View>
-                  <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 11, color: '#475569', marginBottom: 4 }}>Item NBS (opcional / 2027+)</Text>
-                  <TextInput
-                    value={cfgNfNbs}
-                    onChangeText={setCfgNfNbs}
-                    placeholder="Opcional em 2026"
-                    style={{ borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 12 }}
-                  />
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 11, color: '#475569', marginBottom: 4 }}>Item NBS (2027+)</Text>
+                    <TextInput
+                      value={cfgNfNbs}
+                      onChangeText={setCfgNfNbs}
+                      placeholder="1.1406.19.00"
+                      style={{ borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 12 }}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 11, color: '#475569', marginBottom: 4 }}>CST IBS/CBS (2027+)</Text>
+                    <TextInput
+                      value={cfgNfCst}
+                      onChangeText={setCfgNfCst}
+                      placeholder="000"
+                      style={{ borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 12 }}
+                    />
+                  </View>
+                </View>
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 11, color: '#475569', marginBottom: 4 }}>Classif. Trib. cClassTrib</Text>
+                    <TextInput
+                      value={cfgNfClassTrib}
+                      onChangeText={setCfgNfClassTrib}
+                      placeholder="000001"
+                      style={{ borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 12 }}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 11, color: '#475569', marginBottom: 4 }}>Indicador Op. cIndOp</Text>
+                    <TextInput
+                      value={cfgNfIndOp}
+                      onChangeText={setCfgNfIndOp}
+                      placeholder="100301"
+                      style={{ borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 12 }}
+                    />
+                  </View>
                 </View>
 
                 <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 12, color: '#1B4332', marginTop: 6 }}>
@@ -4069,9 +4109,13 @@ export default function AdminDreScreen() {
 
             {nfGuideItem && (() => {
               const nfDef = report?.company?.nfDefaults || {};
-              const municipality = nfDef.municipality || 'São Paulo/SP';
-              const cTribNac = nfDef.cTribNac || '';
-              const nbs = nfDef.nbs || '';
+              const municipality = nfDef.municipality || 'São Paulo';
+              const cTribNac = nfDef.cTribNac || '17.06.01';
+              const nbs = nfDef.nbs || '1.1406.19.00';
+              const cst = nfDef.cst || '000';
+              const cClassTrib = nfDef.cClassTrib || '000001';
+              const cIndOp = nfDef.cIndOp || '100301';
+              const is2027OrLater = String(nfGuideItem.paidDate || '') >= '2027-01-01';
               const compBr = nfGuideItem.paidDate ? String(nfGuideItem.paidDate).split('-').reverse().join('/') : '--';
               const valStr = Number(nfGuideItem.value || 0).toFixed(2).replace('.', ',');
               const desc = buildNfServiceDescription(nfGuideItem);
@@ -4083,10 +4127,13 @@ export default function AdminDreScreen() {
                 { step: '1️⃣ Competência', label: 'Data de Competência', display: compBr, copy: compBr },
                 { step: '1️⃣ Pessoas', label: 'CNPJ do Tomador (lupa 🔍)', display: nfGuideItem.cnpjFormatted, copy: nfGuideItem.cnpj },
                 ...(nfGuideItem.psiEmail ? [{ step: '1️⃣ Pessoas', label: 'E-mail do Tomador', display: nfGuideItem.psiEmail, copy: nfGuideItem.psiEmail }] : []),
-                { step: '2️⃣ Serviço', label: 'Município da Prestação', display: municipality, copy: municipality },
-                ...(cTribNac ? [{ step: '2️⃣ Serviço', label: 'Código Trib. Nacional (MEI)', display: cTribNac, copy: cTribNac }] : []),
-                ...(nbs ? [{ step: '2️⃣ Serviço', label: 'Item da NBS', display: nbs, copy: nbs }] : []),
+                { step: '2️⃣ Serviço', label: 'Município', display: municipality, copy: municipality },
+                { step: '2️⃣ Serviço', label: 'Código Trib. Nacional (MEI)', display: `${cTribNac} (Promoção de vendas)`, copy: cTribNac },
                 { step: '2️⃣ Serviço', label: 'Descrição do Serviço', display: desc, copy: desc },
+                { step: '📅 2027+', label: 'Item da NBS', display: `${nbs} (Propaganda)`, copy: nbs },
+                { step: '📅 2027+', label: 'CST IBS/CBS', display: `${cst} (Tributação integral)`, copy: cst },
+                { step: '📅 2027+', label: 'Classificação Tributária (cClassTrib)', display: cClassTrib, copy: cClassTrib },
+                { step: '📅 2027+', label: 'Indicador Operação (cIndOp)', display: cIndOp, copy: cIndOp },
                 { step: '3️⃣ Valores', label: 'Valor do Serviço (R$)', display: `R$ ${valStr}`, copy: valStr },
               ];
               return (
@@ -4094,24 +4141,12 @@ export default function AdminDreScreen() {
                   <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 420 }}>
                     <View style={{ backgroundColor: '#eff6ff', borderColor: '#bfdbfe', borderWidth: 1, borderRadius: 12, padding: 10, marginBottom: 10 }}>
                       <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 11, color: '#1e3a8a', lineHeight: 16 }}>
-                        <Text style={{ fontFamily: 'Inter_700Bold' }}>Dica 2026: </Text>
-                        deixe IBS/CBS = Não e Intermediário = Não informado. Ao colar o CNPJ na lupa 🔍, Razão Social e Endereço preenchem automaticamente.
+                        <Text style={{ fontFamily: 'Inter_700Bold' }}>CNAE 7319-0/02 • Emissor Nacional: </Text>
+                        {is2027OrLater
+                          ? 'marque Preencher IBS/CBS = Sim e Destinatário = Sim.'
+                          : 'em 2026, deixe IBS/CBS = Não (os códigos de 2027 já estão abaixo para quando virar 01/01/2027).'} Ao buscar o CNPJ na lupa 🔍, Razão Social e Endereço preenchem pela Receita Federal.
                       </Text>
                     </View>
-
-                    {!cTribNac && (
-                      <TouchableOpacity
-                        onPress={() => {
-                          setNfGuideItem(null);
-                          openFiscalModal();
-                        }}
-                        style={{ backgroundColor: '#fffbeb', borderColor: '#f59e0b', borderWidth: 1, borderRadius: 10, padding: 10, marginBottom: 10 }}
-                      >
-                        <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 11, color: '#92400e' }}>
-                          ⚙️ Defina o Código de Tributação Nacional em Config. Fiscal para copiar aqui com 1 toque.
-                        </Text>
-                      </TouchableOpacity>
-                    )}
 
                     <View style={{ gap: 8, paddingBottom: 8 }}>
                       {copyRows.map((row, rIdx) => (

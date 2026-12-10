@@ -1155,41 +1155,59 @@
         if (!modal || !body) return;
 
         const nfDefaults = (state.report && state.report.company && state.report.company.nfDefaults) || {};
-        const municipality = nfDefaults.municipality || 'São Paulo/SP';
-        const cTribNac = nfDefaults.cTribNac || '';
-        const nbs = nfDefaults.nbs || '';
+        const municipality = nfDefaults.municipality || 'São Paulo';
+        const cTribNac = nfDefaults.cTribNac || '17.06.01';
+        const nbs = nfDefaults.nbs || '1.1406.19.00';
+        const cst = nfDefaults.cst || '000';
+        const cClassTrib = nfDefaults.cClassTrib || '000001';
+        const cIndOp = nfDefaults.cIndOp || '100301';
         const competenciaBr = formatIsoDateBr(item.paidDate);
+        const is2027OrLater = String(item.paidDate || '') >= '2027-01-01';
         const valueNumStr = Number(item.value || 0).toFixed(2).replace('.', ',');
         const description = buildNfServiceDescription(item);
         const phoneDigits = String(item.psiTelefone || '').replace(/\D/g, '');
 
         body.innerHTML = `
             <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:12px; padding:11px 13px; font-size:0.8rem; color:#1e3a8a; line-height:1.45;">
-                <strong>Dica Emissor Nacional (2026):</strong> em <em>Pessoas</em>, deixe <strong>IBS/CBS = Não</strong> (só é obrigatório em 2027) e <strong>Intermediário = Não informado</strong>. Ao colar o CNPJ na lupa 🔍, Razão Social e Endereço preenchem pela Receita Federal — os campos cinzas de Destinatário/CST/NBS travam automaticamente até você selecionar País/Município/Código de Tributação.
+                <strong>Padrão configurado (MEI CNAE 7319-0/02 — Promoção de vendas):</strong>
+                ${is2027OrLater
+                    ? 'competência de <strong>2027+</strong> — marque <strong>Preencher IBS/CBS = Sim</strong> e use os códigos abaixo.'
+                    : 'para competência em <strong>2026</strong>, marque <strong>Preencher IBS/CBS = Não</strong> (os campos de 2027 abaixo ficam prontos caso já queira preencher ou a partir de 01/01/2027).'}
+                Ao buscar o CNPJ na lupa 🔍, Razão Social e Endereço preenchem pela Receita Federal.
             </div>
 
             <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:7px;">
                 <div style="font-size:0.82rem; font-weight:800; color:#1B4332;">1️⃣ Etapa Pessoas</div>
                 ${renderCopyRowHtml('Data de Competência', competenciaBr, competenciaBr)}
+                <div style="font-size:0.75rem; color:#475569; padding:2px 4px; line-height:1.45;">
+                    IBS/CBS: <strong>${is2027OrLater ? 'Sim (2027+)' : 'Não (2026) · Sim em 2027+'}</strong> • Emitir como: <strong>Prestador/Fornecedor</strong> • Compras Gov.: <strong>Não</strong>
+                </div>
                 ${renderCopyRowHtml('CNPJ do Tomador (buscar na lupa 🔍)', item.cnpjFormatted, item.cnpj)}
                 ${renderCopyRowHtml('E-mail do Tomador (opcional no portal / p/ Yelo enviar)', item.psiEmail || 'Sem e-mail cadastrado', item.psiEmail || '')}
                 ${renderCopyRowHtml('Telefone (opcional no portal)', item.psiTelefone || 'Não informado', phoneDigits)}
+                <div style="font-size:0.75rem; color:#475569; padding:2px 4px; line-height:1.45;">
+                    Local Tomador: <strong>Brasil</strong> • Destinatário é o próprio adquirente (2027+): <strong>Sim</strong> • Intermediário: <strong>Não informado</strong>
+                </div>
             </div>
 
             <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:7px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-                    <span style="font-size:0.82rem; font-weight:800; color:#1B4332;">2️⃣ Etapa Serviço</span>
-                    <button type="button" class="dre-btn dre-btn-outline" id="dre-guide-edit-defaults-btn" style="padding:3px 9px; font-size:0.72rem;">⚙️ Definir padrões</button>
+                    <span style="font-size:0.82rem; font-weight:800; color:#1B4332;">2️⃣ Etapa Serviço / Fornecimento Prestado</span>
+                    <button type="button" class="dre-btn dre-btn-outline" id="dre-guide-edit-defaults-btn" style="padding:3px 9px; font-size:0.72rem;">⚙️ Ajustar padrões</button>
                 </div>
-                ${renderCopyRowHtml('País / Município da Prestação', `Brasil • ${municipality}`, municipality)}
-                ${cTribNac
-                    ? renderCopyRowHtml('Código de Tributação Nacional (MEI)', cTribNac, cTribNac)
-                    : renderCopyRowHtml('Código de Tributação Nacional (MEI)', 'Não configurado (defina em Config. Fiscal para copiar com 1 clique)', '')}
                 <div style="font-size:0.75rem; color:#475569; padding:2px 4px;">
-                    Imunidade / Exportação / Não Incidência ISSQN: <strong>Não</strong>
+                    País: <strong>Brasil</strong> • Imunidade / Exportação / Não Incidência ISSQN: <strong>Não</strong>
                 </div>
-                ${nbs ? renderCopyRowHtml('Item da NBS', nbs, nbs) : ''}
+                ${renderCopyRowHtml('Município', municipality, municipality)}
+                ${renderCopyRowHtml('Código de Tributação Nacional (MEI • CNAE 7319-0/02)', `${cTribNac} (Propaganda, publicidade e promoção de vendas)`, cTribNac)}
                 ${renderCopyRowHtml('Descrição do Serviço / Fornecimento', description, description)}
+                <div style="margin-top:4px; padding:9px 10px; border-radius:10px; background:#fefce8; border:1px solid #fde047; display:flex; flex-direction:column; gap:6px;">
+                    <div style="font-size:0.75rem; font-weight:800; color:#854d0e;">📅 Campos IBS/CBS — Obrigatórios a partir de 01/01/2027</div>
+                    ${renderCopyRowHtml('Item da NBS correspondente', `${nbs} (Serviços de propaganda não classificados anteriormente)`, nbs)}
+                    ${renderCopyRowHtml('Código de Situação Tributária (CST)', `${cst} (Tributação integral IBS/CBS)`, cst)}
+                    ${renderCopyRowHtml('Código de Classificação Tributária (cClassTrib)', `${cClassTrib} (Alíquota padrão integral)`, cClassTrib)}
+                    ${renderCopyRowHtml('Código Indicador da Operação (cIndOp)', `${cIndOp} (Demais serviços em operações onerosas)`, cIndOp)}
+                </div>
             </div>
 
             <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:7px;">
@@ -1700,9 +1718,15 @@
         const nfMunEl = document.getElementById('cfg-nf-municipality');
         const nfCtribEl = document.getElementById('cfg-nf-ctrib');
         const nfNbsEl = document.getElementById('cfg-nf-nbs');
-        if (nfMunEl) nfMunEl.value = nfDefaults.municipality || 'São Paulo/SP';
-        if (nfCtribEl) nfCtribEl.value = nfDefaults.cTribNac || '';
-        if (nfNbsEl) nfNbsEl.value = nfDefaults.nbs || '';
+        const nfCstEl = document.getElementById('cfg-nf-cst');
+        const nfClassEl = document.getElementById('cfg-nf-classtrib');
+        const nfIndOpEl = document.getElementById('cfg-nf-indop');
+        if (nfMunEl) nfMunEl.value = nfDefaults.municipality || 'São Paulo';
+        if (nfCtribEl) nfCtribEl.value = nfDefaults.cTribNac || '17.06.01';
+        if (nfNbsEl) nfNbsEl.value = nfDefaults.nbs || '1.1406.19.00';
+        if (nfCstEl) nfCstEl.value = nfDefaults.cst || '000';
+        if (nfClassEl) nfClassEl.value = nfDefaults.cClassTrib || '000001';
+        if (nfIndOpEl) nfIndOpEl.value = nfDefaults.cIndOp || '100301';
 
         document.getElementById('cfg-month-label').textContent = `${meta.selectedMonthLabel}/${meta.year}`;
         document.getElementById('cfg-month-var-tax').value = cfg.taxSource === 'MONTH_SNAPSHOT' && cfg.variableRate !== null
@@ -1741,9 +1765,12 @@
             defaultTaxVariableRate: pctToDecimal(document.getElementById('cfg-default-var-tax').value),
             defaultTaxFixedMonthly: document.getElementById('cfg-default-fixed-tax').value,
             creditCardClosingDay: Number(document.getElementById('cfg-card-closing-day')?.value || 26),
-            nfServiceMunicipality: document.getElementById('cfg-nf-municipality')?.value.trim() || 'São Paulo/SP',
-            nfCtribNac: document.getElementById('cfg-nf-ctrib')?.value.trim() || '',
-            nfServiceNbs: document.getElementById('cfg-nf-nbs')?.value.trim() || '',
+            nfServiceMunicipality: document.getElementById('cfg-nf-municipality')?.value.trim() || 'São Paulo',
+            nfCtribNac: document.getElementById('cfg-nf-ctrib')?.value.trim() || '17.06.01',
+            nfServiceNbs: document.getElementById('cfg-nf-nbs')?.value.trim() || '1.1406.19.00',
+            nfIbsCst: document.getElementById('cfg-nf-cst')?.value.trim() || '000',
+            nfIbsClassTrib: document.getElementById('cfg-nf-classtrib')?.value.trim() || '000001',
+            nfIbsIndOp: document.getElementById('cfg-nf-indop')?.value.trim() || '100301',
             monthYear: state.report.meta.selectedMonthKey,
             monthTaxVariableRate: pctToDecimal(document.getElementById('cfg-month-var-tax').value),
             monthTaxFixedMonthly: document.getElementById('cfg-month-fixed-tax').value,
