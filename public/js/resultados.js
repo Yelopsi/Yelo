@@ -145,10 +145,11 @@ document.addEventListener('DOMContentLoaded', () => {
             precoHtml = `Valor a combinar<small>Combinado direto no WhatsApp</small>`;
         }
 
-        let isFav = profile.isFavorited;
+        let isFav = Boolean(profile.isFavorited);
         const token = localStorage.getItem('Yelo_token');
+        const userType = String(localStorage.getItem('Yelo_user_type') || '').toLowerCase();
 
-        if (!token) {
+        if (!token && userType !== 'patient') {
             const tempFavs = JSON.parse(localStorage.getItem('temp_favorites') || '[]');
             if (tempFavs.includes(String(profile.id))) isFav = true;
         }
@@ -203,47 +204,79 @@ document.addEventListener('DOMContentLoaded', () => {
         `;
     }
 
+    function syncServerFavorites() {
+        const userType = String(localStorage.getItem('Yelo_user_type') || '').toLowerCase();
+        if (userType !== 'patient') return;
+        fetch(`${BASE_URL}/api/patients/favorites`, {
+            method: 'GET',
+            credentials: 'include',
+            headers: buildActorHeaders(false)
+        })
+        .then(res => res.ok ? res.json() : [])
+        .then(favs => {
+            if (!Array.isArray(favs)) return;
+            const favSet = new Set(favs.map(f => String(f.id)));
+            document.querySelectorAll('.heart-icon').forEach(btn => {
+                const isFav = favSet.has(String(btn.dataset.id));
+                btn.classList.toggle('favorited', isFav);
+                btn.textContent = isFav ? '♥' : '♡';
+            });
+        })
+        .catch(() => {});
+    }
+
     // Função para ativar os botões de coração
     function setupFavoriteButtons() {
         document.querySelectorAll('.heart-icon').forEach(btn => {
+            if (btn.dataset.favBound === 'true') return;
+            btn.dataset.favBound = 'true';
+
             btn.addEventListener('click', async (e) => {
                 e.preventDefault();
                 e.stopPropagation();
 
                 const id = btn.dataset.id;
-                const token = localStorage.getItem('Yelo_token');
-                
+                const userType = String(localStorage.getItem('Yelo_user_type') || '').toLowerCase();
+                const isPatientLogged = userType === 'patient';
+                const prevFav = btn.classList.contains('favorited');
+
                 // Alterna visualmente na hora (Feedback instantâneo)
                 const isNowFav = btn.classList.toggle('favorited');
                 btn.textContent = isNowFav ? '♥' : '♡';
 
-                if (!token) {
-                    // --- MODO OFFLINE (Sem Login) ---
+                if (!isPatientLogged) {
+                    // --- MODO OFFLINE / VISITANTE ---
                     let tempFavs = JSON.parse(localStorage.getItem('temp_favorites') || '[]');
                     if (isNowFav) {
                         if (!tempFavs.includes(id)) tempFavs.push(id);
-                        showToast('Salvo nos favoritos temporários!', 'success');
+                        showToast('Salvo nos favoritos! Faça login como paciente para manter na sua conta.', 'info');
                     } else {
                         tempFavs = tempFavs.filter(favId => favId !== id);
+                        showToast('Removido dos favoritos.', 'info');
                     }
                     localStorage.setItem('temp_favorites', JSON.stringify(tempFavs));
                 } else {
-                    // --- MODO ONLINE (Com API) ---
+                    // --- MODO ONLINE (PACIENTE LOGADO - Cookie ou Bearer) ---
                     try {
-                        await fetch(`${BASE_URL}/api/patients/me/favorites`, {
+                        const res = await fetch(`${BASE_URL}/api/patients/me/favorites`, {
                             method: 'PUT',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'Authorization': `Bearer ${token}`
-                            },
-                            body: JSON.stringify({ psychologistId: id })
+                            credentials: 'include',
+                            headers: buildActorHeaders(true),
+                            body: JSON.stringify({ psychologistId: Number(id) })
                         });
-                        // Não precisamos fazer nada se der certo, o visual já mudou
+                        const data = await res.json().catch(() => ({}));
+                        if (!res.ok) {
+                            throw new Error(data.error || 'Erro ao salvar favorito.');
+                        }
+                        const serverFav = typeof data.favorited === 'boolean' ? data.favorited : isNowFav;
+                        btn.classList.toggle('favorited', serverFav);
+                        btn.textContent = serverFav ? '♥' : '♡';
+                        showToast(data.message || (serverFav ? 'Adicionado aos favoritos!' : 'Removido dos favoritos.'), 'success');
                     } catch (error) {
                         // Reverte se der erro
-                        btn.classList.toggle('favorited');
-                        btn.textContent = !isNowFav ? '♥' : '♡';
-                        showToast('Erro ao salvar favorito.', 'error');
+                        btn.classList.toggle('favorited', prevFav);
+                        btn.textContent = prevFav ? '♥' : '♡';
+                        showToast(error.message || 'Erro ao salvar favorito.', 'error');
                     }
                 }
             });
@@ -566,6 +599,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         setupFavoriteButtons();
+        syncServerFavorites();
         setupWhatsAppButtons(dataToRender);
 
         loadingScreen.style.transition = 'opacity 0.3s ease';

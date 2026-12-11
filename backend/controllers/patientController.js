@@ -244,6 +244,7 @@ exports.loginPatient = async (req, res) => {
                 id: patient.id,
                 nome: patient.nome,
                 email: patient.email,
+                fotoUrl: patient.fotoUrl,
                 token: token,
                 accountRestored: accountRestored // Flag para o frontend
             });
@@ -353,6 +354,7 @@ exports.googleLogin = async (req, res) => {
             id: patient.id,
             nome: patient.nome,
             email: patient.email,
+            fotoUrl: patient.fotoUrl,
             token: jwtToken,
             redirect: '/patient/patient_dashboard'
         });
@@ -429,62 +431,81 @@ exports.updatePatientAnswers = async (req, res) => {
             return res.status(401).json({ error: 'Paciente não autenticado.' });
         }
 
-        const {
-            nome,
-            idade,
-            identidade_genero,
-            pref_genero_prof,
-            motivacao,
-            temas,
-            terapia_anterior,
-            experiencia_desejada,
-            caracteristicas_prof,
-            valor_sessao_faixa
-        } = req.body;
+        const toStringArray = (val) => {
+            if (Array.isArray(val)) return val.map(v => String(v || '').trim()).filter(Boolean);
+            if (typeof val === 'string' && val.trim()) {
+                return val.split(',').map(v => v.trim()).filter(Boolean);
+            }
+            return undefined;
+        };
 
-        await patient.update({
-            nome: nome || patient.nome,
-            faixa_etaria: idade,
-            identidade_genero: identidade_genero,
-            genero_profissional: pref_genero_prof,
-            // Os campos 'motivacao', 'terapia_anterior' e 'avaliacao_ux' não existem no modelo Patient, então são ignorados.
-            temas_buscados: temas,
-            abordagem_desejada: experiencia_desejada,
-            praticas_afirmativas: caracteristicas_prof,
-            valor_sessao_faixa
-        });
+        const body = req.body || {};
+        const resolvedFaixa = body.faixa_valor ?? body.valor_sessao_faixa;
+        const resolvedTemas = toStringArray(body.temas !== undefined ? body.temas : body.temas_buscados);
+        const resolvedAbordagem = toStringArray(
+            body.abordagem_ideal !== undefined
+                ? body.abordagem_ideal
+                : (body.experiencia_desejada !== undefined ? body.experiencia_desejada : body.abordagem_desejada)
+        );
+        const resolvedPraticas = toStringArray(body.caracteristicas_prof !== undefined ? body.caracteristicas_prof : body.praticas_afirmativas);
+        const resolvedModalidade = body.modalidade_atendimento ?? body.modalidade_preferida;
+        const resolvedGeneroPref = body.pref_genero_prof ?? body.genero_profissional;
+        const resolvedIdade = body.idade ?? body.faixa_etaria;
 
-        res.status(200).json({ message: 'Respostas salvas com sucesso!' });
+        const updates = {};
+        if (body.nome) updates.nome = String(body.nome).trim();
+        if (resolvedIdade !== undefined) {
+            updates.faixa_etaria = resolvedIdade ? String(resolvedIdade).trim() : null;
+            updates.idade = resolvedIdade ? String(resolvedIdade).trim() : null;
+        }
+        if (body.identidade_genero !== undefined) updates.identidade_genero = body.identidade_genero;
+        if (resolvedGeneroPref !== undefined) updates.genero_profissional = resolvedGeneroPref;
+        if (resolvedTemas !== undefined) updates.temas_buscados = resolvedTemas;
+        if (resolvedAbordagem !== undefined) updates.abordagem_desejada = resolvedAbordagem;
+        if (resolvedPraticas !== undefined) updates.praticas_afirmativas = resolvedPraticas;
+        if (resolvedModalidade !== undefined) updates.modalidade_preferida = resolvedModalidade;
+        if (resolvedFaixa !== undefined) updates.valor_sessao_faixa = resolvedFaixa;
+
+        if (Object.keys(updates).length > 0) {
+            await patient.update(updates);
+        }
+
+        res.status(200).json({ message: 'Preferências de match salvas com sucesso!', patient });
     } catch (error) {
+        console.error('Erro ao salvar respostas do paciente:', error);
         res.status(500).json({ error: 'Erro interno no servidor.' });
     }
 };
 
-// ----------------------------------------------------------------------
-// As funções abaixo são placeholders para as rotas que você já criou.
-// Elas podem ser implementadas posteriormente.
-// ----------------------------------------------------------------------
-
 exports.updatePatientDetails = async (req, res) => {
     try {
         const patient = req.patient;
-        const { nome, email } = req.body;
+        const { nome, email, telefone } = req.body;
 
-        if (!nome || !email) {
-            return res.status(400).json({ error: 'Nome e email são obrigatórios.' });
+        const cleanNome = String(nome || patient.nome || '').trim();
+        const targetEmail = String(email !== undefined ? email : (patient.email || '')).trim();
+
+        if (!cleanNome) {
+            return res.status(400).json({ error: 'O nome é obrigatório.' });
+        }
+        if (!targetEmail) {
+            return res.status(400).json({ error: 'O e-mail é obrigatório.' });
         }
 
         // Verifica se o novo email já está em uso por outro paciente
-        if (email.toLowerCase() !== patient.email.toLowerCase()) {
-            const existingEmail = await db.Patient.findOne({ where: { email } });
+        if (patient.email && targetEmail.toLowerCase() !== patient.email.toLowerCase()) {
+            const existingEmail = await db.Patient.findOne({ where: { email: targetEmail } });
             if (existingEmail) {
                 return res.status(409).json({ error: 'Este email já está em uso por outra conta.' });
             }
         }
 
         // Atualiza os dados no banco
-        patient.nome = nome;
-        patient.email = email;
+        patient.nome = cleanNome;
+        patient.email = targetEmail;
+        if (telefone !== undefined) {
+            patient.telefone = telefone ? String(telefone).trim() : null;
+        }
         await patient.save();
 
         res.status(200).json({ 
@@ -492,7 +513,9 @@ exports.updatePatientDetails = async (req, res) => {
             patient: {
                 id: patient.id,
                 nome: patient.nome,
-                email: patient.email
+                email: patient.email,
+                telefone: patient.telefone,
+                fotoUrl: patient.fotoUrl
             }
         });
 
@@ -508,7 +531,7 @@ exports.getPatientReviews = async (req, res) => {
             include: {
                 model: db.Psychologist,
                 as: 'psychologist',
-                attributes: ['nome', 'fotoUrl']
+                attributes: ['id', 'nome', 'fotoUrl', 'slug', 'crp']
             },
             order: [['createdAt', 'DESC']]
         });

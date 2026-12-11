@@ -152,6 +152,7 @@ export default function LoginScreen() {
               id: patientRes.data.id,
               nome: patientRes.data.nome,
               email: patientRes.data.email,
+              fotoUrl: patientRes.data.fotoUrl,
               type: userType
             };
           } catch (patientErr: any) {

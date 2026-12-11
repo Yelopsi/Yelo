@@ -308,6 +308,10 @@ export default function QuestionarioScreen() {
       contact_consent: true,
     }).catch(() => {});
 
+    if (rawUserType === 'patient') {
+      api.put('/api/patients/answers', finalAnswers).catch(() => {});
+    }
+
     // Pequeno delay para que o usuário sinta o processamento do motor de inteligência
     setTimeout(() => {
       router.replace({

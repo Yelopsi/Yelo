@@ -1,99 +1,190 @@
 <!DOCTYPE html>
 <html lang="pt-br">
 <head>
-    <title>Dashboard do Paciente - Yelo</title>
-    <!-- Reutiliza o HEAD global (CSS, Fontes, Meta tags) -->
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0, viewport-fit=cover">
+    <title>Área do Paciente - Yelo</title>
     <%- include('../views/partials/head') %>
-    <!-- FIX: Garante o carregamento do CSS com caminho absoluto para corrigir o layout -->
-    <link rel="stylesheet" href="/style.css">
-    <link rel="stylesheet" href="/css/psi_dashboard.css"> <!-- Importa o estilo do dashboard -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600;700&family=Mulish:wght@400;500;600&display=swap" rel="stylesheet">
-    
-    <script src="https://unpkg.com/imask"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js'></script>
-    
+    <link rel="stylesheet" href="/css/01-variables.css?v=7.2">
+    <link rel="stylesheet" href="/style.css?v=7.2">
+    <link rel="stylesheet" href="/css/psi_dashboard.css?v=20.6">
+    <link rel="stylesheet" href="/css/components/public_match_results.css?v=4">
+
     <style>
-        :root {
-            --fonte-titulo: 'Lora', serif;
-            --fonte-corpo: 'Mulish', sans-serif;
-        }
-        body {
-            font-family: var(--fonte-corpo);
-        }
-        h1, h2, h3, h4, h5, h6 {
-            font-family: var(--fonte-titulo);
-            font-weight: 600;
-        }
-        /* --- ESTILOS ESPECÍFICOS DO DASHBOARD --- */
-        
-        body {
-            background-color: #f8f9fa;
-        }
-        
         #dashboard-container {
             display: flex;
             min-height: 100vh;
+            min-height: 100dvh;
         }
-
-        /* Ajustes Mobile Header */
+        .hidden { display: none !important; }
         .mobile-header {
             display: none;
             justify-content: flex-start;
             align-items: center;
-            padding: 10px 20px;
-            gap: 12px;
+            padding: 10px 18px;
+            gap: 10px;
             background: #fff;
+            border-bottom: 1px solid #e5e7eb;
             position: fixed;
             top: 0; left: 0; right: 0;
             z-index: 1000;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            box-shadow: 0 2px 10px rgba(0,0,0,0.04);
         }
-        .mobile-header .avatar-mobile { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid #1B4332; display: block; }
-        .mobile-menu-trigger { position: relative; cursor: pointer; }
-
+        .mobile-header .avatar-mobile {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid #1B4332;
+            display: block;
+            background: #e8f5e9;
+        }
+        .mobile-logout-pill {
+            margin-left: auto;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: #fff1f2;
+            color: #e63946;
+            border: 1px solid #fecdd3;
+            border-radius: 999px;
+            padding: 6px 12px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
         @media (max-width: 992px) {
             .mobile-header { display: flex; }
-            .dashboard-main { padding-top: 80px !important; margin-left: 0 !important; width: 100% !important; }
+            .dashboard-main {
+                padding-top: 76px !important;
+                padding-bottom: 115px !important;
+                margin-left: 0 !important;
+                width: 100% !important;
+            }
+        }
+
+        /* Tabs em Pílula (Conexões) */
+        .patient-tabs-pill {
+            display: flex;
+            background: #e9ecef;
+            padding: 4px;
+            border-radius: 999px;
+            margin-bottom: 22px;
+            gap: 4px;
+        }
+        .patient-tab-btn {
+            flex: 1;
+            border: none;
+            background: transparent;
+            padding: 10px 12px;
+            border-radius: 999px;
+            font-family: var(--font-principal);
+            font-weight: 700;
+            font-size: 0.86rem;
+            color: #666;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            white-space: nowrap;
+        }
+        .patient-tab-btn.active {
+            background: #ffffff;
+            color: #1B4332;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        }
+
+        /* Grid de cards de profissionais no painel do paciente */
+        .pro-results-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+        }
+        @media (min-width: 760px) {
+            .pro-results-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+        @media (min-width: 1240px) {
+            .pro-results-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+
+        /* Card clicável no KPI */
+        .kpi-card.is-clickable {
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .kpi-card.is-clickable:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 28px rgba(27, 67, 50, 0.08);
+        }
+
+        /* Modal Yelo Bottom-Sheet no Mobile */
+        .custom-modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.55);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 10000;
+            backdrop-filter: blur(4px);
+        }
+        .custom-modal-box {
+            background: #fff;
+            padding: 32px 26px;
+            border-radius: 24px;
+            width: 90%;
+            max-width: 430px;
+            box-shadow: 0 20px 45px rgba(0,0,0,0.2);
+            position: relative;
+            box-sizing: border-box;
+        }
+        @media (max-width: 768px) {
+            .custom-modal-overlay { align-items: flex-end; }
+            .custom-modal-box {
+                width: 100%;
+                max-width: 100%;
+                border-radius: 28px 28px 0 0;
+                padding: 28px 22px calc(28px + env(safe-area-inset-bottom, 16px)) 22px;
+            }
         }
     </style>
 </head>
 <body class="pagina-dashboard">
 
-    <div id="toast-container"></div>
+    <div id="pill-notification-container"></div>
 
     <!-- GLOBAL LOADER -->
-    <div id="global-loader" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #f8f9fa; z-index: 99999; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: opacity 0.5s;">
-        <div class="loader-spinner" style="width: 50px; height: 50px; border-width: 5px;"></div>
+    <div id="global-loader" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #f8f9fa; z-index: 99999; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: opacity 0.4s;">
+        <div class="loader-spinner" style="width: 48px; height: 48px; border-width: 4px;"></div>
         <p style="margin-top: 15px; color: #1B4332; font-weight: 600; font-family: var(--font-principal);">Carregando...</p>
     </div>
 
     <!-- MOBILE HEADER -->
     <div class="mobile-header">
-        <div style="position: relative; cursor: pointer;" id="mobile-avatar-trigger">
-            <img src="https://placehold.co/100x100" alt="Perfil" class="avatar-mobile" id="patient-mobile-photo">
+        <div style="position: relative; cursor: pointer;" id="mobile-avatar-trigger" title="Minha Conta">
+            <img src="https://placehold.co/100x100/1B4332/FFEE8C?text=P" alt="Perfil" class="avatar-mobile" id="patient-mobile-photo">
         </div>
-        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex-grow: 1;">
-            <span class="sp-status" style="font-size: 0.75rem; padding: 4px 8px; margin: 0; line-height: 1; background-color: #e8f5e9; color: var(--verde-escuro); border-radius: 50px; font-weight: 700; border: 1px solid #c8e6c9;">
+        <div style="display: flex; align-items: center; gap: 8px; cursor: pointer;" id="mobile-pill-trigger">
+            <span class="sp-status" style="font-size: 0.75rem; padding: 5px 10px; margin: 0; line-height: 1; background-color: #e8f5e9; color: var(--verde-escuro); border-radius: 50px; font-weight: 700; border: 1px solid #c8e6c9;">
                 👤 Paciente
             </span>
         </div>
+        <button type="button" id="mobile-header-logout" class="mobile-logout-pill" title="Sair">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            <span>Sair</span>
+        </button>
     </div>
 
     <div id="dashboard-container" style="display: none;">
-        
-        <div class="sidebar-backdrop"></div>
-        
         <aside id="sidebar" class="modern-sidebar-container dashboard-sidebar">
             <div class="sidebar-profile-modern">
                 <div class="sp-avatar-wrapper" id="sidebar-photo-trigger" style="cursor: pointer;">
-                    <img src="https://placehold.co/100x100" alt="Perfil" class="sp-avatar" id="patient-sidebar-photo">
+                    <img src="https://placehold.co/100x100/1B4332/FFEE8C?text=P" alt="Perfil" class="sp-avatar" id="patient-sidebar-photo">
                     <input type="file" id="sidebar-photo-input" accept="image/*" style="display: none;">
                 </div>
-                
-                <h3 id="patient-sidebar-name">Carregando...</h3>
+                <h3 id="patient-sidebar-name">Paciente</h3>
                 <div id="patient-sidebar-level" class="sp-level-indicator">👤 <strong>Paciente</strong></div>
             </div>
 
@@ -101,25 +192,25 @@
                 <ul>
                     <li class="active">
                         <a href="#" data-page="patient_visao_geral.html" class="nav-item-modern">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
-                            <span>Visão Geral</span>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+                            <span>Início</span>
                         </a>
                     </li>
                     <li>
                         <a href="#" data-page="patient_conexoes_hub.html" class="nav-item-modern">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
                             <span>Conexões</span>
                         </a>
                     </li>
                     <li>
                         <a href="#" data-page="patient_ajustes_hub.html" class="nav-item-modern">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
                             <span>Ajustes</span>
                         </a>
                     </li>
                     <li>
-                        <a href="#" id="btn-logout" class="nav-item-modern" style="color: #e63946 !important;">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                        <a href="#" id="btn-logout" class="nav-item-modern btn-logout-sidebar btn-logout-action" style="color: #e63946 !important;">
+                            <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
                             <span>Sair</span>
                         </a>
                     </li>
@@ -128,177 +219,70 @@
         </aside>
 
         <main class="dashboard-main">
-
             <div id="patient-main-content"></div>
         </main>
     </div>
 
-    <!-- BOTTOM NAVIGATION (MOBILE) -->
+    <!-- BOTTOM NAVIGATION (MOBILE - Igual Psi/Admin Dashboard) -->
     <nav class="mobile-bottom-nav">
-        <div class="bottom-nav-wave">
-            <svg viewBox="0 0 1440 320" preserveAspectRatio="none">
-                <path d="M0,320L48,304C96,288,192,256,288,245.3C384,235,480,245,576,240C672,235,768,213,864,213.3C960,213,1056,235,1152,245.3C1248,256,1344,256,1392,256L1440,256L1440,320L1392,320C1320,320,1200,320,1080,320C960,320,840,320,720,320C600,320,480,320,360,320C240,320,120,320,60,320L0,320Z"></path>
-            </svg>
-        </div>
         <a href="#" class="bottom-nav-item active" data-target-page="patient_visao_geral.html">
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
             <span>Início</span>
         </a>
-        
         <a href="#" class="bottom-nav-item" data-target-page="patient_conexoes_hub.html">
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
             <span>Conexões</span>
         </a>
-
         <a href="#" class="bottom-nav-item" data-target-page="patient_ajustes_hub.html">
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
             <span>Ajustes</span>
         </a>
     </nav>
 
-    <!-- MENU DE CONTA (Bottom Sheet) -->
+    <!-- MENU DE CONTA (Bottom Sheet Mobile) -->
     <div class="account-sheet-overlay" id="account-sheet-overlay">
         <div class="account-sheet">
             <div class="sheet-header">
                 <h3>Minha Conta</h3>
-                <button class="close-sheet" id="close-account-sheet">✕</button>
+                <button type="button" class="close-sheet" id="close-account-sheet">✕</button>
             </div>
             <div class="sheet-content">
                 <div class="sheet-section">
-                    <h4>Configurações</h4>
-                    <a href="#" data-page="patient_minha_conta.html" class="sheet-link">Dados Pessoais</a>
-                    <a href="/questionario.html" class="sheet-link">Refazer Questionário</a>
+                    <h4>Conta & Preferências</h4>
+                    <a href="#" data-page="patient_minha_conta.html" class="sheet-link">Meus Dados e Segurança</a>
+                    <a href="/questionario" class="sheet-link">Refazer Questionário</a>
                 </div>
                 <div class="sheet-section">
                     <h4>Suporte</h4>
                     <a href="mailto:oi@yelopsi.com.br" class="sheet-link" style="color: #1B4332; font-weight: 700;">Fale com a Yelo</a>
                 </div>
                 <div class="sheet-section">
-                    <button id="btn-logout-sheet" class="sheet-link logout">Encerrar sessão</button>
+                    <button type="button" id="btn-logout-sheet" class="sheet-link logout">Encerrar sessão</button>
                 </div>
             </div>
         </div>
     </div>
 
-    <script src="/config.js"></script>
-    <script src="/patient/patient_gestures.js"></script>
-    <script src="/patient/patient_views.js"></script>
-    <script src="/patient/patient.js"></script>
-    
-    <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            // --- LÓGICA DA BOTTOM NAV (MOBILE) ---
-            const bottomNavItems = document.querySelectorAll('.bottom-nav-item[data-target-page]');
-            bottomNavItems.forEach(item => {
-                item.addEventListener('click', (e) => {
-                    e.preventDefault();
-                    const targetPage = item.getAttribute('data-target-page');
-                    
-                    document.querySelectorAll('.bottom-nav-item').forEach(b => b.classList.remove('active'));
-                    item.classList.add('active');
+    <!-- MODAL DE CONFIRMAÇÃO DE LOGOUT (Padrão Yelo) -->
+    <div id="logout-confirm-modal" class="custom-modal-overlay">
+        <div class="custom-modal-box" style="text-align: center;">
+            <div style="width: 58px; height: 58px; background: #fef2f2; color: #e63946; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px auto;">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            </div>
+            <h3 style="color: #1B4332; font-family: var(--font-titulos); font-size: 1.4rem; margin: 0 0 8px 0;">Deseja sair da sua conta?</h3>
+            <p style="color: #6b7280; font-size: 0.92rem; line-height: 1.5; margin: 0 0 24px 0;">
+                Sua sessão será encerrada neste dispositivo. Você poderá entrar novamente quando quiser.
+            </p>
+            <div style="display: flex; gap: 10px; justify-content: center;">
+                <button type="button" id="btn-cancel-logout" style="flex: 1; padding: 12px 18px; border-radius: 999px; border: 1px solid #d1d5db; background: #f3f4f6; color: #374151; font-weight: 700; cursor: pointer;">Cancelar</button>
+                <button type="button" id="btn-confirm-logout" style="flex: 1; padding: 12px 18px; border-radius: 999px; border: none; background: #e63946; color: #ffffff; font-weight: 700; cursor: pointer;">Sair</button>
+            </div>
+        </div>
+    </div>
 
-                    // Simula clique na sidebar para carregar a página
-                    const sidebarLink = document.querySelector(`.sidebar-nav a[data-page="${targetPage}"]`);
-                    if (sidebarLink) sidebarLink.click();
-                });
-            });
-
-            // --- LÓGICA DO MENU DE CONTA (BOTTOM SHEET) ---
-            const accountSheetOverlay = document.getElementById('account-sheet-overlay');
-            const accountSheet = document.querySelector('.account-sheet');
-            const closeSheetBtn = document.getElementById('close-account-sheet');
-            
-            const triggers = [
-                document.getElementById('mobile-avatar-trigger') // Botão Mobile Header
-            ];
-
-            triggers.forEach(t => {
-                if(t) {
-                    t.addEventListener('click', (e) => {
-                        e.stopPropagation();
-                        accountSheetOverlay.classList.add('active');
-                        setTimeout(() => accountSheet.classList.add('active'), 10);
-                    });
-                }
-            });
-
-            const closeSheet = () => {
-                accountSheet.classList.remove('active');
-                setTimeout(() => accountSheetOverlay.classList.remove('active'), 300);
-            };
-
-            if(closeSheetBtn) closeSheetBtn.addEventListener('click', closeSheet);
-            if(accountSheetOverlay) accountSheetOverlay.addEventListener('click', (e) => {
-                if(e.target === accountSheetOverlay) closeSheet();
-            });
-
-            // Links do Sheet
-            document.querySelectorAll('.sheet-link[data-page]').forEach(link => {
-                link.addEventListener('click', (e) => {
-                    e.preventDefault();
-                    const page = link.getAttribute('data-page');
-                    const sidebarLink = document.querySelector(`.sidebar-nav a[data-page="${page}"]`);
-                    if (sidebarLink) sidebarLink.click();
-                    closeSheet();
-                });
-            });
-
-            // Logout do Sheet
-            const btnLogoutSheet = document.getElementById('btn-logout-sheet');
-            if(btnLogoutSheet) {
-                btnLogoutSheet.addEventListener('click', () => {
-                    document.getElementById('btn-logout').click();
-                });
-            }
-
-
-            // --- LÓGICA DE SMART SCROLL (PÁGINAS CURTAS) ---
-            // Intercepta a função global para adicionar a lógica de encolhimento em páginas curtas
-            if (typeof window.loadPage === 'function') {
-                const originalLoadPage = window.loadPage;
-                window.loadPage = function(...args) {
-                    originalLoadPage.apply(this, args); // Executa a função original
-
-                    const bottomNav = document.querySelector('.mobile-bottom-nav');
-                    if (bottomNav && window.innerWidth <= 992) {
-                        bottomNav.classList.remove('nav-hidden');
-                    }
-                };
-            }
-
-            // --- LÓGICA DE SMART SCROLL (DASHBOARD PACIENTE) ---
-            function setupDashboardSmartScroll() {
-                if (window.innerWidth > 992) return;
-
-                const bottomNav = document.querySelector('.mobile-bottom-nav');
-                // O elemento que de fato rola é o .dashboard-main
-                const scrollableContent = document.querySelector('.dashboard-main');
-                
-                if (!bottomNav || !scrollableContent) return;
-
-                // Adiciona listener para expandir ao clicar na barra encolhida
-                bottomNav.addEventListener('click', () => {
-                    if (bottomNav.classList.contains('nav-hidden')) {
-                        bottomNav.classList.remove('nav-hidden');
-                    }
-                });
-
-                let lastScrollY = scrollableContent.scrollTop;
-                const scrollThreshold = 100;
-
-                scrollableContent.addEventListener('scroll', () => {
-                    const currentScrollY = scrollableContent.scrollTop;
-
-                    if (currentScrollY > lastScrollY && currentScrollY > scrollThreshold) {
-                        bottomNav.classList.add('nav-hidden');
-                    } else if (currentScrollY < lastScrollY) {
-                        bottomNav.classList.remove('nav-hidden');
-                    }
-                    lastScrollY = currentScrollY <= 0 ? 0 : currentScrollY;
-                }, { passive: true });
-            }
-            setupDashboardSmartScroll();
-        });
-    </script>
+    <script src="/config.js?v=2.0"></script>
+    <script src="/patient/patient_gestures.js?v=2.0"></script>
+    <script src="/patient/patient_views.js?v=3.0"></script>
+    <script src="/patient/patient.js?v=3.0"></script>
 </body>
 </html>

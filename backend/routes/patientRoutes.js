@@ -105,71 +105,65 @@ const ensureFavoritesTable = async () => {
 // 1. GET /favorites (Lista os favoritos)
 router.get('/favorites', protect, async (req, res) => {
     try {
-        // Tenta obter o ID de várias formas (req.user, req.patient ou req.userId)
-        const patientId = (req.user && req.user.id) || (req.patient && req.patient.id) || req.userId;
-        
+        const patientId = req.patient && req.patient.id;
         if (!patientId) {
-            return res.status(401).json({ error: 'Usuário não identificado.' });
+            return res.status(403).json({ error: 'Recurso disponível apenas para contas de paciente.' });
         }
 
-        console.log(`[DEBUG GET FAVORITES] Buscando favoritos para Patient ID: ${patientId}`);
-        
         await ensureFavoritesTable();
 
-        // Busca os favoritos com os dados do psicólogo (JOIN)
-        // CORREÇÃO: Aspas em TODAS as colunas do Psicólogo para evitar erro de case-sensitive
         const [results] = await db.sequelize.query(`
             SELECT 
-                p."id", p."nome", p."crp", p."fotoUrl", p."slug", 
-                p."abordagens_tecnicas", p."valor_sessao_numero", p."temas_atuacao"
+                p."id", p."nome", p."crp", p."fotoUrl", p."slug", p."bio",
+                p."abordagens_tecnicas", p."valor_sessao_numero", p."valor_mensal_numero",
+                p."tipo_cobranca", p."modalidade", p."temas_atuacao"
             FROM "PatientFavorites" pf
             JOIN "Psychologists" p ON pf."PsychologistId" = p."id"
             WHERE pf."PatientId" = :patientId AND pf."deletedAt" IS NULL
+            ORDER BY pf."updatedAt" DESC
         `, { replacements: { patientId } });
 
         res.json(results);
     } catch (error) {
         console.error('[DEBUG ERROR] Erro ao buscar favoritos:', error.original || error);
-        // Envia o erro detalhado para o frontend (para debug)
-        res.status(500).json({ error: 'Erro SQL: ' + (error.original?.message || error.message) });
+        res.status(500).json({ error: 'Erro ao carregar seus favoritos.' });
     }
 });
 
 // 2. POST /favorites (Adicionar favorito)
 router.post('/favorites', protect, async (req, res) => {
     try {
-        const patientId = (req.user && req.user.id) || (req.patient && req.patient.id) || req.userId;
-        const { psychologistId } = req.body;
+        const patientId = req.patient && req.patient.id;
+        const psychologistId = parseInt(req.body && req.body.psychologistId, 10);
 
         if (!patientId) {
-            return res.status(401).json({ error: 'Usuário não identificado.' });
+            return res.status(403).json({ error: 'Faça login como paciente para favoritar profissionais.' });
         }
-        
-        console.log(`[DEBUG POST FAVORITES] Adicionando: Patient ${patientId} -> Psi ${psychologistId}`);
+        if (!Number.isInteger(psychologistId) || psychologistId <= 0) {
+            return res.status(400).json({ error: 'ID do profissional inválido.' });
+        }
 
         await ensureFavoritesTable();
 
-        // LÓGICA DE VERIFICAÇÃO MANUAL (Mais robusta que ON CONFLICT)
         const [existing] = await db.sequelize.query(`SELECT 1 FROM "PatientFavorites" WHERE "PatientId" = :patientId AND "PsychologistId" = :psiId`, {
             replacements: { patientId, psiId: psychologistId }
         });
 
         if (existing.length > 0) {
-            // [ESTRATÉGICO] Se já existe (mesmo deletado), reativamos (Soft Undelete)
             await db.sequelize.query(`
                 UPDATE "PatientFavorites" 
                 SET "deletedAt" = NULL, "updatedAt" = NOW() 
                 WHERE "PatientId" = :patientId AND "PsychologistId" = :psiId
             `, { replacements: { patientId, psiId: psychologistId } });
             
-            return res.json({ message: 'Adicionado aos favoritos novamente', favorited: true });
+            return res.json({ message: 'Adicionado aos favoritos!', favorited: true });
         }
 
         await db.sequelize.query(`
             INSERT INTO "PatientFavorites" ("PatientId", "PsychologistId") VALUES (:patientId, :psiId);
         `, { replacements: { patientId, psiId: psychologistId } });
 
-        res.json({ message: 'Adicionado aos favoritos', favorited: true });
+        res.json({ message: 'Adicionado aos favoritos!', favorited: true });
     } catch (error) {
         console.error('[DEBUG ERROR] Erro ao adicionar favorito:', error);
         res.status(500).json({ error: 'Erro ao salvar favorito' });
@@ -179,24 +173,24 @@ router.post('/favorites', protect, async (req, res) => {
 // 3. DELETE /favorites/:id (Remover favorito)
 router.delete('/favorites/:id', protect, async (req, res) => {
     try {
-        const patientId = (req.user && req.user.id) || (req.patient && req.patient.id) || req.userId;
-        const psychologistId = req.params.id;
+        const patientId = req.patient && req.patient.id;
+        const psychologistId = parseInt(req.params.id, 10);
 
         if (!patientId) {
-            return res.status(401).json({ error: 'Usuário não identificado.' });
+            return res.status(403).json({ error: 'Faça login como paciente para gerenciar favoritos.' });
         }
-        
-        console.log(`[DEBUG DELETE FAVORITES] Removendo: Patient ${patientId} -> Psi ${psychologistId}`);
+        if (!Number.isInteger(psychologistId) || psychologistId <= 0) {
+            return res.status(400).json({ error: 'ID do profissional inválido.' });
+        }
 
         await ensureFavoritesTable();
 
-        // [ESTRATÉGICO] Mudamos de DELETE para UPDATE (Soft Delete)
         await db.sequelize.query(`
-            UPDATE "PatientFavorites" SET "deletedAt" = NOW()
+            UPDATE "PatientFavorites" SET "deletedAt" = NOW(), "updatedAt" = NOW()
             WHERE "PatientId" = :patientId AND "PsychologistId" = :psiId
         `, { replacements: { patientId, psiId: psychologistId } });
 
-        res.json({ message: 'Removido dos favoritos', favorited: false });
+        res.json({ message: 'Removido dos favoritos.', favorited: false });
     } catch (error) {
         console.error('[DEBUG ERROR] Erro ao remover favorito:', error);
         res.status(500).json({ error: 'Erro ao remover favorito' });
@@ -206,14 +200,15 @@ router.delete('/favorites/:id', protect, async (req, res) => {
 // 4. CHECK /favorites/check/:id (Verificar se já é favorito)
 router.get('/favorites/check/:id', protect, async (req, res) => {
     try {
-        const patientId = (req.user && req.user.id) || (req.patient && req.patient.id) || req.userId;
-        const psychologistId = req.params.id;
+        const patientId = req.patient && req.patient.id;
+        const psychologistId = parseInt(req.params.id, 10);
 
         if (!patientId) {
-            return res.status(401).json({ error: 'Usuário não identificado.' });
+            return res.status(403).json({ error: 'Recurso disponível apenas para pacientes.' });
         }
-
-        console.log(`[DEBUG CHECK FAVORITES] Verificando: Patient ${patientId} -> Psi ${psychologistId}`);
+        if (!Number.isInteger(psychologistId) || psychologistId <= 0) {
+            return res.status(400).json({ error: 'ID do profissional inválido.' });
+        }
 
         await ensureFavoritesTable();
 
@@ -233,48 +228,68 @@ router.get('/favorites/check/:id', protect, async (req, res) => {
 // Redireciona a lógica para usar a nova tabela PatientFavorites
 
 router.get('/me/favorites', protect, async (req, res) => {
-    // Reutiliza a lógica da rota GET /favorites
     try {
-        const patientId = (req.user && req.user.id) || (req.patient && req.patient.id) || req.userId;
+        const patientId = req.patient && req.patient.id;
+        if (!patientId) {
+            return res.status(403).json({ error: 'Recurso disponível apenas para contas de paciente.' });
+        }
         await ensureFavoritesTable();
         const [results] = await db.sequelize.query(`
-            SELECT p."id", p."nome", p."crp", p."fotoUrl", p."slug", 
-                p."abordagens_tecnicas", p."valor_sessao_numero", p."temas_atuacao"
+            SELECT p."id", p."nome", p."crp", p."fotoUrl", p."slug", p."bio",
+                p."abordagens_tecnicas", p."valor_sessao_numero", p."valor_mensal_numero",
+                p."tipo_cobranca", p."modalidade", p."temas_atuacao"
             FROM "PatientFavorites" pf
             JOIN "Psychologists" p ON pf."PsychologistId" = p."id"
             WHERE pf."PatientId" = :patientId AND pf."deletedAt" IS NULL
+            ORDER BY pf."updatedAt" DESC
         `, { replacements: { patientId } });
         res.json(results);
     } catch (error) {
         console.error('[DEBUG ERROR LEGADO] Erro ao buscar favoritos:', error);
-        res.status(500).json({ error: 'Erro ao buscar favoritos (legado)' });
+        res.status(500).json({ error: 'Erro ao buscar favoritos' });
     }
 });
 
 router.put('/me/favorites', protect, async (req, res) => {
     // Lógica de Toggle (Adicionar/Remover)
     try {
-        const patientId = (req.user && req.user.id) || (req.patient && req.patient.id) || req.userId;
-        const { psychologistId } = req.body;
+        const patientId = req.patient && req.patient.id;
+        const psychologistId = parseInt(req.body && req.body.psychologistId, 10);
+
+        if (!patientId) {
+            return res.status(403).json({ error: 'Faça login como paciente para favoritar profissionais.' });
+        }
+        if (!Number.isInteger(psychologistId) || psychologistId <= 0) {
+            return res.status(400).json({ error: 'ID do profissional inválido.' });
+        }
+
         await ensureFavoritesTable();
 
-        // Verifica se já existe
         const [existing] = await db.sequelize.query(`
             SELECT "deletedAt" FROM "PatientFavorites" WHERE "PatientId" = :pid AND "PsychologistId" = :sid LIMIT 1
         `, { replacements: { pid: patientId, sid: psychologistId } });
 
         if (existing.length > 0) {
             const isDeleted = existing[0].deletedAt !== null;
-            // Se existe e não está deletado -> Deleta (Soft)
-            // Se existe e está deletado -> Restaura
-            const novoStatus = isDeleted ? 'NULL' : 'NOW()';
-            await db.sequelize.query(`UPDATE "PatientFavorites" SET "deletedAt" = ${novoStatus} WHERE "PatientId" = :pid AND "PsychologistId" = :sid`, { replacements: { pid: patientId, sid: psychologistId } });
-            res.json({ message: 'Removido dos favoritos', favorited: false });
+            if (isDeleted) {
+                await db.sequelize.query(
+                    `UPDATE "PatientFavorites" SET "deletedAt" = NULL, "updatedAt" = NOW() WHERE "PatientId" = :pid AND "PsychologistId" = :sid`,
+                    { replacements: { pid: patientId, sid: psychologistId } }
+                );
+                return res.json({ message: 'Adicionado aos favoritos!', favorited: true });
+            } else {
+                await db.sequelize.query(
+                    `UPDATE "PatientFavorites" SET "deletedAt" = NOW(), "updatedAt" = NOW() WHERE "PatientId" = :pid AND "PsychologistId" = :sid`,
+                    { replacements: { pid: patientId, sid: psychologistId } }
+                );
+                return res.json({ message: 'Removido dos favoritos.', favorited: false });
+            }
         } else {
-            // Adiciona
-            await db.sequelize.query(`INSERT INTO "PatientFavorites" ("PatientId", "PsychologistId", "createdAt", "updatedAt") VALUES (:pid, :sid, NOW(), NOW())`, 
-                { replacements: { pid: patientId, sid: psychologistId } });
-            res.json({ message: 'Adicionado aos favoritos', favorited: true });
+            await db.sequelize.query(
+                `INSERT INTO "PatientFavorites" ("PatientId", "PsychologistId", "createdAt", "updatedAt") VALUES (:pid, :sid, NOW(), NOW())`,
+                { replacements: { pid: patientId, sid: psychologistId } }
+            );
+            return res.json({ message: 'Adicionado aos favoritos!', favorited: true });
         }
     } catch (error) {
         console.error("Erro toggle favorito:", error);

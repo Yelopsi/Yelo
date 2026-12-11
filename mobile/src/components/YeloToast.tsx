@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Text, StyleSheet, Platform, View } from 'react-native';
+import { Animated, Text, StyleSheet, Platform, View, TouchableOpacity } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 
 export type ToastType = 'success' | 'error' | 'info';
 
@@ -9,10 +10,11 @@ interface YeloToastProps {
   type?: ToastType;
   bottomOffset?: number;
   duration?: number;
+  toastKey?: number;
 }
 
 /**
- * Notificação em formato de pílula (estilo WhatsApp / Web Mobile Yelo).
+ * Notificação global em formato de pílula (paridade exata com .pill-notification da Web).
  * Surge deslizando de baixo para cima e se recolhe suavemente.
  */
 export default function YeloToast({
@@ -20,67 +22,81 @@ export default function YeloToast({
   onDismiss,
   type = 'success',
   bottomOffset = Platform.OS === 'ios' ? 104 : 96,
-  duration = 3200,
+  duration = 3500,
+  toastKey = 0,
 }: YeloToastProps) {
   const anim = useRef(new Animated.Value(0)).current;
   const onDismissRef = useRef(onDismiss);
   onDismissRef.current = onDismiss;
 
+  const dismissAnimated = () => {
+    Animated.timing(anim, {
+      toValue: 0,
+      duration: 240,
+      useNativeDriver: true,
+    }).start(() => {
+      if (onDismissRef.current) onDismissRef.current();
+    });
+  };
+
   useEffect(() => {
     if (message) {
       anim.setValue(0);
-      // Desliza de baixo para cima com amortecimento suave
       Animated.spring(anim, {
         toValue: 1,
         useNativeDriver: true,
         tension: 65,
-        friction: 8,
+        friction: 9,
       }).start();
 
       const timer = setTimeout(() => {
-        // Desliza de volta para baixo antes de sumir
-        Animated.timing(anim, {
-          toValue: 0,
-          duration: 280,
-          useNativeDriver: true,
-        }).start(() => {
-          if (onDismissRef.current) onDismissRef.current();
-        });
+        dismissAnimated();
       }, duration);
 
       return () => clearTimeout(timer);
     } else {
       anim.setValue(0);
     }
-  }, [message, duration, anim]);
+  }, [message, duration, toastKey, anim]);
 
   if (!message) return null;
 
-  const iconText = type === 'error' ? '❌' : type === 'info' ? 'ℹ️' : '✅';
+  const iconName: keyof typeof Feather.glyphMap =
+    type === 'error' ? 'alert-circle' : type === 'info' ? 'info' : 'check-circle';
+  const iconColor =
+    type === 'error' ? '#f87171' : type === 'info' ? '#60a5fa' : '#4ade80';
 
   return (
-    <View pointerEvents="none" style={[styles.outerWrapper, { bottom: bottomOffset }]}>
+    <View pointerEvents="box-none" style={[styles.outerWrapper, { bottom: bottomOffset }]}>
       <Animated.View
-        style={[
-          styles.pillNotification,
-          {
-            opacity: anim.interpolate({
-              inputRange: [0, 0.1, 1],
-              outputRange: [0, 0.8, 1],
-            }),
-            transform: [
-              {
-                translateY: anim.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [70, 0], // Vem de baixo para cima (estilo WhatsApp)
-                }),
-              },
-            ],
-          },
-        ]}
+        style={{
+          opacity: anim.interpolate({
+            inputRange: [0, 0.15, 1],
+            outputRange: [0, 0.85, 1],
+          }),
+          transform: [
+            {
+              translateY: anim.interpolate({
+                inputRange: [0, 1],
+                outputRange: [90, 0],
+              }),
+            },
+          ],
+          maxWidth: '94%',
+        }}
       >
-        <Text style={styles.icon}>{iconText}</Text>
-        <Text style={styles.text}>{message}</Text>
+        <TouchableOpacity
+          activeOpacity={0.9}
+          onPress={dismissAnimated}
+          style={styles.pillNotification}
+        >
+          <View style={styles.iconWrap}>
+            <Feather name={iconName} size={17} color={iconColor} />
+          </View>
+          <Text style={styles.text} numberOfLines={3}>
+            {message}
+          </Text>
+        </TouchableOpacity>
       </Animated.View>
     </View>
   );
@@ -94,33 +110,35 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 999999,
+    elevation: 30,
   },
   pillNotification: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
     backgroundColor: 'rgba(27, 67, 50, 0.96)',
     paddingVertical: 12,
-    paddingHorizontal: 22,
-    borderRadius: 50, // Pílula arredondada
+    paddingHorizontal: 20,
+    borderRadius: 50,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.18)',
+    borderColor: 'rgba(255, 255, 255, 0.14)',
     shadowColor: '#000',
-    shadowOpacity: 0.28,
-    shadowRadius: 18,
+    shadowOpacity: 0.25,
+    shadowRadius: 20,
     shadowOffset: { width: 0, height: 6 },
-    elevation: 12,
-    maxWidth: '92%',
+    elevation: 14,
   },
-  icon: {
-    fontSize: 14,
+  iconWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   text: {
     color: '#FFFFFF',
+    fontFamily: 'Inter_500Medium',
     fontSize: 13.5,
-    fontWeight: '600',
-    textAlign: 'center',
+    textAlign: 'left',
     lineHeight: 18,
+    flexShrink: 1,
   },
 });
-

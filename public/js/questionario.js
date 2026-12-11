@@ -143,6 +143,24 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             }
 
+            // Se estiver logado como paciente, persiste as preferências no perfil para aparecer no dashboard
+            try {
+                const loggedType = String(localStorage.getItem('Yelo_user_type') || '').toLowerCase();
+                if (loggedType === 'patient') {
+                    const headers = { 'Content-Type': 'application/json' };
+                    const tok = localStorage.getItem('Yelo_token');
+                    if (tok && tok !== 'cookie_auth_active' && tok !== 'null' && tok !== 'undefined') {
+                        headers['Authorization'] = `Bearer ${tok}`;
+                    }
+                    fetch(`${window.API_BASE_URL || ''}/api/patients/answers`, {
+                        method: 'PUT',
+                        credentials: 'include',
+                        headers,
+                        body: JSON.stringify(userAnswers)
+                    }).catch(() => {});
+                }
+            } catch (e) {}
+
             // --- REDIRECIONAMENTO ---
             // Salva as respostas para que a página de resultados faça o match e exiba o loading animado
             sessionStorage.setItem('pendingMatchAnswers', JSON.stringify(userAnswers));

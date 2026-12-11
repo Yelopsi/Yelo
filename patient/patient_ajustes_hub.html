@@ -1,36 +1,75 @@
-<style>
-    @media (min-width: 993px) {
-        .mobile-only-card { display: none !important; }
-    }
-</style>
 <div class="modern-dashboard-layout">
-    <div class="main-header" style="padding: 20px 25px; margin-bottom: 25px;">
+    <div class="main-header" style="padding: 22px 25px; margin-bottom: 25px;">
         <div>
-            <h1 style="font-size: 1.8rem;">Ajustes</h1>
-            <p class="subtitulo-header">Gerencie sua conta e suas preferências.</p>
+            <h1 style="font-size: 1.8rem; margin: 0 0 4px 0;">Ajustes da Conta</h1>
+            <p class="subtitulo-header" style="margin: 0;">Gerencie seus dados pessoais, segurança e preferências de acesso.</p>
         </div>
     </div>
 
     <div class="hub-grid" style="padding-top: 0;">
         <!-- Card Minha Conta -->
-        <a href="#" onclick="if(window.loadPage) window.loadPage('patient_minha_conta.html'); return false;" class="hub-card">
-            <div class="hub-icon" style="background-color: #F3F4F6; color: #4B5563;">
+        <a href="#" data-page-target="patient_minha_conta.html" class="hub-card">
+            <div class="hub-icon" style="background-color: #f0fdf4; color: #1B4332;">
                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
             </div>
             <div class="hub-info">
-                <h3>Minha Conta</h3>
-                <p>Dados pessoais, segurança e exclusão de conta</p>
+                <h3>Meus Dados & Segurança</h3>
+                <p>Nome, foto, e-mail, senha, Google e exclusão de conta</p>
             </div>
         </a>
 
-        <!-- Card Sair (Apenas Mobile) -->
-        <a href="#" onclick="localStorage.removeItem('Yelo_token'); window.location.href='/login'; return false;" class="hub-card logout-card mobile-only-card" style="border-color: #fca5a5;">
-            <div class="hub-icon" style="background-color: #fef2f2; color: #E63946;">
+        <!-- Card Refazer Questionário -->
+        <a href="/questionario" class="hub-card">
+            <div class="hub-icon" style="background-color: #e0f2fe; color: #0284c7;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg>
+            </div>
+            <div class="hub-info">
+                <h3>Refazer Questionário</h3>
+                <p>Atualize suas preferências para receber novos matches</p>
+            </div>
+        </a>
+
+        <!-- Card Fale com a Yelo -->
+        <a href="https://wa.me/5511988887723?text=Ol%C3%A1!%20Sou%20paciente%20na%20Yelo%20e%20gostaria%20de%20falar%20com%20o%20suporte." target="_blank" rel="noopener" class="hub-card">
+            <div class="hub-icon" style="background-color: #f0fdf4; color: #16a34a;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+            </div>
+            <div class="hub-info">
+                <h3>Fale com a Yelo</h3>
+                <p>Suporte humanizado direto com nossa equipe</p>
+            </div>
+        </a>
+
+        <!-- Card Termos de Uso -->
+        <a href="/termos" target="_blank" class="hub-card">
+            <div class="hub-icon" style="background-color: #e0f2fe; color: #0284c7;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            </div>
+            <div class="hub-info">
+                <h3>Termos de Uso</h3>
+                <p>Leia as regras e condições da plataforma</p>
+            </div>
+        </a>
+
+        <!-- Card Política de Privacidade -->
+        <a href="/privacidade" target="_blank" class="hub-card">
+            <div class="hub-icon" style="background-color: #e0f2fe; color: #0284c7;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </div>
+            <div class="hub-info">
+                <h3>Política de Privacidade</h3>
+                <p>Conheça nossa política de proteção e sigilo</p>
+            </div>
+        </a>
+
+        <!-- Card Sair (Sempre visível no Desktop e Mobile) -->
+        <a href="#" id="btn-ajustes-sair" class="hub-card logout-card" style="border-color: #fecdd3;">
+            <div class="hub-icon" style="background-color: #fff1f2; color: #e63946;">
                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
             </div>
             <div class="hub-info">
-                <h3 style="color: #E63946; margin-bottom: 5px;">Sair</h3>
-                <p style="color: #666; font-size: 0.9rem;">Encerrar sua sessão de forma segura</p>
+                <h3 style="color: #e63946; margin-bottom: 5px;">Encerrar Sessão</h3>
+                <p style="color: #6b7280;">Sair da sua conta com segurança</p>
             </div>
         </a>
     </div>

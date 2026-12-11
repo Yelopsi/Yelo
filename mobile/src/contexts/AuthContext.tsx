@@ -108,6 +108,55 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         (parsedCurrent?.slug === 'admin' ? 'admin' : 'psychologist');
 
       if (effectiveType === 'patient') {
+        const patRes = await api
+          .get('/api/patients/me', {
+            headers: { Authorization: `Bearer ${storedToken}` },
+          })
+          .catch(() => null);
+
+        if (patRes?.data) {
+          const pat = patRes.data;
+          if (jwtPayload?.id && pat.id && Number(pat.id) !== Number(jwtPayload.id)) {
+            return parsedCurrent;
+          }
+          let updatedPatient: UserData | null = null;
+          setUser((prev) => {
+            if (prev && prev.type && prev.type !== 'patient') {
+              return prev;
+            }
+            const merged: UserData = {
+              id: pat.id ?? jwtPayload?.id ?? prev?.id ?? 0,
+              nome: pat.nome || prev?.nome || 'Paciente',
+              email: pat.email || prev?.email || '',
+              fotoUrl: pat.fotoUrl ?? prev?.fotoUrl,
+              type: 'patient',
+            };
+            updatedPatient = merged;
+            SecureStore.setItemAsync('Yelo_user', JSON.stringify(merged)).catch(() => { });
+            return merged;
+          });
+
+          if (updatedPatient) {
+            const finalPatient = updatedPatient as UserData;
+            setSavedAccounts((prevAccounts) => {
+              const idx = prevAccounts.findIndex(
+                (a) =>
+                  a.user.type === 'patient' &&
+                  (Number(a.user.id) === Number(finalPatient.id) ||
+                    a.user.email.toLowerCase() === finalPatient.email.toLowerCase())
+              );
+              if (idx >= 0) {
+                const clone = [...prevAccounts];
+                clone[idx] = { token: storedToken, user: finalPatient };
+                SecureStore.setItemAsync(ACCOUNTS_STORAGE_KEY, JSON.stringify(clone)).catch(() => { });
+                return clone;
+              }
+              return prevAccounts;
+            });
+          }
+
+          return updatedPatient || parsedCurrent;
+        }
         return parsedCurrent;
       }
 
@@ -268,6 +317,21 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       SecureStore.setItemAsync('Yelo_user', JSON.stringify(merged)).catch((err) =>
         console.error('Erro ao atualizar usuário localmente:', err)
       );
+      setSavedAccounts((prevAccounts) => {
+        const idx = prevAccounts.findIndex(
+          (a) =>
+            a.user.type === merged.type &&
+            (Number(a.user.id) === Number(merged.id) ||
+              a.user.email.toLowerCase() === merged.email.toLowerCase())
+        );
+        if (idx >= 0) {
+          const clone = [...prevAccounts];
+          clone[idx] = { ...clone[idx], user: merged };
+          SecureStore.setItemAsync(ACCOUNTS_STORAGE_KEY, JSON.stringify(clone)).catch(() => { });
+          return clone;
+        }
+        return prevAccounts;
+      });
       return merged;
     });
   }, []);
@@ -527,28 +591,45 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         };
         targetRoute = uType === 'admin' ? '/(admin)' : '/(tabs)';
       } catch (err: any) {
-        // Tenta como paciente se não for psicólogo/admin
         const status = err.response?.status;
-        const errText = err.response?.data?.error || '';
-        if (status === 401 && (errText.includes('não encontrado') || errText.includes('inválido'))) {
+        if (status === 401 || status === 403 || status === 404) {
           try {
-            const pRes = await api.post('/api/patients/login', {
+            const adminRes = await api.post('/api/admin/login', {
               email: cleanEmail,
               password: passwordInput,
             });
-            resToken = pRes.data.token;
+            resToken = adminRes.data.token;
             resUser = {
-              id: pRes.data.id,
-              nome: pRes.data.nome,
-              email: pRes.data.email,
-              type: 'patient',
+              id: adminRes.data.id,
+              nome: adminRes.data.nome || 'Administrador',
+              email: adminRes.data.email || cleanEmail,
+              type: 'admin',
+              isAdmin: true,
+              slug: 'admin',
+              fotoUrl: adminRes.data.fotoUrl,
             };
-            targetRoute = '/(paciente)';
+            targetRoute = '/(admin)';
           } catch {
-            return {
-              success: false,
-              error: errText || 'E-mail não encontrado neste ambiente.',
-            };
+            try {
+              const pRes = await api.post('/api/patients/login', {
+                email: cleanEmail,
+                password: passwordInput,
+              });
+              resToken = pRes.data.token;
+              resUser = {
+                id: pRes.data.id,
+                nome: pRes.data.nome,
+                email: pRes.data.email,
+                fotoUrl: pRes.data.fotoUrl,
+                type: 'patient',
+              };
+              targetRoute = '/(paciente)';
+            } catch (pErr: any) {
+              return {
+                success: false,
+                error: pErr?.response?.data?.error || err.response?.data?.error || 'E-mail ou senha incorretos.',
+              };
+            }
           }
         } else {
           return {

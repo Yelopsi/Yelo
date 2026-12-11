@@ -2,8 +2,93 @@
 const db = require('../models');
 const { Op } = require('sequelize');
 const crypto = require('crypto');
+const jwt = require('jsonwebtoken');
 const matchService = require('../services/matchService'); // Algoritmo unificado de Match
 const { resolveActor } = require('../utils/actorClassifier');
+
+async function resolveOptionalPatientFromRequest(req) {
+    try {
+        if (req.patient && req.patient.id) return req.patient;
+        if (!process.env.JWT_SECRET) return null;
+
+        let token = null;
+        const isMobile = req.headers && req.headers['x-yelo-client'] === 'mobile';
+        let bearerToken = null;
+        const authHeader = req.headers && req.headers.authorization;
+        if (authHeader && authHeader.startsWith('Bearer ')) {
+            const candidate = authHeader.split(' ')[1];
+            if (candidate && candidate !== 'cookie_auth_active' && candidate !== 'null' && candidate !== 'undefined') {
+                bearerToken = candidate;
+            }
+        }
+
+        if (isMobile && bearerToken) {
+            token = bearerToken;
+        } else {
+            token = (req.cookies && req.cookies.token) ? req.cookies.token : bearerToken;
+        }
+        if (!token) return null;
+
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        if (!decoded || (decoded.type !== 'patient' && decoded.role !== 'patient')) return null;
+
+        return await db.Patient.findByPk(decoded.id, { attributes: { exclude: ['senha'] } });
+    } catch (_) {
+        return null;
+    }
+}
+
+async function attachFavoriteFlags(payload, patientId) {
+    if (!payload || !Array.isArray(payload.results) || payload.results.length === 0) {
+        return payload;
+    }
+    let favIds = new Set();
+    if (patientId && db.sequelize && typeof db.sequelize.query === 'function') {
+        try {
+            const [rows] = await db.sequelize.query(
+                `SELECT "PsychologistId" FROM "PatientFavorites" WHERE "PatientId" = :patientId AND "deletedAt" IS NULL`,
+                { replacements: { patientId } }
+            );
+            (rows || []).forEach(r => {
+                if (r && r.PsychologistId !== undefined && r.PsychologistId !== null) {
+                    favIds.add(Number(r.PsychologistId));
+                }
+            });
+        } catch (_) {}
+    }
+    return {
+        ...payload,
+        results: payload.results.map(item => ({
+            ...item,
+            isFavorited: favIds.has(Number(item.id))
+        }))
+    };
+}
+
+async function persistMatchPreferencesForPatient(patient, safePreferences) {
+    if (!patient || typeof patient.update !== 'function') return;
+    if (Array.isArray(safePreferences.excludeIds) && safePreferences.excludeIds.length > 0) return;
+
+    try {
+        const updates = {};
+        if (safePreferences.faixa_valor) updates.valor_sessao_faixa = safePreferences.faixa_valor;
+        if (Array.isArray(safePreferences.temas)) updates.temas_buscados = safePreferences.temas.filter(Boolean);
+        if (safePreferences.pref_genero_prof !== undefined) updates.genero_profissional = safePreferences.pref_genero_prof || null;
+        if (Array.isArray(safePreferences.caracteristicas_prof)) updates.praticas_afirmativas = safePreferences.caracteristicas_prof.filter(Boolean);
+        if (safePreferences.idade) {
+            updates.idade = safePreferences.idade;
+            updates.faixa_etaria = safePreferences.idade;
+        }
+        if (safePreferences.modalidade_atendimento) updates.modalidade_preferida = safePreferences.modalidade_atendimento;
+        if (Array.isArray(safePreferences.abordagem_ideal)) updates.abordagem_desejada = safePreferences.abordagem_ideal.filter(Boolean);
+
+        if (Object.keys(updates).length > 0) {
+            await patient.update(updates);
+        }
+    } catch (err) {
+        console.warn('Aviso ao persistir preferências de match no paciente:', err.message);
+    }
+}
 
 // --- CACHE LRU (Evitar Denial of Wallet e DB Exhaustion) ---
 class MatchLRUCache {
@@ -247,12 +332,13 @@ exports.getPatientMatches = async (req, res) => {
         // --- CORREÇÃO: Normaliza as preferências do paciente para o formato esperado pelo motor de match ---
         // O motor de match espera as mesmas chaves enviadas pelo questionário anônimo.
         const patientPreferences = {
-            faixa_valor: patient.valor_sessao_faixa,
-            temas: patient.temas_buscados || [],
-            pref_genero_prof: patient.genero_profissional,
-            caracteristicas_prof: patient.praticas_afirmativas || [],
-            idade: patient.idade || '',
-            modalidade_atendimento: patient.modalidade_preferida
+            faixa_valor: patient.valor_sessao_faixa || '',
+            temas: Array.isArray(patient.temas_buscados) ? patient.temas_buscados : [],
+            pref_genero_prof: patient.genero_profissional || '',
+            caracteristicas_prof: Array.isArray(patient.praticas_afirmativas) ? patient.praticas_afirmativas : [],
+            idade: patient.idade || patient.faixa_etaria || '',
+            modalidade_atendimento: patient.modalidade_preferida || '',
+            abordagem_ideal: Array.isArray(patient.abordagem_desejada) ? patient.abordagem_desejada : []
         };
 
         // Validação rápida se o perfil está vazio
@@ -273,13 +359,15 @@ exports.getPatientMatches = async (req, res) => {
         // --- EARLY RETURN (CACHE HIT) ---
         const cachedResult = recentMatchesCache.get(matchHash);
         if (cachedResult) {
-            return res.status(200).json(cachedResult);
+            const withFavs = await attachFavoriteFlags(cachedResult, patient.id);
+            return res.status(200).json(withFavs);
         }
 
-        const authenticatedPatient = await db.Patient.findByPk(req.user.id);
+        const authenticatedPatient = await db.Patient.findByPk(patient.id);
         const finalPayload = await executeMatchSingleFlight(safePreferences, matchHash, authenticatedPatient);
+        const enrichedPayload = await attachFavoriteFlags(finalPayload, patient.id);
         
-        res.status(200).json(finalPayload);
+        res.status(200).json(enrichedPayload);
 
     } catch (error) {
         res.status(500).json({ error: 'Erro interno no servidor ao buscar psicólogos compatíveis.' });
@@ -307,19 +395,27 @@ exports.getAnonymousMatches = async (req, res) => {
         }
 
         const actor = resolveActor(req, req.body || {});
+        const authenticatedPatient = actor.isPatient ? await resolveOptionalPatientFromRequest(req) : null;
+
+        if (authenticatedPatient) {
+            await persistMatchPreferencesForPatient(authenticatedPatient, safePreferences);
+        }
 
         // Gera Hash Único da Busca usando o IP + tipo de ator para não misturar cache de teste de psicólogo com paciente real
         const userIp = req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'anon';
-        const matchHash = crypto.createHash('md5').update(JSON.stringify(safePreferences) + userIp + (actor.isPatient ? ':p' : ':pro')).digest('hex');
+        const cacheOwner = authenticatedPatient ? `patient:${authenticatedPatient.id}` : `${userIp}${actor.isPatient ? ':p' : ':pro'}`;
+        const matchHash = crypto.createHash('md5').update(JSON.stringify(safePreferences) + cacheOwner).digest('hex');
         
         // --- EARLY RETURN (CACHE HIT) ---
         const cachedResult = recentMatchesCache.get(matchHash);
         if (cachedResult) {
-            return res.status(200).json(cachedResult);
+            const withFavs = authenticatedPatient ? await attachFavoriteFlags(cachedResult, authenticatedPatient.id) : cachedResult;
+            return res.status(200).json(withFavs);
         }
 
-        const finalPayload = await executeMatchSingleFlight(safePreferences, matchHash, null, actor.isPatient);
-        res.status(200).json(finalPayload);
+        const finalPayload = await executeMatchSingleFlight(safePreferences, matchHash, authenticatedPatient, actor.isPatient);
+        const enrichedPayload = authenticatedPatient ? await attachFavoriteFlags(finalPayload, authenticatedPatient.id) : finalPayload;
+        res.status(200).json(enrichedPayload);
 
     } catch (error) {
         res.status(500).json({ error: 'Erro interno no servidor ao buscar recomendações.' });

@@ -116,12 +116,35 @@ export default function ResultadosScreen() {
 
     const fetchMatches = async () => {
       try {
-        // Envia as preferências para o motor de match real do backend
-        const response = await api.post('/api/psychologists/match', currentAnswers);
-        const data = response.data;
-        if (data && data.results) {
-          setResults(data.results);
+        let fetchedResults: any[] = [];
+        const hasAnswers = currentAnswers && typeof currentAnswers === 'object' && Object.keys(currentAnswers).length > 0 && currentAnswers.faixa_valor;
+
+        if (hasAnswers) {
+          const response = await api.post('/api/psychologists/match', currentAnswers);
+          fetchedResults = response.data?.results || [];
+        } else if (user?.type === 'patient' && token) {
+          const response = await api.get('/api/psychologists/matches');
+          fetchedResults = response.data?.results || [];
         }
+
+        setResults(fetchedResults);
+
+        const initialFavs: Record<number, boolean> = {};
+        fetchedResults.forEach((p: any) => {
+          if (p.isFavorited) initialFavs[Number(p.id)] = true;
+        });
+
+        if (user?.type === 'patient' && token) {
+          try {
+            const favRes = await api.get('/api/patients/favorites');
+            if (Array.isArray(favRes.data)) {
+              favRes.data.forEach((f: any) => {
+                initialFavs[Number(f.id)] = true;
+              });
+            }
+          } catch {}
+        }
+        setFavorites(initialFavs);
       } catch (error) {
         console.error("Erro ao buscar matches:", error);
         Alert.alert("Aviso", "Não foi possível carregar os resultados ideais no momento.");
@@ -131,7 +154,7 @@ export default function ResultadosScreen() {
     };
 
     fetchMatches();
-  }, [answers]);
+  }, [answers, user?.type, token]);
 
   const handleLoadMore = async () => {
     if (isLoadingMore || hasLoadedMore) return;
@@ -157,16 +180,23 @@ export default function ResultadosScreen() {
   };
 
   const toggleFavorite = async (id: number) => {
-    const isNowFav = !favorites[id];
+    if (!token || user?.type !== 'patient') {
+      Alert.alert("Favoritos", "Entre em uma conta de paciente para salvar profissionais favoritos.");
+      return;
+    }
+
+    const prevFav = !!favorites[id];
+    const isNowFav = !prevFav;
     setFavorites(prev => ({ ...prev, [id]: isNowFav }));
 
-    if (token) {
-      try {
-        await api.put('/api/patients/me/favorites', { psychologistId: id });
-      } catch (e) {
-        // Reverte se falhar
-        setFavorites(prev => ({ ...prev, [id]: !isNowFav }));
-      }
+    try {
+      const res = await api.put('/api/patients/me/favorites', { psychologistId: id });
+      const serverFav = typeof res.data?.favorited === 'boolean' ? res.data.favorited : isNowFav;
+      setFavorites(prev => ({ ...prev, [id]: serverFav }));
+      Alert.alert("Sucesso", res.data?.message || (serverFav ? "Adicionado aos favoritos!" : "Removido dos favoritos."));
+    } catch (e: any) {
+      setFavorites(prev => ({ ...prev, [id]: prevFav }));
+      Alert.alert("Erro", e?.response?.data?.error || "Não foi possível atualizar seu favorito.");
     }
   };
 

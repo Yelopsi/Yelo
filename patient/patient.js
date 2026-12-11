@@ -1,358 +1,594 @@
-// Arquivo: patient.js (MOTOR DO DASHBOARD - Renderização CORRETA)
+// Arquivo: patient.js (Motor Unificado do Painel do Paciente)
 
 document.addEventListener('DOMContentLoaded', () => {
+    const API_BASE_URL = window.API_BASE_URL || '';
 
-    // -----------------------------------------------------
-    // 0. CONFIGURAÇÕES GLOBAIS
-    // -----------------------------------------------------
-    const API_BASE_URL = window.API_BASE_URL || 'http://localhost:3001';
+    function getValidToken() {
+        const tok = localStorage.getItem('Yelo_token');
+        if (!tok || tok === 'cookie_auth_active' || tok === 'null' || tok === 'undefined') {
+            return null;
+        }
+        return tok;
+    }
 
-    // -----------------------------------------------------
-    // FUNÇÃO UTILITÁRIA PARA IMAGENS
-    // -----------------------------------------------------
-    function formatImageUrl(path, fallback = 'https://placehold.co/100x100') {
+    function patientApiFetch(path, options = {}) {
+        const headers = Object.assign({}, options.headers || {});
+        const tok = getValidToken();
+        if (tok && !headers['Authorization']) {
+            headers['Authorization'] = `Bearer ${tok}`;
+        }
+        const url = path.startsWith('http') ? path : `${API_BASE_URL}${path}`;
+        return fetch(url, Object.assign({}, options, {
+            credentials: 'include',
+            headers
+        }));
+    }
+
+    function formatImageUrl(path, fallback = 'https://placehold.co/120x120/1B4332/FFEE8C?text=P') {
         if (!path) return fallback;
         if (path.startsWith('http') || path.startsWith('data:')) return path;
-        let cleanPath = path.replace(/\\/g, '/');
+        let cleanPath = String(path).replace(/\\/g, '/');
         if (cleanPath.includes('uploads/')) cleanPath = cleanPath.substring(cleanPath.lastIndexOf('uploads/'));
         if (!cleanPath.startsWith('/')) cleanPath = '/' + cleanPath;
         return `${API_BASE_URL}${cleanPath}`;
     }
 
-    // -----------------------------------------------------
-    // 1. VARIÁVEIS DE ESTADO E INFORMAÇÃO
-    // -----------------------------------------------------
-    let patientData = null; 
-    const loginUrl = '/login'; 
-
-    const sidebar = document.getElementById('sidebar');
-    const mainContent = document.getElementById('patient-main-content');
-    const navLinks = document.querySelectorAll('.sidebar-nav li');
-
-    // -----------------------------------------------------
-    // 2. FUNÇÃO DE SEGURANÇA E BUSCA DE DADOS REAIS
-    // -----------------------------------------------------
-    async function fetchPatientData() {
-        const token = localStorage.getItem('Yelo_token');
-
-        if (!token) {
-            window.location.href = loginUrl;
-            return;
+    // Notificação global em formato de pílula de baixo para cima
+    function showToast(message, type = 'success') {
+        if (!message) return;
+        let container = document.getElementById('pill-notification-container');
+        if (!container) {
+            container = document.createElement('div');
+            container.id = 'pill-notification-container';
+            document.body.appendChild(container);
         }
 
-        try {
-            const response = await fetch(`${API_BASE_URL}/api/patients/me`, {
-                method: 'GET',
-                headers: {
-                    'Authorization': `Bearer ${token}` 
-                }
-            });
+        const pill = document.createElement('div');
+        pill.className = `pill-notification ${type}`;
 
+        let iconHtml = '';
+        if (type === 'success') iconHtml = '<span class="icon">✅</span>';
+        else if (type === 'error') iconHtml = '<span class="icon">❌</span>';
+        else iconHtml = '<span class="icon">ℹ️</span>';
+
+        const textSpan = document.createElement('span');
+        textSpan.textContent = message;
+
+        pill.innerHTML = iconHtml;
+        pill.appendChild(textSpan);
+        container.appendChild(pill);
+
+        setTimeout(() => {
+            pill.remove();
+        }, 4500);
+    }
+    window.showToast = showToast;
+
+    let patientData = null;
+    const loginUrl = '/login';
+    const sidebar = document.getElementById('sidebar');
+    const mainContent = document.getElementById('patient-main-content');
+
+    async function syncTempFavorites() {
+        try {
+            const raw = localStorage.getItem('temp_favorites');
+            if (!raw) return;
+            const ids = JSON.parse(raw);
+            if (!Array.isArray(ids) || ids.length === 0) {
+                localStorage.removeItem('temp_favorites');
+                return;
+            }
+            for (const id of ids) {
+                const numId = parseInt(id, 10);
+                if (Number.isInteger(numId) && numId > 0) {
+                    await patientApiFetch('/api/patients/favorites', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ psychologistId: numId })
+                    }).catch(() => {});
+                }
+            }
+            localStorage.removeItem('temp_favorites');
+        } catch (_) {}
+    }
+
+    async function fetchPatientData() {
+        try {
+            const response = await patientApiFetch('/api/patients/me', { method: 'GET' });
             if (response.ok) {
                 patientData = await response.json();
-                
-                // --- ATUALIZAÇÃO: Preenche sidebar com dados do paciente ---
                 updateSidebarUserInfo(patientData);
-                
+
                 if (patientData.nome) localStorage.setItem('Yelo_user_name', patientData.nome);
                 if (patientData.fotoUrl) localStorage.setItem('Yelo_user_photo', patientData.fotoUrl);
-                
+                localStorage.setItem('Yelo_user_type', 'patient');
+
+                await syncTempFavorites();
                 initializeDashboard();
             } else {
-                throw new Error("Sessão inválida.");
+                throw new Error('Sessão inválida.');
             }
-
         } catch (error) {
             console.error('Falha na autenticação inicial:', error.message);
             localStorage.removeItem('Yelo_token');
+            localStorage.removeItem('Yelo_user_type');
             window.location.href = loginUrl;
         }
     }
 
-    // --- NOVO: Função para atualizar sidebar ---
     function updateSidebarUserInfo(data) {
         const nameEl = document.getElementById('patient-sidebar-name');
         const photoEl = document.getElementById('patient-sidebar-photo');
         const mobilePhotoEl = document.getElementById('patient-mobile-photo');
-        
-        if (nameEl && data.nome) {
+
+        if (nameEl && data && data.nome) {
             nameEl.textContent = data.nome.split(' ')[0];
         }
-        
-        if (data.fotoUrl) {
+        if (data && data.fotoUrl) {
             const fotoUrl = formatImageUrl(data.fotoUrl);
-            if (photoEl) photoEl.src = fotoUrl; 
+            if (photoEl) photoEl.src = fotoUrl;
             if (mobilePhotoEl) mobilePhotoEl.src = fotoUrl;
         }
     }
 
-    // -----------------------------------------------------
-    // 3. LÓGICA DAS PÁGINAS ESPECÍFICAS
-    // -----------------------------------------------------
+    function updateActiveNav(pageUrl) {
+        const cleanPage = String(pageUrl || '').split('?')[0];
+        document.querySelectorAll('.sidebar-nav li').forEach(li => li.classList.remove('active'));
+        document.querySelectorAll('.bottom-nav-item').forEach(b => b.classList.remove('active'));
 
-    function inicializarVisaoGeral() {
-        const welcomeHeader = document.querySelector('.welcome-section h1, .modern-hero-title'); // Seletor atualizado para moderno
-        if (welcomeHeader && patientData) {
-            const nomeCurto = patientData.nome.split(' ')[0];
-            let saudacao = 'Boas-vindas'; // Padrão neutro
+        let activeLink = document.querySelector(`.sidebar-nav a[data-page="${cleanPage}"]`);
+        let activeBottomLink = document.querySelector(`.bottom-nav-item[data-target-page="${cleanPage}"]`);
 
-            // Lógica para definir a saudação com base no gênero
-            if (patientData.identidade_genero === 'Masculino') {
-                saudacao = 'Bem-vindo';
-            } else if (patientData.identidade_genero === 'Feminino') {
-                saudacao = 'Bem-vinda';
+        if (!activeLink || !activeBottomLink) {
+            let hubPage = '';
+            if (['patient_matches.html', 'patient_favoritos.html', 'patient_avaliacoes.html'].includes(cleanPage)) {
+                hubPage = 'patient_conexoes_hub.html';
+            } else if (['patient_minha_conta.html'].includes(cleanPage)) {
+                hubPage = 'patient_ajustes_hub.html';
             }
-
-            // Atualiza o conteúdo do H1 com a saudação e o nome
-            welcomeHeader.innerHTML = `${saudacao}, <span id="nome-usuario-dash">${nomeCurto}</span>! 👋`;
-        } else {
-            const nomeUsuarioEl = document.getElementById('nome-usuario-dash');
-            if (nomeUsuarioEl && patientData && patientData.nome) nomeUsuarioEl.textContent = patientData.nome.split(' ')[0];
+            if (hubPage) {
+                if (!activeLink) activeLink = document.querySelector(`.sidebar-nav a[data-page="${hubPage}"]`);
+                if (!activeBottomLink) activeBottomLink = document.querySelector(`.bottom-nav-item[data-target-page="${hubPage}"]`);
+            }
         }
 
-        // --- Buscar KPIs do Dashboard de Informações ---
+        if (activeLink && activeLink.closest('li')) activeLink.closest('li').classList.add('active');
+        if (activeBottomLink) activeBottomLink.classList.add('active');
+    }
+
+    // -----------------------------------------------------
+    // LOGOUT PADRONIZADO (Sem confirm nativo, limpa Cookie + Storage)
+    // -----------------------------------------------------
+    async function executeLogout() {
         try {
-            const token = localStorage.getItem('Yelo_token');
-            const headers = { 'Authorization': `Bearer ${token}` };
+            await fetch('/logout', { method: 'GET', credentials: 'include' });
+        } catch (_) {}
+        localStorage.removeItem('Yelo_token');
+        localStorage.removeItem('Yelo_user_type');
+        localStorage.removeItem('Yelo_user_name');
+        localStorage.removeItem('Yelo_user_photo');
+        sessionStorage.removeItem('yelo_last_patient_page');
+        window.location.href = '/login';
+    }
 
-            // Matches Encontrados
-            fetch(`${API_BASE_URL}/api/psychologists/matches`, { headers })
-                .then(res => res.json())
-                .then(data => {
-                    const list = Array.isArray(data) ? data : (data.results || []);
-                    const el = document.getElementById('kpi-matches');
-                    if (el) el.textContent = list.length;
-                }).catch(() => {
-                    const el = document.getElementById('kpi-matches');
-                    if (el) el.textContent = '0';
-                });
+    window.patientLogout = function() {
+        const modal = document.getElementById('logout-confirm-modal');
+        if (modal) {
+            modal.style.display = 'flex';
+        } else {
+            executeLogout();
+        }
+    };
 
-            // Favoritos
-            fetch(`${API_BASE_URL}/api/patients/favorites`, { headers })
-                .then(res => res.json())
-                .then(data => {
-                    const el = document.getElementById('kpi-favoritos');
-                    if (el) el.textContent = data.length || 0;
-                }).catch(() => {
-                    const el = document.getElementById('kpi-favoritos');
-                    if (el) el.textContent = '0';
-                });
-
-            // Avaliações Publicadas
-            fetch(`${API_BASE_URL}/api/patients/me/reviews`, { headers })
-                .then(res => res.json())
-                .then(data => {
-                    const el = document.getElementById('kpi-avaliacoes');
-                    if (el) el.textContent = data.length || 0;
-                }).catch(() => {
-                    const el = document.getElementById('kpi-avaliacoes');
-                    if (el) el.textContent = '0';
-                });
-                
-        } catch (err) {
-            console.error('Erro ao buscar estatísticas:', err);
+    function bindLogoutModal() {
+        const modal = document.getElementById('logout-confirm-modal');
+        const btnCancel = document.getElementById('btn-cancel-logout');
+        const btnConfirm = document.getElementById('btn-confirm-logout');
+        if (btnCancel && modal) {
+            btnCancel.addEventListener('click', () => { modal.style.display = 'none'; });
+        }
+        if (modal) {
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) modal.style.display = 'none';
+            });
+        }
+        if (btnConfirm) {
+            btnConfirm.addEventListener('click', () => {
+                btnConfirm.disabled = true;
+                btnConfirm.textContent = 'Saindo...';
+                executeLogout();
+            });
         }
     }
-    
-    // Função para a tela de Matches
+
+    // -----------------------------------------------------
+    // INTERAÇÕES COMPARTILHADAS NOS CARDS (Favorito & WhatsApp)
+    // -----------------------------------------------------
+    function bindProCardActions(container, onFavoriteChanged) {
+        if (!container) return;
+
+        container.querySelectorAll('.heart-icon').forEach(btn => {
+            if (btn.dataset.bound === 'true') return;
+            btn.dataset.bound = 'true';
+
+            btn.addEventListener('click', async (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+
+                const psychologistId = Number(btn.dataset.id);
+                if (!psychologistId) return;
+
+                try {
+                    const response = await patientApiFetch('/api/patients/me/favorites', {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ psychologistId })
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        throw new Error(data.error || 'Erro ao atualizar favorito.');
+                    }
+
+                    const fav = Boolean(data.favorited);
+                    btn.classList.toggle('favorited', fav);
+                    btn.innerHTML = fav
+                        ? '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>'
+                        : '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>';
+
+                    showToast(data.message || (fav ? 'Adicionado aos favoritos!' : 'Removido dos favoritos.'), 'success');
+                    if (typeof onFavoriteChanged === 'function') {
+                        onFavoriteChanged(psychologistId, fav);
+                    }
+                } catch (err) {
+                    showToast(err.message || 'Erro ao atualizar favorito.', 'error');
+                }
+            });
+        });
+
+        container.querySelectorAll('.btn-whatsapp-patient').forEach(btn => {
+            if (btn.dataset.bound === 'true') return;
+            btn.dataset.bound = 'true';
+
+            btn.addEventListener('click', async (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (btn.disabled) return;
+
+                const psiId = btn.dataset.id;
+                const origHtml = btn.innerHTML;
+                btn.disabled = true;
+                btn.innerHTML = '<span>Abrindo WhatsApp...</span>';
+
+                try {
+                    const params = new URLSearchParams({
+                        utm_source: 'patient_dashboard',
+                        source: 'patient_dashboard'
+                    });
+                    if (patientData && patientData.nome) {
+                        params.append('guest_name', patientData.nome);
+                    }
+                    const res = await patientApiFetch(`/api/public/whatsapp/link/${psiId}?${params.toString()}`);
+                    const data = await res.json().catch(() => ({}));
+                    if (data && data.success && data.url) {
+                        window.location.href = data.url;
+                    } else {
+                        throw new Error('Link indisponível');
+                    }
+                } catch (_) {
+                    showToast('Não foi possível abrir o WhatsApp agora. Tente abrir o perfil.', 'info');
+                } finally {
+                    setTimeout(() => {
+                        btn.disabled = false;
+                        btn.innerHTML = origHtml;
+                    }, 1200);
+                }
+            });
+        });
+    }
+
+    // -----------------------------------------------------
+    // 3. LÓGICA DE CADA PÁGINA DO PAINEL
+    // -----------------------------------------------------
+    async function inicializarVisaoGeral() {
+        const welcomeHeader = document.querySelector('.modern-hero-title');
+        if (welcomeHeader && patientData) {
+            const nomeCurto = (patientData.nome || 'Paciente').split(' ')[0];
+            let saudacao = 'Olá';
+            if (patientData.identidade_genero === 'Masculino') saudacao = 'Bem-vindo';
+            else if (patientData.identidade_genero === 'Feminino') saudacao = 'Bem-vinda';
+            welcomeHeader.innerHTML = `${saudacao}, <span id="nome-usuario-dash" style="color: #FFEE8C;">${window.PatientUI.escapeHtml(nomeCurto)}</span>! 👋`;
+        }
+
+        const ctaBtn = document.getElementById('btn-hero-quiz');
+
+        try {
+            const [matchRes, favRes, revRes] = await Promise.all([
+                patientApiFetch('/api/psychologists/matches').then(r => r.ok ? r.json() : { results: [] }).catch(() => ({ results: [] })),
+                patientApiFetch('/api/patients/favorites').then(r => r.ok ? r.json() : []).catch(() => []),
+                patientApiFetch('/api/patients/me/reviews').then(r => r.ok ? r.json() : []).catch(() => [])
+            ]);
+
+            const matchList = Array.isArray(matchRes) ? matchRes : (matchRes.results || []);
+            const favList = Array.isArray(favRes) ? favRes : [];
+            const revList = Array.isArray(revRes) ? revRes : [];
+
+            const kpiMatches = document.getElementById('kpi-matches');
+            const kpiFavs = document.getElementById('kpi-favoritos');
+            const kpiRevs = document.getElementById('kpi-avaliacoes');
+
+            if (kpiMatches) kpiMatches.textContent = matchList.length;
+            if (kpiFavs) kpiFavs.textContent = favList.length;
+            if (kpiRevs) kpiRevs.textContent = revList.length;
+
+            if (ctaBtn) {
+                ctaBtn.textContent = matchList.length > 0 ? 'Refazer Questionário ✨' : 'Fazer Match Agora ✨';
+            }
+
+            // Prévia: Seus Matches
+            const matchesSection = document.getElementById('home-matches-preview');
+            const matchesGrid = document.getElementById('home-matches-grid');
+            if (matchesSection && matchesGrid && matchList.length > 0) {
+                matchesSection.style.display = 'block';
+                matchesGrid.innerHTML = matchList.slice(0, 2).map(pro =>
+                    window.PatientUI.createProCard(pro, Boolean(pro.isFavorited), formatImageUrl)
+                ).join('');
+                bindProCardActions(matchesGrid, () => inicializarVisaoGeral());
+            }
+
+            // Prévia: Salvos Recentemente
+            const favsSection = document.getElementById('home-favorites-preview');
+            const favsGrid = document.getElementById('home-favorites-grid');
+            if (favsSection && favsGrid && favList.length > 0) {
+                favsSection.style.display = 'block';
+                favsGrid.innerHTML = favList.slice(0, 3).map(pro =>
+                    window.PatientUI.createProCard(pro, true, formatImageUrl)
+                ).join('');
+                bindProCardActions(favsGrid, () => inicializarVisaoGeral());
+            }
+        } catch (err) {
+            console.error('Erro ao buscar estatísticas do paciente:', err);
+        }
+    }
+
+    async function inicializarConexoesHub(initialTab = 'matches') {
+        let currentTab = ['matches', 'favorites', 'reviews'].includes(initialTab) ? initialTab : 'matches';
+        let matchesData = [];
+        let favoritesData = [];
+        let reviewsData = [];
+
+        const tabButtons = document.querySelectorAll('.patient-tab-btn[data-tab]');
+        const listContainer = document.getElementById('conexoes-content');
+        if (!listContainer) return;
+
+        function updateTabBadges() {
+            const cM = document.getElementById('count-matches');
+            const cF = document.getElementById('count-favorites');
+            const cR = document.getElementById('count-reviews');
+            if (cM) cM.textContent = matchesData.length;
+            if (cF) cF.textContent = favoritesData.length;
+            if (cR) cR.textContent = reviewsData.length;
+
+            tabButtons.forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.tab === currentTab);
+            });
+        }
+
+        function renderEmptyState(icon, title, desc, ctaText, ctaHref) {
+            return `
+            <div class="widget" style="text-align: center; padding: 38px 24px; border-radius: 20px;">
+                <div style="font-size: 2.5rem; margin-bottom: 12px;">${icon}</div>
+                <h3 style="color: #1B4332; margin: 0 0 8px 0; border: none; padding: 0;">${title}</h3>
+                <p style="color: #6b7280; max-width: 420px; margin: 0 auto 20px auto; line-height: 1.5;">${desc}</p>
+                ${ctaText ? `<a href="${ctaHref}" class="btn btn-principal" style="border-radius: 999px; display: inline-block; padding: 11px 26px; text-decoration: none;">${ctaText}</a>` : ''}
+            </div>`;
+        }
+
+        function renderActiveTab() {
+            updateTabBadges();
+
+            if (currentTab === 'matches') {
+                if (matchesData.length === 0) {
+                    listContainer.innerHTML = renderEmptyState(
+                        '🔍',
+                        'Nenhum match salvo ainda',
+                        'Responda ao questionário logado para ver aqui os profissionais com maior compatibilidade com seu momento.',
+                        'Responder Questionário',
+                        '/questionario'
+                    );
+                    return;
+                }
+                listContainer.innerHTML = `<div class="pro-results-grid">${matchesData.map(p =>
+                    window.PatientUI.createProCard(p, Boolean(p.isFavorited), formatImageUrl)
+                ).join('')}</div>`;
+                bindProCardActions(listContainer, async (psiId, fav) => {
+                    matchesData = matchesData.map(m => Number(m.id) === Number(psiId) ? { ...m, isFavorited: fav } : m);
+                    await reloadFavoritesOnly();
+                    updateTabBadges();
+                });
+            } else if (currentTab === 'favorites') {
+                if (favoritesData.length === 0) {
+                    listContainer.innerHTML = renderEmptyState(
+                        '⭐',
+                        'Nenhum favorito salvo',
+                        'Toque no coração nos seus matches ou na página de um psicólogo para guardá-lo aqui.',
+                        'Explorar Psicólogos',
+                        '/questionario'
+                    );
+                    return;
+                }
+                listContainer.innerHTML = `<div class="pro-results-grid">${favoritesData.map(p =>
+                    window.PatientUI.createProCard(p, true, formatImageUrl)
+                ).join('')}</div>`;
+                bindProCardActions(listContainer, async (psiId, fav) => {
+                    matchesData = matchesData.map(m => Number(m.id) === Number(psiId) ? { ...m, isFavorited: fav } : m);
+                    await reloadFavoritesOnly();
+                    renderActiveTab();
+                });
+            } else {
+                if (reviewsData.length === 0) {
+                    listContainer.innerHTML = renderEmptyState(
+                        '💬',
+                        'Nenhuma avaliação enviada',
+                        'Quando você avaliar um profissional na página dele, o histórico aparecerá aqui.',
+                        '',
+                        ''
+                    );
+                    return;
+                }
+                listContainer.innerHTML = reviewsData.map(r =>
+                    window.PatientUI.createReviewCard(r, formatImageUrl)
+                ).join('');
+            }
+        }
+
+        async function reloadFavoritesOnly() {
+            try {
+                const favRes = await patientApiFetch('/api/patients/favorites');
+                if (favRes.ok) {
+                    const data = await favRes.json();
+                    favoritesData = Array.isArray(data) ? data : [];
+                }
+            } catch (_) {}
+        }
+
+        tabButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                currentTab = btn.dataset.tab;
+                renderActiveTab();
+            });
+        });
+
+        try {
+            const [matchRes, favRes, revRes] = await Promise.all([
+                patientApiFetch('/api/psychologists/matches').then(r => r.ok ? r.json() : { results: [] }).catch(() => ({ results: [] })),
+                patientApiFetch('/api/patients/favorites').then(r => r.ok ? r.json() : []).catch(() => []),
+                patientApiFetch('/api/patients/me/reviews').then(r => r.ok ? r.json() : []).catch(() => [])
+            ]);
+
+            favoritesData = Array.isArray(favRes) ? favRes : [];
+            const favSet = new Set(favoritesData.map(f => Number(f.id)));
+
+            const rawMatches = Array.isArray(matchRes) ? matchRes : (matchRes.results || []);
+            matchesData = rawMatches.map(m => ({
+                ...m,
+                isFavorited: Boolean(m.isFavorited) || favSet.has(Number(m.id))
+            }));
+
+            reviewsData = Array.isArray(revRes) ? revRes : [];
+            renderActiveTab();
+        } catch (err) {
+            console.error('Erro ao carregar conexões:', err);
+            listContainer.innerHTML = '<p style="text-align:center; color:#e63946;">Erro ao carregar conexões.</p>';
+        }
+    }
+
     async function inicializarMatches() {
         const matchesGrid = document.getElementById('matches-grid');
         if (!matchesGrid) return;
-        
-        matchesGrid.className = 'pro-results-grid'; // Aplica o grid moderno Yelo
+        matchesGrid.className = 'pro-results-grid';
 
         try {
-            const token = localStorage.getItem('Yelo_token');
-            
-            const response = await fetch(`${API_BASE_URL}/api/psychologists/matches`, {
-                method: 'GET',
-                headers: {
-                    'Authorization': `Bearer ${token}` 
-                }
-            });
+            const [res, favRes] = await Promise.all([
+                patientApiFetch('/api/psychologists/matches'),
+                patientApiFetch('/api/patients/favorites').catch(() => null)
+            ]);
+            if (!res.ok) throw new Error('Falha ao carregar matches.');
+            const responseData = await res.json();
+            const favList = favRes && favRes.ok ? await favRes.json() : [];
+            const favSet = new Set((Array.isArray(favList) ? favList : []).map(f => Number(f.id)));
+            const psychologists = (Array.isArray(responseData) ? responseData : (responseData.results || [])).map(p => ({
+                ...p,
+                isFavorited: Boolean(p.isFavorited) || favSet.has(Number(p.id))
+            }));
 
-            if (!response.ok) {
-                const errorData = await response.json().catch(() => ({ error: 'Resposta vazia ou inválida.' }));
-                throw new Error(`Falha ao carregar profissionais. Status ${response.status}: ${errorData.error || 'Erro desconhecido.'}`);
-            }
-
-            const responseData = await response.json();
-            const psychologists = Array.isArray(responseData) ? responseData : (responseData.results || []);
-            
+            const emptyState = document.getElementById('favoritos-vazio');
             if (psychologists.length === 0) {
-                const emptyState = document.getElementById('favoritos-vazio');
                 if (emptyState) emptyState.classList.remove('hidden');
                 matchesGrid.innerHTML = '';
                 return;
             }
-
-            const emptyState = document.getElementById('favoritos-vazio');
             if (emptyState) emptyState.classList.add('hidden');
-
-            matchesGrid.innerHTML = psychologists.map(pro => window.PatientUI.createProCard(pro, false, formatImageUrl)).join('');
-
-            // ADICIONADO: Conecta a função de favoritar aos novos botões criados
-            setupFavoriteButtonsInDashboard(inicializarMatches);
-
+            matchesGrid.innerHTML = psychologists.map(pro => window.PatientUI.createProCard(pro, pro.isFavorited, formatImageUrl)).join('');
+            bindProCardActions(matchesGrid);
         } catch (error) {
-            console.error('Erro fatal ao buscar matches:', error);
-            matchesGrid.innerHTML = `<p class="text-center text-error">Erro ao carregar profissionais: ${error.message}.</p>`;
+            matchesGrid.innerHTML = `<p style="color:#e63946; text-align:center;">Erro ao carregar profissionais: ${error.message}</p>`;
         }
     }
 
-    // Função para a tela de "Favoritos"
     async function inicializarFavoritos() {
         const favoritosGrid = document.getElementById('favoritos-grid');
         const favoritosVazio = document.getElementById('favoritos-vazio');
         if (!favoritosGrid || !favoritosVazio) return;
 
         try {
-            const token = localStorage.getItem('Yelo_token');
-            // CORREÇÃO: Usando a rota padronizada e corrigida '/favorites'
-            const response = await fetch(`${API_BASE_URL}/api/patients/favorites`, {
-                headers: { 'Authorization': `Bearer ${token}` }
-            });
-
-            if (!response.ok) {
-                const errorText = await response.text();
-                console.error("Erro Backend Favoritos:", errorText);
-                throw new Error(`Falha ao buscar favoritos: ${response.status}`);
-            }
-
+            const response = await patientApiFetch('/api/patients/favorites');
+            if (!response.ok) throw new Error(`Status ${response.status}`);
             const favorites = await response.json();
 
-            if (favorites.length === 0) {
+            if (!Array.isArray(favorites) || favorites.length === 0) {
                 favoritosGrid.classList.add('hidden');
                 favoritosVazio.classList.remove('hidden');
             } else {
                 favoritosGrid.classList.remove('hidden');
                 favoritosVazio.classList.add('hidden');
-                favoritosGrid.className = 'pro-results-grid'; // Aplica o grid moderno Yelo
-
+                favoritosGrid.className = 'pro-results-grid';
                 favoritosGrid.innerHTML = favorites.map(pro => window.PatientUI.createProCard(pro, true, formatImageUrl)).join('');
-
-                // Adiciona a funcionalidade de desfavoritar na própria página
-                setupFavoriteButtonsInDashboard(inicializarFavoritos);
+                bindProCardActions(favoritosGrid, () => inicializarFavoritos());
             }
-
         } catch (error) {
-            console.error("Erro ao carregar favoritos:", error);
-            favoritosGrid.innerHTML = `<p style="color: red; text-align: center;">Ocorreu um erro ao carregar seus favoritos.<br><small>${error.message}</small></p>`;
+            favoritosGrid.innerHTML = `<p style="color: #e63946; text-align: center;">Erro ao carregar seus favoritos.</p>`;
             favoritosVazio.classList.add('hidden');
         }
     }
 
-    // Função para a tela de "Minhas Avaliações"
     async function inicializarAvaliacoes() {
         const container = document.getElementById('reviews-list-container');
         const emptyState = document.getElementById('reviews-empty-state');
         if (!container || !emptyState) return;
 
         try {
-            const token = localStorage.getItem('Yelo_token');
-            const response = await fetch(`${API_BASE_URL}/api/patients/me/reviews`, {
-                headers: { 'Authorization': `Bearer ${token}` }
-            });
-
+            const response = await patientApiFetch('/api/patients/me/reviews');
             if (!response.ok) throw new Error('Falha ao buscar avaliações.');
-
             const reviews = await response.json();
 
-            if (reviews.length === 0) {
+            if (!Array.isArray(reviews) || reviews.length === 0) {
                 container.classList.add('hidden');
                 emptyState.classList.remove('hidden');
             } else {
                 container.classList.remove('hidden');
                 emptyState.classList.add('hidden');
-
-                container.innerHTML = '<h2>Suas avaliações publicadas</h2>' + reviews.map(review => window.PatientUI.createReviewCard(review)).join('');
+                container.innerHTML = reviews.map(r => window.PatientUI.createReviewCard(r, formatImageUrl)).join('');
             }
-
         } catch (error) {
-            console.error("Erro ao carregar avaliações:", error);
-            container.innerHTML = '<p style="color: red;">Ocorreu um erro ao carregar suas avaliações. Tente novamente mais tarde.</p>';
+            container.innerHTML = '<p style="color: #e63946;">Erro ao carregar suas avaliações.</p>';
             emptyState.classList.add('hidden');
         }
     }
 
-    // Função de favoritar específica para o dashboard, que recarrega a lista
-    function setupFavoriteButtonsInDashboard(callbackOnSuccess) {
-        // CORREÇÃO: O seletor correto para o botão é '.btn-favorito'
-        const favoriteButtons = document.querySelectorAll('.btn-favorito, .heart-icon');
-        favoriteButtons.forEach(button => {
-            button.addEventListener('click', async () => {
-                const psychologistId = button.dataset.id;
-                const token = localStorage.getItem('Yelo_token');
-
-                try { // prettier-ignore
-                    const response = await fetch(`${API_BASE_URL}/api/patients/me/favorites`, {
-                        method: 'PUT',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Authorization': `Bearer ${token}`
-                        },
-                        body: JSON.stringify({ psychologistId })
-                    });
-
-                    if (response.ok) {
-                        const data = await response.json();
-                        showToast(data.message, 'success');
-
-                        // Atualiza a UI do botão clicado
-                        button.classList.toggle('favorited', data.favorited);
-
-                        // Se a operação foi bem-sucedida (ex: desfavoritou),
-                        // chama a função de callback para recarregar a lista.
-                        if (callbackOnSuccess) {
-                            callbackOnSuccess();
-                        }
-                    } else {
-                        showToast("Erro ao remover favorito.", 'error');
-                    }
-                } catch (error) {
-                    console.error("Erro ao favoritar no dashboard:", error);
-                }
+    function inicializarAjustesHub() {
+        const cardLogout = document.getElementById('btn-ajustes-sair');
+        if (cardLogout) {
+            cardLogout.addEventListener('click', (e) => {
+                e.preventDefault();
+                window.patientLogout();
             });
-        });
+        }
     }
 
-    // --- FUNÇÃO GLOBAL PARA MOSTRAR NOTIFICAÇÕES (TOAST) ---
-    function showToast(message, type = 'success') {
-        const container = document.getElementById('toast-container');
-        if (!container) return;
-    const showToast = window.showToast;
-
-        const toast = document.createElement('div');
-        toast.className = `toast toast-${type}`;
-        toast.textContent = message;
-
-        container.appendChild(toast);
-
-        // Remove o toast do DOM após a animação de saída
-        setTimeout(() => {
-            toast.remove();
-        }, 4500); // Duração da animação (4s) + tempo extra
-    }
-
-
-    // Função para a tela "Minha Conta"
     function inicializarMinhaConta() {
         const formDados = document.getElementById('form-dados-pessoais');
         const formSenha = document.getElementById('form-senha');
-        
         if (!formDados || !formSenha) return;
 
-        // Preenche os campos com os dados atuais do paciente
         const nomeInput = document.getElementById('nome-paciente');
         const emailInput = document.getElementById('email-paciente');
         const btnDados = formDados.querySelector('button[type="submit"]');
-        
-        if (patientData && patientData.nome) {
-            nomeInput.value = patientData.nome;
-            emailInput.value = patientData.email;
+
+        if (patientData) {
+            if (nomeInput && patientData.nome) nomeInput.value = patientData.nome;
+            if (emailInput && patientData.email) emailInput.value = patientData.email;
         }
 
-        // --- Lógica da Foto de Perfil na aba Minha Conta ---
         const photoPreview = document.getElementById('account-profile-photo-preview');
         const photoTrigger = document.getElementById('account-photo-trigger');
         const photoInput = document.getElementById('account-photo-input');
@@ -362,82 +598,64 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (photoTrigger && photoInput) {
-            photoTrigger.onclick = () => {
-                photoInput.click();
-            };
+            photoTrigger.onclick = () => photoInput.click();
             photoInput.onclick = (e) => e.stopPropagation();
 
             photoInput.onchange = async (e) => {
                 const file = e.target.files[0];
-                if (file) {
-                    if (file.size > 10 * 1024 * 1024) {
-                        return showToast('Arquivo muito grande. Limite máximo: 10MB.', 'error');
-                    }
-                    const fd = new FormData();
-                    fd.append('foto', file);
-                    showToast('Enviando foto...', 'info');
-                    try {
-                        const res = await fetch(`${API_BASE_URL}/api/patients/me/foto`, { method: 'POST', headers: { 'Authorization': `Bearer ${localStorage.getItem('Yelo_token')}` }, body: fd });
-                        if (res.ok) {
-                            const d = await res.json();
-                            if(patientData) patientData.fotoUrl = d.fotoUrl;
-                            updateSidebarUserInfo(patientData);
-                            if(photoPreview) photoPreview.src = formatImageUrl(d.fotoUrl);
-                            showToast('Foto atualizada com sucesso!', 'success');
-                        } else throw new Error();
-                    } catch (err) { showToast('Erro ao atualizar foto.', 'error'); } finally { photoInput.value = ''; }
+                if (!file) return;
+                if (file.size > 10 * 1024 * 1024) {
+                    return showToast('Arquivo muito grande. Limite máximo: 10MB.', 'error');
+                }
+                const fd = new FormData();
+                fd.append('foto', file);
+                showToast('Enviando foto...', 'info');
+                try {
+                    const res = await patientApiFetch('/api/patients/me/foto', {
+                        method: 'POST',
+                        body: fd
+                    });
+                    if (!res.ok) throw new Error();
+                    const d = await res.json();
+                    if (patientData) patientData.fotoUrl = d.fotoUrl;
+                    localStorage.setItem('Yelo_user_photo', d.fotoUrl);
+                    updateSidebarUserInfo(patientData);
+                    if (photoPreview) photoPreview.src = formatImageUrl(d.fotoUrl);
+                    showToast('Foto atualizada com sucesso!', 'success');
+                } catch (_) {
+                    showToast('Erro ao atualizar foto.', 'error');
+                } finally {
+                    photoInput.value = '';
                 }
             };
         }
 
-        // --- Lógica para atualizar dados pessoais ---
         formDados.addEventListener('submit', async (e) => {
             e.preventDefault();
-
-            const token = localStorage.getItem('Yelo_token');
             const originalText = btnDados.textContent;
             btnDados.disabled = true;
             btnDados.textContent = 'Salvando...';
 
             try {
-                const response = await fetch(`${API_BASE_URL}/api/patients/me`, {
+                const response = await patientApiFetch('/api/patients/me', {
                     method: 'PUT',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${token}`
-                    },
+                    headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        nome: nomeInput.value,
-                        email: emailInput.value
+                        nome: nomeInput.value.trim(),
+                        email: emailInput.value.trim()
                     })
                 });
 
                 const result = await response.json();
-                if (response.ok) {
-                    showToast(result.message, 'success');
-                    // Atualiza os dados locais para refletir a mudança
-                    patientData.nome = nomeInput.value;
-                    patientData.email = emailInput.value;
-                    
-                    // Atualiza o nome globalmente (Header e Dashboard)
-                    const novoNome = nomeInput.value;
-                    const primeiroNome = novoNome.split(' ')[0];
-                    
-                    localStorage.setItem('Yelo_user_name', novoNome);
-                    
-                    // Atualiza "Olá, [Nome]" no Header
-                    const headerGreeting = document.querySelector('.user-greeting-text');
-                    if (headerGreeting) headerGreeting.textContent = `Painel de ${primeiroNome}`;
-                    const headerAvatar = document.getElementById('header-avatar-initial');
-                    if (headerAvatar && !headerAvatar.tagName.toLowerCase().includes('img')) headerAvatar.textContent = primeiroNome.charAt(0).toUpperCase();
+                if (!response.ok) throw new Error(result.error || 'Erro ao atualizar dados.');
 
-                    // Atualiza Banner de Boas-vindas (se estiver visível)
-                    const dashName = document.getElementById('nome-usuario-dash');
-                    if (dashName) dashName.textContent = primeiroNome;
-
-                } else {
-                    throw new Error(result.error);
+                showToast(result.message || 'Dados atualizados com sucesso!', 'success');
+                if (patientData) {
+                    patientData.nome = nomeInput.value.trim();
+                    patientData.email = emailInput.value.trim();
                 }
+                localStorage.setItem('Yelo_user_name', nomeInput.value.trim());
+                updateSidebarUserInfo(patientData);
             } catch (error) {
                 showToast(error.message || 'Erro ao atualizar dados.', 'error');
             } finally {
@@ -446,69 +664,58 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
 
-        // --- Lógica para alterar a senha ---
         formSenha.addEventListener('submit', async (e) => {
             e.preventDefault();
-            const token = localStorage.getItem('Yelo_token');
-
             const senhaAtual = document.getElementById('senha-atual').value;
             const novaSenha = document.getElementById('nova-senha').value;
 
             try {
-                const response = await fetch(`${API_BASE_URL}/api/patients/me/password`, {
+                const response = await patientApiFetch('/api/patients/me/password', {
                     method: 'PUT',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${token}`
-                    },
+                    headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         senha_atual: senhaAtual,
                         nova_senha: novaSenha
                     })
                 });
-
                 const result = await response.json();
-                if (response.ok) {
-                    showToast(result.message, 'success');
-                    formSenha.reset(); // Limpa os campos de senha
-                } else {
-                    throw new Error(result.error);
-                }
+                if (!response.ok) throw new Error(result.error || 'Erro ao alterar senha.');
+                showToast(result.message || 'Senha alterada com sucesso!', 'success');
+                formSenha.reset();
             } catch (error) {
                 showToast(error.message || 'Erro ao alterar senha.', 'error');
             }
         });
 
-        // --- Lógica para Excluir Conta ---
+        window.handlePatientGoogleLinkResponse = async function(response) {
+            try {
+                const res = await patientApiFetch('/api/patients/me/link-google', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ token: response.credential })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    showToast('Conta do Google vinculada com sucesso!', 'success');
+                    const lc = document.getElementById('patient-google-link-container');
+                    const lm = document.getElementById('patient-google-linked-message');
+                    if (lc) lc.style.display = 'none';
+                    if (lm) lm.style.display = 'flex';
+                    if (patientData) patientData.googleId = data.googleId;
+                } else {
+                    showToast(data.error || 'Erro ao vincular conta.', 'error');
+                }
+            } catch (_) {
+                showToast('Erro de conexão ao tentar vincular o Google.', 'error');
+            }
+        };
+
         const btnExcluir = document.getElementById('btn-excluir-conta');
         const modalExclusao = document.getElementById('modal-exclusao-conta');
         const btnCancelar = document.getElementById('btn-cancelar-exclusao');
         const btnConfirmar = document.getElementById('btn-confirmar-exclusao');
         const inputSenhaExclusao = document.getElementById('senha-exclusao');
 
-        // LÓGICA DE VINCULAR GOOGLE (PACIENTE)
-        window.handlePatientGoogleLinkResponse = async function(response) {
-            try {
-                const res = await fetch(`${API_BASE_URL}/api/patients/me/link-google`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('Yelo_token')}` },
-                    body: JSON.stringify({ token: response.credential })
-                });
-                const data = await res.json();
-                if (res.ok) {
-                    showToast('Conta do Google vinculada com sucesso!', 'success');
-                    document.getElementById('patient-google-link-container').style.display = 'none';
-                    document.getElementById('patient-google-linked-message').style.display = 'flex';
-                    if (patientData) patientData.googleId = data.googleId;
-                } else {
-                    showToast(data.error || 'Erro ao vincular conta.', 'error');
-                }
-            } catch (error) {
-                showToast('Erro de conexão ao tentar vincular o Google.', 'error');
-            }
-        };
-
-        // ADAPTAÇÃO PARA QUEM LOGA COM O GOOGLE
         if (patientData && patientData.googleId) {
             const labelSenha = document.getElementById('label-senha-exclusao');
             const descSenha = document.getElementById('desc-senha-exclusao');
@@ -517,74 +724,53 @@ document.addEventListener('DOMContentLoaded', () => {
             if (inputSenhaExclusao) {
                 inputSenhaExclusao.type = 'text';
                 inputSenhaExclusao.placeholder = 'Digite EXCLUIR ou sua senha';
-                inputSenhaExclusao.style.borderColor = '#fecaca';
-                inputSenhaExclusao.style.backgroundColor = '#fff';
-                inputSenhaExclusao.style.textTransform = 'uppercase';
             }
-            
-            // Aviso para Alterar Senha
-            if (formSenha && !document.getElementById('google-senha-aviso')) {
-                const p = document.createElement('p');
-                p.id = 'google-senha-aviso';
-                p.style.cssText = "font-size: 0.85rem; color: #b45309; background: #fffbeb; padding: 10px; border-radius: 8px; margin-bottom: 15px;";
-                p.innerHTML = `💡 <strong>Aviso:</strong> Como você vinculou o Google, pode não saber sua "Senha Atual". Caso queira cadastrar uma senha manual, saia da conta e use a opção <strong>"Esqueci minha senha"</strong> na página de login.`;
-                formSenha.prepend(p);
-            }
-
-            // Esconde o bloco de vincular se já está vinculado
             const linkContainer = document.getElementById('patient-google-link-container');
             const linkedMsg = document.getElementById('patient-google-linked-message');
-            if (linkContainer && linkedMsg) { linkContainer.style.display = 'none'; linkedMsg.style.display = 'flex'; }
+            if (linkContainer && linkedMsg) {
+                linkContainer.style.display = 'none';
+                linkedMsg.style.display = 'flex';
+            }
         }
 
         if (btnExcluir && modalExclusao) {
-            // Abrir Modal
             btnExcluir.addEventListener('click', (e) => {
                 e.preventDefault();
                 modalExclusao.style.setProperty('display', 'flex', 'important');
-                inputSenhaExclusao.value = ''; 
-                setTimeout(() => inputSenhaExclusao.focus(), 100);
+                if (inputSenhaExclusao) {
+                    inputSenhaExclusao.value = '';
+                    setTimeout(() => inputSenhaExclusao.focus(), 100);
+                }
             });
 
-            // Fechar Modal
             const fecharModal = () => { modalExclusao.style.setProperty('display', 'none', 'important'); };
             if (btnCancelar) btnCancelar.addEventListener('click', (e) => { e.preventDefault(); fecharModal(); });
             modalExclusao.addEventListener('click', (e) => { if (e.target === modalExclusao) fecharModal(); });
 
-            // Confirmar Exclusão
             if (btnConfirmar) btnConfirmar.addEventListener('click', async (e) => {
                 e.preventDefault();
-                const senha = inputSenhaExclusao.value;
-                if (!senha) return showToast("Por favor, digite sua senha.", 'error');
+                const senha = inputSenhaExclusao ? inputSenhaExclusao.value : '';
+                if (!senha) return showToast('Por favor, digite sua senha ou EXCLUIR.', 'error');
 
                 try {
-                    const token = localStorage.getItem('Yelo_token');
                     btnConfirmar.textContent = 'Excluindo...';
                     btnConfirmar.disabled = true;
 
-                    const response = await fetch(`${API_BASE_URL}/api/patients/me`, {
+                    const response = await patientApiFetch('/api/patients/me', {
                         method: 'DELETE',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Authorization': `Bearer ${token}`
-                        },
+                        headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ senha })
                     });
-
                     const result = await response.json();
-
                     if (response.ok) {
-                        showToast(result.message, 'success');
-                        setTimeout(() => {
-                            localStorage.removeItem('Yelo_token');
-                            window.location.href = '/login';
-                        }, 1500);
+                        showToast(result.message || 'Conta excluída.', 'success');
+                        setTimeout(() => executeLogout(), 1200);
                     } else {
                         showToast(result.error || 'Erro ao excluir conta.', 'error');
                         btnConfirmar.textContent = 'Excluir Conta';
                         btnConfirmar.disabled = false;
                     }
-                } catch (error) {
+                } catch (_) {
                     showToast('Erro de conexão.', 'error');
                     btnConfirmar.textContent = 'Excluir Conta';
                     btnConfirmar.disabled = false;
@@ -594,257 +780,191 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // -----------------------------------------------------
-    // 4. GERENCIADOR DE CARREGAMENTO E INICIALIZAÇÃO
+    // 4. ROTEADOR INTERNO DO DASHBOARD
     // -----------------------------------------------------
-
-    window.loadPage = function(pageUrl) {
+    window.loadPage = function(pageUrl, opts = {}) {
         if (!pageUrl) return;
+        const cleanUrl = pageUrl.split('?')[0];
 
         window.appHistory = window.appHistory || [];
         window.appForwardHistory = window.appForwardHistory || [];
-        
-        if (!window.isHistoryNav) {
-            if (window.appHistory[window.appHistory.length - 1] !== pageUrl) {
-                window.appHistory.push(pageUrl);
-                window.appForwardHistory = [];
-            }
+        if (!window.isHistoryNav && window.appHistory[window.appHistory.length - 1] !== cleanUrl) {
+            window.appHistory.push(cleanUrl);
+            window.appForwardHistory = [];
         }
         window.isHistoryNav = false;
 
-        // FIX: Garante que o arquivo seja buscado da raiz da pasta /patient/
-        const fetchUrl = pageUrl.startsWith('/') ? pageUrl : `/patient/${pageUrl}`;
-        fetch(fetchUrl) 
-            .then(response => response.ok ? response.text() : Promise.reject(`Arquivo não encontrado: ${pageUrl}`))
+        sessionStorage.setItem('yelo_last_patient_page', cleanUrl);
+
+        const fetchUrl = cleanUrl.startsWith('/') ? cleanUrl : `/patient/${cleanUrl}`;
+        fetch(fetchUrl + `?v=${Date.now()}`)
+            .then(response => response.ok ? response.text() : Promise.reject(`Arquivo não encontrado: ${cleanUrl}`))
             .then(html => {
                 mainContent.innerHTML = html;
-                
-                // --- Lógica de Hub: Sincronizar estado ativo na Sidebar e Bottom Nav ---
-                document.querySelectorAll('.sidebar-nav li').forEach(li => li.classList.remove('active'));
-                document.querySelectorAll('.bottom-nav-item').forEach(b => b.classList.remove('active'));
+                updateActiveNav(cleanUrl);
 
-                let activeLink = document.querySelector(`.sidebar-nav a[data-page="${pageUrl}"]`);
-                let activeBottomLink = document.querySelector(`.bottom-nav-item[data-target-page="${pageUrl}"]`);
-                
-                if (!activeLink || !activeBottomLink) {
-                    let hubPage = '';
-                    if (['patient_matches.html', 'patient_favoritos.html', 'patient_avaliacoes.html'].includes(pageUrl)) {
-                        hubPage = 'patient_conexoes_hub.html';
-                    } else if (['patient_minha_conta.html'].includes(pageUrl)) {
-                        hubPage = 'patient_ajustes_hub.html';
-                    }
-
-                    if (hubPage) {
-                        if (!activeLink) activeLink = document.querySelector(`.sidebar-nav a[data-page="${hubPage}"]`);
-                        if (!activeBottomLink) activeBottomLink = document.querySelector(`.bottom-nav-item[data-target-page="${hubPage}"]`);
-                    }
-                }
-
-                if (activeLink) activeLink.closest('li').classList.add('active');
-                if (activeBottomLink) activeBottomLink.classList.add('active');
-
-                if (pageUrl.includes('patient_visao_geral.html')) {
+                if (cleanUrl.includes('patient_visao_geral.html')) {
                     inicializarVisaoGeral();
-                } else if (pageUrl.includes('patient_matches.html')) {
-                    inicializarMatches(); 
-                } else if (pageUrl.includes('patient_avaliacoes.html')) {
+                } else if (cleanUrl.includes('patient_conexoes_hub.html')) {
+                    inicializarConexoesHub(opts.tab || 'matches');
+                } else if (cleanUrl.includes('patient_ajustes_hub.html')) {
+                    inicializarAjustesHub();
+                } else if (cleanUrl.includes('patient_matches.html')) {
+                    inicializarMatches();
+                } else if (cleanUrl.includes('patient_avaliacoes.html')) {
                     inicializarAvaliacoes();
-                } else if (pageUrl.includes('patient_favoritos.html')) {
+                } else if (cleanUrl.includes('patient_favoritos.html')) {
                     inicializarFavoritos();
-                } else if (pageUrl.includes('patient_minha_conta.html')) {
+                } else if (cleanUrl.includes('patient_minha_conta.html')) {
                     inicializarMinhaConta();
                 }
 
-                // VISIBILIDADE DA BOTTOM NAV (SEMPRE ACESSÍVEL)
                 const bottomNav = document.querySelector('.mobile-bottom-nav');
                 if (bottomNav && window.innerWidth <= 992) {
                     bottomNav.classList.remove('nav-hidden');
                 }
-
+                const scrollArea = document.querySelector('.dashboard-main');
+                if (scrollArea) scrollArea.scrollTop = 0;
             })
             .catch(error => {
-                mainContent.innerHTML = `<h1>Página em Construção ou Erro de Carregamento</h1>`;
+                mainContent.innerHTML = `<div class="widget" style="text-align:center; padding:40px;"><h3 style="color:#1B4332; border:none;">Erro ao carregar página</h3><p style="color:#666;">Tente atualizar o navegador.</p></div>`;
                 console.error(error);
             });
-    }
+    };
 
     function initializeDashboard() {
-        // --- REMOVE O LOADER GLOBAL ---
         const loader = document.getElementById('global-loader');
         if (loader) {
             loader.style.opacity = '0';
-            setTimeout(() => loader.style.display = 'none', 500);
+            setTimeout(() => loader.style.display = 'none', 400);
         }
         const dashboardContainer = document.getElementById('dashboard-container');
         if (dashboardContainer) dashboardContainer.style.display = 'flex';
 
-        // --- LÓGICA DE UPLOAD DE FOTO (SIDEBAR) ---
+        bindLogoutModal();
+
+        // Upload de foto na Sidebar
         const sidebarTrigger = document.getElementById('sidebar-photo-trigger');
         const sidebarInput = document.getElementById('sidebar-photo-input');
-
         if (sidebarTrigger && sidebarInput) {
-            sidebarTrigger.onclick = () => {
-                sidebarInput.click();
-            };
+            sidebarTrigger.onclick = () => sidebarInput.click();
             sidebarInput.onclick = (e) => e.stopPropagation();
-
             sidebarInput.onchange = async (e) => {
                 const file = e.target.files[0];
-                if (file) {
-                    if (file.size > 10 * 1024 * 1024) {
-                        showToast('Arquivo muito grande. Limite máximo: 10MB.', 'error');
-                        sidebarInput.value = '';
-                        return;
-                    }
-
-                    const fd = new FormData();
-                    fd.append('foto', file);
-                    showToast('Enviando foto...', 'info');
-
-                    try {
-                        const res = await fetch(`${API_BASE_URL}/api/patients/me/foto`, { method: 'POST', headers: { 'Authorization': `Bearer ${localStorage.getItem('Yelo_token')}` }, body: fd });
-                        if (res.ok) {
-                            const d = await res.json();
-                            if(patientData) patientData.fotoUrl = d.fotoUrl;
-                            updateSidebarUserInfo(patientData);
-                            showToast('Foto atualizada!', 'success');
-                        } else throw new Error();
-                    } catch (err) {
-                        showToast('Erro ao atualizar foto.', 'error');
-                    } finally { sidebarInput.value = ''; }
+                if (!file) return;
+                if (file.size > 10 * 1024 * 1024) {
+                    sidebarInput.value = '';
+                    return showToast('Arquivo muito grande. Limite máximo: 10MB.', 'error');
+                }
+                const fd = new FormData();
+                fd.append('foto', file);
+                showToast('Enviando foto...', 'info');
+                try {
+                    const res = await patientApiFetch('/api/patients/me/foto', { method: 'POST', body: fd });
+                    if (!res.ok) throw new Error();
+                    const d = await res.json();
+                    if (patientData) patientData.fotoUrl = d.fotoUrl;
+                    localStorage.setItem('Yelo_user_photo', d.fotoUrl);
+                    updateSidebarUserInfo(patientData);
+                    showToast('Foto atualizada!', 'success');
+                } catch (_) {
+                    showToast('Erro ao atualizar foto.', 'error');
+                } finally {
+                    sidebarInput.value = '';
                 }
             };
         }
 
-        // --- LÓGICA DO MENU MOBILE (ADAPTADA PARA O HEADER GLOBAL) ---
-        const menuBtn = document.querySelector('.menu-hamburguer');
-        if (menuBtn && sidebar) {
-            // 1. Clona o botão para remover o listener do script.js (que abre o nav container)
-            const newMenuBtn = menuBtn.cloneNode(true);
-            menuBtn.parentNode.replaceChild(newMenuBtn, menuBtn);
-
-            // 2. Adiciona o novo listener que controla a sidebar do dashboard
-            newMenuBtn.addEventListener('click', (e) => {
-                e.preventDefault();
-                sidebar.classList.toggle('is-open');
-            });
-        }
-
-        // --- LÓGICA DE LOGOUT ---
-        const logoutLink = document.getElementById('btn-logout'); 
+        // Logout Sidebar e Mobile Header
+        const logoutLink = document.getElementById('btn-logout');
         if (logoutLink) {
             logoutLink.addEventListener('click', (e) => {
                 e.preventDefault();
-                localStorage.removeItem('Yelo_token'); 
-                window.location.href = '/login'; 
+                window.patientLogout();
+            });
+        }
+        const mobileHeaderLogout = document.getElementById('mobile-header-logout');
+        if (mobileHeaderLogout) {
+            mobileHeaderLogout.addEventListener('click', (e) => {
+                e.preventDefault();
+                window.patientLogout();
             });
         }
 
-        // --- NOVO: NAVEGAÇÃO INTERNA PELOS CARDS DO DASHBOARD ---
-        mainContent.addEventListener('click', (e) => {
-            const targetCard = e.target.closest('[data-page-target]');
-            if (targetCard) {
-                const page = targetCard.getAttribute('data-page-target');
-                if (page) {
-                    // 1. Atualiza visualmente o menu lateral (se encontrar o link)
-                    const allLinks = document.querySelectorAll('.sidebar-nav li');
-                    allLinks.forEach(item => item.classList.remove('active'));
-                    
-                    // Tenta achar o LI pelo atributo no próprio LI ou no A filho
-                    let sidebarLink = document.querySelector(`.sidebar-nav li[data-page="${page}"]`);
-                    if (!sidebarLink) {
-                        const anchor = document.querySelector(`.sidebar-nav li a[data-page="${page}"]`);
-                        if (anchor) sidebarLink = anchor.closest('li');
-                    }
-                    
-                    if (sidebarLink) sidebarLink.classList.add('active');
-
-                    // 2. Carrega a página DIRETAMENTE (sem depender do click no menu)
-                    window.loadPage(page);
-                }
-            }
+        // Navegação Sidebar
+        document.querySelectorAll('.sidebar-nav a[data-page]').forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                const page = link.getAttribute('data-page');
+                if (page) window.loadPage(page);
+            });
         });
 
-        // --- ADICIONA EVENTO DE CLIQUE PARA A NAVEGAÇÃO (DELEGAÇÃO) ---
-        const sidebarNavList = document.querySelector('.sidebar-nav ul');
-        if (sidebarNavList) {
-            sidebarNavList.addEventListener('click', (e) => {
-                const li = e.target.closest('li');
-                if (!li) return;
-
-                let page = li.getAttribute('data-page');
-                const childLink = li.querySelector('a');
-
-                // Fallback: verifica se o atributo está no link <a> filho
-                if (!page && childLink) {
-                    page = childLink.getAttribute('data-page');
-                }
-
-                if (!page) {
-                    // Se for link normal (href), deixa navegar
-                    if (childLink && childLink.getAttribute('href') && childLink.getAttribute('href') !== '#') {
-                        return; 
-                    }
-                    e.preventDefault();
-                    return;
-                }
-
-                e.preventDefault(); // Previne navegação padrão (SPA)
-
-                if (sidebar && sidebar.classList.contains('is-open')) {
-                    sidebar.classList.remove('is-open');
-                }
-
-                window.loadPage(page);
-            });
-        }
-
-        // --- INICIALIZAÇÃO DE TELA (Carrega a Visão Geral) ---
-        window.loadPage('patient_visao_geral.html');
-
-        // --- LÓGICA DA BOTTOM NAV E SHEET (MOBILE) ---
-        const bottomNavItems = document.querySelectorAll('.bottom-nav-item[data-target-page]');
-        bottomNavItems.forEach(item => {
+        // Navegação Bottom Nav Mobile (chama loadPage diretamente sem depender da sidebar)
+        document.querySelectorAll('.bottom-nav-item[data-target-page]').forEach(item => {
             item.addEventListener('click', (e) => {
                 e.preventDefault();
                 const targetPage = item.getAttribute('data-target-page');
-                document.querySelectorAll('.bottom-nav-item').forEach(b => b.classList.remove('active'));
-                item.classList.add('active');
-                const sidebarLink = document.querySelector(`.sidebar-nav a[data-page="${targetPage}"]`);
-                if (sidebarLink) sidebarLink.click();
+                if (targetPage) {
+                    window.loadPage(targetPage);
+                }
             });
         });
 
+        // Navegação por cards com data-page-target
+        mainContent.addEventListener('click', (e) => {
+            const targetCard = e.target.closest('[data-page-target]');
+            if (targetCard) {
+                e.preventDefault();
+                const page = targetCard.getAttribute('data-page-target');
+                const tab = targetCard.getAttribute('data-tab') || undefined;
+                if (page) window.loadPage(page, { tab });
+            }
+        });
+
+        // Bottom Sheet de Conta no Mobile
         const accountSheetOverlay = document.getElementById('account-sheet-overlay');
         const accountSheet = document.querySelector('.account-sheet');
         const closeSheetBtn = document.getElementById('close-account-sheet');
-        const trigger = document.getElementById('mobile-avatar-trigger');
-        if(trigger) {
-            trigger.addEventListener('click', (e) => {
-                e.stopPropagation();
+        const openSheet = (e) => {
+            if (e) e.stopPropagation();
+            if (accountSheetOverlay && accountSheet) {
                 accountSheetOverlay.classList.add('active');
                 setTimeout(() => accountSheet.classList.add('active'), 10);
+            }
+        };
+        const closeSheet = () => {
+            if (accountSheet) accountSheet.classList.remove('active');
+            if (accountSheetOverlay) setTimeout(() => accountSheetOverlay.classList.remove('active'), 300);
+        };
+
+        const avatarTrigger = document.getElementById('mobile-avatar-trigger');
+        const pillTrigger = document.getElementById('mobile-pill-trigger');
+        if (avatarTrigger) avatarTrigger.addEventListener('click', openSheet);
+        if (pillTrigger) pillTrigger.addEventListener('click', openSheet);
+        if (closeSheetBtn) closeSheetBtn.addEventListener('click', closeSheet);
+        if (accountSheetOverlay) {
+            accountSheetOverlay.addEventListener('click', (e) => {
+                if (e.target === accountSheetOverlay) closeSheet();
             });
         }
-        const closeSheet = () => {
-            if(accountSheet) accountSheet.classList.remove('active');
-            if(accountSheetOverlay) setTimeout(() => accountSheetOverlay.classList.remove('active'), 300);
-        };
-        if(closeSheetBtn) closeSheetBtn.addEventListener('click', closeSheet);
-        if(accountSheetOverlay) accountSheetOverlay.addEventListener('click', (e) => { if(e.target === accountSheetOverlay) closeSheet(); });
-
         document.querySelectorAll('.sheet-link[data-page]').forEach(link => {
             link.addEventListener('click', (e) => {
                 e.preventDefault();
                 const page = link.getAttribute('data-page');
-                const sidebarLink = document.querySelector(`.sidebar-nav a[data-page="${page}"]`);
-                if (sidebarLink) sidebarLink.click();
                 closeSheet();
+                if (page) window.loadPage(page);
             });
         });
         const btnLogoutSheet = document.getElementById('btn-logout-sheet');
-        if(btnLogoutSheet) btnLogoutSheet.addEventListener('click', () => document.getElementById('btn-logout').click());
+        if (btnLogoutSheet) {
+            btnLogoutSheet.addEventListener('click', () => {
+                closeSheet();
+                window.patientLogout();
+            });
+        }
 
-        // --- LÓGICA DE SMART SCROLL ---
+        // Smart Scroll Bottom Nav Mobile
         const scrollableContent = document.querySelector('.dashboard-main');
         const bottomNav = document.querySelector('.mobile-bottom-nav');
         if (window.innerWidth <= 992 && scrollableContent && bottomNav) {
@@ -857,17 +977,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 lastScrollY = currentScrollY <= 0 ? 0 : currentScrollY;
             }, { passive: true });
         }
-        
-        // Inicia o Pull to Refresh
-        if (window.setupPullToRefresh) window.setupPullToRefresh();
 
-        // Inicia Navegação por Swipe
+        if (window.setupPullToRefresh) window.setupPullToRefresh();
         if (window.setupSwipeNavigation) window.setupSwipeNavigation();
 
-    } // FIM initializeDashboard()
+        // Carrega última página salva ou Visão Geral
+        const initialPage = sessionStorage.getItem('yelo_last_patient_page') || 'patient_visao_geral.html';
+        window.loadPage(initialPage);
+    }
 
-    // -----------------------------------------------------
-    // 5. INÍCIO DA EXECUÇÃO
-    // -----------------------------------------------------
-    fetchPatientData(); 
+    fetchPatientData();
 });

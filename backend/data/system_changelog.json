@@ -1,5 +1,35 @@
 [
   {
+    "id": "change-git-1f79bfdb",
+    "date": "2026-12-10T00:38:56.000Z",
+    "commit": "1f79bfdb",
+    "author": "Anderson",
+    "title": "Novo: Usar bio real do profissional, foto maior e tags em pílula (resultados)",
+    "category": "Motor de Match",
+    "badgeColor": "#3b82f6",
+    "status": "Em Produção",
+    "summary": "usar bio real do profissional, foto maior e tags em pílula",
+    "description": "Commit registrado no repositório: \"feat(resultados): usar bio real do profissional, foto maior e tags em pílula\". Arquivos modificados: backend/.data/system_changelog.json, backend/data/system_changelog.json, backend/services/matchService.js, mobile/src/app/resultados.tsx, public/css/components/public_match_results.css (+3 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #1f79bfdb"
+    },
+    "after": {
+      "nova_versao": "usar bio real do profissional, foto maior e tags em pílula"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/data/system_changelog.json",
+      "backend/services/matchService.js",
+      "mobile/src/app/resultados.tsx",
+      "public/css/components/public_match_results.css",
+      "public/js/resultados.js",
+      "security/reports/gate_report.json",
+      "views/resultados.ejs"
+    ]
+  },
+  {
     "id": "change-git-e26bb7d0",
     "date": "2026-12-10T00:29:52.000Z",
     "commit": "e26bb7d0",

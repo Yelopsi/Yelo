@@ -17,12 +17,13 @@ import { Feather } from '@expo/vector-icons';
 import { useRouter, useSegments } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../contexts/AuthContext';
+import { useToast } from '../contexts/ToastContext';
 import { resolvePhotoUrl } from '../utils/imageUrl';
 
 interface ProfileSwitcherModalProps {
   visible: boolean;
   onClose: () => void;
-  currentRole?: 'admin' | 'psychologist';
+  currentRole?: 'admin' | 'psychologist' | 'patient';
 }
 
 export default function ProfileSwitcherModal({
@@ -33,6 +34,7 @@ export default function ProfileSwitcherModal({
   const router = useRouter();
   const segments = useSegments();
   const insets = useSafeAreaInsets();
+  const { showToast } = useToast();
   const {
     user,
     savedAccounts,
@@ -54,19 +56,29 @@ export default function ProfileSwitcherModal({
   // Identificação 100% precisa do perfil atualmente em exibição
   const inAdminRoute = segments.some((s) => s === '(admin)');
   const inTabsRoute = segments.some((s) => s === '(tabs)');
+  const inPatientRoute = segments.some((s) => s === '(paciente)');
 
   const isCurrentlyAdmin =
     currentRole === 'admin'
       ? true
-      : currentRole === 'psychologist'
+      : currentRole === 'psychologist' || currentRole === 'patient'
       ? false
       : inAdminRoute
       ? true
-      : inTabsRoute
+      : inTabsRoute || inPatientRoute
       ? false
       : user?.type === 'admin';
 
-  const isCurrentlyPsi = !isCurrentlyAdmin;
+  const isCurrentlyPatient =
+    currentRole === 'patient'
+      ? true
+      : currentRole === 'admin' || currentRole === 'psychologist'
+      ? false
+      : inPatientRoute
+      ? true
+      : !inAdminRoute && !inTabsRoute && user?.type === 'patient';
+
+  const isCurrentlyPsi = !isCurrentlyAdmin && !isCurrentlyPatient;
 
   const handleSelectRole = async (targetRole: 'admin' | 'psychologist') => {
     // Se já estiver na visão selecionada, apenas fecha o modal
@@ -83,7 +95,7 @@ export default function ProfileSwitcherModal({
       const destRoute = await switchRole(targetRole);
       router.replace(destRoute as any);
     } catch (err: any) {
-      Alert.alert('Erro ao alternar modo', err?.message || 'Tente novamente.');
+      showToast(err?.message || 'Erro ao alternar modo. Tente novamente.', 'error');
     }
   };
 
@@ -99,7 +111,7 @@ export default function ProfileSwitcherModal({
       const destRoute = await switchAccount(targetEmail);
       router.replace(destRoute as any);
     } catch (err: any) {
-      Alert.alert('Erro ao alternar conta', err?.message || 'Tente novamente.');
+      showToast(err?.message || 'Erro ao alternar conta. Tente novamente.', 'error');
     }
   };
 
@@ -303,8 +315,10 @@ export default function ProfileSwitcherModal({
                               borderColor: '#ffffff',
                             }}
                           >
-                            {isCurrentlyAdmin ? (
+                              {isCurrentlyAdmin ? (
                               <Feather name="shield" size={10} color="#FFEE8C" />
+                            ) : isCurrentlyPatient ? (
+                              <Text style={{ fontSize: 9 }}>👤</Text>
                             ) : (
                               <Text style={{ fontSize: 9 }}>🧠</Text>
                             )}
@@ -312,7 +326,11 @@ export default function ProfileSwitcherModal({
                         </View>
                         <View style={{ flex: 1 }}>
                           <Text style={{ fontFamily: 'Fraunces_700Bold', color: '#1B4332', fontSize: 16 }}>
-                            {isCurrentlyAdmin ? 'Painel do Administrador' : (user.nome || 'Painel do Psicólogo')}
+                            {isCurrentlyAdmin
+                              ? 'Painel do Administrador'
+                              : isCurrentlyPatient
+                              ? (user.nome || 'Painel do Paciente')
+                              : (user.nome || 'Painel do Psicólogo')}
                           </Text>
                           <Text
                             style={{
@@ -323,7 +341,7 @@ export default function ProfileSwitcherModal({
                               marginTop: 2,
                             }}
                           >
-                            {user.email} • {isCurrentlyAdmin ? '🛡️ Admin' : '🧠 Psicólogo'}
+                            {user.email} • {isCurrentlyAdmin ? '🛡️ Admin' : isCurrentlyPatient ? '👤 Paciente' : '🧠 Psicólogo'}
                           </Text>
                         </View>
                       </View>
@@ -422,7 +440,7 @@ export default function ProfileSwitcherModal({
                                 {accUser.nome || accUser.email}
                               </Text>
                               <Text style={{ fontFamily: 'Inter_400Regular', color: '#64748b', fontSize: 11 }}>
-                                {accUser.email} • {accUser.type === 'admin' ? '🛡️ Admin' : '🧠 Psicólogo'}
+                                {accUser.email} • {accUser.type === 'admin' ? '🛡️ Admin' : accUser.type === 'patient' ? '👤 Paciente' : '🧠 Psicólogo'}
                               </Text>
                             </View>
                           </TouchableOpacity>
