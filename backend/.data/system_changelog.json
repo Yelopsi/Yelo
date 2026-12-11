@@ -1,5 +1,57 @@
 [
   {
+    "id": "change-git-96af48c9",
+    "date": "2026-12-11T22:47:15.000Z",
+    "commit": "96af48c9",
+    "author": "Anderson",
+    "title": "Novo: Redesign completo, correcao de matches/favoritos, troca rapida e toast global em pilula (paciente)",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "redesign completo, correcao de matches/favoritos, troca rapida e toast global em pilula",
+    "description": "Commit registrado no repositório: \"feat(paciente): redesign completo, correcao de matches/favoritos, troca rapida e toast global em pilula\". Arquivos modificados: backend/.data/system_changelog.json, backend/controllers/matchController.js, backend/controllers/patientController.js, backend/data/system_changelog.json, backend/routes/patientRoutes.js (+25 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #96af48c9"
+    },
+    "after": {
+      "nova_versao": "redesign completo, correcao de matches/favoritos, troca rapida e toast global em pilula"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/controllers/matchController.js",
+      "backend/controllers/patientController.js",
+      "backend/data/system_changelog.json",
+      "backend/routes/patientRoutes.js",
+      "mobile/src/app/(paciente)/_layout.tsx",
+      "mobile/src/app/(paciente)/ajustes.tsx",
+      "mobile/src/app/(paciente)/conexoes.tsx",
+      "mobile/src/app/(paciente)/index.tsx",
+      "mobile/src/app/_layout.tsx",
+      "mobile/src/app/login.tsx",
+      "mobile/src/app/questionario.tsx",
+      "mobile/src/app/resultados.tsx",
+      "mobile/src/components/ProfileSwitcherModal.tsx",
+      "mobile/src/components/YeloToast.tsx",
+      "mobile/src/contexts/AuthContext.tsx",
+      "mobile/src/contexts/ToastContext.tsx",
+      "patient/patient.js",
+      "patient/patient_ajustes_hub.html",
+      "patient/patient_avaliacoes.html",
+      "patient/patient_conexoes_hub.html",
+      "patient/patient_dashboard.ejs",
+      "patient/patient_favoritos.html",
+      "patient/patient_matches.html",
+      "patient/patient_minha_conta.html",
+      "patient/patient_views.js",
+      "patient/patient_visao_geral.html",
+      "public/js/questionario.js",
+      "public/js/resultados.js",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
     "id": "change-git-1f79bfdb",
     "date": "2026-12-10T00:38:56.000Z",
     "commit": "1f79bfdb",

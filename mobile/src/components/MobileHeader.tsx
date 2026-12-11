@@ -1,21 +1,31 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, Image, TouchableOpacity, Platform } from 'react-native';
+import { View, Text, Image, TouchableOpacity, Platform, AppState } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../contexts/AuthContext';
 import { resolvePhotoUrl } from '../utils/imageUrl';
-import api from '../services/api';
 import ProfileSwitcherModal from './ProfileSwitcherModal';
 import VerifiedBadgeIcon from './VerifiedBadgeIcon';
+import {
+  getUnreadAnnouncementsCount,
+  refreshUnreadAnnouncementsCount,
+  setUnreadAnnouncementsCount,
+  subscribeUnreadAnnouncements,
+} from '../utils/announcementsBadge';
 
 export default function MobileHeader() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user, refreshUser, canAccessAdmin } = useAuth();
-  const [unreadCount, setUnreadCount] = useState<number>(0);
+  const [unreadCount, setUnreadCount] = useState<number>(() => getUnreadAnnouncementsCount());
   const [switcherVisible, setSwitcherVisible] = useState(false);
   const fotoUri = resolvePhotoUrl(user?.fotoUrl);
+
+  useEffect(() => {
+    const unsubscribe = subscribeUnreadAnnouncements(setUnreadCount);
+    return unsubscribe;
+  }, []);
 
   useEffect(() => {
     if (user && user.type === 'psychologist' && !user.fotoUrl) {
@@ -24,27 +34,27 @@ export default function MobileHeader() {
   }, [user?.type, user?.fotoUrl, refreshUser]);
 
   useEffect(() => {
-    let isMounted = true;
-    const fetchUnread = async () => {
-      try {
-        const res = await api.get(`/api/psychologists/me/announcements?t=${Date.now()}`);
-        if (isMounted && Array.isArray(res.data)) {
-          const unread = res.data.filter((a: any) => !a.read).length;
-          setUnreadCount(unread);
-        }
-      } catch {
-        // Silencioso
-      }
-    };
+    if (!user || user.type === 'patient') {
+      setUnreadAnnouncementsCount(0);
+      return;
+    }
 
-    fetchUnread();
-    const interval = setInterval(fetchUnread, 60000); // Atualiza periodicamente
+    refreshUnreadAnnouncementsCount();
+    const interval = setInterval(() => {
+      refreshUnreadAnnouncementsCount();
+    }, 60000);
+
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        refreshUnreadAnnouncementsCount();
+      }
+    });
 
     return () => {
-      isMounted = false;
       clearInterval(interval);
+      appStateSub.remove();
     };
-  }, []);
+  }, [user?.id, user?.type]);
 
   return (
     <>

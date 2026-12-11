@@ -12,10 +12,15 @@ import {
 } from 'react-native';
 import YeloScrollView from '../../components/YeloScrollView';
 import { Feather } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import api from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
+import { useToast } from '../../contexts/ToastContext';
+import {
+  refreshUnreadAnnouncementsCount,
+  setUnreadAnnouncementsCount,
+} from '../../utils/announcementsBadge';
 
 const BOTTOM_NAV_CLEARANCE = Platform.OS === 'ios' ? 102 : 96;
 const AVISOS_UPDATE_PILL_EXPIRES_MS = new Date('2026-12-15T23:59:59-03:00').getTime();
@@ -46,6 +51,7 @@ interface ParsedAvisoTarget {
 export default function AvisosScreen() {
   const router = useRouter();
   const { user } = useAuth();
+  const { showToast } = useToast();
 
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -141,6 +147,7 @@ export default function AvisosScreen() {
       setForumPostsById(fById);
       setForumPostsByTitle(fByTitle);
       setAvisos(rawAvisos);
+      setUnreadAnnouncementsCount(rawAvisos.filter((a) => !a.read).length);
     } catch (e) {
       console.warn('Erro ao carregar avisos:', e);
     } finally {
@@ -149,9 +156,11 @@ export default function AvisosScreen() {
     }
   }, []);
 
-  useEffect(() => {
-    fetchAnnouncements();
-  }, [fetchAnnouncements]);
+  useFocusEffect(
+    useCallback(() => {
+      fetchAnnouncements(false);
+    }, [fetchAnnouncements])
+  );
 
   useEffect(() => {
     let mounted = true;
@@ -208,10 +217,13 @@ export default function AvisosScreen() {
 
   const handleMarkAsRead = async (avisoId: number) => {
     try {
-      setAvisos((prev) =>
-        prev.map((a) => (a.id === avisoId ? { ...a, read: true } : a))
-      );
+      setAvisos((prev) => {
+        const next = prev.map((a) => (a.id === avisoId ? { ...a, read: true } : a));
+        setUnreadAnnouncementsCount(next.filter((a) => !a.read).length);
+        return next;
+      });
       await api.post(`/api/psychologists/me/announcements/${avisoId}/read`);
+      refreshUnreadAnnouncementsCount();
     } catch (e) {
       console.warn('Erro ao marcar aviso como lido:', e);
     }
@@ -225,14 +237,20 @@ export default function AvisosScreen() {
     try {
       setMarkingAll(true);
       setAvisos((prev) => prev.map((a) => ({ ...a, read: true })));
+      setUnreadAnnouncementsCount(0);
 
       await api.post('/api/psychologists/me/announcements/read-all', {
         avisoIds: Array.from(unreadIds),
       });
+      showToast('Todos os avisos foram marcados como lidos.', 'success');
+      refreshUnreadAnnouncementsCount();
     } catch (e) {
-      setAvisos((prev) =>
-        prev.map((a) => (unreadIds.has(a.id) ? { ...a, read: false } : a))
-      );
+      setAvisos((prev) => {
+        const reverted = prev.map((a) => (unreadIds.has(a.id) ? { ...a, read: false } : a));
+        setUnreadAnnouncementsCount(reverted.filter((a) => !a.read).length);
+        return reverted;
+      });
+      showToast('Não foi possível marcar os avisos como lidos.', 'error');
       console.warn('Erro ao marcar todos como lidos:', e);
     } finally {
       setMarkingAll(false);
