@@ -56,48 +56,33 @@ const initProfilePage = async () => {
                                 }
 
                                 // Recupera dados do visitante e sinais de sessão pro/admin se houver
-                                const guestPhone = localStorage.getItem('yelo_guest_phone');
                                 const guestName = localStorage.getItem('yelo_guest_name') || 'Visitante';
                                 const userType = localStorage.getItem('Yelo_user_type') || '';
                                 const knownPro = localStorage.getItem('yelo_known_pro') || '';
-                                const trackHeaders = { 'Content-Type': 'application/json' };
+                                const trackHeaders = {};
                                 const authToken = localStorage.getItem('Yelo_token');
                                 if (authToken && authToken !== 'cookie_auth_active') trackHeaders['Authorization'] = `Bearer ${authToken}`;
                                 if (userType) trackHeaders['X-Yelo-User-Type'] = userType;
                                 if (knownPro) trackHeaders['X-Yelo-Known-Pro'] = knownPro;
 
-                                // Não esperamos o fetch terminar para não atrasar o usuário
-                                fetch(`${BASE_URL}/api/psychologists/${profile.slug}/whatsapp-click`, {
-                                    method: 'POST',
-                                    credentials: 'include',
-                                    headers: trackHeaders,
-                                    body: JSON.stringify({
-                                        patientId,
-                                        guestPhone,
-                                        guestName,
-                                        user_type: userType || undefined,
-                                        known_pro: knownPro || undefined
-                                    })
-                                }).catch(() => {});
-                                
-                                // --- Tracking específico para o Modal PLG de Conversão ---
                                 let utmSource = 'organico';
                                 try {
                                     const globalUtms = JSON.parse(localStorage.getItem('yelo_global_utms') || '{}');
                                     utmSource = globalUtms.utm_source || 'organico';
                                 } catch(e) {}
-                                
-                                fetch(`${BASE_URL}/api/public/whatsapp-click-log`, {
-                                    method: 'POST',
+
+                                const abParams = new URLSearchParams();
+                                if (utmSource) abParams.append('utm_source', utmSource);
+                                if (guestName) abParams.append('guest_name', guestName);
+                                const searchId = sessionStorage.getItem('currentSearchId') || localStorage.getItem('yelo_current_search_id') || '';
+                                if (searchId) abParams.append('searchId', searchId);
+                                const clickSource = (new URLSearchParams(window.location.search).get('ref') === 'match') ? 'profile_click_funnel' : 'direct_view';
+                                abParams.append('source', clickSource);
+
+                                // Endpoint unificado (fonte única de verdade para cliques, gamificação e feedback)
+                                fetch(`${BASE_URL}/api/public/whatsapp/link/${profile.id}?${abParams.toString()}`, {
                                     credentials: 'include',
-                                    headers: trackHeaders,
-                                    body: JSON.stringify({
-                                        psychologistId: profile.id,
-                                        guestName,
-                                        utmSource,
-                                        user_type: userType || undefined,
-                                        known_pro: knownPro || undefined
-                                    })
+                                    headers: trackHeaders
                                 }).catch(() => {});
                                 
                             } catch (err) {

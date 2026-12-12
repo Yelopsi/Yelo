@@ -1077,16 +1077,42 @@ exports.sendFeedbackRequestEmail = async (user, guestName) => {
     }));
 };
 
-exports.sendWeeklyPerformanceEmail = async (user, matchesCount, profileViewsCount, topTheme) => {
+exports.sendWeeklyPerformanceEmail = async (user, matchesCount, profileViewsCount, topTheme, options = {}) => {
     const title = 'Veja como o seu perfil repercutiu nesta semana ✨';
+    const frontendUrl = process.env.FRONTEND_URL || 'https://www.yelopsi.com.br';
     const psiName = escapeHtml(getPsiFirstName(user));
     const safeMatches = Math.max(0, parseInt(matchesCount || 0, 10) || 0);
     const safeViews = Math.max(0, parseInt(profileViewsCount || 0, 10) || 0);
-    const hasActivity = safeMatches > 0 || safeViews > 0;
+    const safeClicks = Math.max(0, parseInt(options.whatsappClicksCount || 0, 10) || 0);
+    const prevMatches = Math.max(0, parseInt(options.previousMatchesCount || 0, 10) || 0);
+    const matchesDeltaPercent = options.matchesDeltaPercent !== undefined && options.matchesDeltaPercent !== null
+        ? Number(options.matchesDeltaPercent)
+        : (prevMatches > 0 ? Math.round(((safeMatches - prevMatches) / prevMatches) * 100) : null);
+    const peerAverage7d = Number(options.peerAverage7d || 0);
+    const topThemes = Array.isArray(options.topThemes) ? options.topThemes.filter(Boolean).slice(0, 3) : [];
+    const forumDigest = options.forumDigest || null;
+
+    const hasActivity = safeMatches > 0 || safeViews > 0 || safeClicks > 0;
     const safeTheme = topTheme ? escapeHtml(topTheme) : '';
 
+    let matchDeltaHtml = '';
+    if (prevMatches > 0 && matchesDeltaPercent !== null) {
+        if (matchesDeltaPercent > 0) {
+            matchDeltaHtml = `<div style="display:inline-block; margin-top:4px; margin-bottom:4px; padding:2px 8px; border-radius:999px; background-color:#DCFCE7; color:#15803D; font-size:11px; font-weight:700;">▲ +${matchesDeltaPercent}% vs sem. ant.</div>`;
+        } else if (matchesDeltaPercent < 0) {
+            matchDeltaHtml = `<div style="display:inline-block; margin-top:4px; margin-bottom:4px; padding:2px 8px; border-radius:999px; background-color:#FEF2F2; color:#B91C1C; font-size:11px; font-weight:700;">▼ ${matchesDeltaPercent}% vs sem. ant.</div>`;
+        } else {
+            matchDeltaHtml = `<div style="display:inline-block; margin-top:4px; margin-bottom:4px; padding:2px 8px; border-radius:999px; background-color:#F1F5F9; color:#475569; font-size:11px; font-weight:700;">• Estável vs sem. ant.</div>`;
+        }
+    } else if (safeMatches > 0) {
+        matchDeltaHtml = `<div style="display:inline-block; margin-top:4px; margin-bottom:4px; padding:2px 8px; border-radius:999px; background-color:#DCFCE7; color:#15803D; font-size:11px; font-weight:700;">✨ Em destaque</div>`;
+    }
+
     let destaqueText;
-    if (hasActivity && safeTheme) {
+    if (topThemes.length > 1) {
+        const escapedList = topThemes.map(t => `<strong>${escapeHtml(t)}</strong>`).join(', ');
+        destaqueText = `Seu perfil apareceu com mais frequência para buscas por ${escapedList}.`;
+    } else if (hasActivity && safeTheme) {
         destaqueText = `Seu consultório esteve em destaque em buscas por <strong>${safeTheme}</strong>.`;
     } else if (hasActivity) {
         destaqueText = `Seu consultório esteve em evidência nas buscas qualificadas da nossa rede nesta semana.`;
@@ -1094,41 +1120,150 @@ exports.sendWeeklyPerformanceEmail = async (user, matchesCount, profileViewsCoun
         destaqueText = `Seu perfil segue ativo nas buscas da plataforma. Manter seus temas e horários atualizados amplia seu alcance nas próximas indicações.`;
     }
 
-    const tipText = safeViews > 0
-        ? `Você teve visualizações nesta semana: responder a perguntas de pacientes ou colegas no Fórum constrói autoridade instantânea e deixa o seu perfil em evidência para toda a comunidade.`
-        : `Responder a perguntas de pacientes ou colegas no Fórum e manter sua apresentação e agenda atualizadas aumenta a relevância do seu perfil para novas recomendações.`;
+    let benchmarkHtml = '';
+    if (peerAverage7d > 0) {
+        const peerFormatted = peerAverage7d.toLocaleString('pt-BR', {
+            minimumFractionDigits: peerAverage7d % 1 === 0 ? 0 : 1,
+            maximumFractionDigits: 1
+        });
+        const benchText = safeMatches >= peerAverage7d
+            ? `Suas <strong>${safeMatches} aparições no Match</strong> estão acima ou na média dos perfis ativos nesta semana (<strong>${peerFormatted}</strong>).`
+            : `A média dos perfis ativos nesta semana foi de <strong>${peerFormatted} aparições no Match</strong>. Manter perfil completo e presença na Comunidade ajuda a subir no ranking.`;
+        benchmarkHtml = `
+            <div style="background-color: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 12px; padding: 12px 16px; margin-bottom: 14px;">
+                <p style="margin: 0; font-size: 13px; color: #166534; line-height: 1.45;">
+                    📊 <strong>Comparativo semanal:</strong> ${benchText}
+                </p>
+            </div>
+        `;
+    }
+
+    let forumHtml = '';
+    if (forumDigest && forumDigest.mode === 'unanswered_own_topic') {
+        const safePostTitle = escapeHtml(forumDigest.postTitle || 'Seu tópico no Fórum');
+        const safeCommenter = escapeHtml(forumDigest.latestCommenterName || 'Um(a) colega');
+        const safeSnippet = escapeHtml(forumDigest.latestCommentSnippet || '');
+        const pendingCount = Math.max(1, parseInt(forumDigest.pendingCommentsCount || 1, 10) || 1);
+        const postUrl = `${frontendUrl}/psi/psi_dashboard?page=psi_forum.html&postId=${encodeURIComponent(forumDigest.postId)}`;
+
+        forumHtml = `
+            <div style="background-color: #F8FAF7; border: 1px solid #C7E0D0; border-left: 4px solid #1B4332; border-radius: 14px; padding: 18px 20px; margin: 22px 0;">
+                <span style="font-size: 11px; font-weight: 700; color: #166534; text-transform: uppercase; letter-spacing: 0.5px;">💬 No Fórum de Psicólogos</span>
+                <p style="margin: 8px 0 6px 0; font-size: 15px; font-weight: 700; color: #1B4332;">
+                    ${pendingCount === 1 ? 'Um colega comentou no seu tópico e aguarda sua resposta:' : `${pendingCount} comentários novos no seu tópico:`}
+                </p>
+                <p style="margin: 0 0 10px 0; font-size: 14px; font-weight: 600; color: #0F172A;">
+                    “${safePostTitle}”
+                </p>
+                ${safeSnippet ? `
+                <div style="background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px;">
+                    <p style="margin: 0; font-size: 13px; color: #334155; line-height: 1.5;">
+                        <strong>${safeCommenter}:</strong> "${safeSnippet}"
+                    </p>
+                </div>` : ''}
+                <p style="margin: 0 0 14px 0; font-size: 12.5px; color: #475569; line-height: 1.45;">
+                    Responder aos colegas mantém a troca viva e soma pontos em <strong>Engajamento &amp; Comunidade</strong> na sua Força do Perfil.
+                </p>
+                <a href="${postUrl}" style="display: inline-block; background-color: #1B4332; color: #FFEE8C; text-decoration: none; font-weight: 700; font-size: 13px; padding: 10px 18px; border-radius: 999px;">Responder no meu tópico &rarr;</a>
+            </div>
+        `;
+    } else if (forumDigest && forumDigest.mode === 'ongoing_discussion') {
+        const safePostTitle = escapeHtml(forumDigest.postTitle || 'Discussão no Fórum');
+        const safeCommenter = escapeHtml(forumDigest.latestCommenterName || 'Um(a) colega');
+        const safeSnippet = escapeHtml(forumDigest.latestCommentSnippet || '');
+        const newReplies = Math.max(1, parseInt(forumDigest.newRepliesCount || 1, 10) || 1);
+        const postUrl = `${frontendUrl}/psi/psi_dashboard?page=psi_forum.html&postId=${encodeURIComponent(forumDigest.postId)}`;
+
+        forumHtml = `
+            <div style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-left: 4px solid #0284C7; border-radius: 14px; padding: 18px 20px; margin: 22px 0;">
+                <span style="font-size: 11px; font-weight: 700; color: #0369A1; text-transform: uppercase; letter-spacing: 0.5px;">💬 A conversa continuou no Fórum</span>
+                <p style="margin: 8px 0 6px 0; font-size: 15px; font-weight: 700; color: #0F172A;">
+                    “${safePostTitle}”
+                </p>
+                <p style="margin: 0 0 10px 0; font-size: 13px; color: #475569;">
+                    ${newReplies === 1 ? 'Houve 1 nova resposta após o seu comentário:' : `Foram publicados ${newReplies} novos comentários após a sua participação:`}
+                </p>
+                ${safeSnippet ? `
+                <div style="background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 10px; padding: 10px 12px; margin-bottom: 14px;">
+                    <p style="margin: 0; font-size: 13px; color: #334155; line-height: 1.5;">
+                        <strong>${safeCommenter}:</strong> "${safeSnippet}"
+                    </p>
+                </div>` : ''}
+                <a href="${postUrl}" style="display: inline-block; background-color: #1B4332; color: #FFFFFF; text-decoration: none; font-weight: 700; font-size: 13px; padding: 10px 18px; border-radius: 999px;">Voltar para a discussão &rarr;</a>
+            </div>
+        `;
+    } else if (forumDigest && forumDigest.mode === 'hot_topics' && Array.isArray(forumDigest.topics) && forumDigest.topics.length > 0) {
+        const topicsHtml = forumDigest.topics.map(t => {
+            const safePostTitle = escapeHtml(t.postTitle || 'Discussão no Fórum');
+            const safeCat = escapeHtml(t.category || 'Fórum');
+            const count = Math.max(1, parseInt(t.commentCount || 1, 10) || 1);
+            const postUrl = `${frontendUrl}/psi/psi_dashboard?page=psi_forum.html&postId=${encodeURIComponent(t.postId)}`;
+            return `
+                <div style="background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 10px; padding: 11px 14px; margin-bottom: 8px;">
+                    <a href="${postUrl}" style="color: #1B4332; text-decoration: none; font-weight: 700; font-size: 13.5px; display: block; margin-bottom: 3px;">${safePostTitle} &rarr;</a>
+                    <span style="font-size: 11.5px; color: #64748B;">${safeCat} • ${count} ${count === 1 ? 'comentário' : 'comentários'} recentes</span>
+                </div>
+            `;
+        }).join('');
+
+        forumHtml = `
+            <div style="background-color: #F8FAF7; border: 1px solid #E2EADF; border-left: 4px solid #1B4332; border-radius: 14px; padding: 18px 20px; margin: 22px 0;">
+                <span style="font-size: 11px; font-weight: 700; color: #166534; text-transform: uppercase; letter-spacing: 0.5px;">💬 Em alta no Fórum de Psicólogos</span>
+                <p style="margin: 8px 0 12px 0; font-size: 14px; color: #1E293B; line-height: 1.45;">
+                    Confira as discussões mais comentadas pelos colegas nesta semana e deixe seu olhar clínico (participar também fortalece sua <strong>Força do Perfil</strong>):
+                </p>
+                ${topicsHtml}
+            </div>
+        `;
+    }
+
+    const tipText = safeClicks > 0
+        ? `Você já recebeu ${safeClicks} ${safeClicks === 1 ? 'clique' : 'cliques'} no WhatsApp esta semana. Manter sua agenda pública atualizada e interagir no Fórum ajuda a sustentar esse ritmo de contatos.`
+        : safeViews > 0
+        ? `Você recebeu visitas no seu perfil nesta semana: revisar as primeiras linhas da bio, ativar horários na Agenda Pública e participar do Fórum ajuda a converter visitas em mensagens no WhatsApp.`
+        : `Responder a dúvidas de pacientes na Comunidade, interagir com colegas no Fórum e manter sua bio e agenda atualizadas aumenta a relevância do seu perfil no Match.`;
 
     const content = `
         <p>Olá, <strong>${psiName}</strong>, tudo bem?</p>
-        <p>Acreditamos que a gestão do seu consultório precisa ser transparente e leve. Por isso, reunimos os dados de posicionamento do seu perfil na Yelo nos últimos 7 dias.</p>
-        <p>Mesmo quando o WhatsApp não toca imediatamente, a plataforma continua trabalhando ativamente para conectar seu nome aos pacientes certos.</p>
+        <p>Acreditamos que a gestão do seu consultório precisa ser transparente e leve. Por isso, reunimos os dados reais de posicionamento do seu perfil na Yelo nos últimos <strong>7 dias</strong>.</p>
         
         <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" class="kpi-table" style="margin: 22px 0 16px 0;">
             <tr class="kpi-row">
-                <td class="kpi-col" width="48%" valign="top" style="background-color: #F8FAF7; border: 1px solid #E2EADF; border-radius: 14px; padding: 16px 18px; vertical-align: top; box-sizing: border-box;">
-                    <span style="font-size: 11px; font-weight: 700; color: #166534; text-transform: uppercase; letter-spacing: 0.5px;">🎯 Matches Inteligentes</span>
-                    <div style="font-size: 28px; font-weight: 800; color: #1B4332; margin: 6px 0 2px 0; font-family: -apple-system, BlinkMacSystemFont, sans-serif;">${safeMatches}</div>
-                    <p style="margin: 0; font-size: 12px; color: #64748B; line-height: 1.4;">Pacientes cujo momento clínico combinou com sua abordagem.</p>
+                <td class="kpi-col" width="31%" valign="top" style="background-color: #F8FAF7; border: 1px solid #E2EADF; border-radius: 14px; padding: 14px 14px; vertical-align: top; box-sizing: border-box;">
+                    <span style="font-size: 10.5px; font-weight: 700; color: #166534; text-transform: uppercase; letter-spacing: 0.4px;">🎯 Aparições no Match</span>
+                    <div style="font-size: 26px; font-weight: 800; color: #1B4332; margin: 6px 0 2px 0; font-family: -apple-system, BlinkMacSystemFont, sans-serif;">${safeMatches}</div>
+                    ${matchDeltaHtml}
+                    <p style="margin: 4px 0 0 0; font-size: 11.5px; color: #64748B; line-height: 1.35;">Exibições nos resultados dos pacientes.</p>
                 </td>
-                <td class="kpi-spacer" width="4%" style="width: 4%; font-size: 0; line-height: 0;">&nbsp;</td>
-                <td class="kpi-col" width="48%" valign="top" style="background-color: #F8FAF7; border: 1px solid #E2EADF; border-radius: 14px; padding: 16px 18px; vertical-align: top; box-sizing: border-box;">
-                    <span style="font-size: 11px; font-weight: 700; color: #166534; text-transform: uppercase; letter-spacing: 0.5px;">👀 Visualizações</span>
-                    <div style="font-size: 28px; font-weight: 800; color: #1B4332; margin: 6px 0 2px 0; font-family: -apple-system, BlinkMacSystemFont, sans-serif;">${safeViews}</div>
-                    <p style="margin: 0; font-size: 12px; color: #64748B; line-height: 1.4;">Visitas completas à sua biografia, formação e horários.</p>
+                <td class="kpi-spacer" width="3.5%" style="width: 3.5%; font-size: 0; line-height: 0;">&nbsp;</td>
+                <td class="kpi-col" width="31%" valign="top" style="background-color: #F8FAF7; border: 1px solid #E2EADF; border-radius: 14px; padding: 14px 14px; vertical-align: top; box-sizing: border-box;">
+                    <span style="font-size: 10.5px; font-weight: 700; color: #166534; text-transform: uppercase; letter-spacing: 0.4px;">👀 Visitas no Perfil</span>
+                    <div style="font-size: 26px; font-weight: 800; color: #1B4332; margin: 6px 0 2px 0; font-family: -apple-system, BlinkMacSystemFont, sans-serif;">${safeViews}</div>
+                    <p style="margin: 4px 0 0 0; font-size: 11.5px; color: #64748B; line-height: 1.35;">Pacientes que abriram sua página completa.</p>
+                </td>
+                <td class="kpi-spacer" width="3.5%" style="width: 3.5%; font-size: 0; line-height: 0;">&nbsp;</td>
+                <td class="kpi-col" width="31%" valign="top" style="background-color: #ECFDF5; border: 1px solid #A7F3D0; border-radius: 14px; padding: 14px 14px; vertical-align: top; box-sizing: border-box;">
+                    <span style="font-size: 10.5px; font-weight: 700; color: #047857; text-transform: uppercase; letter-spacing: 0.4px;">💬 Cliques WhatsApp</span>
+                    <div style="font-size: 26px; font-weight: 800; color: #047857; margin: 6px 0 2px 0; font-family: -apple-system, BlinkMacSystemFont, sans-serif;">${safeClicks}</div>
+                    <p style="margin: 4px 0 0 0; font-size: 11.5px; color: #065F46; line-height: 1.35;">Pacientes que clicaram para conversar.</p>
                 </td>
             </tr>
         </table>
 
-        <div style="background-color: #FEF9EE; border: 1px solid #FDE68A; border-radius: 12px; padding: 14px 18px; margin-bottom: 24px;">
-            <p style="margin: 0; font-size: 13px; color: #92400E; font-weight: 500;">
+        ${benchmarkHtml}
+
+        <div style="background-color: #FEF9EE; border: 1px solid #FDE68A; border-radius: 12px; padding: 14px 18px; margin-bottom: 18px;">
+            <p style="margin: 0; font-size: 13px; color: #92400E; font-weight: 500; line-height: 1.45;">
                 ⭐ <strong>Destaque da semana:</strong> ${destaqueText}
             </p>
         </div>
 
+        ${forumHtml}
+
         <p style="font-weight: 600; color: #1B4332; margin-bottom: 8px;">Dica para impulsionar suas conexões:</p>
         <p>${tipText}</p>
         
-        ${emailCtaBtn(`${process.env.FRONTEND_URL || 'https://www.yelopsi.com.br'}/psi/psi_dashboard?page=psi_forum.html`, 'Acessar Meu Hub de Evolução')}
+        ${emailCtaBtn(`${frontendUrl}/psi/psi_dashboard?page=psi_analytics.html`, 'Ver Métricas Completas')}
     `;
     return await sendEmail(user.email, '📊 Veja o desempenho do seu perfil na Yelo nesta semana!', getBaseTemplate(title, content, { 
         tagText: '● Relatório Semanal',
@@ -1199,6 +1334,54 @@ exports.sendForumReplyEmail = async (targetUser, senderName, commentContent, pos
         tagColor: '#F0FDF4',
         toEmail: targetUser.email
     }));
+};
+
+exports.sendForumAwaitingReplyReminderEmail = async (targetUser, { postId, postTitle, commentsCount, commentsPreview = [] } = {}) => {
+    const frontendUrl = process.env.FRONTEND_URL || 'https://www.yelopsi.com.br';
+    const postLink = `${frontendUrl}/psi/psi_dashboard?page=psi_forum.html&postId=${encodeURIComponent(postId || '')}`;
+    const title = 'Colegas aguardam seu retorno no Fórum 💬';
+    const psiName = escapeHtml(getPsiFirstName(targetUser));
+    const safeTitle = escapeHtml(postTitle || 'Seu tópico no Fórum');
+    const count = Math.max(1, parseInt(commentsCount || commentsPreview.length || 1, 10) || 1);
+    const subject = `💬 ${count === 1 ? '1 colega comentou' : `${count} colegas comentaram`} no seu tópico no Fórum da Yelo`;
+
+    const previewItems = (Array.isArray(commentsPreview) ? commentsPreview : []).slice(0, 3);
+    const previewsHtml = previewItems.length > 0
+        ? previewItems.map(item => {
+            const safeAuthor = escapeHtml(item.authorName || 'Um(a) colega');
+            const safeSnippet = escapeHtml(item.snippet || '');
+            return `
+                <div style="background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 10px; padding: 11px 14px; margin-bottom: 8px;">
+                    <p style="margin: 0 !important; font-size: 13.5px !important; color: #334155 !important; line-height: 1.55 !important;">
+                        <strong>${safeAuthor}:</strong> "${safeSnippet}"
+                    </p>
+                </div>
+            `;
+        }).join('')
+        : '';
+
+    const content = `
+        <p><strong>${psiName}</strong>, toda boa conversa fortalece a nossa profissão.</p>
+        <p>${count === 1 ? 'Um colega comentou' : `${count} colegas comentaram`} no seu post <strong>“${safeTitle}”</strong>. Que tal voltar por lá e continuar esse diálogo?</p>
+
+        <div style="background-color: #F8FAF7; border: 1px solid #C7E0D0; border-left: 4px solid #1B4332; border-radius: 14px; padding: 18px 20px; margin: 22px 0;">
+            <span style="display: block; font-size: 11px; font-weight: 700; color: #166534; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px;">
+                💬 ${count === 1 ? '1 comentário aguardando você' : `${count} comentários aguardando você`}
+            </span>
+            ${previewsHtml}
+            <p style="margin: 8px 0 0 0 !important; font-size: 12.5px !important; color: #475569 !important; line-height: 1.45 !important;">
+                Responder aos colegas mantém a troca clínica viva e soma pontos em <strong>Engajamento &amp; Comunidade</strong> na sua Força do Perfil.
+            </p>
+        </div>
+
+        ${emailCtaBtn(postLink, 'Responder aos colegas no tópico')}
+    `;
+
+    return await sendEmail(targetUser.email, subject, getBaseTemplate(title, content, {
+        tagText: '● Fórum Yelo Psi',
+        tagColor: '#F0FDF4',
+        toEmail: targetUser.email
+    }), { priority: 'normal' });
 };
 
 /**

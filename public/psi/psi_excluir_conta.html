@@ -541,8 +541,8 @@
                 if(resStats.ok) {
                     const stats = await resStats.json();
 
-                    const profileViews = stats.profileViews || stats.profileAppearances || 0;
-                    const matchImpressions = stats.matchImpressions > 0 ? stats.matchImpressions : profileViews;
+                    const profileViews = stats.profileViews || 0;
+                    const matchImpressions = stats.matchImpressions || 0;
 
                     document.getElementById('stat-whatsapp-clicks').textContent = (stats.whatsappClicks || 0).toLocaleString('pt-BR');
                     document.getElementById('stat-profile-views').textContent = profileViews.toLocaleString('pt-BR');

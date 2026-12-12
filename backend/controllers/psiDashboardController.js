@@ -3,8 +3,20 @@
 const db = require('../models');
 const { Op } = require('sequelize');
 const gamificationService = require('../services/gamificationService');
-const { resolveActor } = require('../utils/actorClassifier');
+const {
+    resolveActor,
+    LOGGED_NON_PATIENT_TYPES,
+    UNLOGGED_NON_PATIENT_TYPES
+} = require('../utils/actorClassifier');
 const pricingLaunch = require('../utils/pricingLaunch');
+const { normalizeTheme: normalizeMatchTheme } = require('../services/matchService');
+
+const NON_PATIENT_ACTORS = Array.from(new Set([
+    ...LOGGED_NON_PATIENT_TYPES,
+    ...UNLOGGED_NON_PATIENT_TYPES,
+    'internal',
+    'team'
+]));
 
 const PEER_DISPLAY_MATCHES_OFFSET = 20;
 const PEER_DISPLAY_CLICKS_OFFSET = 10;
@@ -583,6 +595,7 @@ exports.getStats = async (req, res) => {
                 xpHistory: [],
                 todayStats: null,
                 last7DaysStats: null,
+                last30DaysStats: null,
                 profileViewsMatch: null,
                 profileViewsDirect: null,
                 whatsappMatch: null,
@@ -613,7 +626,7 @@ exports.getStats = async (req, res) => {
         const psiTemas = psychologist?.temas_atuacao || [];
 
         let dateCondition = "";
-        const replacements = { psiId: psychologistId };
+        const replacements = { psiId: psychologistId, nonPatientActors: NON_PATIENT_ACTORS };
 
         if (period === 'last30days') {
             dateCondition = `AND "createdAt" >= NOW() - INTERVAL '30 days'`;
@@ -627,18 +640,78 @@ exports.getStats = async (req, res) => {
             replacements.psiTemas = psiTemas;
         }
 
+        const runClicksQuery = (colName, withDealClosed) => {
+            const convertedSql = withDealClosed
+                ? `COUNT(*) FILTER (WHERE "dealClosed" IN ('yes', 'started')) as converted_total, COUNT(*) FILTER (WHERE "createdAt" >= NOW() - INTERVAL '30 days' AND "dealClosed" IN ('yes', 'started')) as converted_30d`
+                : `0 as converted_total, 0 as converted_30d`;
+            return db.sequelize.query(
+                `SELECT COUNT(*) as total,
+                        COUNT(*) FILTER (WHERE source IN ('match', 'profile_click_funnel', 'match_card')) as match_clicks,
+                        COUNT(*) FILTER (WHERE source IS NULL OR source NOT IN ('match', 'profile_click_funnel', 'match_card')) as direct_clicks,
+                        COUNT(*) FILTER (WHERE "createdAt" >= (NOW() AT TIME ZONE 'America/Sao_Paulo')::date) as today,
+                        COUNT(*) FILTER (WHERE "createdAt" >= NOW() - INTERVAL '7 days') as last_7d,
+                        COUNT(*) FILTER (WHERE "createdAt" >= NOW() - INTERVAL '30 days') as total_30d,
+                        COUNT(*) FILTER (WHERE "createdAt" >= NOW() - INTERVAL '30 days' AND source IN ('match', 'profile_click_funnel', 'match_card')) as match_clicks_30d,
+                        COUNT(*) FILTER (WHERE "createdAt" >= NOW() - INTERVAL '30 days' AND (source IS NULL OR source NOT IN ('match', 'profile_click_funnel', 'match_card'))) as direct_clicks_30d,
+                        ${convertedSql}
+                 FROM "WhatsAppClickLogs"
+                 WHERE "${colName}" = :psiId ${dateCondition}`,
+                { replacements, type: db.sequelize.QueryTypes.SELECT }
+            );
+        };
+
+        const runAppearancesQuery = (colName, withActorFilter) => {
+            const actorClause = withActorFilter
+                ? `AND COALESCE("actor_type", 'patient') NOT IN (:nonPatientActors)`
+                : '';
+            return db.sequelize.query(
+                `SELECT COUNT(*) as total,
+                        COUNT(*) FILTER (WHERE source IN ('match', 'profile_click_funnel', 'match_card')) as match_views,
+                        COUNT(*) FILTER (WHERE source IS NULL OR source NOT IN ('match', 'profile_click_funnel', 'match_card')) as direct_views,
+                        COUNT(*) FILTER (WHERE "createdAt" >= (NOW() AT TIME ZONE 'America/Sao_Paulo')::date) as today,
+                        COUNT(*) FILTER (WHERE "createdAt" >= NOW() - INTERVAL '7 days') as last_7d,
+                        COUNT(*) FILTER (WHERE "createdAt" >= NOW() - INTERVAL '30 days') as total_30d,
+                        COUNT(*) FILTER (WHERE "createdAt" >= NOW() - INTERVAL '30 days' AND source IN ('match', 'profile_click_funnel', 'match_card')) as match_views_30d,
+                        COUNT(*) FILTER (WHERE "createdAt" >= NOW() - INTERVAL '30 days' AND (source IS NULL OR source NOT IN ('match', 'profile_click_funnel', 'match_card'))) as direct_views_30d
+                 FROM "ProfileAppearanceLogs"
+                 WHERE "${colName}" = :psiId ${dateCondition} ${actorClause}`,
+                { replacements, type: db.sequelize.QueryTypes.SELECT }
+            );
+        };
+
+        const runMatchesQuery = (colName) => db.sequelize.query(
+            `SELECT COUNT(*) as total,
+                    COUNT(*) FILTER (WHERE "createdAt" >= (NOW() AT TIME ZONE 'America/Sao_Paulo')::date) as today,
+                    COUNT(*) FILTER (WHERE "createdAt" >= NOW() - INTERVAL '7 days') as last_7d,
+                    COUNT(*) FILTER (WHERE "createdAt" >= NOW() - INTERVAL '30 days') as total_30d
+             FROM "MatchEvents"
+             WHERE "${colName}" = :psiId ${dateCondition}`,
+            { replacements, type: db.sequelize.QueryTypes.SELECT }
+        );
+
         const [
             clicksResult, appearancesResult, favoritesResult,
             xpHistoryResult, community, matchesResult,
-            topDemands
+            topDemands, peerOpportunityStats
         ] = await Promise.all([
-            db.sequelize.query(`SELECT COUNT(*) as total, COUNT(*) FILTER (WHERE source = 'match' OR source = 'profile_click_funnel') as match_clicks, COUNT(*) FILTER (WHERE source = 'direct_view' OR source IS NULL) as direct_clicks, COUNT(*) FILTER (WHERE "createdAt" >= (NOW() AT TIME ZONE 'America/Sao_Paulo')::date) as today, COUNT(*) FILTER (WHERE "createdAt" >= NOW() - INTERVAL '7 days') as last_7d FROM "WhatsAppClickLogs" WHERE "psychologistId" = :psiId ${dateCondition}`, { replacements, type: db.sequelize.QueryTypes.SELECT }).catch(() => db.sequelize.query(`SELECT COUNT(*) as total, COUNT(*) FILTER (WHERE source = 'match' OR source = 'profile_click_funnel') as match_clicks, COUNT(*) FILTER (WHERE source = 'direct_view' OR source IS NULL) as direct_clicks, COUNT(*) FILTER (WHERE "createdAt" >= (NOW() AT TIME ZONE 'America/Sao_Paulo')::date) as today, COUNT(*) FILTER (WHERE "createdAt" >= NOW() - INTERVAL '7 days') as last_7d FROM "WhatsAppClickLogs" WHERE "PsychologistId" = :psiId ${dateCondition}`, { replacements, type: db.sequelize.QueryTypes.SELECT })).catch(err => [{ total: 0, match_clicks: 0, direct_clicks: 0, today: 0, last_7d: 0 }]),
-            db.sequelize.query(`SELECT COUNT(*) as total, COUNT(*) FILTER (WHERE source = 'match' OR source = 'profile_click_funnel') as match_views, COUNT(*) FILTER (WHERE source = 'direct_view' OR source IS NULL) as direct_views, COUNT(*) FILTER (WHERE "createdAt" >= (NOW() AT TIME ZONE 'America/Sao_Paulo')::date) as today, COUNT(*) FILTER (WHERE "createdAt" >= NOW() - INTERVAL '7 days') as last_7d FROM "ProfileAppearanceLogs" WHERE "psychologistId" = :psiId ${dateCondition}`, { replacements, type: db.sequelize.QueryTypes.SELECT }).catch(() => db.sequelize.query(`SELECT COUNT(*) as total, COUNT(*) FILTER (WHERE source = 'match' OR source = 'profile_click_funnel') as match_views, COUNT(*) FILTER (WHERE source = 'direct_view' OR source IS NULL) as direct_views, COUNT(*) FILTER (WHERE "createdAt" >= (NOW() AT TIME ZONE 'America/Sao_Paulo')::date) as today, COUNT(*) FILTER (WHERE "createdAt" >= NOW() - INTERVAL '7 days') as last_7d FROM "ProfileAppearanceLogs" WHERE "PsychologistId" = :psiId ${dateCondition}`, { replacements, type: db.sequelize.QueryTypes.SELECT })).catch(err => [{ total: 0, match_views: 0, direct_views: 0, today: 0, last_7d: 0 }]),
-            db.sequelize.query(`SELECT COUNT(*) as count FROM "PatientFavorites" WHERE "PsychologistId" = :psiId`, { replacements, type: db.sequelize.QueryTypes.SELECT }).catch(() => db.sequelize.query(`SELECT COUNT(*) as count FROM "PatientFavorites" WHERE "psychologistId" = :psiId`, { replacements, type: db.sequelize.QueryTypes.SELECT })).catch(err => [{ count: 0 }]),
-            db.sequelize.query(`SELECT TO_CHAR("createdAt", 'YYYY-MM-DD') as date, SUM("points") as points FROM "GamificationLogs" WHERE "psychologistId" = :psiId ${dateCondition} GROUP BY TO_CHAR("createdAt", 'YYYY-MM-DD') ORDER BY date ASC`, { replacements, type: db.sequelize.QueryTypes.SELECT }).catch(() => db.sequelize.query(`SELECT TO_CHAR("createdAt", 'YYYY-MM-DD') as date, SUM("points") as points FROM "GamificationLogs" WHERE "PsychologistId" = :psiId ${dateCondition} GROUP BY TO_CHAR("createdAt", 'YYYY-MM-DD') ORDER BY date ASC`, { replacements, type: db.sequelize.QueryTypes.SELECT })).catch(err => []),
+            runClicksQuery('psychologistId', true)
+                .catch(() => runClicksQuery('PsychologistId', true))
+                .catch(() => runClicksQuery('psychologistId', false))
+                .catch(() => runClicksQuery('PsychologistId', false))
+                .catch(() => [{ total: 0, match_clicks: 0, direct_clicks: 0, today: 0, last_7d: 0, total_30d: 0, match_clicks_30d: 0, direct_clicks_30d: 0, converted_total: 0, converted_30d: 0 }]),
+            runAppearancesQuery('psychologistId', true)
+                .catch(() => runAppearancesQuery('PsychologistId', true))
+                .catch(() => runAppearancesQuery('psychologistId', false))
+                .catch(() => runAppearancesQuery('PsychologistId', false))
+                .catch(() => [{ total: 0, match_views: 0, direct_views: 0, today: 0, last_7d: 0, total_30d: 0, match_views_30d: 0, direct_views_30d: 0 }]),
+            db.sequelize.query(`SELECT COUNT(*) as count FROM "PatientFavorites" WHERE "PsychologistId" = :psiId`, { replacements, type: db.sequelize.QueryTypes.SELECT }).catch(() => db.sequelize.query(`SELECT COUNT(*) as count FROM "PatientFavorites" WHERE "psychologistId" = :psiId`, { replacements, type: db.sequelize.QueryTypes.SELECT })).catch(() => [{ count: 0 }]),
+            db.sequelize.query(`SELECT TO_CHAR("createdAt", 'YYYY-MM-DD') as date, SUM("points") as points FROM "GamificationLogs" WHERE "psychologistId" = :psiId ${dateCondition} GROUP BY TO_CHAR("createdAt", 'YYYY-MM-DD') ORDER BY date ASC`, { replacements, type: db.sequelize.QueryTypes.SELECT }).catch(() => db.sequelize.query(`SELECT TO_CHAR("createdAt", 'YYYY-MM-DD') as date, SUM("points") as points FROM "GamificationLogs" WHERE "PsychologistId" = :psiId ${dateCondition} GROUP BY TO_CHAR("createdAt", 'YYYY-MM-DD') ORDER BY date ASC`, { replacements, type: db.sequelize.QueryTypes.SELECT })).catch(() => []),
             fetchCommunityActivitySummary(psychologistId),
-            db.sequelize.query(`SELECT COUNT(*) as total, COUNT(*) FILTER (WHERE "createdAt" >= (NOW() AT TIME ZONE 'America/Sao_Paulo')::date) as today, COUNT(*) FILTER (WHERE "createdAt" >= NOW() - INTERVAL '7 days') as last_7d FROM "MatchEvents" WHERE "psychologistId" = :psiId ${dateCondition}`, { replacements, type: db.sequelize.QueryTypes.SELECT }).catch(() => db.sequelize.query(`SELECT COUNT(*) as total, COUNT(*) FILTER (WHERE "createdAt" >= (NOW() AT TIME ZONE 'America/Sao_Paulo')::date) as today, COUNT(*) FILTER (WHERE "createdAt" >= NOW() - INTERVAL '7 days') as last_7d FROM "MatchEvents" WHERE "PsychologistId" = :psiId ${dateCondition}`, { replacements, type: db.sequelize.QueryTypes.SELECT })).catch(err => [{ total: 0, today: 0, last_7d: 0 }]),
-            getTopDemandsData(dateCondition, psiTemas)
+            runMatchesQuery('psychologistId')
+                .catch(() => runMatchesQuery('PsychologistId'))
+                .catch(() => [{ total: 0, today: 0, last_7d: 0, total_30d: 0 }]),
+            getTopDemandsData(dateCondition, psiTemas),
+            buildPeerOpportunityStats(psychologist).catch(() => null)
         ]);
 
         const blogPostCount = community.blogPostCount;
@@ -652,21 +725,25 @@ exports.getStats = async (req, res) => {
         const whatsappDirect = parseInt(clicksResult[0]?.direct_clicks || 0, 10);
         const whatsappClicksToday = parseInt(clicksResult[0]?.today || 0, 10);
         const whatsappClicks7d = parseInt(clicksResult[0]?.last_7d || 0, 10);
+        const whatsappClicks30d = parseInt(clicksResult[0]?.total_30d || 0, 10);
+        const whatsappMatch30d = parseInt(clicksResult[0]?.match_clicks_30d || 0, 10);
+        const whatsappDirect30d = parseInt(clicksResult[0]?.direct_clicks_30d || 0, 10);
+        const contatosConvertidos = parseInt(clicksResult[0]?.converted_total || 0, 10);
+        const contatosConvertidos30d = parseInt(clicksResult[0]?.converted_30d || 0, 10);
         
         const profileViews = parseInt(appearancesResult[0]?.total || appearancesResult[0]?.count || 0, 10);
         const profileViewsMatch = parseInt(appearancesResult[0]?.match_views || 0, 10);
         const profileViewsDirect = parseInt(appearancesResult[0]?.direct_views || 0, 10);
         const profileViewsToday = parseInt(appearancesResult[0]?.today || 0, 10);
         const profileViews7d = parseInt(appearancesResult[0]?.last_7d || 0, 10);
+        const profileViews30d = parseInt(appearancesResult[0]?.total_30d || 0, 10);
+        const profileViewsMatch30d = parseInt(appearancesResult[0]?.match_views_30d || 0, 10);
+        const profileViewsDirect30d = parseInt(appearancesResult[0]?.direct_views_30d || 0, 10);
         
-        let matchImpressions = parseInt(matchesResult[0]?.total || matchesResult[0]?.count || 0, 10);
-        // Inclui as aparições legadas históricas para que a contagem coincida com a visão 360º do Admin (141 + 487 = 628)
-        if (!dateCondition) {
-            matchImpressions += parseInt(psychologist?.profile_appearances || 0, 10);
-        }
-        
+        const matchImpressions = parseInt(matchesResult[0]?.total || matchesResult[0]?.count || 0, 10);
         const matchImpressionsToday = parseInt(matchesResult[0]?.today || 0, 10);
         const matchImpressions7d = parseInt(matchesResult[0]?.last_7d || 0, 10);
+        const matchImpressions30d = parseInt(matchesResult[0]?.total_30d || 0, 10);
         
         const favoritesCount = parseInt(favoritesResult[0]?.count || 0, 10);
         const blogLikes = community.blogLikes;
@@ -678,6 +755,23 @@ exports.getStats = async (req, res) => {
             directViewToWhatsappRate: safeCalc(whatsappDirect, profileViewsDirect),
             profileConversion: safeCalc(whatsappMatch, profileViewsMatch),
             finalConversion: safeCalc(whatsappClicks, matchImpressions)
+        };
+
+        const last30DaysStats = {
+            whatsappClicks: whatsappClicks30d,
+            whatsappMatch: whatsappMatch30d,
+            whatsappDirect: whatsappDirect30d,
+            profileViews: profileViews30d,
+            profileViewsMatch: profileViewsMatch30d,
+            profileViewsDirect: profileViewsDirect30d,
+            matchImpressions: matchImpressions30d,
+            contatosConvertidos: contatosConvertidos30d,
+            funnelRates: {
+                matchToProfileViewRate: safeCalc(profileViewsMatch30d, matchImpressions30d),
+                directViewToWhatsappRate: safeCalc(whatsappDirect30d, profileViewsDirect30d),
+                profileConversion: safeCalc(whatsappMatch30d, profileViewsMatch30d),
+                finalConversion: safeCalc(whatsappClicks30d, matchImpressions30d)
+            }
         };
 
         let reviewCount = 0;
@@ -702,7 +796,8 @@ exports.getStats = async (req, res) => {
             whatsappClicks, profileViews, matchImpressions, favoritesCount, funnelRates, topDemands, betterThanPercentage, xpHistory: xpHistoryResult,
             todayStats: { whatsappClicks: whatsappClicksToday, profileViews: profileViewsToday, matchImpressions: matchImpressionsToday },
             last7DaysStats: { whatsappClicks: whatsappClicks7d, profileViews: profileViews7d, matchImpressions: matchImpressions7d },
-            profileViewsMatch, profileViewsDirect, whatsappMatch, whatsappDirect,
+            last30DaysStats,
+            profileViewsMatch, profileViewsDirect, whatsappMatch, whatsappDirect, contatosConvertidos, peerOpportunityStats,
             diasDesdeUltimoArtigo: community.diasDesdeUltimoArtigo,
             diasDesdeUltimaInteracao: community.diasDesdeUltimaInteracao,
             lastInteractions: community.lastInteractions,
@@ -775,9 +870,6 @@ exports.incrementProfileAppearance = async (req, res) => {
         const actor = resolveActor(req, req.body || {});
         await db.sequelize.query(`ALTER TABLE "ProfileAppearanceLogs" ADD COLUMN IF NOT EXISTS "source" VARCHAR(50);`).catch(() => {});
         await db.sequelize.query(`ALTER TABLE "ProfileAppearanceLogs" ADD COLUMN IF NOT EXISTS "actor_type" VARCHAR(50) DEFAULT 'patient';`).catch(() => {});
-        if (actor.isPatient) {
-            await db.Psychologist.increment('profile_appearances', { where: { id } }).catch(() => {});
-        }
         await db.sequelize.query(
             `INSERT INTO "ProfileAppearanceLogs" ("psychologistId", "source", "actor_type", "createdAt", "updatedAt") VALUES (:id, :source, :actorType, NOW(), NOW())`,
             { replacements: { id, source, actorType: actor.actorType }, type: db.sequelize.QueryTypes.INSERT }
@@ -785,6 +877,57 @@ exports.incrementProfileAppearance = async (req, res) => {
         res.status(200).json({ success: true });
     } catch (error) { res.status(200).json({ success: false }); }
 };
+
+function extractExplainabilityThemes(explainabilityLog) {
+    if (!explainabilityLog) return [];
+    let parsed = explainabilityLog;
+    if (typeof parsed === 'string') {
+        try { parsed = JSON.parse(parsed); } catch (_) { return []; }
+    }
+    const positives = Array.isArray(parsed?.positives) ? parsed.positives : [];
+    const themes = [];
+    for (const item of positives) {
+        const match = /^Especialista em\s+(.+)$/i.exec(String(item || '').trim());
+        if (match && match[1]) themes.push(match[1].trim());
+    }
+    return themes;
+}
+
+function aggregateMatchedThemes(rows) {
+    const bucket = {};
+    let totalTaggedMatches = 0;
+
+    for (const row of (rows || [])) {
+        const rawTags = Array.isArray(row.matchTags) && row.matchTags.length > 0
+            ? row.matchTags
+            : extractExplainabilityThemes(row.explainability_log);
+        const seenInRow = new Set();
+        for (const rawTag of rawTags) {
+            const clean = String(rawTag || '').trim();
+            const norm = normalizeMatchTheme(clean);
+            if (!norm || norm.startsWith('outro') || seenInRow.has(norm)) continue;
+            seenInRow.add(norm);
+            if (!bucket[norm]) {
+                bucket[norm] = { label: clean, count: 0 };
+            }
+            bucket[norm].count += 1;
+        }
+        if (seenInRow.size > 0) {
+            totalTaggedMatches += 1;
+        }
+    }
+
+    const items = Object.values(bucket)
+        .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'pt-BR'))
+        .slice(0, 5)
+        .map(entry => ({
+            label: entry.label,
+            count: entry.count,
+            sharePercent: totalTaggedMatches > 0 ? Math.min(100, Math.round((entry.count / totalTaggedMatches) * 100)) : 0
+        }));
+
+    return { totalTaggedMatches, items };
+}
 
 // ----------------------------------------------------------------------
 // Rota: GET /api/psychologists/me/analytics (NOVA)
@@ -805,6 +948,9 @@ exports.getAnalyticsData = async (req, res) => {
                 priceComparison: null,
                 topTopics: [],
                 visibility: null,
+                weeklyFunnel: null,
+                weeklyBenchmark: null,
+                matchedThemes: null,
                 betterThanPercentage: null,
                 profileStrength: null,
                 peerOpportunityStats
@@ -819,14 +965,156 @@ exports.getAnalyticsData = async (req, res) => {
 
         const topTopics = await getTopDemandsData('AND "createdAt" >= NOW() - INTERVAL \'30 days\'', psychologist.temas_atuacao || []);
 
-        const [visibilityRaw] = await db.sequelize.query(`SELECT TO_CHAR(d.day, 'DD/MM') as label, COALESCE(COUNT(p.id), 0) as appearances FROM (SELECT generate_series(CURRENT_DATE - INTERVAL '6 days', CURRENT_DATE, '1 day')::date AS day) d LEFT JOIN "ProfileAppearanceLogs" p ON p."createdAt"::date = d.day AND p."psychologistId" = :psychologistId GROUP BY d.day ORDER BY d.day ASC;`, { replacements: { psychologistId } });
-        const visibility = { labels: visibilityRaw.map(v => v.label), appearances: visibilityRaw.map(v => parseInt(v.appearances, 10)) };
+        const runVisibilityQuery = (colName) => db.sequelize.query(
+            `SELECT TO_CHAR(d.day, 'DD/MM') as label, COALESCE(COUNT(m.id), 0) as appearances
+             FROM (
+                 SELECT generate_series(
+                     ((NOW() AT TIME ZONE 'America/Sao_Paulo')::date - INTERVAL '6 days')::date,
+                     (NOW() AT TIME ZONE 'America/Sao_Paulo')::date,
+                     '1 day'
+                 )::date AS day
+             ) d
+             LEFT JOIN "MatchEvents" m
+               ON (m."createdAt" AT TIME ZONE 'America/Sao_Paulo')::date = d.day
+              AND m."${colName}" = :psychologistId
+             GROUP BY d.day
+             ORDER BY d.day ASC;`,
+            { replacements: { psychologistId }, type: db.sequelize.QueryTypes.SELECT }
+        );
+
+        const runPrevWeekVisibilityQuery = (colName) => db.sequelize.query(
+            `SELECT COUNT(*) as total
+             FROM "MatchEvents"
+             WHERE "${colName}" = :psychologistId
+               AND ("createdAt" AT TIME ZONE 'America/Sao_Paulo')::date >= ((NOW() AT TIME ZONE 'America/Sao_Paulo')::date - INTERVAL '13 days')::date
+               AND ("createdAt" AT TIME ZONE 'America/Sao_Paulo')::date <= ((NOW() AT TIME ZONE 'America/Sao_Paulo')::date - INTERVAL '7 days')::date`,
+            { replacements: { psychologistId }, type: db.sequelize.QueryTypes.SELECT }
+        );
+
+        const runViews7dQuery = (colName, withActorFilter) => {
+            const actorClause = withActorFilter
+                ? `AND COALESCE("actor_type", 'patient') NOT IN (:nonPatientActors)`
+                : '';
+            return db.sequelize.query(
+                `SELECT COUNT(*) as total,
+                        COUNT(*) FILTER (WHERE source IN ('match', 'profile_click_funnel', 'match_card')) as match_views
+                 FROM "ProfileAppearanceLogs"
+                 WHERE "${colName}" = :psychologistId
+                   AND ("createdAt" AT TIME ZONE 'America/Sao_Paulo')::date >= ((NOW() AT TIME ZONE 'America/Sao_Paulo')::date - INTERVAL '6 days')::date
+                   ${actorClause}`,
+                { replacements: { psychologistId, nonPatientActors: NON_PATIENT_ACTORS }, type: db.sequelize.QueryTypes.SELECT }
+            );
+        };
+
+        const runClicks7dQuery = (colName) => db.sequelize.query(
+            `SELECT COUNT(*) as total,
+                    COUNT(*) FILTER (WHERE source IN ('match', 'profile_click_funnel', 'match_card')) as match_clicks
+             FROM "WhatsAppClickLogs"
+             WHERE "${colName}" = :psychologistId
+               AND ("createdAt" AT TIME ZONE 'America/Sao_Paulo')::date >= ((NOW() AT TIME ZONE 'America/Sao_Paulo')::date - INTERVAL '6 days')::date`,
+            { replacements: { psychologistId }, type: db.sequelize.QueryTypes.SELECT }
+        );
+
+        const runMatchedThemesQuery = (colName, daysBack) => db.sequelize.query(
+            `SELECT "matchTags", "explainability_log"
+             FROM "MatchEvents"
+             WHERE "${colName}" = :psychologistId
+               AND ("createdAt" AT TIME ZONE 'America/Sao_Paulo')::date >= ((NOW() AT TIME ZONE 'America/Sao_Paulo')::date - INTERVAL '${daysBack} days')::date
+               AND ("matchTags" IS NOT NULL OR "explainability_log" IS NOT NULL)`,
+            { replacements: { psychologistId }, type: db.sequelize.QueryTypes.SELECT }
+        );
+
+        const [visibilityRaw, prevWeekRaw, views7dRaw, clicks7dRaw, peerStats, themeRows7d] = await Promise.all([
+            runVisibilityQuery('psychologistId')
+                .catch(() => runVisibilityQuery('PsychologistId'))
+                .catch(() => []),
+            runPrevWeekVisibilityQuery('psychologistId')
+                .catch(() => runPrevWeekVisibilityQuery('PsychologistId'))
+                .catch(() => [{ total: 0 }]),
+            runViews7dQuery('psychologistId', true)
+                .catch(() => runViews7dQuery('PsychologistId', true))
+                .catch(() => runViews7dQuery('psychologistId', false))
+                .catch(() => runViews7dQuery('PsychologistId', false))
+                .catch(() => [{ total: 0, match_views: 0 }]),
+            runClicks7dQuery('psychologistId')
+                .catch(() => runClicks7dQuery('PsychologistId'))
+                .catch(() => [{ total: 0, match_clicks: 0 }]),
+            buildPeerOpportunityStats(psychologist).catch(() => null),
+            runMatchedThemesQuery('psychologistId', 6)
+                .catch(() => runMatchedThemesQuery('PsychologistId', 6))
+                .catch(() => [])
+        ]);
+
+        const labels = visibilityRaw.map(v => v.label);
+        const appearances = visibilityRaw.map(v => parseInt(v.appearances, 10));
+        const currentWeekTotal = appearances.reduce((a, b) => a + b, 0);
+        const previousWeekTotal = parseInt(prevWeekRaw[0]?.total || 0, 10);
+        const deltaAbs = currentWeekTotal - previousWeekTotal;
+        const deltaPercent = previousWeekTotal > 0
+            ? Math.round(((currentWeekTotal - previousWeekTotal) / previousWeekTotal) * 100)
+            : null;
+        const visibility = {
+            labels,
+            appearances,
+            currentWeekTotal,
+            previousWeekTotal,
+            deltaAbs,
+            deltaPercent
+        };
+
+        const safeRate = (num, den) => (!den || den <= 0) ? 0 : parseFloat(((num / den) * 100).toFixed(1));
+        const views7dTotal = parseInt(views7dRaw[0]?.total || 0, 10);
+        const views7dMatch = parseInt(views7dRaw[0]?.match_views || 0, 10);
+        const clicks7dTotal = parseInt(clicks7dRaw[0]?.total || 0, 10);
+        const clicks7dMatch = parseInt(clicks7dRaw[0]?.match_clicks || 0, 10);
+        const weeklyFunnel = {
+            matchAppearances: currentWeekTotal,
+            profileViews: views7dTotal,
+            profileViewsFromMatch: views7dMatch,
+            whatsappClicks: clicks7dTotal,
+            whatsappClicksFromMatch: clicks7dMatch,
+            matchToProfileRate: safeRate(views7dMatch, currentWeekTotal),
+            profileToClickRate: safeRate(clicks7dTotal, views7dTotal)
+        };
+
+        const peerCount = Number(peerStats?.peerCount || 0);
+        const peerMatches7d = Number(peerStats?.matches7d || 0);
+        const peerAverage7d = peerCount > 0 ? parseFloat((peerMatches7d / peerCount).toFixed(1)) : 0;
+        const weeklyBenchmark = {
+            myAppearances7d: currentWeekTotal,
+            peerAverage7d,
+            peerCount,
+            scope: peerStats?.scope || 'active_profiles'
+        };
+
+        let matchedThemesWindowDays = 7;
+        let matchedThemesAgg = aggregateMatchedThemes(themeRows7d);
+        if (matchedThemesAgg.items.length === 0) {
+            const themeRows30d = await runMatchedThemesQuery('psychologistId', 29)
+                .catch(() => runMatchedThemesQuery('PsychologistId', 29))
+                .catch(() => []);
+            const agg30 = aggregateMatchedThemes(themeRows30d);
+            if (agg30.items.length > 0) {
+                matchedThemesWindowDays = 30;
+                matchedThemesAgg = agg30;
+            }
+        }
+        const matchedThemes = {
+            windowDays: matchedThemesWindowDays,
+            totalTaggedMatches: matchedThemesAgg.totalTaggedMatches,
+            items: matchedThemesAgg.items
+        };
 
         const { betterThanPercentage, profileStrength } = await computeProfileStrength({ psychologist });
 
         res.json({
             priceComparison: { myPrice, cityAverage, platformAverage },
-            topTopics, visibility, betterThanPercentage,
+            topTopics,
+            visibility,
+            weeklyFunnel,
+            weeklyBenchmark,
+            matchedThemes,
+            betterThanPercentage,
             profileStrength
         });
     } catch (error) { 

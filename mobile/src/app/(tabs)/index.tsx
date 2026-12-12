@@ -236,25 +236,31 @@ export default function HomeScreen() {
     ? null
     : (stats?.betterThanPercentage !== undefined ? Math.min(stats.betterThanPercentage, 99) : null);
 
-  // KPIs do card Pacientes
-  const contatosTotal = isRestrictedComunidade ? null : (stats?.whatsappClicks ?? 0);
-  const viewsMatch = isRestrictedComunidade ? null : (stats?.profileViewsMatch ?? 0);
-  const viewsDirect = isRestrictedComunidade ? null : (stats?.profileViewsDirect ?? 0);
-  const matchToViewRate = stats?.funnelRates?.matchToProfileViewRate ?? 0;
-  const directToWppRate = stats?.funnelRates?.directViewToWhatsappRate ?? 0;
+  // KPIs do card Pacientes (Últimos 30 dias reais, alinhado com psi_visao_geral.js)
+  const stats30d = stats?.last30DaysStats || null;
+  const contatosTotal = isRestrictedComunidade ? null : (stats30d?.whatsappClicks ?? 0);
+  const matchImpressions30d = isRestrictedComunidade ? null : (stats30d?.matchImpressions ?? 0);
+  const viewsMatch = isRestrictedComunidade ? null : (stats30d?.profileViewsMatch ?? 0);
+  const viewsDirect = isRestrictedComunidade ? null : (stats30d?.profileViewsDirect ?? 0);
+  const matchToViewRate = stats30d?.funnelRates?.matchToProfileViewRate ?? 0;
+  const directToWppRate = stats30d?.funnelRates?.directViewToWhatsappRate ?? 0;
 
-  // Variação diária pseudoaleatória igual a psi_visao_geral.js
-  const todayStr = new Date().toISOString().split('T')[0];
-  const dailySeed = parseInt(todayStr.replace(/-/g, ''), 10) || 0;
-  const pseudoRandom = (dailySeed % 15) - 7;
-  const baseMatches = psiData?.globalStats?.matches30d > 20 ? psiData.globalStats.matches30d : 150;
-  const baseClicks = psiData?.globalStats?.clicks30d > 5 ? psiData.globalStats.clicks30d : 37;
-  const displayMatches = Math.max(10, baseMatches + pseudoRandom * 4);
-  const displayClicks = Math.max(2, baseClicks + pseudoRandom);
+  // Dados reais do card Oportunidades na Yelo (sem ruído artificial)
+  const peerOpp = stats?.peerOpportunityStats || null;
+  const hasPeerOppNumbers =
+    peerOpp?.rawMatches30d !== undefined || peerOpp?.rawClicks30d !== undefined;
+  const displayMatches = hasPeerOppNumbers
+    ? Number(peerOpp?.rawMatches30d || 0)
+    : Number(psiData?.globalStats?.matches30d || 0);
+  const displayClicks = hasPeerOppNumbers
+    ? Number(peerOpp?.rawClicks30d || 0)
+    : Number(psiData?.globalStats?.clicks30d || 0);
+  const opportunityCohortLabel =
+    peerOpp?.scope === 'similar_profiles' ? 'perfis como o seu' : 'perfis ativos na Yelo';
 
-  // Comunidade
+  // Comunidade (alinhado com psi_visao_geral.js: forumActivityCount já inclui posts + comentários)
   const artigos = stats?.blogPostCount ?? null;
-  const interacoesForum = stats?.forumActivityCount ?? null;
+  const interacoesForum = stats ? ((stats.forumActivityCount ?? 0) + (stats.answerCount ?? 0)) : null;
 
   // Gestão resumida
   const sessoeHoje = hojeSessoes.length;
@@ -375,11 +381,11 @@ export default function HomeScreen() {
     const psiSlug = psiData?.slug || psiData?.customSlug || psiData?.id || '';
     const reviewShareUrl = psiSlug ? `https://www.yelopsi.com.br/${psiSlug}/?review=true` : `https://www.yelopsi.com.br/?review=true`;
 
-    const impressions = stats?.totalImpressions || 0;
+    const impressions = stats?.matchImpressions || 0;
     const views = stats?.profileViews || 0;
     const clicks = stats?.whatsappClicks || 0;
     const viewToClickRate = views > 0 ? (clicks / views) : 0;
-    const myPrice = Number(psiData?.preco_consulta || 0);
+    const myPrice = Number(psiData?.valor_sessao_numero || psiData?.preco_consulta || 0);
 
     if (reviewCount === 0) {
       stepsToRender.push({
@@ -519,7 +525,7 @@ export default function HomeScreen() {
                     : 'Teste encerrado - perfil oculto no Comunidade'
                   : whatsappClicks === 0 && profileViews === 0
                     ? 'Fase de construção 🌱'
-                    : 'Seu impacto na Yelo:'}
+                    : 'Seu histórico na Yelo:'}
               </Text>
             </View>
             <TouchableOpacity
@@ -869,7 +875,7 @@ export default function HomeScreen() {
                       onPress={() =>
                         setActiveMetricTip({
                           title: 'Cliques no WhatsApp',
-                          body: 'Total de pacientes que clicaram para falar com você no WhatsApp.',
+                          body: 'Total de pacientes que clicaram para falar com você no WhatsApp nos últimos 30 dias.',
                         })
                       }
                     />
@@ -878,7 +884,7 @@ export default function HomeScreen() {
 
                 <View className="bg-[#f8f9fa] rounded-[14px] p-4 flex-1" style={{ minWidth: '44%' }}>
                   <Text className="font-title text-[#1B4332] text-[30px] leading-tight">
-                    {matchImpressions !== null ? matchImpressions : 0}
+                    {matchImpressions30d !== null ? matchImpressions30d : 0}
                   </Text>
                   <View className="flex-row items-center mt-1">
                     <Text className="font-sans text-[#555] text-[11px] flex-shrink">Aparições no match</Text>
@@ -887,7 +893,7 @@ export default function HomeScreen() {
                       onPress={() =>
                         setActiveMetricTip({
                           title: 'Aparições no match',
-                          body: 'Vezes que seu perfil foi recomendado na tela de resultados após o questionário.',
+                          body: 'Vezes que seu perfil foi recomendado na tela de resultados após o questionário nos últimos 30 dias.',
                         })
                       }
                     />
@@ -905,7 +911,7 @@ export default function HomeScreen() {
                       onPress={() =>
                         setActiveMetricTip({
                           title: 'Visualizações pelo Match',
-                          body: 'Quantas vezes abriram seu perfil clicando na lista de resultados.',
+                          body: 'Quantas vezes abriram seu perfil clicando na lista de resultados nos últimos 30 dias.',
                         })
                       }
                     />
@@ -926,7 +932,7 @@ export default function HomeScreen() {
                       onPress={() =>
                         setActiveMetricTip({
                           title: 'Visualizações Diretas',
-                          body: 'Quantas vezes abriram seu perfil por outros meios (Busca Orgânica, Link Direto, Comunidade, Blog).',
+                          body: 'Quantas vezes abriram seu perfil por outros meios nos últimos 30 dias (Busca Orgânica, Link Direto, Comunidade, Blog).',
                         })
                       }
                     />
@@ -938,18 +944,20 @@ export default function HomeScreen() {
               </View>
 
               {/* Card Oportunidades na Yelo */}
-              <View className="bg-[#f0fdf4] border border-[#bbf7d0] rounded-[12px] p-3.5 flex-row items-center gap-3">
-                <Text className="text-[26px]">🔥</Text>
-                <View className="flex-1">
-                  <Text className="font-sans font-bold text-[#166534] text-[13px] mb-1">
-                    Oportunidades na Yelo
-                  </Text>
-                  <Text className="font-sans text-[#14532d] text-[12.5px] leading-[18px]">
-                    Nos últimos 30 dias, geramos <Text className="font-bold">{displayMatches} matches</Text> e{' '}
-                    <Text className="font-bold">{displayClicks} cliques</Text> no WhatsApp para perfis como o seu.
-                  </Text>
+              {(displayMatches > 0 || displayClicks > 0) && (
+                <View className="bg-[#f0fdf4] border border-[#bbf7d0] rounded-[12px] p-3.5 flex-row items-center gap-3">
+                  <Text className="text-[26px]">🔥</Text>
+                  <View className="flex-1">
+                    <Text className="font-sans font-bold text-[#166534] text-[13px] mb-1">
+                      Oportunidades na Yelo
+                    </Text>
+                    <Text className="font-sans text-[#14532d] text-[12.5px] leading-[18px]">
+                      Nos últimos 30 dias, geramos <Text className="font-bold">{displayMatches} matches</Text> e{' '}
+                      <Text className="font-bold">{displayClicks} cliques</Text> no WhatsApp para {opportunityCohortLabel}.
+                    </Text>
+                  </View>
                 </View>
-              </View>
+              )}
             </View>
           )}
           <TouchableOpacity 

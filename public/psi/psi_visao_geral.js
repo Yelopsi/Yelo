@@ -211,17 +211,39 @@
                 }
             }
 
-            // Variação diária pseudoaleatória baseada na data
-            const todayStr = new Date().toISOString().split('T')[0];
-            const seed = parseInt(todayStr.replace(/-/g, ''));
-            const pseudoRandom = (seed % 15) - 7; // Variação entre -7 e +7
-            
-            // Usa dados reais se existirem e forem razoáveis, senão usa uma base
-            let baseMatches = (psychologistData.globalStats && psychologistData.globalStats.matches30d > 20) ? psychologistData.globalStats.matches30d : 150;
-            let baseClicks = (psychologistData.globalStats && psychologistData.globalStats.clicks30d > 5) ? psychologistData.globalStats.clicks30d : 37;
-            
-            const displayMatches = Math.max(10, baseMatches + (pseudoRandom * 4));
-            const displayClicks = Math.max(2, baseClicks + pseudoRandom);
+            // Card Pacientes: Últimos 30 dias reais + Oportunidades reais sem ruído artificial
+            const stats30d = stats.last30DaysStats || {};
+            const whatsappClicks30d = stats30d.whatsappClicks || 0;
+            const matchImpressions30d = stats30d.matchImpressions || 0;
+            const profileViewsMatch30d = stats30d.profileViewsMatch || 0;
+            const profileViewsDirect30d = stats30d.profileViewsDirect || 0;
+            const profileViews30d = stats30d.profileViews || (profileViewsMatch30d + profileViewsDirect30d);
+
+            const pOpp = stats.peerOpportunityStats || {};
+            const hasPeerNumbers = pOpp.rawMatches30d !== undefined || pOpp.rawClicks30d !== undefined;
+            const displayMatches = hasPeerNumbers
+                ? Number(pOpp.rawMatches30d || 0)
+                : Number(psychologistData.globalStats?.matches30d || 0);
+            const displayClicks = hasPeerNumbers
+                ? Number(pOpp.rawClicks30d || 0)
+                : Number(psychologistData.globalStats?.clicks30d || 0);
+            const opportunityCohortLabel = pOpp.scope === 'similar_profiles'
+                ? 'perfis como o seu'
+                : 'perfis ativos na Yelo';
+            const opportunityCardHtml = (displayMatches > 0 || displayClicks > 0)
+                ? `
+                        <!-- NOVO CARD DE OPORTUNIDADE DE DEMANDA -->
+                        <div class="p-metric global-stats-card" style="width: 100%; margin-top: 20px; background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); padding: 15px; border-radius: 12px; border: 1px solid #bbf7d0; display: flex; align-items: center; gap: 15px;">
+                            <div style="font-size: 2rem; display: flex; align-items: center; justify-content: center;">🔥</div>
+                            <div style="text-align: left;">
+                                <div style="color: #166534; font-size: 0.9rem; font-weight: 700; margin-bottom: 4px;">Oportunidades na Yelo</div>
+                                <div style="color: #14532d; font-size: 0.85rem; line-height: 1.4;">
+                                    Nos últimos 30 dias, geramos <strong>${displayMatches} matches</strong> e <strong>${displayClicks} cliques</strong> no WhatsApp para ${opportunityCohortLabel}.
+                                </div>
+                            </div>
+                        </div>
+                `
+                : '';
 
             const patientsMetricsGroup = document.querySelector('.patients-metrics-group');
             if (patientsMetricsGroup) {
@@ -241,46 +263,37 @@
                 } else {
                     patientsMetricsGroup.innerHTML = `
                         <div class="p-metric" style="min-width: 45%; margin-bottom: 15px;">
-                            <div class="p-metric-val" id="kpi-whatsapp-clicks">${stats.whatsappClicks || 0}</div>
+                            <div class="p-metric-val" id="kpi-whatsapp-clicks">${whatsappClicks30d}</div>
                             <div class="p-metric-label">
                                 Cliques no WhatsApp
-                                <button type="button" class="yelo-metric-tip-btn" aria-label="Como funciona Cliques no WhatsApp?" data-metric-tip-title="Cliques no WhatsApp" data-metric-tip="Total de pacientes que clicaram para falar com você no WhatsApp.">?</button>
+                                <button type="button" class="yelo-metric-tip-btn" aria-label="Como funciona Cliques no WhatsApp?" data-metric-tip-title="Cliques no WhatsApp" data-metric-tip="Total de pacientes que clicaram para falar com você no WhatsApp nos últimos 30 dias.">?</button>
                             </div>
                         </div>
                         <div class="p-metric" style="min-width: 45%; margin-bottom: 15px;">
-                            <div class="p-metric-val" id="kpi-match-impressions">${stats.matchImpressions || 0}</div>
+                            <div class="p-metric-val" id="kpi-match-impressions">${matchImpressions30d}</div>
                             <div class="p-metric-label">
                                 Aparições no match
-                                <button type="button" class="yelo-metric-tip-btn" aria-label="Como funciona Aparições no match?" data-metric-tip-title="Aparições no match" data-metric-tip="Vezes que seu perfil foi recomendado na tela de resultados após o questionário.">?</button>
+                                <button type="button" class="yelo-metric-tip-btn" aria-label="Como funciona Aparições no match?" data-metric-tip-title="Aparições no match" data-metric-tip="Vezes que seu perfil foi recomendado na tela de resultados após o questionário nos últimos 30 dias.">?</button>
                             </div>
                         </div>
                         <div class="p-metric" style="min-width: 45%; border-top: 1px solid #e9ecef; padding-top: 15px;">
-                            <div class="p-metric-val" id="kpi-views-match">${stats.profileViewsMatch || 0}</div>
+                            <div class="p-metric-val" id="kpi-views-match">${profileViewsMatch30d}</div>
                             <div class="p-metric-label">
                                 Visualizações pelo Match
-                                <button type="button" class="yelo-metric-tip-btn" aria-label="Como funciona Visualizações pelo Match?" data-metric-tip-title="Visualizações pelo Match" data-metric-tip="Quantas vezes abriram seu perfil clicando na lista de resultados.">?</button>
+                                <button type="button" class="yelo-metric-tip-btn" aria-label="Como funciona Visualizações pelo Match?" data-metric-tip-title="Visualizações pelo Match" data-metric-tip="Quantas vezes abriram seu perfil clicando na lista de resultados nos últimos 30 dias.">?</button>
                             </div>
-                            <div style="font-size: 0.8rem; color: #16a34a; font-weight: bold; margin-top: 4px;">Conversão: ${stats.funnelRates?.matchToProfileViewRate || 0}%</div>
+                            <div style="font-size: 0.8rem; color: #16a34a; font-weight: bold; margin-top: 4px;">Conversão: ${stats30d.funnelRates?.matchToProfileViewRate || 0}%</div>
                         </div>
                         <div class="p-metric" style="min-width: 45%; border-top: 1px solid #e9ecef; padding-top: 15px;">
-                            <div class="p-metric-val" id="kpi-views-direct">${stats.profileViewsDirect || 0}</div>
+                            <div class="p-metric-val" id="kpi-views-direct">${profileViewsDirect30d}</div>
                             <div class="p-metric-label">
                                 Visualizações Diretas
-                                <button type="button" class="yelo-metric-tip-btn" aria-label="Como funciona Visualizações Diretas?" data-metric-tip-title="Visualizações Diretas" data-metric-tip="Quantas vezes abriram seu perfil por outros meios (Busca Orgânica, Link Direto, Comunidade, Blog).">?</button>
+                                <button type="button" class="yelo-metric-tip-btn" aria-label="Como funciona Visualizações Diretas?" data-metric-tip-title="Visualizações Diretas" data-metric-tip="Quantas vezes abriram seu perfil por outros meios nos últimos 30 dias (Busca Orgânica, Link Direto, Comunidade, Blog).">?</button>
                             </div>
-                            <div style="font-size: 0.8rem; color: #16a34a; font-weight: bold; margin-top: 4px;">Conversão p/ WhatsApp: ${stats.funnelRates?.directViewToWhatsappRate || 0}%</div>
+                            <div style="font-size: 0.8rem; color: #16a34a; font-weight: bold; margin-top: 4px;">Conversão p/ WhatsApp: ${stats30d.funnelRates?.directViewToWhatsappRate || 0}%</div>
                         </div>
 
-                        <!-- NOVO CARD DE OPORTUNIDADE DE DEMANDA -->
-                        <div class="p-metric global-stats-card" style="width: 100%; margin-top: 20px; background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); padding: 15px; border-radius: 12px; border: 1px solid #bbf7d0; display: flex; align-items: center; gap: 15px;">
-                            <div style="font-size: 2rem; display: flex; align-items: center; justify-content: center;">🔥</div>
-                            <div style="text-align: left;">
-                                <div style="color: #166534; font-size: 0.9rem; font-weight: 700; margin-bottom: 4px;">Oportunidades na Yelo</div>
-                                <div style="color: #14532d; font-size: 0.85rem; line-height: 1.4;">
-                                    Nos últimos 30 dias, geramos <strong>${displayMatches} matches</strong> e <strong>${displayClicks} cliques</strong> no WhatsApp para perfis como o seu.
-                                </div>
-                            </div>
-                        </div>
+                        ${opportunityCardHtml}
                     `;
                 }
                 if (!document.getElementById('patients-metrics-style')) {
@@ -304,11 +317,11 @@
             const renderFriendlyZero = (value, fallbackText) => value > 0 ? value : `<span style="font-size: 1.2rem; color: #888;">${fallbackText}</span>`;
             
             if (!isRestrictedComunidade) {
-                if(document.getElementById('kpi-whatsapp-clicks')) document.getElementById('kpi-whatsapp-clicks').innerHTML = renderFriendlyZero(whatsappClicks, 'Ainda não');
-                if(document.getElementById('kpi-profile-views')) document.getElementById('kpi-profile-views').innerHTML = renderFriendlyZero(profileViews, 'Nenhuma');
-                if(document.getElementById('kpi-match-impressions')) document.getElementById('kpi-match-impressions').innerHTML = renderFriendlyZero(matchImpressions, 'Aguardando');
+                if(document.getElementById('kpi-whatsapp-clicks')) document.getElementById('kpi-whatsapp-clicks').innerHTML = renderFriendlyZero(whatsappClicks30d, 'Ainda não');
+                if(document.getElementById('kpi-profile-views')) document.getElementById('kpi-profile-views').innerHTML = renderFriendlyZero(profileViews30d, 'Nenhuma');
+                if(document.getElementById('kpi-match-impressions')) document.getElementById('kpi-match-impressions').innerHTML = renderFriendlyZero(matchImpressions30d, 'Aguardando');
                 if(document.getElementById('kpi-taxa-escolha')) {
-                    const convRate = stats.funnelRates?.profileConversion;
+                    const convRate = stats30d.funnelRates?.profileConversion;
                     if (convRate === undefined || convRate === null) {
                         document.getElementById('kpi-taxa-escolha').innerHTML = '<span style="font-size: 1.2rem; color: #888;">Em breve</span>';
                     } else {
@@ -322,7 +335,7 @@
             const forumCount = progress.vozAtiva || progress.forumActivityCount || stats.forumActivityCount || stats.forumPosts || psychologistData.forumActivityCount || 0;
             const answersCount = progress.conselheiro || progress.answerCount || stats.answerCount || psychologistData.answerCount || 0;
             const commentCount = stats.forumComments || 0;
-            const interactions = forumCount + answersCount + commentCount;
+            const interactions = forumCount + answersCount;
 
             if(document.getElementById('kpi-artigos')) document.getElementById('kpi-artigos').innerHTML = renderFriendlyZero(blogCount, 'Nenhum');
             if(document.getElementById('kpi-interacoes')) document.getElementById('kpi-interacoes').innerHTML = renderFriendlyZero(interactions, 'Nenhuma');
@@ -350,23 +363,63 @@
 
             const interactionReminderCard = document.getElementById('interaction-reminder-card');
             if (interactionReminderCard) {
-                if (blogCount > 0 || interactions > 0) {
+                const totalInteractionsForReminder = blogCount + interactions;
+                const reminderDates = [
+                    stats.lastInteractions?.blog ? new Date(stats.lastInteractions.blog) : null,
+                    stats.lastInteractions?.forum ? new Date(stats.lastInteractions.forum) : null,
+                    stats.lastInteractions?.comment ? new Date(stats.lastInteractions.comment) : null,
+                    stats.lastInteractions?.answer ? new Date(stats.lastInteractions.answer) : null,
+                    stats.lastInteractions?.vote ? new Date(stats.lastInteractions.vote) : null,
+                    localDates.blog ? new Date(localDates.blog) : null,
+                    localDates.forum ? new Date(localDates.forum) : null,
+                    localDates.comment ? new Date(localDates.comment) : null,
+                    localDates.answer ? new Date(localDates.answer) : null
+                ].filter(d => d !== null && !isNaN(d.getTime()));
+
+                let reminderDiffDays = null;
+                if (reminderDates.length > 0) {
+                    const lastReminderDate = new Date(Math.max.apply(null, reminderDates.map(d => d.getTime())));
+                    reminderDiffDays = Math.max(0, Math.floor((Date.now() - lastReminderDate.getTime()) / (1000 * 60 * 60 * 24)));
+                } else if (typeof stats.diasDesdeUltimaInteracao === 'number' && Number.isFinite(stats.diasDesdeUltimaInteracao)) {
+                    reminderDiffDays = stats.diasDesdeUltimaInteracao;
+                } else if (totalInteractionsForReminder > 0) {
+                    reminderDiffDays = 0;
+                }
+
+                const shouldShowReminder = totalInteractionsForReminder === 0 || (reminderDiffDays !== null && reminderDiffDays >= 7);
+                if (!shouldShowReminder) {
                     interactionReminderCard.style.display = 'none';
                 } else {
-                    const lastDismissed = localStorage.getItem('yelo_interaction_dismissed_at');
-                    const nowMs = new Date().getTime();
+                    const nowMs = Date.now();
                     const seteDiasEmMs = 7 * 24 * 60 * 60 * 1000;
-                    
-                    if (lastDismissed && (nowMs - parseInt(lastDismissed)) < seteDiasEmMs) {
+                    const lastDismissed = localStorage.getItem('yelo_interaction_dismissed_at') || localStorage.getItem('Yelo_interaction_dismissed_at');
+                    const dismissedUntil = localStorage.getItem('Yelo_interaction_dismissed');
+                    const isSnoozed = Boolean(
+                        (dismissedUntil && nowMs < parseInt(dismissedUntil, 10)) ||
+                        (lastDismissed && (nowMs - parseInt(lastDismissed, 10)) < seteDiasEmMs)
+                    );
+
+                    if (isSnoozed) {
                         interactionReminderCard.style.display = 'none';
                     } else {
+                        const timeContext = document.getElementById('interaction-time-context');
+                        if (timeContext) {
+                            timeContext.textContent = totalInteractionsForReminder === 0
+                                ? 'ainda não interagiu'
+                                : `não interage há ${reminderDiffDays} dias`;
+                        }
                         interactionReminderCard.style.display = 'block';
                         const btnDismiss = document.getElementById('btn-dismiss-interaction');
                         if (btnDismiss) {
-                            btnDismiss.onclick = () => {
+                            const newBtnDismiss = btnDismiss.cloneNode(true);
+                            btnDismiss.parentNode.replaceChild(newBtnDismiss, btnDismiss);
+                            newBtnDismiss.addEventListener('click', () => {
                                 interactionReminderCard.style.display = 'none';
-                                localStorage.setItem('yelo_interaction_dismissed_at', new Date().getTime().toString());
-                            };
+                                const nowStr = Date.now().toString();
+                                localStorage.setItem('yelo_interaction_dismissed_at', nowStr);
+                                localStorage.setItem('Yelo_interaction_dismissed_at', nowStr);
+                                localStorage.setItem('Yelo_interaction_dismissed', (Date.now() + seteDiasEmMs).toString());
+                            });
                         }
                     }
                 }
@@ -572,6 +625,10 @@
                         });
                     } else if (!isRestrictedComunidade) {
                         // Fallback de Regras de Negócio (exclusivo de perfis em busca)
+                        const impressions = matchImpressions;
+                        const views = profileViews;
+                        const viewToClickRate = views > 0 ? (whatsappClicks / views) : 0;
+                        const myPrice = Number(activePsi.valor_sessao_numero || activePsi.preco_consulta || 0);
                         if (impressions >= 10 && (views / impressions) < 0.15) {
                             stepsToRender.push({ title: 'Ajustar o início do seu texto de bio para melhorar a taxa de clique no seu perfil', impact: 'Maior Conversão', completed: false, url: 'psi_meu_perfil.html', isTip: true });
                         } else if (views >= 10 && viewToClickRate >= 0.25 && myPrice > 0 && myPrice < 130) {

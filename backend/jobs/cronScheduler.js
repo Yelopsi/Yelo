@@ -641,7 +641,15 @@ async function sendWeeklyPerformanceEmails(now = new Date(), { force = false } =
                     item.psi,
                     item.matchesCount,
                     item.profileViewsCount,
-                    item.topTheme
+                    item.topTheme,
+                    {
+                        previousMatchesCount: item.previousMatchesCount,
+                        matchesDeltaPercent: item.matchesDeltaPercent,
+                        whatsappClicksCount: item.whatsappClicksCount,
+                        peerAverage7d: item.peerAverage7d,
+                        topThemes: item.topThemes,
+                        forumDigest: item.forumDigest
+                    }
                 );
                 if (res && res.skippedByQuota) {
                     skippedByQuotaCount += batch.length - (sentCount + skippedByQuotaCount);
@@ -658,6 +666,57 @@ async function sendWeeklyPerformanceEmails(now = new Date(), { force = false } =
     } catch (e) {
         console.error("❌ [CRON] Erro geral no cron de resumo semanal:", e.message);
         return { error: e.message, sent: 0, skippedByQuota: 0 };
+    }
+}
+
+// ============================================================================
+// 5B. LEMBRETE CONSOLIDADO DE 48H PARA TÓPICOS DO FÓRUM SEM RETORNO DO AUTOR
+// ============================================================================
+async function checkForumAwaitingReplyReminders(now = new Date()) {
+    try {
+        const emailService = require('../services/emailService');
+        if (!emailService || typeof emailService.sendForumAwaitingReplyReminderEmail !== 'function') {
+            return { eligible: 0, sent: 0, skippedByQuota: 0 };
+        }
+
+        const items = await weeklyPerformanceService.findForumPostsAwaitingAuthorReply(now, { minHours: 48, maxHours: 96 });
+        if (!items || items.length === 0) {
+            return { eligible: 0, sent: 0, skippedByQuota: 0 };
+        }
+
+        let sent = 0;
+        let skippedByQuota = 0;
+
+        for (const item of items) {
+            try {
+                const res = await emailService.sendForumAwaitingReplyReminderEmail(item.author, {
+                    postId: item.postId,
+                    postTitle: item.postTitle,
+                    commentsCount: item.commentsCount,
+                    commentsPreview: item.commentsPreview
+                });
+                if (res && res.skippedByQuota) {
+                    skippedByQuota = items.length - sent;
+                    console.warn(`⚠️ [CRON] Cota Brevo atingida no lembrete 48h do Fórum (${sent} enviados, ${skippedByQuota} aguardando próxima janela).`);
+                    break;
+                }
+                await weeklyPerformanceService.markForumAwaitingReplyReminderSent(item.postId, {
+                    authorId: item.author.id,
+                    commentsCount: item.commentsCount
+                });
+                sent += 1;
+            } catch (err) {
+                console.error(`❌ [CRON] Erro ao enviar lembrete 48h do Fórum (post #${item.postId}):`, err.message);
+            }
+        }
+
+        if (sent > 0) {
+            console.log(`💬 [CRON] Lembretes 48h do Fórum: ${sent}/${items.length} enviados.`);
+        }
+        return { eligible: items.length, sent, skippedByQuota };
+    } catch (e) {
+        console.error("❌ [CRON] Erro geral nos lembretes 48h do Fórum:", e.message);
+        return { error: e.message, eligible: 0, sent: 0, skippedByQuota: 0 };
     }
 }
 
@@ -844,6 +903,9 @@ const startCronJobs = () => {
             await processTokenizedTrials();
             await checkSessionReminders(now);
             await checkFeedbackReminders(now);
+            if (currentBrtHour >= 9 && currentBrtHour <= 20) {
+                await checkForumAwaitingReplyReminders(now);
+            }
         }
 
         // 5. MOTOR EDITORIAL DA COMUNIDADE (Geração Aleatória de Perguntas IA)
@@ -894,4 +956,4 @@ const startCronJobs = () => {
     }, 60000); 
 };
 
-module.exports = { startCronJobs, runIntegrityAudit, processTokenizedTrials, processInstallmentRenewals, checkUpcomingBillingReminders };
+module.exports = { startCronJobs, runIntegrityAudit, processTokenizedTrials, processInstallmentRenewals, checkUpcomingBillingReminders, checkForumAwaitingReplyReminders };

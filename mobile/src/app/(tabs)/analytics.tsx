@@ -32,6 +32,39 @@ interface TopicData {
 interface VisibilityData {
   labels: string[];
   appearances: number[];
+  currentWeekTotal?: number;
+  previousWeekTotal?: number;
+  deltaAbs?: number;
+  deltaPercent?: number | null;
+}
+
+interface WeeklyFunnelData {
+  matchAppearances: number;
+  profileViews: number;
+  profileViewsFromMatch?: number;
+  whatsappClicks: number;
+  whatsappClicksFromMatch?: number;
+  matchToProfileRate: number;
+  profileToClickRate: number;
+}
+
+interface WeeklyBenchmarkData {
+  myAppearances7d: number;
+  peerAverage7d: number;
+  peerCount?: number;
+  scope?: string;
+}
+
+interface MatchedThemeItem {
+  label: string;
+  count: number;
+  sharePercent?: number;
+}
+
+interface MatchedThemesData {
+  windowDays: number;
+  totalTaggedMatches?: number;
+  items: MatchedThemeItem[];
 }
 
 interface ProfileStrengthData {
@@ -48,6 +81,9 @@ interface AnalyticsResponse {
   priceComparison?: PriceComparisonData;
   topTopics?: TopicData[];
   visibility?: VisibilityData;
+  weeklyFunnel?: WeeklyFunnelData | null;
+  weeklyBenchmark?: WeeklyBenchmarkData | null;
+  matchedThemes?: MatchedThemesData | null;
   profileStrength?: ProfileStrengthData;
   betterThanPercentage?: number;
 }
@@ -169,14 +205,52 @@ export default function AnalyticsScreen() {
   // --- DADOS DO CARD 3: VISIBILIDADE ---
   const visibilityData = data?.visibility;
   const totalAppearances = useMemo(() => {
+    if (visibilityData?.currentWeekTotal !== undefined) {
+      return Number(visibilityData.currentWeekTotal || 0);
+    }
     const apps = visibilityData?.appearances || [];
     return apps.reduce((acc, curr) => acc + (Number(curr) || 0), 0);
-  }, [visibilityData?.appearances]);
+  }, [visibilityData?.appearances, visibilityData?.currentWeekTotal]);
+
+  const previousWeekAppearances = Number(visibilityData?.previousWeekTotal ?? 0);
+  const visibilityDeltaPercent =
+    visibilityData?.deltaPercent !== undefined && visibilityData?.deltaPercent !== null
+      ? Number(visibilityData.deltaPercent)
+      : previousWeekAppearances > 0
+      ? Math.round(((totalAppearances - previousWeekAppearances) / previousWeekAppearances) * 100)
+      : null;
 
   const maxAppearance = useMemo(() => {
     const apps = visibilityData?.appearances || [];
     return Math.max(...apps, 1);
   }, [visibilityData?.appearances]);
+
+  // --- DADOS DOS CARDS 4 & 5: FUNIL + BENCHMARK + MOTIVOS DOS MATCHES ---
+  const weeklyFunnel = data?.weeklyFunnel;
+  const weeklyBenchmark = data?.weeklyBenchmark;
+  const matchedThemes = data?.matchedThemes;
+
+  const funnelMatchAppearances = Number(weeklyFunnel?.matchAppearances ?? totalAppearances);
+  const funnelProfileViews = Number(weeklyFunnel?.profileViews ?? 0);
+  const funnelWhatsappClicks = Number(weeklyFunnel?.whatsappClicks ?? 0);
+  const matchToProfileRate = Number(weeklyFunnel?.matchToProfileRate ?? 0);
+  const profileToClickRate = Number(weeklyFunnel?.profileToClickRate ?? 0);
+
+  const myWeeklyAvg = Number(weeklyBenchmark?.myAppearances7d ?? funnelMatchAppearances);
+  const peerWeeklyAvg = Number(weeklyBenchmark?.peerAverage7d ?? 0);
+  const peerAvgFormatted = peerWeeklyAvg.toLocaleString('pt-BR', {
+    minimumFractionDigits: peerWeeklyAvg % 1 === 0 ? 0 : 1,
+    maximumFractionDigits: 1,
+  });
+  const benchmarkCohortLabel =
+    weeklyBenchmark?.scope === 'similar_profiles' ? 'perfis como o seu' : 'perfis ativos na Yelo';
+  const maxBenchmarkVal = Math.max(myWeeklyAvg, peerWeeklyAvg, 1);
+  const myBenchWidthPct = myWeeklyAvg > 0 ? Math.max(8, Math.round((myWeeklyAvg / maxBenchmarkVal) * 100)) : 0;
+  const peerBenchWidthPct = peerWeeklyAvg > 0 ? Math.max(8, Math.round((peerWeeklyAvg / maxBenchmarkVal) * 100)) : 0;
+
+  const matchedThemeItems = matchedThemes?.items || [];
+  const matchedThemesWindow = Number(matchedThemes?.windowDays || 7);
+  const maxMatchedThemeCount = Math.max(...matchedThemeItems.map((i) => Number(i.count || 0)), 1);
 
   // --- DADOS DO CARD 4: FORÇA DO PERFIL ---
   const strengthData = data?.profileStrength;
@@ -502,9 +576,20 @@ export default function AnalyticsScreen() {
             <View className="w-[45px] h-[45px] bg-[#e0f2fe] rounded-[12px] items-center justify-center mr-3">
               <Text className="text-[22px]">👁️</Text>
             </View>
-            <Text className="font-title text-[20px] text-[#1B4332]">
-              Visibilidade na Busca
-            </Text>
+            <View className="flex-row items-center flex-1">
+              <Text className="font-title text-[20px] text-[#1B4332]">
+                Visibilidade na Busca
+              </Text>
+              <YeloMetricTipButton
+                accessibilityLabel="Como funciona Visibilidade na Busca?"
+                onPress={() =>
+                  setActiveTip({
+                    title: 'Visibilidade na Busca',
+                    body: 'Conta quantas vezes o seu perfil foi exibido nos resultados do Match nos últimos 7 dias e compara com os 7 dias imediatamente anteriores.',
+                  })
+                }
+              />
+            </View>
           </View>
           <Text className="font-sans text-[14px] text-[#666] mb-5 leading-relaxed">
             Quantas vezes seu perfil apareceu nos resultados de busca dos pacientes nesta última semana.
@@ -521,6 +606,51 @@ export default function AnalyticsScreen() {
             <Text className="font-sans text-[14px] text-[#64748b] font-medium">
               aparições nas buscas
             </Text>
+
+            {/* Comparativo com semana anterior (Opção 1) */}
+            {previousWeekAppearances > 0 && visibilityDeltaPercent !== null ? (
+              <View
+                className="mt-2.5 px-3 py-1.5 rounded-full"
+                style={{
+                  backgroundColor:
+                    visibilityDeltaPercent > 0
+                      ? '#dcfce7'
+                      : visibilityDeltaPercent < 0
+                      ? '#fef2f2'
+                      : '#f1f5f9',
+                }}
+              >
+                <Text
+                  className="font-sans font-bold text-[12px]"
+                  style={{
+                    color:
+                      visibilityDeltaPercent > 0
+                        ? '#15803d'
+                        : visibilityDeltaPercent < 0
+                        ? '#b91c1c'
+                        : '#475569',
+                  }}
+                >
+                  {visibilityDeltaPercent > 0
+                    ? `▲ +${visibilityDeltaPercent}% vs semana anterior (${previousWeekAppearances})`
+                    : visibilityDeltaPercent < 0
+                    ? `▼ ${visibilityDeltaPercent}% vs semana anterior (${previousWeekAppearances})`
+                    : `• Estável vs semana anterior (${previousWeekAppearances})`}
+                </Text>
+              </View>
+            ) : totalAppearances > 0 ? (
+              <View className="mt-2.5 px-3 py-1.5 rounded-full bg-[#dcfce7]">
+                <Text className="font-sans font-bold text-[12px] text-[#15803d]">
+                  ✨ {totalAppearances} nesta semana (0 na anterior)
+                </Text>
+              </View>
+            ) : (
+              <View className="mt-2.5 px-3 py-1.5 rounded-full bg-[#f1f5f9]">
+                <Text className="font-sans font-bold text-[12px] text-[#64748b]">
+                  • Sem aparições nas últimas 2 semanas
+                </Text>
+              </View>
+            )}
 
             {/* Sparkline de 7 Barras */}
             {visibilityData?.appearances && visibilityData.appearances.length > 0 ? (
@@ -554,13 +684,235 @@ export default function AnalyticsScreen() {
           {/* Box de Análise de Visibilidade */}
           <View className="bg-[#f8f9fa] border-l-4 border-[#0284c7] p-4 rounded-r-[8px]">
             <Text className="font-sans text-[13px] text-[#444] leading-relaxed">
-              {totalAppearances === 0 ? (
-                '⚠️ Seu perfil não apareceu nos resultados nesta semana. Ter um perfil 100% completo com especialidades bem definidas é a melhor forma de reverter isso.'
-              ) : totalAppearances < 10 ? (
-                `💡 Seu perfil apareceu ${totalAppearances} vezes na última semana. Para impulsionar esse número, experimente interagir mais respondendo dúvidas na Comunidade!`
-              ) : (
-                `🔥 Excelente! Seu perfil foi visto ${totalAppearances} vezes nas buscas recentes. Sua visibilidade está em alta!`
-              )}
+              {totalAppearances === 0
+                ? previousWeekAppearances > 0
+                  ? `⚠️ Seu perfil caiu de ${previousWeekAppearances} para 0 aparições nesta semana. Revise suas especialidades e disponibilidade no Meu Perfil para voltar a pontuar bem no Match.`
+                  : '⚠️ Seu perfil não apareceu nos resultados nesta semana. Ter um perfil 100% completo com especialidades bem definidas é a melhor forma de reverter isso.'
+                : previousWeekAppearances > 0 && visibilityDeltaPercent !== null
+                ? visibilityDeltaPercent > 0
+                  ? `🔥 Sua visibilidade cresceu +${visibilityDeltaPercent}% em relação à semana anterior (${totalAppearances} vs ${previousWeekAppearances}). Continue respondendo dúvidas na Comunidade e publicando artigos para manter o ritmo!`
+                  : visibilityDeltaPercent < 0
+                  ? `💡 Suas aparições variaram ${visibilityDeltaPercent}% em relação à semana anterior (${totalAppearances} vs ${previousWeekAppearances}). Interagir na Comunidade e manter seus temas de atuação atualizados ajuda a recuperar alcance.`
+                  : `✅ Sua visibilidade manteve o mesmo ritmo da semana anterior (${totalAppearances} aparições).`
+                : totalAppearances < 10
+                ? `💡 Seu perfil apareceu ${totalAppearances} vezes na última semana. Para impulsionar esse número, experimente interagir mais respondendo dúvidas na Comunidade!`
+                : `🔥 Excelente! Seu perfil foi exibido ${totalAppearances} vezes nas buscas recentes. Sua visibilidade está em alta!`}
+            </Text>
+          </View>
+        </View>
+
+        {/* ============================================================ */}
+        {/* CARD 4: CONVERSÃO & BENCHMARK SEMANAL (OPÇÕES 3 + 4) */}
+        {/* ============================================================ */}
+        <View className="mx-6 mb-6 bg-white p-[25px] rounded-[20px] shadow-sm border border-[#e5e7eb]">
+          <View className="flex-row items-center mb-2">
+            <View className="w-[45px] h-[45px] bg-[#ecfdf5] rounded-[12px] items-center justify-center mr-3">
+              <Text className="text-[22px]">🎯</Text>
+            </View>
+            <View className="flex-row items-center flex-1">
+              <Text className="font-title text-[20px] text-[#1B4332] flex-shrink">
+                Conversão &amp; Benchmark Semanal
+              </Text>
+              <YeloMetricTipButton
+                accessibilityLabel="Como funciona Conversão & Benchmark Semanal?"
+                onPress={() =>
+                  setActiveTip({
+                    title: 'Conversão & Benchmark Semanal',
+                    body: 'Mostra o caminho completo dos últimos 7 dias (aparições no Match, visitas ao seu perfil e cliques no WhatsApp) e compara suas aparições com a média de psicólogos com atuação parecida.',
+                  })
+                }
+              />
+            </View>
+          </View>
+          <Text className="font-sans text-[14px] text-[#666] mb-5 leading-relaxed">
+            Acompanhe seu funil dos últimos 7 dias e compare suas aparições com a média de perfis parecidos.
+          </Text>
+
+          {/* Mini-Funil (7 dias) */}
+          <Text className="font-sans font-bold text-[#64748b] text-[11px] uppercase tracking-wider mb-2.5">
+            Funil dos últimos 7 dias
+          </Text>
+          <View className="flex-row items-center justify-between mb-3">
+            <View className="flex-1 bg-[#f8fafc] border border-[#e2e8f0] rounded-[12px] py-3 px-1.5 items-center">
+              <Text className="font-black text-[22px] text-[#0f172a] leading-tight">{funnelMatchAppearances}</Text>
+              <Text className="font-sans font-semibold text-[#475569] text-[10.5px] text-center mt-1">
+                Aparições no Match
+              </Text>
+            </View>
+            <Text className="font-sans font-bold text-[#94a3b8] text-[14px] mx-1.5">→</Text>
+            <View className="flex-1 bg-[#f8fafc] border border-[#e2e8f0] rounded-[12px] py-3 px-1.5 items-center">
+              <Text className="font-black text-[22px] text-[#0f172a] leading-tight">{funnelProfileViews}</Text>
+              <Text className="font-sans font-semibold text-[#475569] text-[10.5px] text-center mt-1">
+                Visitas no Perfil
+              </Text>
+            </View>
+            <Text className="font-sans font-bold text-[#94a3b8] text-[14px] mx-1.5">→</Text>
+            <View className="flex-1 bg-[#ecfdf5] border border-[#a7f3d0] rounded-[12px] py-3 px-1.5 items-center">
+              <Text className="font-black text-[22px] text-[#047857] leading-tight">{funnelWhatsappClicks}</Text>
+              <Text className="font-sans font-bold text-[#065f46] text-[10.5px] text-center mt-1">
+                Cliques WhatsApp
+              </Text>
+            </View>
+          </View>
+
+          <View className="flex-row flex-wrap gap-2 mb-4">
+            <View className="bg-[#f0fdf4] border border-[#bbf7d0] px-2.5 py-1 rounded-full">
+              <Text className="font-sans font-bold text-[#166534] text-[11px]">
+                Match → Perfil: {matchToProfileRate}%
+              </Text>
+            </View>
+            <View className="bg-[#f0fdf4] border border-[#bbf7d0] px-2.5 py-1 rounded-full">
+              <Text className="font-sans font-bold text-[#166534] text-[11px]">
+                Perfil → WhatsApp: {profileToClickRate}%
+              </Text>
+            </View>
+          </View>
+
+          {/* Benchmark Semanal */}
+          <View className="border-t border-[#f1f5f9] pt-3.5 mb-5">
+            <Text className="font-sans font-bold text-[#64748b] text-[11px] uppercase tracking-wider mb-2.5">
+              Benchmark semanal ({benchmarkCohortLabel})
+            </Text>
+
+            <View className="mb-3">
+              <View className="flex-row justify-between mb-1">
+                <Text className="font-sans font-bold text-[#0f172a] text-[12.5px]">Você (últimos 7 dias)</Text>
+                <Text className="font-sans font-extrabold text-[#059669] text-[12.5px]">{myWeeklyAvg} aparições</Text>
+              </View>
+              <View className="w-full h-[10px] bg-[#e2e8f0] rounded-full overflow-hidden">
+                <View
+                  style={{
+                    width: `${myBenchWidthPct}%`,
+                    height: '100%',
+                    backgroundColor: '#10b981',
+                    borderRadius: 999,
+                  }}
+                />
+              </View>
+            </View>
+
+            <View>
+              <View className="flex-row justify-between mb-1">
+                <Text className="font-sans font-semibold text-[#475569] text-[12.5px]">
+                  Média de {benchmarkCohortLabel}
+                </Text>
+                <Text className="font-sans font-bold text-[#64748b] text-[12.5px]">{peerAvgFormatted} aparições</Text>
+              </View>
+              <View className="w-full h-[10px] bg-[#e2e8f0] rounded-full overflow-hidden">
+                <View
+                  style={{
+                    width: `${peerBenchWidthPct}%`,
+                    height: '100%',
+                    backgroundColor: '#94a3b8',
+                    borderRadius: 999,
+                  }}
+                />
+              </View>
+            </View>
+          </View>
+
+          {/* Box de Análise */}
+          <View className="bg-[#f8f9fa] border-l-4 border-[#059669] p-4 rounded-r-[8px]">
+            <Text className="font-sans text-[13px] text-[#444] leading-relaxed">
+              {funnelWhatsappClicks > 0
+                ? `✅ Você já converteu ${funnelWhatsappClicks} ${funnelWhatsappClicks === 1 ? 'clique' : 'cliques'} no WhatsApp esta semana. ${myWeeklyAvg >= peerWeeklyAvg && peerWeeklyAvg > 0 ? `Além disso, seu alcance semanal (${myWeeklyAvg}) está acima da média de ${benchmarkCohortLabel} (${peerAvgFormatted}).` : 'Mantenha sua agenda pública e foto atualizadas para continuar convertendo visitas em contatos.'}`
+                : funnelMatchAppearances >= 5 && funnelProfileViews === 0
+                ? `💡 Seu perfil apareceu ${funnelMatchAppearances} vezes no Match esta semana, mas ainda não recebeu cliques para abrir a página. Melhorar a foto de capa e as 2 primeiras linhas da bio aumenta a curiosidade do paciente.`
+                : funnelProfileViews >= 3 && funnelWhatsappClicks === 0
+                ? `🎯 Pacientes visitaram seu perfil (${funnelProfileViews} visitas na semana), mas ainda não clicaram no WhatsApp. Destacar sua primeira sessão, abordagem e valores costuma destravar o contato.`
+                : peerWeeklyAvg > 0 && myWeeklyAvg >= peerWeeklyAvg
+                ? `🔥 Suas ${myWeeklyAvg} aparições na semana superam a média de ${benchmarkCohortLabel} (${peerAvgFormatted}).`
+                : '📊 Acompanhe semanalmente quantas aparições no Match se transformam em visitas e contatos reais para saber exatamente qual etapa do seu perfil otimizar.'}
+            </Text>
+          </View>
+        </View>
+
+        {/* ============================================================ */}
+        {/* CARD 5: MOTIVOS DOS SEUS MATCHES (OPÇÃO 2) */}
+        {/* ============================================================ */}
+        <View className="mx-6 mb-6 bg-white p-[25px] rounded-[20px] shadow-sm border border-[#e5e7eb]">
+          <View className="flex-row items-center mb-2">
+            <View className="w-[45px] h-[45px] bg-[#eef2ff] rounded-[12px] items-center justify-center mr-3">
+              <Text className="text-[22px]">🏷️</Text>
+            </View>
+            <View className="flex-row items-center flex-1">
+              <Text className="font-title text-[20px] text-[#1B4332] flex-shrink">
+                Motivos dos seus Matches
+              </Text>
+              <YeloMetricTipButton
+                accessibilityLabel="Como funciona Motivos dos seus Matches?"
+                onPress={() =>
+                  setActiveTip({
+                    title: 'Motivos dos seus Matches',
+                    body: 'Lista os temas e especialidades do seu perfil que mais combinaram com as respostas dos pacientes nos últimos 7 dias (ou 30 dias, quando o volume semanal ainda estiver baixo).',
+                  })
+                }
+              />
+            </View>
+          </View>
+          <Text className="font-sans text-[14px] text-[#666] mb-4 leading-relaxed">
+            Os temas e especialidades que mais fizeram o algoritmo recomendar seu perfil aos pacientes.
+          </Text>
+
+          {matchedThemeItems.length === 0 ? (
+            <View className="p-4 items-center justify-center mb-4">
+              <Text className="font-sans text-[#888] italic text-[13px] text-center">
+                Ainda não há temas de Match registrados no período recente.
+              </Text>
+            </View>
+          ) : (
+            <View className="mb-4">
+              <View className="items-end mb-2.5">
+                <View className="bg-[#eef2ff] px-2.5 py-1 rounded-full">
+                  <Text className="font-sans font-bold text-[#4f46e5] text-[10.5px] uppercase tracking-wide">
+                    Últimos {matchedThemesWindow} dias
+                  </Text>
+                </View>
+              </View>
+              {matchedThemeItems.map((item, idx) => {
+                const count = Number(item.count || 0);
+                const widthPct = Math.max(10, Math.round((count / maxMatchedThemeCount) * 100));
+                const barColor = idx === 0 ? '#4f46e5' : '#6366f1';
+                return (
+                  <View
+                    key={`${item.label}-${idx}`}
+                    className="bg-[#f8fafc] border border-[#e2e8f0] rounded-[12px] p-3 mb-2.5"
+                  >
+                    <View className="flex-row justify-between items-center mb-1.5">
+                      <Text
+                        className="font-sans font-bold text-[#1e293b] text-[13.5px] flex-1 mr-2"
+                        numberOfLines={1}
+                      >
+                        {idx + 1}. {item.label}
+                      </Text>
+                      <View className="bg-[#eef2ff] px-2 py-0.5 rounded-full">
+                        <Text className="font-sans font-extrabold text-[11px]" style={{ color: barColor }}>
+                          {count} {count === 1 ? 'match' : 'matches'}
+                        </Text>
+                      </View>
+                    </View>
+                    <View className="w-full h-[7px] bg-[#e2e8f0] rounded-full overflow-hidden">
+                      <View
+                        style={{
+                          width: `${widthPct}%`,
+                          height: '100%',
+                          backgroundColor: barColor,
+                          borderRadius: 999,
+                        }}
+                      />
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          )}
+
+          {/* Box de Análise */}
+          <View className="bg-[#f8f9fa] border-l-4 border-[#4f46e5] p-4 rounded-r-[8px]">
+            <Text className="font-sans text-[13px] text-[#444] leading-relaxed">
+              {matchedThemeItems.length > 0
+                ? `🏷️ ${matchedThemeItems[0].label} foi o principal motivo de recomendação do seu perfil nos últimos ${matchedThemesWindow} dias. Vale reforçar esse tema logo no início da sua biografia e em posts no blog.`
+                : '💡 Mantenha seus temas de atuação atualizados em Meu Perfil para que o algoritmo consiga conectar sua página às buscas exatas dos pacientes.'}
             </Text>
           </View>
         </View>

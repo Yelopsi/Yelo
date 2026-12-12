@@ -1,5 +1,33 @@
 [
   {
+    "id": "change-git-9bc1f513",
+    "date": "2026-12-11T22:59:42.000Z",
+    "commit": "9bc1f513",
+    "author": "Anderson",
+    "title": "Correção: Sincronizar bolinha vermelha do sininho de avisos em tempo real (mobile)",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "sincronizar bolinha vermelha do sininho de avisos em tempo real",
+    "description": "Commit registrado no repositório: \"fix(mobile): sincronizar bolinha vermelha do sininho de avisos em tempo real\". Arquivos modificados: backend/.data/system_changelog.json, backend/data/system_changelog.json, mobile/src/app/(tabs)/avisos.tsx, mobile/src/components/MobileHeader.tsx, mobile/src/utils/announcementsBadge.ts (+1 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #9bc1f513"
+    },
+    "after": {
+      "nova_versao": "sincronizar bolinha vermelha do sininho de avisos em tempo real"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/data/system_changelog.json",
+      "mobile/src/app/(tabs)/avisos.tsx",
+      "mobile/src/components/MobileHeader.tsx",
+      "mobile/src/utils/announcementsBadge.ts",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
     "id": "change-git-96af48c9",
     "date": "2026-12-11T22:47:15.000Z",
     "commit": "96af48c9",

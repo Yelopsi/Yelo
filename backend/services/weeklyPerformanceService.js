@@ -7,6 +7,7 @@ const {
 const { normalizeTheme, NORMALIZED_MAPA_TEMAS } = require('./matchService');
 
 const WEEKLY_RUN_LOG_PREFIX = '[YELO_WEEKLY_SUMMARY_RUN]';
+const FORUM_AWAITING_REPLY_LOG_PREFIX = '[FORUM_AWAITING_REPLY_REMINDER]';
 const NON_PATIENT_ACTORS = Array.from(new Set([
     ...LOGGED_NON_PATIENT_TYPES,
     ...UNLOGGED_NON_PATIENT_TYPES,
@@ -113,7 +114,46 @@ async function getEligiblePsychologists(now = new Date()) {
     });
 }
 
-async function fetchMatchCountsByPsi(ids, since) {
+function getBrtWindowClause(colExpr = '"createdAt"', mode = 'current', tsParam = ':refTs') {
+    if (mode === 'previous') {
+        return `(${colExpr} AT TIME ZONE 'America/Sao_Paulo')::date >= ((CAST(${tsParam} AS timestamptz) AT TIME ZONE 'America/Sao_Paulo')::date - INTERVAL '13 days')::date
+            AND (${colExpr} AT TIME ZONE 'America/Sao_Paulo')::date <= ((CAST(${tsParam} AS timestamptz) AT TIME ZONE 'America/Sao_Paulo')::date - INTERVAL '7 days')::date`;
+    }
+    return `(${colExpr} AT TIME ZONE 'America/Sao_Paulo')::date >= ((CAST(${tsParam} AS timestamptz) AT TIME ZONE 'America/Sao_Paulo')::date - INTERVAL '6 days')::date
+        AND (${colExpr} AT TIME ZONE 'America/Sao_Paulo')::date <= (CAST(${tsParam} AS timestamptz) AT TIME ZONE 'America/Sao_Paulo')::date`;
+}
+
+async function fetchWeeklyMatchStatsByPsi(ids, now = new Date()) {
+    const current = {};
+    const previous = {};
+    if (!ids.length) return { current, previous };
+
+    const refTs = (now instanceof Date ? now : new Date(now)).toISOString();
+    const run = (colName) => db.sequelize.query(
+        `SELECT "${colName}" AS id,
+                COUNT(*) FILTER (WHERE ${getBrtWindowClause('"createdAt"', 'current', ':refTs')})::int AS current_cnt,
+                COUNT(*) FILTER (WHERE ${getBrtWindowClause('"createdAt"', 'previous', ':refTs')})::int AS previous_cnt
+         FROM "MatchEvents"
+         WHERE "${colName}" IN (:ids)
+           AND ("createdAt" AT TIME ZONE 'America/Sao_Paulo')::date >= ((CAST(:refTs AS timestamptz) AT TIME ZONE 'America/Sao_Paulo')::date - INTERVAL '13 days')::date
+           AND ("createdAt" AT TIME ZONE 'America/Sao_Paulo')::date <= (CAST(:refTs AS timestamptz) AT TIME ZONE 'America/Sao_Paulo')::date
+         GROUP BY "${colName}"`,
+        { replacements: { ids, refTs }, type: db.sequelize.QueryTypes.SELECT }
+    );
+
+    const rows = await run('psychologistId').catch(() => run('PsychologistId')).catch(() => []);
+    for (const row of (rows || [])) {
+        current[row.id] = parseInt(row.current_cnt || 0, 10);
+        previous[row.id] = parseInt(row.previous_cnt || 0, 10);
+    }
+    return { current, previous };
+}
+
+async function fetchMatchCountsByPsi(ids, since, now = null) {
+    if (now) {
+        const stats = await fetchWeeklyMatchStatsByPsi(ids, now);
+        return stats.current;
+    }
     const map = {};
     if (!ids.length) return map;
 
@@ -132,9 +172,15 @@ async function fetchMatchCountsByPsi(ids, since) {
     return map;
 }
 
-async function fetchPatientProfileViewsByPsi(ids, since) {
+async function fetchPatientProfileViewsByPsi(ids, since, now = null) {
     const map = {};
     if (!ids.length) return map;
+
+    const useBrtWindow = Boolean(now);
+    const refTs = (now instanceof Date ? now : new Date(now || Date.now())).toISOString();
+    const dateClause = useBrtWindow
+        ? getBrtWindowClause('"createdAt"', 'current', ':refTs')
+        : `"createdAt" >= :since`;
 
     const run = (colName, withActorFilter) => {
         const actorClause = withActorFilter
@@ -144,11 +190,11 @@ async function fetchPatientProfileViewsByPsi(ids, since) {
             `SELECT "${colName}" AS id, COUNT(*)::int AS cnt
              FROM "ProfileAppearanceLogs"
              WHERE "${colName}" IN (:ids)
-               AND "createdAt" >= :since
+               AND ${dateClause}
                ${actorClause}
              GROUP BY "${colName}"`,
             {
-                replacements: { ids, since, nonPatientActors: NON_PATIENT_ACTORS },
+                replacements: { ids, since, refTs, nonPatientActors: NON_PATIENT_ACTORS },
                 type: db.sequelize.QueryTypes.SELECT
             }
         );
@@ -157,6 +203,7 @@ async function fetchPatientProfileViewsByPsi(ids, since) {
     const rows = await run('psychologistId', true)
         .catch(() => run('PsychologistId', true))
         .catch(() => run('psychologistId', false))
+        .catch(() => run('PsychologistId', false))
         .catch(() => []);
 
     for (const row of (rows || [])) {
@@ -165,17 +212,44 @@ async function fetchPatientProfileViewsByPsi(ids, since) {
     return map;
 }
 
-async function fetchWeeklyMatchedThemeCountsByPsi(ids, since) {
+async function fetchWhatsappClicksByPsi(ids, now = new Date()) {
+    const map = {};
+    if (!ids.length) return map;
+
+    const refTs = (now instanceof Date ? now : new Date(now)).toISOString();
+    const run = (colName) => db.sequelize.query(
+        `SELECT "${colName}" AS id, COUNT(*)::int AS cnt
+         FROM "WhatsAppClickLogs"
+         WHERE "${colName}" IN (:ids)
+           AND ${getBrtWindowClause('"createdAt"', 'current', ':refTs')}
+         GROUP BY "${colName}"`,
+        { replacements: { ids, refTs }, type: db.sequelize.QueryTypes.SELECT }
+    );
+
+    const rows = await run('psychologistId').catch(() => run('PsychologistId')).catch(() => []);
+    for (const row of (rows || [])) {
+        map[row.id] = parseInt(row.cnt || 0, 10);
+    }
+    return map;
+}
+
+async function fetchWeeklyMatchedThemeCountsByPsi(ids, since, now = null) {
     const byPsi = {};
     if (!ids.length) return byPsi;
+
+    const useBrtWindow = Boolean(now);
+    const refTs = (now instanceof Date ? now : new Date(now || Date.now())).toISOString();
+    const dateClause = useBrtWindow
+        ? getBrtWindowClause('"createdAt"', 'current', ':refTs')
+        : `"createdAt" >= :since`;
 
     const run = (colName) => db.sequelize.query(
         `SELECT "${colName}" AS id, "matchTags", "explainability_log"
          FROM "MatchEvents"
          WHERE "${colName}" IN (:ids)
-           AND "createdAt" >= :since
+           AND ${dateClause}
            AND ("matchTags" IS NOT NULL OR "explainability_log" IS NOT NULL)`,
-        { replacements: { ids, since }, type: db.sequelize.QueryTypes.SELECT }
+        { replacements: { ids, since, refTs }, type: db.sequelize.QueryTypes.SELECT }
     );
 
     const rows = await run('psychologistId').catch(() => run('PsychologistId')).catch(() => []);
@@ -186,11 +260,232 @@ async function fetchWeeklyMatchedThemeCountsByPsi(ids, since) {
         if (!tags.length) continue;
 
         if (!byPsi[row.id]) byPsi[row.id] = {};
+        const seenInRow = new Set();
         for (const tag of tags) {
+            const norm = normalizeTheme(String(tag || '').trim());
+            if (!norm || norm.startsWith('outro') || seenInRow.has(norm)) continue;
+            seenInRow.add(norm);
             addTagCount(byPsi[row.id], tag, 1);
         }
     }
     return byPsi;
+}
+
+function makeCommentSnippet(text, maxLen = 135) {
+    const clean = String(text || '')
+        .replace(/<[^>]*>?/gm, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    if (!clean) return '';
+    return clean.length > maxLen ? `${clean.slice(0, maxLen).trim()}...` : clean;
+}
+
+function getCommenterFirstName(comment) {
+    if (!comment || comment.isAnonymous) return 'Um(a) colega';
+    const rawName = String(comment.Psychologist?.nome || comment.psychologist?.nome || '').trim();
+    if (!rawName) return 'Um(a) colega';
+    return rawName.split(/\s+/)[0];
+}
+
+async function fetchWeeklyForumDigestByPsi(ids, now = new Date()) {
+    const digestByPsi = {};
+    if (!ids.length || !db.ForumPost || !db.ForumComment) return digestByPsi;
+
+    try {
+        const refMs = (now instanceof Date ? now : new Date(now)).getTime();
+        const since7d = new Date(refMs - 7 * 24 * 60 * 60 * 1000);
+        const since14d = new Date(refMs - 14 * 24 * 60 * 60 * 1000);
+        const since21d = new Date(refMs - 21 * 24 * 60 * 60 * 1000);
+
+        const openPosts = await db.ForumPost.findAll({
+            where: {
+                redirectPostId: null,
+                [Op.or]: [
+                    { status: null },
+                    { status: { [Op.notIn]: ['hidden_by_admin', 'hidden', 'deleted', 'archived', 'closed', 'encerrada'] } }
+                ]
+            },
+            attributes: ['id', 'title', 'category', 'PsychologistId', 'createdAt'],
+            order: [['createdAt', 'DESC']],
+            limit: 300
+        }).catch(() => []);
+
+        if (!openPosts.length) return digestByPsi;
+
+        const postById = new Map();
+        const openPostIds = [];
+        for (const p of openPosts) {
+            postById.set(Number(p.id), p);
+            openPostIds.push(p.id);
+        }
+
+        const recentComments = await db.ForumComment.findAll({
+            where: {
+                ForumPostId: { [Op.in]: openPostIds },
+                createdAt: { [Op.gte]: since21d }
+            },
+            include: db.Psychologist ? [{ model: db.Psychologist, attributes: ['id', 'nome'], required: false }] : [],
+            order: [['createdAt', 'ASC']]
+        }).catch(() => db.ForumComment.findAll({
+            where: {
+                ForumPostId: { [Op.in]: openPostIds },
+                createdAt: { [Op.gte]: since21d }
+            },
+            order: [['createdAt', 'ASC']]
+        })).catch(() => []);
+
+        const commentsByPostId = new Map();
+        for (const c of recentComments) {
+            const pid = Number(c.ForumPostId);
+            if (!commentsByPostId.has(pid)) commentsByPostId.set(pid, []);
+            commentsByPostId.get(pid).push(c);
+        }
+
+        // Precompute hot topics (Priority 3 fallback): last 7d first, fallback to 14d
+        const buildHotTopics = (cutoffDate) => {
+            const ranked = [];
+            for (const post of openPosts) {
+                const list = (commentsByPostId.get(Number(post.id)) || [])
+                    .filter(c => new Date(c.createdAt).getTime() >= cutoffDate.getTime());
+                if (list.length > 0) {
+                    ranked.push({
+                        post,
+                        count: list.length,
+                        lastAt: new Date(list[list.length - 1].createdAt).getTime()
+                    });
+                }
+            }
+            ranked.sort((a, b) => b.count - a.count || b.lastAt - a.lastAt);
+            return ranked.slice(0, 2).map(item => ({
+                postId: item.post.id,
+                postTitle: item.post.title,
+                category: item.post.category || 'Discussão Clínica',
+                commentCount: item.count
+            }));
+        };
+
+        let hotTopics = buildHotTopics(since7d);
+        if (hotTopics.length === 0) {
+            hotTopics = buildHotTopics(since14d);
+        }
+
+        const ownPostsByAuthor = new Map();
+        for (const post of openPosts) {
+            const authorId = Number(post.PsychologistId);
+            if (!authorId) continue;
+            if (!ownPostsByAuthor.has(authorId)) ownPostsByAuthor.set(authorId, []);
+            ownPostsByAuthor.get(authorId).push(post);
+        }
+
+        for (const rawId of ids) {
+            const psiId = Number(rawId);
+
+            // Tier 1: Own open topic with unanswered colleague comment(s) in the last 14 days
+            let bestUnanswered = null;
+            const myOwnPosts = ownPostsByAuthor.get(psiId) || [];
+            for (const post of myOwnPosts) {
+                const postComments = commentsByPostId.get(Number(post.id)) || [];
+                if (postComments.length === 0) continue;
+
+                let myLastAt = 0;
+                const otherRecent = [];
+                for (const c of postComments) {
+                    const cTime = new Date(c.createdAt).getTime();
+                    if (Number(c.PsychologistId) === psiId) {
+                        if (cTime > myLastAt) myLastAt = cTime;
+                    } else {
+                        otherRecent.push(c);
+                    }
+                }
+
+                const pendingAfterMe = otherRecent.filter(c => {
+                    const cTime = new Date(c.createdAt).getTime();
+                    return cTime >= since14d.getTime() && cTime > myLastAt;
+                });
+
+                if (pendingAfterMe.length > 0) {
+                    const latestOther = pendingAfterMe[pendingAfterMe.length - 1];
+                    const latestAt = new Date(latestOther.createdAt).getTime();
+                    if (!bestUnanswered || latestAt > bestUnanswered.latestAt) {
+                        bestUnanswered = {
+                            latestAt,
+                            digest: {
+                                mode: 'unanswered_own_topic',
+                                postId: post.id,
+                                postTitle: post.title,
+                                pendingCommentsCount: pendingAfterMe.length,
+                                latestCommenterName: getCommenterFirstName(latestOther),
+                                latestCommentSnippet: makeCommentSnippet(latestOther.content)
+                            }
+                        };
+                    }
+                }
+            }
+
+            if (bestUnanswered) {
+                digestByPsi[rawId] = bestUnanswered.digest;
+                continue;
+            }
+
+            // Tier 2: Ongoing discussion where psi commented in last 21d and peers replied after in last 7d
+            let bestOngoing = null;
+            for (const [pid, postComments] of commentsByPostId.entries()) {
+                const post = postById.get(pid);
+                if (!post || Number(post.PsychologistId) === psiId) continue;
+
+                let myLastAt = 0;
+                for (const c of postComments) {
+                    if (Number(c.PsychologistId) === psiId) {
+                        const cTime = new Date(c.createdAt).getTime();
+                        if (cTime > myLastAt) myLastAt = cTime;
+                    }
+                }
+                if (myLastAt <= 0) continue;
+
+                const peerRepliesAfter = postComments.filter(c => {
+                    const cTime = new Date(c.createdAt).getTime();
+                    return Number(c.PsychologistId) !== psiId && cTime > myLastAt && cTime >= since7d.getTime();
+                });
+
+                if (peerRepliesAfter.length > 0) {
+                    const latestReply = peerRepliesAfter[peerRepliesAfter.length - 1];
+                    const latestAt = new Date(latestReply.createdAt).getTime();
+                    if (!bestOngoing || latestAt > bestOngoing.latestAt) {
+                        bestOngoing = {
+                            latestAt,
+                            digest: {
+                                mode: 'ongoing_discussion',
+                                postId: post.id,
+                                postTitle: post.title,
+                                newRepliesCount: peerRepliesAfter.length,
+                                latestCommenterName: getCommenterFirstName(latestReply),
+                                latestCommentSnippet: makeCommentSnippet(latestReply.content)
+                            }
+                        };
+                    }
+                }
+            }
+
+            if (bestOngoing) {
+                digestByPsi[rawId] = bestOngoing.digest;
+                continue;
+            }
+
+            // Tier 3: Hot topics in the community
+            if (hotTopics.length > 0) {
+                digestByPsi[rawId] = {
+                    mode: 'hot_topics',
+                    topics: hotTopics
+                };
+            } else {
+                digestByPsi[rawId] = null;
+            }
+        }
+    } catch (err) {
+        console.warn('⚠️ [WEEKLY_FORUM] Erro ao montar digest semanal do fórum:', err.message);
+    }
+
+    return digestByPsi;
 }
 
 async function fetchWeeklyPatientSearchThemeCounts(since) {
@@ -293,30 +588,57 @@ async function buildWeeklyPerformanceBatch(now = new Date()) {
     const eligiblePsis = await getEligiblePsychologists(now);
     const ids = eligiblePsis.map(p => p.id);
 
-    const [matchCounts, viewCounts, matchedThemesByPsi, searchDemandCounts] = await Promise.all([
-        fetchMatchCountsByPsi(ids, since),
-        fetchPatientProfileViewsByPsi(ids, since),
-        fetchWeeklyMatchedThemeCountsByPsi(ids, since),
-        fetchWeeklyPatientSearchThemeCounts(since)
+    const [matchStats, viewCounts, clickCounts, matchedThemesByPsi, searchDemandCounts, forumDigests] = await Promise.all([
+        fetchWeeklyMatchStatsByPsi(ids, now),
+        fetchPatientProfileViewsByPsi(ids, since, now),
+        fetchWhatsappClicksByPsi(ids, now),
+        fetchWeeklyMatchedThemeCountsByPsi(ids, since, now),
+        fetchWeeklyPatientSearchThemeCounts(since),
+        fetchWeeklyForumDigestByPsi(ids, now)
     ]);
+
+    const matchCounts = matchStats.current || {};
+    const prevMatchCounts = matchStats.previous || {};
+    const totalCurrentMatches = Object.values(matchCounts).reduce((acc, v) => acc + (Number(v) || 0), 0);
+    const peerAverage7d = eligiblePsis.length > 0
+        ? parseFloat((totalCurrentMatches / eligiblePsis.length).toFixed(1))
+        : 0;
 
     return eligiblePsis.map(psi => {
         const matchesCount = matchCounts[psi.id] || 0;
+        const previousMatchesCount = prevMatchCounts[psi.id] || 0;
+        const matchesDeltaPercent = previousMatchesCount > 0
+            ? Math.round(((matchesCount - previousMatchesCount) / previousMatchesCount) * 100)
+            : null;
         const profileViewsCount = viewCounts[psi.id] || 0;
+        const whatsappClicksCount = clickCounts[psi.id] || 0;
+
+        const psiMatchedBucket = matchedThemesByPsi[psi.id] || {};
+        const topThemes = Object.values(psiMatchedBucket)
+            .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'pt-BR'))
+            .slice(0, 3)
+            .map(item => item.label);
+
         const highlight = resolveWeeklyTopTheme({
             psi,
             matchesCount,
             profileViewsCount,
-            matchedBucket: matchedThemesByPsi[psi.id],
+            matchedBucket: psiMatchedBucket,
             searchDemandCounts
         });
 
         return {
             psi,
             matchesCount,
+            previousMatchesCount,
+            matchesDeltaPercent,
             profileViewsCount,
+            whatsappClicksCount,
+            peerAverage7d,
+            topThemes,
             topTheme: highlight.topTheme,
-            highlightSource: highlight.source
+            highlightSource: highlight.source,
+            forumDigest: forumDigests[psi.id] || null
         };
     });
 }
@@ -344,19 +666,154 @@ async function markWeeklySummaryRunToday(brtDateKey, meta = {}) {
     } catch (_) {}
 }
 
+async function findForumPostsAwaitingAuthorReply(now = new Date(), { minHours = 48, maxHours = 96 } = {}) {
+    if (!db.ForumPost || !db.ForumComment || !db.Psychologist) return [];
+
+    const refMs = (now instanceof Date ? now : new Date(now)).getTime();
+    const lookbackCutoff = new Date(refMs - 30 * 24 * 60 * 60 * 1000);
+
+    const [unsubscribedEmails, sentLogs, openPosts] = await Promise.all([
+        fetchUnsubscribedEmailSet(),
+        db.SystemLog
+            ? db.SystemLog.findAll({
+                where: { message: { [Op.like]: `${FORUM_AWAITING_REPLY_LOG_PREFIX} post:%` } },
+                attributes: ['message']
+            }).catch(() => [])
+            : Promise.resolve([]),
+        db.ForumPost.findAll({
+            where: {
+                redirectPostId: null,
+                createdAt: { [Op.gte]: lookbackCutoff },
+                [Op.or]: [
+                    { status: null },
+                    { status: { [Op.notIn]: ['hidden_by_admin', 'hidden', 'deleted', 'archived', 'closed', 'encerrada'] } }
+                ]
+            },
+            attributes: ['id', 'title', 'PsychologistId', 'createdAt'],
+            order: [['createdAt', 'DESC']]
+        }).catch(() => [])
+    ]);
+
+    if (!openPosts.length) return [];
+
+    const sentPostIds = new Set();
+    for (const row of sentLogs) {
+        const match = /post:(\d+)/.exec(String(row.message || ''));
+        if (match && match[1]) sentPostIds.add(Number(match[1]));
+    }
+
+    const candidatePosts = openPosts.filter(p => p.PsychologistId && !sentPostIds.has(Number(p.id)));
+    if (!candidatePosts.length) return [];
+
+    const postIds = candidatePosts.map(p => p.id);
+    const comments = await db.ForumComment.findAll({
+        where: { ForumPostId: { [Op.in]: postIds } },
+        attributes: ['id', 'ForumPostId', 'PsychologistId', 'content', 'isAnonymous', 'createdAt'],
+        order: [['createdAt', 'ASC']]
+    }).catch(() => []);
+
+    if (!comments.length) return [];
+
+    const allPsiIds = Array.from(new Set([
+        ...candidatePosts.map(p => Number(p.PsychologistId)),
+        ...comments.map(c => Number(c.PsychologistId))
+    ].filter(id => Number.isFinite(id) && id > 0)));
+
+    const psiRows = allPsiIds.length > 0
+        ? await db.Psychologist.findAll({
+            where: { id: { [Op.in]: allPsiIds } },
+            attributes: ['id', 'nome', 'email', 'isAdmin', 'deletedAt']
+        }).catch(() => [])
+        : [];
+
+    const psiById = new Map();
+    for (const psi of psiRows) {
+        psiById.set(Number(psi.id), psi);
+    }
+
+    const commentsByPostId = new Map();
+    for (const c of comments) {
+        const pid = Number(c.ForumPostId);
+        if (!commentsByPostId.has(pid)) commentsByPostId.set(pid, []);
+        commentsByPostId.get(pid).push(c);
+    }
+
+    const results = [];
+    for (const post of candidatePosts) {
+        const author = psiById.get(Number(post.PsychologistId));
+        if (!author || author.isAdmin || author.deletedAt) continue;
+        const email = String(author.email || '').trim().toLowerCase();
+        if (!email || unsubscribedEmails.has(email)) continue;
+
+        const postComments = commentsByPostId.get(Number(post.id)) || [];
+        if (!postComments.length) continue;
+
+        const hasAuthorComment = postComments.some(c => Number(c.PsychologistId) === Number(post.PsychologistId));
+        if (hasAuthorComment) continue;
+
+        const colleagueComments = postComments.filter(c => {
+            if (Number(c.PsychologistId) === Number(post.PsychologistId)) return false;
+            const commenter = psiById.get(Number(c.PsychologistId));
+            return !(commenter && commenter.isAdmin);
+        });
+        if (!colleagueComments.length) continue;
+
+        const firstPeerAt = new Date(colleagueComments[0].createdAt).getTime();
+        const ageHours = (refMs - firstPeerAt) / (1000 * 60 * 60);
+        if (ageHours < minHours || ageHours > maxHours) continue;
+
+        const commentsPreview = colleagueComments.slice(-3).map(c => {
+            const commenter = psiById.get(Number(c.PsychologistId));
+            return {
+                authorName: c.isAnonymous
+                    ? 'Um(a) colega'
+                    : (String(commenter?.nome || '').trim().split(/\s+/)[0] || 'Um(a) colega'),
+                snippet: makeCommentSnippet(c.content, 140)
+            };
+        });
+
+        results.push({
+            postId: post.id,
+            postTitle: post.title,
+            author: { id: author.id, nome: author.nome, email: author.email },
+            commentsCount: colleagueComments.length,
+            commentsPreview
+        });
+    }
+
+    return results;
+}
+
+async function markForumAwaitingReplyReminderSent(postId, meta = {}) {
+    if (!db.SystemLog) return;
+    try {
+        await db.SystemLog.create({
+            level: 'info',
+            message: `${FORUM_AWAITING_REPLY_LOG_PREFIX} post:${postId}`,
+            meta
+        });
+    } catch (_) {}
+}
+
 module.exports = {
     WEEKLY_RUN_LOG_PREFIX,
+    FORUM_AWAITING_REPLY_LOG_PREFIX,
     NON_PATIENT_ACTORS,
     getBrtScheduleInfo,
     parseProfileThemes,
     extractExplainabilityThemes,
     getEligiblePsychologists,
+    fetchWeeklyMatchStatsByPsi,
     fetchMatchCountsByPsi,
     fetchPatientProfileViewsByPsi,
+    fetchWhatsappClicksByPsi,
     fetchWeeklyMatchedThemeCountsByPsi,
     fetchWeeklyPatientSearchThemeCounts,
+    fetchWeeklyForumDigestByPsi,
     resolveWeeklyTopTheme,
     buildWeeklyPerformanceBatch,
     hasWeeklySummaryRunToday,
-    markWeeklySummaryRunToday
+    markWeeklySummaryRunToday,
+    findForumPostsAwaitingAuthorReply,
+    markForumAwaitingReplyReminderSent
 };

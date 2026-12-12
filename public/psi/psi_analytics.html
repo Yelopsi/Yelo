@@ -44,11 +44,20 @@
             <div id="topics-analysis-text" class="analysis-text" style="background: #f8f9fa; border-left: 4px solid #f59e0b; padding: 15px; border-radius: 8px; margin-top: 20px; font-size: 0.9rem; color: #444;"></div>
         </div>
 
-        <!-- Card 3: Visibilidade do Perfil -->
+        <!-- Card 3: Visibilidade na Busca -->
         <div class="widget" style="padding: 25px; border-radius: 20px;">
             <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 5px;">
                 <div style="width: 45px; height: 45px; background: #e0f2fe; color: #0284c7; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; flex-shrink: 0;">👁️</div>
-                <h3 style="margin: 0; border: none; padding: 0;">Visibilidade na Busca</h3>
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <h3 style="margin: 0; border: none; padding: 0;">Visibilidade na Busca</h3>
+                    <button
+                        type="button"
+                        class="yelo-metric-tip-btn"
+                        aria-label="Como funciona Visibilidade na Busca?"
+                        data-metric-tip-title="Visibilidade na Busca"
+                        data-metric-tip="Conta quantas vezes o seu perfil foi exibido nos resultados do Match nos últimos 7 dias e compara com os 7 dias imediatamente anteriores."
+                    >?</button>
+                </div>
             </div>
             <p style="color: #666; font-size: 0.95rem; margin-bottom: 25px; line-height: 1.5;">Quantas vezes seu perfil apareceu nos resultados de busca dos pacientes nesta última semana.</p>
             
@@ -56,7 +65,49 @@
             <div id="visibility-analysis-text" class="analysis-text" style="background: #f8f9fa; border-left: 4px solid #0284c7; padding: 15px; border-radius: 8px; margin-top: 20px; font-size: 0.9rem; color: #444;"></div>
         </div>
 
-        <!-- Card 4: Força do Perfil -->
+        <!-- Card 4: Conversão & Benchmark Semanal -->
+        <div class="widget" style="padding: 25px; border-radius: 20px;">
+            <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 5px;">
+                <div style="width: 45px; height: 45px; background: #ecfdf5; color: #059669; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; flex-shrink: 0;">🎯</div>
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <h3 style="margin: 0; border: none; padding: 0;">Conversão &amp; Benchmark Semanal</h3>
+                    <button
+                        type="button"
+                        class="yelo-metric-tip-btn"
+                        aria-label="Como funciona Conversão & Benchmark Semanal?"
+                        data-metric-tip-title="Conversão & Benchmark Semanal"
+                        data-metric-tip="Mostra o caminho completo dos últimos 7 dias (aparições no Match, visitas ao seu perfil e cliques no WhatsApp) e compara suas aparições com a média de psicólogos com atuação parecida."
+                    >?</button>
+                </div>
+            </div>
+            <p style="color: #666; font-size: 0.95rem; margin-bottom: 25px; line-height: 1.5;">Acompanhe seu funil dos últimos 7 dias e compare suas aparições com a média de perfis parecidos.</p>
+            
+            <div id="weekly-funnel-chart-container" style="min-height: 150px; display: flex; flex-direction: column; justify-content: center;"></div>
+            <div id="weekly-funnel-analysis-text" class="analysis-text" style="background: #f8f9fa; border-left: 4px solid #059669; padding: 15px; border-radius: 8px; margin-top: 20px; font-size: 0.9rem; color: #444;"></div>
+        </div>
+
+        <!-- Card 5: Motivos dos seus Matches -->
+        <div class="widget" style="padding: 25px; border-radius: 20px;">
+            <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 5px;">
+                <div style="width: 45px; height: 45px; background: #eef2ff; color: #4f46e5; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; flex-shrink: 0;">🏷️</div>
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <h3 style="margin: 0; border: none; padding: 0;">Motivos dos seus Matches</h3>
+                    <button
+                        type="button"
+                        class="yelo-metric-tip-btn"
+                        aria-label="Como funciona Motivos dos seus Matches?"
+                        data-metric-tip-title="Motivos dos seus Matches"
+                        data-metric-tip="Lista os temas e especialidades do seu perfil que mais combinaram com as respostas dos pacientes nos últimos 7 dias (ou 30 dias, quando o volume semanal ainda estiver baixo)."
+                    >?</button>
+                </div>
+            </div>
+            <p style="color: #666; font-size: 0.95rem; margin-bottom: 25px; line-height: 1.5;">Os temas e especialidades que mais fizeram o algoritmo recomendar seu perfil aos pacientes.</p>
+            
+            <div id="matched-themes-chart-container" style="min-height: 150px;"></div>
+            <div id="matched-themes-analysis-text" class="analysis-text" style="background: #f8f9fa; border-left: 4px solid #4f46e5; padding: 15px; border-radius: 8px; margin-top: 20px; font-size: 0.9rem; color: #444;"></div>
+        </div>
+
+        <!-- Card 6: Força do Perfil -->
         <div class="widget" style="padding: 25px; border-radius: 20px;">
             <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 5px;">
                 <div style="width: 45px; height: 45px; background: #f3e8ff; color: #7e22ce; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; flex-shrink: 0;">💪</div>
@@ -82,4 +133,4 @@
 </div>
 
 <!-- Carrega o script que desenha os gráficos desta página -->
-<script src="/psi/psi_analytics.js?v=2.1"></script>
+<script src="/psi/psi_analytics.js?v=2.2"></script>

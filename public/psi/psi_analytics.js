@@ -5,6 +5,13 @@ const showEmptyState = (containerId, message) => {
     }
 };
 
+const escapeHtml = (str) => String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
 function renderComunidadeRestrictedAnalytics(container, peerStats, globalStats, featureTitle, featureDesc, isTrialEligible = true) {
     if (!container) return;
     const pStats = peerStats || {};
@@ -128,6 +135,8 @@ async function initializeAnalyticsPage() {
         renderPriceChart(data.priceComparison);
         renderTopTopicsChart(data.topTopics);
         renderVisibilityChart(data.visibility);
+        renderWeeklyFunnelBenchmark(data.weeklyFunnel, data.weeklyBenchmark);
+        renderMatchedThemesCard(data.matchedThemes);
         renderProfileStrengthChart(data.profileStrength);
 
     } catch (error) {
@@ -135,6 +144,8 @@ async function initializeAnalyticsPage() {
         showEmptyState('price-chart-container', 'Não há dados de preço suficientes.');
         showEmptyState('topics-chart-container', 'Ainda não há temas em alta.');
         showEmptyState('visibility-chart-container', 'Sem dados de visibilidade.');
+        showEmptyState('weekly-funnel-chart-container', 'Sem dados de conversão semanal.');
+        showEmptyState('matched-themes-chart-container', 'Sem temas de match registrados.');
         showEmptyState('profile-strength-chart-container', 'Não há dados de comparação.');
     }
 }
@@ -276,8 +287,29 @@ function renderVisibilityChart(data) {
         return;
     }
 
-    const totalAppearances = data.appearances.reduce((a, b) => a + b, 0);
+    const totalAppearances = data.currentWeekTotal !== undefined
+        ? Number(data.currentWeekTotal || 0)
+        : data.appearances.reduce((a, b) => a + b, 0);
+    const previousWeekTotal = Number(data.previousWeekTotal || 0);
+    const deltaPercent = data.deltaPercent !== undefined && data.deltaPercent !== null
+        ? Number(data.deltaPercent)
+        : (previousWeekTotal > 0 ? Math.round(((totalAppearances - previousWeekTotal) / previousWeekTotal) * 100) : null);
     const maxApp = Math.max(...data.appearances, 1);
+
+    let comparisonPillHtml = '';
+    if (previousWeekTotal > 0 && deltaPercent !== null) {
+        if (deltaPercent > 0) {
+            comparisonPillHtml = `<div style="display:inline-flex; align-items:center; gap:6px; margin-top:10px; padding:5px 12px; border-radius:999px; background:#dcfce7; color:#15803d; font-size:0.78rem; font-weight:700;">▲ +${deltaPercent}% vs semana anterior (${previousWeekTotal})</div>`;
+        } else if (deltaPercent < 0) {
+            comparisonPillHtml = `<div style="display:inline-flex; align-items:center; gap:6px; margin-top:10px; padding:5px 12px; border-radius:999px; background:#fef2f2; color:#b91c1c; font-size:0.78rem; font-weight:700;">▼ ${deltaPercent}% vs semana anterior (${previousWeekTotal})</div>`;
+        } else {
+            comparisonPillHtml = `<div style="display:inline-flex; align-items:center; gap:6px; margin-top:10px; padding:5px 12px; border-radius:999px; background:#f1f5f9; color:#475569; font-size:0.78rem; font-weight:700;">• Estável vs semana anterior (${previousWeekTotal})</div>`;
+        }
+    } else if (totalAppearances > 0) {
+        comparisonPillHtml = `<div style="display:inline-flex; align-items:center; gap:6px; margin-top:10px; padding:5px 12px; border-radius:999px; background:#dcfce7; color:#15803d; font-size:0.78rem; font-weight:700;">✨ ${totalAppearances} nesta semana (0 na anterior)</div>`;
+    } else {
+        comparisonPillHtml = `<div style="display:inline-flex; align-items:center; gap:6px; margin-top:10px; padding:5px 12px; border-radius:999px; background:#f1f5f9; color:#64748b; font-size:0.78rem; font-weight:700;">• Sem aparições nas últimas 2 semanas</div>`;
+    }
     
     // Cria um mini-gráfico (sparkline) de barras estilizado
     let sparklineHtml = data.appearances.map((val, idx) => {
@@ -297,8 +329,9 @@ function renderVisibilityChart(data) {
             <div style="font-size: 0.85rem; color: #64748b; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 5px;">Últimos 7 dias</div>
             <div style="font-size: 4.5rem; font-weight: 900; color: #0f172a; line-height: 1;">${totalAppearances}</div>
             <div style="font-size: 1rem; color: #64748b; margin-top: 5px; font-weight: 500;">aparições nas buscas</div>
+            ${comparisonPillHtml}
             
-            <div style="display: flex; align-items: flex-end; justify-content: center; gap: 8px; margin-top: 30px;">
+            <div style="display: flex; align-items: flex-end; justify-content: center; gap: 8px; margin-top: 24px;">
                 ${sparklineHtml}
             </div>
         </div>
@@ -307,12 +340,174 @@ function renderVisibilityChart(data) {
     const analysisText = document.getElementById('visibility-analysis-text');
     if (analysisText) {
         if (totalAppearances === 0) {
-            analysisText.innerHTML = `⚠️ Seu perfil não apareceu nos resultados nesta semana. Ter um perfil 100% completo com especialidades bem definidas é a melhor forma de reverter isso.`;
+            analysisText.innerHTML = previousWeekTotal > 0
+                ? `⚠️ Seu perfil caiu de <strong>${previousWeekTotal}</strong> para <strong>0 aparições</strong> nesta semana. Revise suas especialidades e disponibilidade no Meu Perfil para voltar a pontuar bem no Match.`
+                : `⚠️ Seu perfil não apareceu nos resultados nesta semana. Ter um perfil 100% completo com especialidades bem definidas é a melhor forma de reverter isso.`;
+        } else if (previousWeekTotal > 0 && deltaPercent !== null) {
+            if (deltaPercent > 0) {
+                analysisText.innerHTML = `🔥 Sua visibilidade cresceu <strong>+${deltaPercent}%</strong> em relação à semana anterior (<strong>${totalAppearances}</strong> vs ${previousWeekTotal}). Continue respondendo dúvidas na Comunidade e publicando artigos para manter o ritmo!`;
+            } else if (deltaPercent < 0) {
+                analysisText.innerHTML = `💡 Suas aparições variaram <strong>${deltaPercent}%</strong> em relação à semana anterior (<strong>${totalAppearances}</strong> vs ${previousWeekTotal}). Interagir na Comunidade e manter seus temas de atuação atualizados ajuda a recuperar alcance.`;
+            } else {
+                analysisText.innerHTML = `✅ Sua visibilidade manteve o mesmo ritmo da semana anterior (<strong>${totalAppearances} aparições</strong>).`;
+            }
         } else if (totalAppearances < 10) {
             analysisText.innerHTML = `💡 Seu perfil apareceu <strong>${totalAppearances} vezes</strong> na última semana. Para impulsionar esse número, experimente interagir mais respondendo dúvidas na Comunidade!`;
         } else {
-            analysisText.innerHTML = `🔥 Excelente! Seu perfil foi visto <strong>${totalAppearances} vezes</strong> nas buscas recentes. Sua visibilidade está em alta!`;
+            analysisText.innerHTML = `🔥 Excelente! Seu perfil foi exibido <strong>${totalAppearances} vezes</strong> nas buscas recentes. Sua visibilidade está em alta!`;
         }
+    }
+}
+
+function renderWeeklyFunnelBenchmark(funnel, benchmark) {
+    const container = document.getElementById('weekly-funnel-chart-container');
+    const analysisText = document.getElementById('weekly-funnel-analysis-text');
+    if (!container) return;
+
+    if (!funnel && !benchmark) {
+        showEmptyState('weekly-funnel-chart-container', 'Sem dados suficientes de funil nesta semana.');
+        return;
+    }
+
+    const matchAppearances = Number(funnel?.matchAppearances || 0);
+    const profileViews = Number(funnel?.profileViews || 0);
+    const whatsappClicks = Number(funnel?.whatsappClicks || 0);
+    const matchToProfileRate = Number(funnel?.matchToProfileRate || 0);
+    const profileToClickRate = Number(funnel?.profileToClickRate || 0);
+
+    const myAvg = Number(benchmark?.myAppearances7d ?? matchAppearances);
+    const peerAvg = Number(benchmark?.peerAverage7d || 0);
+    const peerAvgFormatted = peerAvg.toLocaleString('pt-BR', { minimumFractionDigits: peerAvg % 1 === 0 ? 0 : 1, maximumFractionDigits: 1 });
+    const cohortLabel = benchmark?.scope === 'similar_profiles' ? 'perfis como o seu' : 'perfis ativos na Yelo';
+    const maxBench = Math.max(myAvg, peerAvg, 1);
+    const myWidth = myAvg > 0 ? Math.max(8, Math.round((myAvg / maxBench) * 100)) : 0;
+    const peerWidth = peerAvg > 0 ? Math.max(8, Math.round((peerAvg / maxBench) * 100)) : 0;
+
+    container.innerHTML = `
+        <div style="width: 100%;">
+            <div style="font-size: 0.78rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 10px;">
+                Funil dos últimos 7 dias
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: center; gap: 6px; margin-bottom: 12px;">
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 8px; text-align: center;">
+                    <div style="font-size: 1.55rem; font-weight: 900; color: #0f172a; line-height: 1.1;">${matchAppearances}</div>
+                    <div style="font-size: 0.72rem; color: #475569; font-weight: 600; margin-top: 4px;">Aparições no Match</div>
+                </div>
+                <span style="color: #94a3b8; font-weight: 700; font-size: 0.95rem;">&rarr;</span>
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 8px; text-align: center;">
+                    <div style="font-size: 1.55rem; font-weight: 900; color: #0f172a; line-height: 1.1;">${profileViews}</div>
+                    <div style="font-size: 0.72rem; color: #475569; font-weight: 600; margin-top: 4px;">Visitas no Perfil</div>
+                </div>
+                <span style="color: #94a3b8; font-weight: 700; font-size: 0.95rem;">&rarr;</span>
+                <div style="background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 12px; padding: 12px 8px; text-align: center;">
+                    <div style="font-size: 1.55rem; font-weight: 900; color: #047857; line-height: 1.1;">${whatsappClicks}</div>
+                    <div style="font-size: 0.72rem; color: #065f46; font-weight: 700; margin-top: 4px;">Cliques no WhatsApp</div>
+                </div>
+            </div>
+
+            <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px;">
+                <span style="background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; font-size: 0.76rem; font-weight: 700; padding: 4px 10px; border-radius: 999px;">
+                    Match &rarr; Perfil: ${matchToProfileRate}%
+                </span>
+                <span style="background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; font-size: 0.76rem; font-weight: 700; padding: 4px 10px; border-radius: 999px;">
+                    Perfil &rarr; WhatsApp: ${profileToClickRate}%
+                </span>
+            </div>
+
+            <div style="border-top: 1px solid #f1f5f9; padding-top: 14px;">
+                <div style="font-size: 0.78rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 10px;">
+                    Benchmark semanal (${escapeHtml(cohortLabel)})
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 10px;">
+                    <div>
+                        <div style="display: flex; justify-content: space-between; font-size: 0.84rem; margin-bottom: 4px;">
+                            <span style="font-weight: 700; color: #0f172a;">Você (últimos 7 dias)</span>
+                            <span style="font-weight: 800; color: #059669;">${myAvg} aparições</span>
+                        </div>
+                        <div style="width: 100%; height: 10px; background: #e2e8f0; border-radius: 999px; overflow: hidden;">
+                            <div style="width: ${myWidth}%; height: 100%; background: #10b981; border-radius: 999px; transition: width 0.6s ease;"></div>
+                        </div>
+                    </div>
+                    <div>
+                        <div style="display: flex; justify-content: space-between; font-size: 0.84rem; margin-bottom: 4px;">
+                            <span style="font-weight: 600; color: #475569;">Média de ${escapeHtml(cohortLabel)}</span>
+                            <span style="font-weight: 700; color: #64748b;">${peerAvgFormatted} aparições</span>
+                        </div>
+                        <div style="width: 100%; height: 10px; background: #e2e8f0; border-radius: 999px; overflow: hidden;">
+                            <div style="width: ${peerWidth}%; height: 100%; background: #94a3b8; border-radius: 999px; transition: width 0.6s ease;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+
+    if (analysisText) {
+        if (whatsappClicks > 0) {
+            analysisText.innerHTML = `✅ Você já converteu <strong>${whatsappClicks} ${whatsappClicks === 1 ? 'clique' : 'cliques'}</strong> no WhatsApp esta semana. ${myAvg >= peerAvg && peerAvg > 0 ? `Além disso, seu alcance semanal (<strong>${myAvg}</strong>) está <strong>acima da média</strong> de ${escapeHtml(cohortLabel)} (${peerAvgFormatted}).` : 'Mantenha sua agenda pública e foto atualizadas para continuar convertendo visitas em contatos.'}`;
+        } else if (matchAppearances >= 5 && profileViews === 0) {
+            analysisText.innerHTML = `💡 Seu perfil apareceu <strong>${matchAppearances} vezes</strong> no Match esta semana, mas ainda não recebeu cliques para abrir a página. Melhorar a foto de capa e as 2 primeiras linhas da bio aumenta a curiosidade do paciente.`;
+        } else if (profileViews >= 3 && whatsappClicks === 0) {
+            analysisText.innerHTML = `🎯 Pacientes visitaram seu perfil (<strong>${profileViews} visitas</strong> na semana), mas ainda não clicaram no WhatsApp. Destacar sua primeira sessão, abordagem e valores costuma destravar o contato.`;
+        } else if (peerAvg > 0 && myAvg >= peerAvg) {
+            analysisText.innerHTML = `🔥 Suas <strong>${myAvg} aparições</strong> na semana superam a média de ${escapeHtml(cohortLabel)} (<strong>${peerAvgFormatted}</strong>).`;
+        } else {
+            analysisText.innerHTML = `📊 Acompanhe semanalmente quantas aparições no Match se transformam em visitas e contatos reais para saber exatamente qual etapa do seu perfil otimizar.`;
+        }
+    }
+}
+
+function renderMatchedThemesCard(matchedThemes) {
+    const container = document.getElementById('matched-themes-chart-container');
+    const analysisText = document.getElementById('matched-themes-analysis-text');
+    if (!container) return;
+
+    const items = Array.isArray(matchedThemes?.items) ? matchedThemes.items : [];
+    const windowDays = Number(matchedThemes?.windowDays || 7);
+
+    if (items.length === 0) {
+        showEmptyState('matched-themes-chart-container', 'Ainda não há temas de Match registrados no período recente.');
+        if (analysisText) {
+            analysisText.innerHTML = `💡 Mantenha seus <strong>temas de atuação</strong> atualizados em Meu Perfil para que o algoritmo consiga conectar sua página às buscas exatas dos pacientes.`;
+        }
+        return;
+    }
+
+    const maxCount = Math.max(...items.map(i => Number(i.count || 0)), 1);
+    const itemsHtml = items.map((item, idx) => {
+        const count = Number(item.count || 0);
+        const widthPct = Math.max(10, Math.round((count / maxCount) * 100));
+        const safeLabel = escapeHtml(item.label || 'Tema');
+        const badgeColor = idx === 0 ? '#4f46e5' : '#6366f1';
+        return `
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 12px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px;">
+                    <span style="font-size: 0.88rem; font-weight: 700; color: #1e293b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${idx + 1}. ${safeLabel}</span>
+                    <span style="font-size: 0.76rem; font-weight: 800; color: ${badgeColor}; background: #eef2ff; padding: 2px 8px; border-radius: 999px; flex-shrink: 0;">${count} ${count === 1 ? 'match' : 'matches'}</span>
+                </div>
+                <div style="width: 100%; height: 7px; background: #e2e8f0; border-radius: 999px; overflow: hidden;">
+                    <div style="width: ${widthPct}%; height: 100%; background: ${badgeColor}; border-radius: 999px;"></div>
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    container.innerHTML = `
+        <div style="width: 100%;">
+            <div style="display: flex; justify-content: flex-end; margin-bottom: 10px;">
+                <span style="font-size: 0.72rem; font-weight: 700; color: #4f46e5; background: #eef2ff; padding: 3px 10px; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.4px;">
+                    Últimos ${windowDays} dias
+                </span>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 10px;">
+                ${itemsHtml}
+            </div>
+        </div>
+    `;
+
+    if (analysisText) {
+        const topTheme = escapeHtml(items[0].label || '');
+        analysisText.innerHTML = `🏷️ <strong>${topTheme}</strong> foi o principal motivo de recomendação do seu perfil nos últimos ${windowDays} dias. Vale reforçar esse tema logo no início da sua biografia e em posts no blog.`;
     }
 }
 

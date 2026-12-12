@@ -12,7 +12,7 @@
         <div class="modern-hero-header">
             <div class="hero-content">
                 <h1 id="psi-welcome-name" class="modern-hero-title">Olá, Psicólogo!</h1>
-                <p class="modern-hero-subtitle">Seu impacto na Yelo:</p>
+                <p class="modern-hero-subtitle">Seu histórico na Yelo:</p>
             </div>
             <button class="modern-hero-cta">
                 Melhorar meu perfil
@@ -211,102 +211,3 @@
         
     </div>
 </div>
-
-<script>
-    (async function() {
-        try {
-            const token = localStorage.getItem('Yelo_token') || getCookie('token');
-            if (!token) return;
-
-            const response = await fetch('/api/psychologists/me/stats', {
-                headers: { 'Authorization': `Bearer ${token}` }
-            });
-            if (!response.ok) return;
-            const stats = await response.json();
-
-            const totalInteractions = (stats.blogPostCount || 0) + (stats.forumPosts || 0) + (stats.forumComments || 0) + (stats.answerCount || 0);
-
-            if (stats.lastInteractions || totalInteractions > 0) {
-                const dates = [
-                    stats.lastInteractions?.blog ? new Date(stats.lastInteractions.blog) : null,
-                    stats.lastInteractions?.forum ? new Date(stats.lastInteractions.forum) : null,
-                    stats.lastInteractions?.comment ? new Date(stats.lastInteractions.comment) : null,
-                    stats.lastInteractions?.answer ? new Date(stats.lastInteractions.answer) : null,
-                    stats.lastInteractions?.vote ? new Date(stats.lastInteractions.vote) : null
-                ].filter(d => d !== null && !isNaN(d.getTime()));
-
-                let lastInteractionDate = null;
-                if (dates.length > 0) {
-                    lastInteractionDate = new Date(Math.max.apply(null, dates));
-                }
-
-                const now = new Date();
-                let diffDays = null;
-                if (lastInteractionDate) {
-                    const diffTime = Math.abs(now - lastInteractionDate);
-                    diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-                } else if (totalInteractions > 0) {
-                    // Se teve interações mas não temos a data exata da API, assumimos que interagiu recentemente
-                    diffDays = 0; 
-                }
-
-                const reminderCard = document.getElementById('interaction-reminder-card');
-                const timeContext = document.getElementById('interaction-time-context');
-                const btnDismiss = document.getElementById('btn-dismiss-interaction');
-
-                // Lógica de "Snooze" de 7 dias
-                const dismissedAt = localStorage.getItem('Yelo_interaction_dismissed_at');
-                const dismissedUntil = localStorage.getItem('Yelo_interaction_dismissed');
-                let isSnoozed = false;
-                
-                if (dismissedUntil && Date.now() < parseInt(dismissedUntil, 10)) {
-                    isSnoozed = true;
-                }
-                
-                if (dismissedAt) {
-                    const daysSinceDismiss = Math.floor((now.getTime() - parseInt(dismissedAt)) / (1000 * 60 * 60 * 24));
-                    if (daysSinceDismiss < 7) {
-                        isSnoozed = true;
-                    } else {
-                        localStorage.removeItem('Yelo_interaction_dismissed_at');
-                    }
-                }
-
-                // Mostra se nunca interagiu, ou se faz mais de 7 dias (E não estiver em "Snooze")
-                if ((totalInteractions === 0 || (diffDays !== null && diffDays >= 7)) && !isSnoozed) {
-                    if (reminderCard) reminderCard.style.display = 'block';
-                    if (timeContext) {
-                        if (totalInteractions === 0) {
-                            timeContext.innerText = 'ainda não interagiu';
-                        } else {
-                            timeContext.innerText = `não interage há ${diffDays} dias`;
-                        }
-                    }
-                } else {
-                    if (reminderCard) reminderCard.style.display = 'none';
-                }
-
-                // Ação de Dispensar (Snooze por 7 dias)
-                if (btnDismiss && reminderCard) {
-                    // Clone para garantir que os eventos de clique anteriores não se acumulem
-                    const newBtnDismiss = btnDismiss.cloneNode(true);
-                    btnDismiss.parentNode.replaceChild(newBtnDismiss, btnDismiss);
-                    
-                    newBtnDismiss.addEventListener('click', () => {
-                        reminderCard.style.display = 'none';
-                        localStorage.setItem('Yelo_interaction_dismissed_at', Date.now().toString());
-                        localStorage.setItem('Yelo_interaction_dismissed', (Date.now() + (7 * 24 * 60 * 60 * 1000)).toString());
-                    });
-                }
-            }
-        } catch (e) {
-            console.error("Erro ao processar lembrete de interação:", e);
-        }
-
-        function getCookie(name) {
-            const value = `; ${document.cookie}`;
-            const parts = value.split(`; ${name}=`);
-            if (parts.length === 2) return parts.pop().split(';').shift();
-        }
-    })();
-</script>

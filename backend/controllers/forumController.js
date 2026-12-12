@@ -812,13 +812,16 @@ exports.createComment = async (req, res) => {
                         console.error(`[NOTIF DEBUG] Erro ao criar aviso no banco:`, ormErr);
                     }
 
-                    // 4. Busca alvo para e-mail
-                    const targetUser = await db.Psychologist.findByPk(targetId);
+                    // 4. E-mail imediato apenas para réplicas diretas a um comentário (parentId).
+                    // Comentários de nível superior no post são consolidados no lembrete único de 48h (sem spam).
+                    if (parentId) {
+                        const targetUser = await db.Psychologist.findByPk(targetId);
 
-                    if (targetUser && targetUser.email) {
-                        if (emailService && emailService.sendForumReplyEmail) {
-                            await emailService.sendForumReplyEmail(targetUser, senderName, content, req.params.id).catch(e => console.error("Erro ao enviar email:", e));
-                            console.log(`[NOTIF DEBUG] E-mail de notificação editorial enviado para: ${targetUser.email}`);
+                        if (targetUser && targetUser.email) {
+                            if (emailService && emailService.sendForumReplyEmail) {
+                                await emailService.sendForumReplyEmail(targetUser, senderName, content, req.params.id).catch(e => console.error("Erro ao enviar email:", e));
+                                console.log(`[NOTIF DEBUG] E-mail de resposta direta enviado para: ${targetUser.email}`);
+                            }
                         }
                     }
                 } else {
