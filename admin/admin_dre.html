@@ -1133,6 +1133,286 @@
             print-color-adjust: exact;
         }
     }
+
+    /* ============================================================
+       PREPARADOR DE NFS-e (4 ETAPAS — EMISSOR NACIONAL)
+       ============================================================ */
+    .nf-prep-modal-box {
+        max-width: 860px !important;
+        width: 96% !important;
+        padding: 24px !important;
+    }
+    .nf-prep-summary-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        background: #f0fdf4;
+        border: 1px solid #bbf7d0;
+        border-radius: 12px;
+        padding: 10px 14px;
+        margin-bottom: 12px;
+        font-size: 0.8rem;
+        color: #14532d;
+    }
+    .nf-prep-stepper {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 12px;
+    }
+    .nf-prep-step-btn {
+        border: 1px solid #cbd5e1;
+        background: #f8fafc;
+        color: #334155;
+        font-size: 0.78rem;
+        font-weight: 700;
+        padding: 7px 12px;
+        border-radius: 999px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        transition: all 0.15s ease;
+    }
+    .nf-prep-step-btn:hover {
+        background: #eef2f7;
+    }
+    .nf-prep-step-btn.active {
+        background: #1B4332;
+        border-color: #1B4332;
+        color: #ffffff;
+    }
+    .nf-prep-step-btn.step-warn {
+        border-color: #f59e0b;
+    }
+    .nf-prep-step-btn.active.step-warn {
+        border-color: #1B4332;
+    }
+    .nf-prep-stage-card {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+    .nf-prep-group {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        overflow: hidden;
+    }
+    .nf-prep-group > summary {
+        list-style: none;
+        cursor: pointer;
+        padding: 10px 13px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        background: #f1f5f9;
+        border-bottom: 1px solid #e2e8f0;
+        user-select: none;
+    }
+    .nf-prep-group > summary::-webkit-details-marker {
+        display: none;
+    }
+    .nf-prep-group:not([open]) > summary {
+        border-bottom: none;
+    }
+    .nf-prep-group-title {
+        font-size: 0.82rem;
+        font-weight: 800;
+        color: #1B4332;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        flex-wrap: wrap;
+    }
+    .nf-prep-group-body {
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+    }
+    .nf-prep-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 11px;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 9px;
+    }
+    .nf-prep-row.is-warning {
+        border-color: #fcd34d;
+        background: #fffbeb;
+    }
+    .nf-prep-row.is-missing {
+        border-color: #fca5a5;
+        background: #fef2f2;
+    }
+    .nf-prep-row-info {
+        min-width: 0;
+        flex: 1;
+    }
+    .nf-prep-row-head {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin-bottom: 2px;
+    }
+    .nf-prep-row-label {
+        font-size: 0.71rem;
+        font-weight: 700;
+        color: #64748b;
+        text-transform: uppercase;
+        letter-spacing: 0.3px;
+    }
+    .nf-prep-row-value {
+        font-size: 0.84rem;
+        font-weight: 600;
+        color: #0f172a;
+        word-break: break-word;
+        white-space: pre-wrap;
+    }
+    .nf-prep-row-note {
+        font-size: 0.73rem;
+        color: #475569;
+        margin-top: 3px;
+        line-height: 1.35;
+    }
+    .nf-prep-select-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        padding: 8px 11px;
+        background: #ffffff;
+        border: 1px dashed #cbd5e1;
+        border-radius: 9px;
+    }
+    .nf-prep-select-row.is-warning {
+        border-color: #f59e0b;
+        background: #fffbeb;
+    }
+    .nf-prep-origin {
+        font-size: 0.66rem;
+        font-weight: 700;
+        padding: 1px 6px;
+        border-radius: 999px;
+        text-transform: uppercase;
+        letter-spacing: 0.3px;
+    }
+    .nf-origin-auto { background: #dbeafe; color: #1e40af; }
+    .nf-origin-config { background: #e0f2fe; color: #0369a1; }
+    .nf-origin-check { background: #fef3c7; color: #92400e; }
+    .nf-origin-missing { background: #fee2e2; color: #991b1b; }
+    .nf-instr-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 0.73rem;
+        font-weight: 800;
+        padding: 4px 10px;
+        border-radius: 999px;
+        white-space: normal;
+        text-align: left;
+    }
+    .nf-instr-sim { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .nf-instr-nao { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+    .nf-instr-opt { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+    .nf-instr-check { background: #ecfdf5; color: #065f46; border: 1px solid #6ee7b7; }
+    .nf-instr-empty { background: #f8fafc; color: #64748b; border: 1px solid #e2e8f0; }
+    .nf-instr-warn { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+    .nf-prep-copy-btn {
+        background: #ffffff;
+        color: #1B4332;
+        border: 1px solid #cbd5e1;
+        padding: 5px 11px;
+        border-radius: 8px;
+        font-size: 0.73rem;
+        font-weight: 700;
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: all 0.15s ease;
+    }
+    .nf-prep-copy-btn:hover {
+        background: #f0fdf4;
+        border-color: #1B4332;
+    }
+    .nf-prep-copy-all-btn {
+        background: #1B4332;
+        color: #FFEE8C;
+        border: none;
+        padding: 4px 11px;
+        border-radius: 999px;
+        font-size: 0.71rem;
+        font-weight: 800;
+        cursor: pointer;
+        flex-shrink: 0;
+    }
+    .nf-prep-toggle-box {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 9px 11px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+    .nf-prep-inline-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+        gap: 8px;
+        padding: 8px;
+        background: #f8fafc;
+        border: 1px dashed #cbd5e1;
+        border-radius: 9px;
+    }
+    .nf-prep-checklist-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 9px 11px;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        cursor: pointer;
+    }
+    .nf-prep-checklist-item.is-checked {
+        background: #f0fdf4;
+        border-color: #bbf7d0;
+    }
+    .nf-prep-nav-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        margin-top: 4px;
+        padding-top: 8px;
+    }
+    @media (max-width: 768px) {
+        .nf-prep-modal-box {
+            width: 100% !important;
+            max-width: 100% !important;
+            padding: 18px 14px !important;
+        }
+        .nf-prep-row,
+        .nf-prep-select-row {
+            flex-direction: column;
+            align-items: stretch;
+        }
+        .nf-prep-copy-btn {
+            align-self: flex-end;
+        }
+    }
 </style>
 
 <div class="dre-page" id="dre-root">
@@ -1991,18 +2271,21 @@
     </div>
 </div>
 
-<!-- Modal: Guia Copiar & Colar para Emissor Nacional -->
+<!-- Modal: Preparador de NFS-e (Roteiro Completo Emissor Nacional) -->
 <div id="dre-nf-guide-modal" class="custom-modal-overlay dre-no-print" style="display: none;">
-    <div class="custom-modal-box dre-custom-modal-box" style="max-width: 640px; padding: 26px;">
+    <div class="custom-modal-box dre-custom-modal-box nf-prep-modal-box">
         <div class="sheet-drag-handle"></div>
-        <div class="dre-modal-header" style="margin-bottom: 12px; padding-bottom: 10px;">
-            <h3 style="margin: 0; color: #1B4332; font-size: 1.08rem;">📋 Dados para Emitir NFS-e (Copiar &amp; Colar)</h3>
+        <div class="dre-modal-header" style="margin-bottom: 10px; padding-bottom: 10px;">
+            <div>
+                <h3 style="margin: 0; color: #1B4332; font-size: 1.08rem;">🧾 Preparador de NFS-e (Emissor Nacional)</h3>
+                <div id="dre-nf-guide-subtitle" style="font-size: 0.77rem; color: #64748b; margin-top: 2px;">Roteiro completo de preenchimento em 4 etapas</div>
+            </div>
             <button type="button" class="dre-modal-close" id="dre-nf-guide-close" aria-label="Fechar modal">✕</button>
         </div>
 
-        <div id="dre-nf-guide-body" style="display: flex; flex-direction: column; gap: 12px; max-height: 68vh; overflow-y: auto; padding-right: 2px;"></div>
+        <div id="dre-nf-guide-body" style="display: flex; flex-direction: column; gap: 10px; max-height: 70vh; overflow-y: auto; padding-right: 4px;"></div>
 
-        <div style="display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 16px; padding-top: 12px; border-top: 1px solid #e2e8f0;">
+        <div style="display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid #e2e8f0;">
             <a href="https://www.nfse.gov.br/EmissorNacional" target="_blank" rel="noopener noreferrer" class="dre-btn dre-btn-outline" style="text-decoration: none;">🌐 Abrir Emissor Nacional ↗</a>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                 <button type="button" class="dre-btn dre-btn-outline" id="dre-nf-guide-cancel">Fechar</button>

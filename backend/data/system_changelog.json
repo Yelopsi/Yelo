@@ -1,5 +1,45 @@
 [
   {
+    "id": "change-git-cec4664d",
+    "date": "2026-12-12T14:46:38.000Z",
+    "commit": "cec4664d",
+    "author": "Anderson",
+    "title": "Novo: Align psi metrics, 6-card analytics, weekly digest, and 48h forum reminder (analytics,forum)",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "align psi metrics, 6-card analytics, weekly digest, and 48h forum reminder",
+    "description": "Commit registrado no repositório: \"feat(analytics,forum): align psi metrics, 6-card analytics, weekly digest, and 48h forum reminder\". Arquivos modificados: backend/.data/system_changelog.json, backend/controllers/forumController.js, backend/controllers/psiDashboardController.js, backend/data/system_changelog.json, backend/jobs/cronScheduler.js (+13 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #cec4664d"
+    },
+    "after": {
+      "nova_versao": "align psi metrics, 6-card analytics, weekly digest, and 48h forum reminder"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/controllers/forumController.js",
+      "backend/controllers/psiDashboardController.js",
+      "backend/data/system_changelog.json",
+      "backend/jobs/cronScheduler.js",
+      "backend/services/emailService.js",
+      "backend/services/weeklyPerformanceService.js",
+      "mobile/src/app/(tabs)/analytics.tsx",
+      "mobile/src/app/(tabs)/index.tsx",
+      "public/js/perfil_psicologo.js",
+      "public/psi/psi_analytics.html",
+      "public/psi/psi_analytics.js",
+      "public/psi/psi_excluir_conta.html",
+      "public/psi/psi_meu_perfil.js",
+      "public/psi/psi_perfil.js",
+      "public/psi/psi_visao_geral.html",
+      "public/psi/psi_visao_geral.js",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
     "id": "change-git-9bc1f513",
     "date": "2026-12-11T22:59:42.000Z",
     "commit": "9bc1f513",

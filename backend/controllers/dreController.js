@@ -378,22 +378,22 @@ exports.saveFiscalConfig = async (req, res) => {
         }
         if (nfServiceMunicipality !== undefined) {
             const rawMun = String(nfServiceMunicipality).trim().slice(0, 120);
-            sysUpdates.nf_service_municipality = (rawMun && rawMun !== 'São Paulo/SP') ? rawMun : 'São Paulo';
+            sysUpdates.nf_service_municipality = rawMun === 'São Paulo/SP' ? 'São Paulo' : (rawMun || null);
         }
         if (nfCtribNac !== undefined) {
-            sysUpdates.nf_ctrib_nac = String(nfCtribNac).trim().slice(0, 120) || '17.06.01';
+            sysUpdates.nf_ctrib_nac = String(nfCtribNac).trim().slice(0, 120) || null;
         }
         if (nfServiceNbs !== undefined) {
-            sysUpdates.nf_service_nbs = String(nfServiceNbs).trim().slice(0, 120) || '1.1406.19.00';
+            sysUpdates.nf_service_nbs = String(nfServiceNbs).trim().slice(0, 120) || null;
         }
         if (nfIbsCst !== undefined) {
-            sysUpdates.nf_ibs_cst = String(nfIbsCst).trim().slice(0, 40) || '000';
+            sysUpdates.nf_ibs_cst = String(nfIbsCst).trim().slice(0, 40) || null;
         }
         if (nfIbsClassTrib !== undefined) {
-            sysUpdates.nf_ibs_class_trib = String(nfIbsClassTrib).trim().slice(0, 40) || '000001';
+            sysUpdates.nf_ibs_class_trib = String(nfIbsClassTrib).trim().slice(0, 40) || null;
         }
         if (nfIbsIndOp !== undefined) {
-            sysUpdates.nf_ibs_ind_op = String(nfIbsIndOp).trim().slice(0, 40) || '100301';
+            sysUpdates.nf_ibs_ind_op = String(nfIbsIndOp).trim().slice(0, 40) || null;
         }
         if (Object.keys(sysUpdates).length > 0) {
             await settings.update(sysUpdates);

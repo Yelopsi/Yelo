@@ -163,11 +163,42 @@
         return `Olá, ${firstName}! Tudo bem?\n\nEmitimos a Nota Fiscal (NFS-e) do seu pagamento na Yelo (referente a ${paidBr}, no valor de *${valueFmt}*, CNPJ ${item?.cnpjFormatted || ''}), mas o seu cadastro está sem o *e-mail* atualizado para o envio automático.\n\nVocê consegue conferir/atualizar o e-mail em *Ajustes > Meu Perfil* ou me confirmar por aqui para enviarmos o PDF da nota? Obrigado! 🌿`;
     }
 
-    function buildNfServiceDescription(item) {
+    function buildNfServiceDescription(item, taxRegime = null, extraNote = '') {
         const valueFmt = fmtCurrency(item?.value || 0);
         const paidBr = formatIsoDateBr(item?.paidDate);
         const plano = item?.plano || 'Essencial';
-        return `Assinatura mensal da plataforma Yelo Saude Mental (Plano ${plano}) - Ref. pagamento ${paidBr} (${valueFmt}) - ID ${item?.paymentId || ''}. Documento emitido por MEI optante pelo Simples Nacional (LC 123/2006), sem retencao de ISSQN ou tributos federais na fonte.`;
+        let regimeClause = '';
+        if (taxRegime === 'MEI') {
+            regimeClause = ' Documento emitido por MEI optante pelo Simples Nacional (LC 123/2006), sem retencao de ISSQN ou tributos federais na fonte.';
+        } else if (taxRegime === 'SIMPLES_NACIONAL') {
+            regimeClause = ' Documento emitido por empresa optante pelo Simples Nacional (LC 123/2006).';
+        }
+        const extra = extraNote && String(extraNote).trim() ? ` ${String(extraNote).trim()}` : '';
+        return `Assinatura mensal da plataforma Yelo Saude Mental (Plano ${plano}) - Ref. pagamento ${paidBr} (${valueFmt}) - ID ${item?.paymentId || ''}.${regimeClause}${extra}`;
+    }
+
+    async function copyTextToClipboard(text) {
+        const str = String(text || '');
+        if (!str) return false;
+        try {
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                await navigator.clipboard.writeText(str);
+                return true;
+            }
+        } catch (_) {}
+        try {
+            const ta = document.createElement('textarea');
+            ta.value = str;
+            ta.setAttribute('readonly', '');
+            ta.style.cssText = 'position:fixed; left:-9999px; top:-9999px; opacity:0;';
+            document.body.appendChild(ta);
+            ta.select();
+            const ok = document.execCommand('copy');
+            document.body.removeChild(ta);
+            return Boolean(ok);
+        } catch (_) {
+            return false;
+        }
     }
 
     function on(el, event, handler) {
@@ -1122,118 +1153,1175 @@
         activeMissingNfItem = null;
     }
 
+    const NF_PREP_STORAGE_KEY = 'yelo_nfse_prep_defaults_v1';
+
+    function loadNfPrepDefaults() {
+        try {
+            const raw = localStorage.getItem(NF_PREP_STORAGE_KEY);
+            return raw ? JSON.parse(raw) : {};
+        } catch (_) {
+            return {};
+        }
+    }
+
+    function saveNfPrepDefaults(defaultsObj) {
+        try {
+            localStorage.setItem(NF_PREP_STORAGE_KEY, JSON.stringify(defaultsObj || {}));
+        } catch (_) {}
+    }
+
     let activeGuideNfPaymentId = null;
+    let nfGuideState = null;
+
     function closeCnpjNfGuideModal() {
         const modal = document.getElementById('dre-nf-guide-modal');
         if (modal) modal.style.display = 'none';
         activeGuideNfPaymentId = null;
+        nfGuideState = null;
     }
 
-    function renderCopyRowHtml(label, value, rawCopyValue) {
+    function renderPrepOriginTag(origin) {
+        if (origin === 'auto') return '<span class="nf-prep-origin nf-origin-auto">Automático</span>';
+        if (origin === 'config') return '<span class="nf-prep-origin nf-origin-config">Configuração</span>';
+        if (origin === 'check') return '<span class="nf-prep-origin nf-origin-check">Conferência necessária</span>';
+        if (origin === 'missing') return '<span class="nf-prep-origin nf-origin-missing">Dado ausente</span>';
+        return '';
+    }
+
+    function renderCopyRowHtml({ label, value, rawCopyValue, origin = 'auto', note = '', warning = false, missing = false }) {
         const safeVal = escapeHtml(value || '—');
-        const canCopy = Boolean(rawCopyValue);
-        const copyBtn = canCopy
-            ? `<button type="button" class="dre-btn dre-btn-outline dre-guide-copy-btn" data-copy="${escapeHtml(rawCopyValue)}" style="padding:4px 10px; font-size:0.74rem;">Copiar</button>`
+        const copyVal = rawCopyValue !== undefined && rawCopyValue !== null ? String(rawCopyValue).trim() : '';
+        const rowClass = missing ? 'nf-prep-row is-missing' : (warning ? 'nf-prep-row is-warning' : 'nf-prep-row');
+        const copyBtn = copyVal
+            ? `<button type="button" class="nf-prep-copy-btn dre-guide-copy-btn" data-copy="${escapeHtml(copyVal)}">COPIAR</button>`
             : '';
         return `
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:7px 10px; background:#ffffff; border:1px solid #e2e8f0; border-radius:9px;">
-                <div style="min-width:0; flex:1;">
-                    <div style="font-size:0.71rem; font-weight:700; color:#64748b; text-transform:uppercase;">${escapeHtml(label)}</div>
-                    <div style="font-size:0.83rem; font-weight:600; color:#0f172a; word-break:break-word;">${safeVal}</div>
+            <div class="${rowClass}">
+                <div class="nf-prep-row-info">
+                    <div class="nf-prep-row-head">
+                        <span class="nf-prep-row-label">${escapeHtml(label)}</span>
+                        ${renderPrepOriginTag(origin)}
+                    </div>
+                    <div class="nf-prep-row-value">${safeVal}</div>
+                    ${note ? `<div class="nf-prep-row-note">${escapeHtml(note)}</div>` : ''}
                 </div>
                 ${copyBtn}
             </div>
         `;
     }
 
-    function openCnpjNfGuideModal(paymentId) {
-        const item = findCnpjItemByPaymentId(paymentId);
-        if (!item) return;
-        activeGuideNfPaymentId = paymentId;
+    function renderSelectRowHtml({ label, badgeType = 'opt', badgeText = '', note = '', origin = '', warning = false }) {
+        const badgeClassMap = {
+            sim: 'nf-instr-sim',
+            nao: 'nf-instr-nao',
+            opt: 'nf-instr-opt',
+            check: 'nf-instr-check',
+            empty: 'nf-instr-empty',
+            warn: 'nf-instr-warn'
+        };
+        const badgeCls = badgeClassMap[badgeType] || 'nf-instr-opt';
+        const rowCls = warning || badgeType === 'warn' ? 'nf-prep-select-row is-warning' : 'nf-prep-select-row';
+        return `
+            <div class="${rowCls}">
+                <div class="nf-prep-row-info">
+                    <div class="nf-prep-row-head">
+                        <span class="nf-prep-row-label">${escapeHtml(label)}</span>
+                        ${origin ? renderPrepOriginTag(origin) : ''}
+                    </div>
+                    ${note ? `<div class="nf-prep-row-note">${escapeHtml(note)}</div>` : ''}
+                </div>
+                <span class="nf-instr-badge ${badgeCls}">${escapeHtml(badgeText)}</span>
+            </div>
+        `;
+    }
+
+    function formatCopyAllBlock(title, pairs) {
+        const valid = (pairs || []).filter(([, val]) => val !== null && val !== undefined && String(val).trim() !== '');
+        if (!valid.length) return '';
+        return `${title}\n` + valid.map(([k, v]) => `${k}: ${String(v).trim()}`).join('\n');
+    }
+
+    function renderPrepGroup({ title, subtitle = '', copyAllText = '', badgeHtml = '', open = true, bodyHtml = '' }) {
+        const copyAllBtn = copyAllText
+            ? `<button type="button" class="nf-prep-copy-all-btn dre-guide-copy-all-btn" data-copy="${escapeHtml(copyAllText)}">COPIAR TODOS</button>`
+            : '';
+        return `
+            <details class="nf-prep-group"${open ? ' open' : ''}>
+                <summary>
+                    <div class="nf-prep-group-title">
+                        <span>${escapeHtml(title)}</span>
+                        ${badgeHtml}
+                    </div>
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        ${subtitle ? `<span style="font-size:0.72rem; color:#64748b;">${escapeHtml(subtitle)}</span>` : ''}
+                        ${copyAllBtn}
+                    </div>
+                </summary>
+                <div class="nf-prep-group-body">${bodyHtml}</div>
+            </details>
+        `;
+    }
+
+    function createInitialNfGuideState(item, company) {
+        const saved = loadNfPrepDefaults();
+        const is2027OrLater = String(item.paidDate || '') >= '2027-01-01';
+        return {
+            item,
+            activeStage: '1',
+            showDefaultsEditor: false,
+            is2027OrLater,
+            prepDefaults: {
+                codigoComplementarMunicipal: saved.codigoComplementarMunicipal || '',
+                infoComplementares: saved.infoComplementares || '',
+                regimeEspecialTributacao: saved.regimeEspecialTributacao || '',
+                regimeApuracaoSimples: saved.regimeApuracaoSimples || '',
+                issqnAliquota: saved.issqnAliquota || '',
+                ibsCbsValidado: Boolean(saved.ibsCbsValidado),
+                ibsCbsCstRegular: saved.ibsCbsCstRegular || '',
+                ibsCbsClassTribRegular: saved.ibsCbsClassTribRegular || '',
+                ibsCbsInfoRegular: saved.ibsCbsInfoRegular || ''
+            },
+            checklist: {
+                tomador: false,
+                local: false,
+                codigo: false,
+                descricao: false,
+                valores: false,
+                issqn: false,
+                ibscbs: false,
+                outrosTributos: false
+            }
+        };
+    }
+
+    function renderCnpjNfGuideModal() {
         const modal = document.getElementById('dre-nf-guide-modal');
         const body = document.getElementById('dre-nf-guide-body');
-        if (!modal || !body) return;
+        const subtitleEl = document.getElementById('dre-nf-guide-subtitle');
+        if (!modal || !body || !nfGuideState) return;
 
-        const nfDefaults = (state.report && state.report.company && state.report.company.nfDefaults) || {};
-        const municipality = nfDefaults.municipality || 'São Paulo';
-        const cTribNac = nfDefaults.cTribNac || '17.06.01';
-        const nbs = nfDefaults.nbs || '1.1406.19.00';
-        const cst = nfDefaults.cst || '000';
-        const cClassTrib = nfDefaults.cClassTrib || '000001';
-        const cIndOp = nfDefaults.cIndOp || '100301';
+        const item = nfGuideState.item;
+        const company = (state.report && state.report.company) || {};
+        const nfDefaults = company.nfDefaults || {};
+        const taxRegime = company.taxRegime || 'SIMPLES_NACIONAL';
+        const taxRegimeLabel = TAX_REGIME_LABELS[taxRegime] || taxRegime;
+        const prep = nfGuideState.prepDefaults;
+
+        const municipality = nfDefaults.municipality || '';
+        const cTribNac = nfDefaults.cTribNac || '';
+        const nbs = nfDefaults.nbs || '';
+        const cst = nfDefaults.cst || '';
+        const cClassTrib = nfDefaults.cClassTrib || '';
+        const cIndOp = nfDefaults.cIndOp || '';
+
         const competenciaBr = formatIsoDateBr(item.paidDate);
-        const is2027OrLater = String(item.paidDate || '') >= '2027-01-01';
-        const valueNumStr = Number(item.value || 0).toFixed(2).replace('.', ',');
-        const description = buildNfServiceDescription(item);
+        const valueNum = Number(item.value || 0);
+        const valueNumStr = valueNum.toFixed(2).replace('.', ',');
         const phoneDigits = String(item.psiTelefone || '').replace(/\D/g, '');
+        const companyCnpjDigits = String(company.cnpj || '').replace(/\D/g, '');
+        const companyCnpjFormatted = companyCnpjDigits.length === 14
+            ? companyCnpjDigits.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')
+            : (company.cnpj || '');
+        const description = buildNfServiceDescription(item, taxRegime);
 
-        body.innerHTML = `
-            <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:12px; padding:11px 13px; font-size:0.8rem; color:#1e3a8a; line-height:1.45;">
-                <strong>Padrão configurado (MEI CNAE 7319-0/02 — Promoção de vendas):</strong>
-                ${is2027OrLater
-                    ? 'competência de <strong>2027+</strong> — marque <strong>Preencher IBS/CBS = Sim</strong> e use os códigos abaixo.'
-                    : 'para competência em <strong>2026</strong>, marque <strong>Preencher IBS/CBS = Não</strong> (os campos de 2027 abaixo ficam prontos caso já queira preencher ou a partir de 01/01/2027).'}
-                Ao buscar o CNPJ na lupa 🔍, Razão Social e Endereço preenchem pela Receita Federal.
-            </div>
+        if (subtitleEl) {
+            subtitleEl.textContent = `${item.razaoSocial || item.psiNome} • CNPJ ${item.cnpjFormatted} • Competência ${competenciaBr} • R$ ${valueNumStr}`;
+        }
 
-            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:7px;">
-                <div style="font-size:0.82rem; font-weight:800; color:#1B4332;">1️⃣ Etapa Pessoas</div>
-                ${renderCopyRowHtml('Data de Competência', competenciaBr, competenciaBr)}
-                <div style="font-size:0.75rem; color:#475569; padding:2px 4px; line-height:1.45;">
-                    IBS/CBS: <strong>${is2027OrLater ? 'Sim (2027+)' : 'Não (2026) · Sim em 2027+'}</strong> • Emitir como: <strong>Prestador/Fornecedor</strong> • Compras Gov.: <strong>Não</strong>
-                </div>
-                ${renderCopyRowHtml('CNPJ do Tomador (buscar na lupa 🔍)', item.cnpjFormatted, item.cnpj)}
-                ${renderCopyRowHtml('E-mail do Tomador (opcional no portal / p/ Yelo enviar)', item.psiEmail || 'Sem e-mail cadastrado', item.psiEmail || '')}
-                ${renderCopyRowHtml('Telefone (opcional no portal)', item.psiTelefone || 'Não informado', phoneDigits)}
-                <div style="font-size:0.75rem; color:#475569; padding:2px 4px; line-height:1.45;">
-                    Local Tomador: <strong>Brasil</strong> • Destinatário é o próprio adquirente (2027+): <strong>Sim</strong> • Intermediário: <strong>Não informado</strong>
-                </div>
-            </div>
+        // Indicadores de conferência/pendência por etapa
+        const tomadorMissing = [];
+        if (!item.cnpj) tomadorMissing.push('CNPJ');
+        if (!item.psiEmail) tomadorMissing.push('E-mail');
+        if (!company.cnpj) tomadorMissing.push('CNPJ Emitente');
+        if (!company.legalName) tomadorMissing.push('Razão Social Emitente');
 
-            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:7px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-                    <span style="font-size:0.82rem; font-weight:800; color:#1B4332;">2️⃣ Etapa Serviço / Fornecimento Prestado</span>
-                    <button type="button" class="dre-btn dre-btn-outline" id="dre-guide-edit-defaults-btn" style="padding:3px 9px; font-size:0.72rem;">⚙️ Ajustar padrões</button>
-                </div>
-                <div style="font-size:0.75rem; color:#475569; padding:2px 4px;">
-                    País: <strong>Brasil</strong> • Imunidade / Exportação / Não Incidência ISSQN: <strong>Não</strong>
-                </div>
-                ${renderCopyRowHtml('Município', municipality, municipality)}
-                ${renderCopyRowHtml('Código de Tributação Nacional (MEI • CNAE 7319-0/02)', `${cTribNac} (Propaganda, publicidade e promoção de vendas)`, cTribNac)}
-                ${renderCopyRowHtml('Descrição do Serviço / Fornecimento', description, description)}
-                <div style="margin-top:4px; padding:9px 10px; border-radius:10px; background:#fefce8; border:1px solid #fde047; display:flex; flex-direction:column; gap:6px;">
-                    <div style="font-size:0.75rem; font-weight:800; color:#854d0e;">📅 Campos IBS/CBS — Obrigatórios a partir de 01/01/2027</div>
-                    ${renderCopyRowHtml('Item da NBS correspondente', `${nbs} (Serviços de propaganda não classificados anteriormente)`, nbs)}
-                    ${renderCopyRowHtml('Código de Situação Tributária (CST)', `${cst} (Tributação integral IBS/CBS)`, cst)}
-                    ${renderCopyRowHtml('Código de Classificação Tributária (cClassTrib)', `${cClassTrib} (Alíquota padrão integral)`, cClassTrib)}
-                    ${renderCopyRowHtml('Código Indicador da Operação (cIndOp)', `${cIndOp} (Demais serviços em operações onerosas)`, cIndOp)}
-                </div>
-            </div>
+        const stage1WarnCount = tomadorMissing.length + (taxRegime !== 'MEI' && !prep.regimeApuracaoSimples ? 1 : 0);
 
-            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:7px;">
-                <div style="font-size:0.82rem; font-weight:800; color:#1B4332;">3️⃣ Etapa Valores</div>
-                ${renderCopyRowHtml('Valor do Serviço (R$)', `R$ ${valueNumStr}`, valueNumStr)}
-                <div style="font-size:0.75rem; color:#475569; padding:2px 4px;">
-                    Retenção ISSQN / PIS / COFINS / IRRF / CSLL: <strong>Não / R$ 0,00</strong> (MEI).
-                </div>
+        const ibsActive = Boolean(nfGuideState.is2027OrLater);
+        const missingStage2Codes = [!municipality, !cTribNac].filter(Boolean).length
+            + (ibsActive ? [!nbs, !cst, !cClassTrib, !cIndOp, !prep.ibsCbsValidado].filter(Boolean).length : 0);
+        const stage2WarnCount = missingStage2Codes;
+
+        const retencaoIssqnStatus = taxRegime === 'MEI' ? 'NAO' : 'CONFERIR';
+        const retencaoFedStatus = taxRegime === 'MEI' ? 'NAO' : 'CONFERIR';
+        const parseAliqNum = parseFloat(String(prep.issqnAliquota || '').replace(/\./g, '').replace(',', '.'));
+        const hasValidAliq = Number.isFinite(parseAliqNum) && parseAliqNum > 0;
+        const stage3WarnCount =
+            (retencaoIssqnStatus === 'CONFERIR' ? 1 : 0) +
+            (taxRegime !== 'MEI' && !prep.regimeEspecialTributacao ? 1 : 0) +
+            (taxRegime !== 'MEI' && !hasValidAliq ? 1 : 0) +
+            (retencaoFedStatus === 'CONFERIR' ? 1 : 0) +
+            (ibsActive && !prep.ibsCbsValidado ? 1 : 0);
+
+        const checkedCount = Object.values(nfGuideState.checklist).filter(Boolean).length;
+
+        // ---------------- ETAPA 1: PESSOAS ----------------
+        let emitenteRegimeRow;
+        let emitenteApuracaoRow = '';
+        if (taxRegime === 'MEI') {
+            emitenteRegimeRow = renderSelectRowHtml({
+                label: 'Opção no Simples Nacional (Emitente)',
+                badgeType: 'opt',
+                badgeText: 'SELECIONAR: Optante - Microempreendedor Individual (MEI)',
+                origin: 'config',
+                note: 'Baseado no Regime Tributário configurado para a empresa.'
+            });
+        } else if (taxRegime === 'SIMPLES_NACIONAL') {
+            emitenteRegimeRow = renderSelectRowHtml({
+                label: 'Opção no Simples Nacional (Emitente)',
+                badgeType: 'opt',
+                badgeText: 'SELECIONAR: Optante - ME/EPP (Simples Nacional)',
+                origin: 'config'
+            });
+            emitenteApuracaoRow = prep.regimeApuracaoSimples
+                ? renderSelectRowHtml({
+                    label: 'Regime de Apuração dos Tributos no SN',
+                    badgeType: 'opt',
+                    badgeText: `SELECIONAR: ${prep.regimeApuracaoSimples}`,
+                    origin: 'config'
+                })
+                : renderSelectRowHtml({
+                    label: 'Regime de Apuração dos Tributos no SN',
+                    badgeType: 'warn',
+                    badgeText: 'CONFERÊNCIA NECESSÁRIA',
+                    origin: 'check',
+                    warning: true,
+                    note: 'Confirme no Emissor Nacional se a apuração é pelo Simples Nacional ou ISSQN/tributos municipais e, se desejar, salve nas Configurações padrão.'
+                });
+        } else {
+            emitenteRegimeRow = renderSelectRowHtml({
+                label: 'Opção no Simples Nacional (Emitente)',
+                badgeType: 'opt',
+                badgeText: 'SELECIONAR: Não Optante',
+                origin: 'config'
+            });
+            emitenteApuracaoRow = renderSelectRowHtml({
+                label: `Regime Tributário (${taxRegimeLabel})`,
+                badgeType: 'warn',
+                badgeText: 'CONFERÊNCIA NECESSÁRIA',
+                origin: 'check',
+                warning: true,
+                note: 'Confirme o regime de apuração solicitado no cadastro do emissor.'
+            });
+        }
+
+        const emitenteCopyAll = formatCopyAllBlock('DADOS DO EMITENTE (YELO)', [
+            ['CNPJ', companyCnpjFormatted || company.cnpj],
+            ['Razão Social', company.legalName],
+            ['Município', municipality],
+            ['Regime', taxRegimeLabel]
+        ]);
+
+        const tomadorIdCopyAll = formatCopyAllBlock('TOMADOR - IDENTIFICAÇÃO', [
+            ['País', item.pais || 'Brasil'],
+            ['CNPJ', item.cnpjFormatted],
+            ['Razão Social / Nome', item.razaoSocial || item.psiNome],
+            ['Telefone', item.psiTelefone],
+            ['E-mail', item.psiEmail]
+        ]);
+
+        const tomadorEndCopyAll = formatCopyAllBlock('TOMADOR - ENDEREÇO', [
+            ['CEP', item.cep],
+            ['Estado (UF)', item.estado],
+            ['Município', item.municipio],
+            ['Bairro', item.bairro],
+            ['Logradouro', item.logradouro],
+            ['Número', item.numero],
+            ['Complemento', item.complemento]
+        ]);
+
+        const intermediarioHtml = renderSelectRowHtml({
+            label: 'Existe intermediário na operação?',
+            badgeType: 'opt',
+            badgeText: 'SELECIONAR: Intermediário não informado',
+            origin: 'auto',
+            note: 'Operação direta entre a Yelo e o profissional contratante, sem intermediário.'
+        });
+
+        const destinatarioHtml = renderSelectRowHtml({
+            label: 'Para fins de IBS/CBS, o destinatário é o próprio adquirente?',
+            badgeType: ibsActive ? 'sim' : 'empty',
+            badgeText: ibsActive ? 'SELECIONAR: SIM' : 'NÃO PREENCHER (ou SELECIONAR: SIM se campo ativo)',
+            origin: 'auto',
+            note: ibsActive
+                ? 'O próprio profissional tomador é o destinatário final da assinatura.'
+                : 'Em competência 2026 com IBS/CBS = Não, o portal normalmente desabilita este bloco; caso apareça ativo, selecione SIM.'
+        });
+
+        const stage1Html = `
+            <div class="nf-prep-stage-card">
+                ${renderPrepGroup({
+                    title: '1.1 Informações Gerais e Competência',
+                    open: true,
+                    bodyHtml: `
+                        ${renderCopyRowHtml({
+                            label: 'Data de Competência',
+                            value: competenciaBr,
+                            rawCopyValue: competenciaBr,
+                            origin: 'auto',
+                            note: 'Data efetiva do pagamento no fuso de Brasília.'
+                        })}
+                        ${renderSelectRowHtml({
+                            label: 'Preencher as informações IBS/CBS?',
+                            badgeType: ibsActive ? 'sim' : 'nao',
+                            badgeText: ibsActive ? 'SELECIONAR: SIM' : 'SELECIONAR: NÃO',
+                            origin: 'auto',
+                            note: ibsActive
+                                ? 'Competência a partir de 01/01/2027: preenchimento obrigatório de IBS/CBS no Emissor Nacional.'
+                                : 'Competência em 2026 (transição): para emissão padrão da Yelo até 31/12/2026, marque NÃO.'
+                        })}
+                        ${renderSelectRowHtml({
+                            label: 'Você irá emitir esta NFS-e como?',
+                            badgeType: 'opt',
+                            badgeText: 'SELECIONAR: Prestador/Fornecedor',
+                            origin: 'auto'
+                        })}
+                        ${renderSelectRowHtml({
+                            label: 'A operação se trata de uma compra governamental?',
+                            badgeType: 'nao',
+                            badgeText: 'SELECIONAR: NÃO',
+                            origin: 'auto',
+                            note: 'Operação B2B privada com profissional da plataforma.'
+                        })}
+                    `
+                })}
+
+                ${renderPrepGroup({
+                    title: '1.2 Dados do Emitente (Yelo)',
+                    copyAllText: emitenteCopyAll,
+                    open: true,
+                    badgeHtml: (!company.cnpj || !company.legalName) ? '<span class="nf-prep-origin nf-origin-missing">Faltam dados</span>' : '',
+                    bodyHtml: `
+                        ${renderCopyRowHtml({
+                            label: 'CNPJ do Emitente',
+                            value: companyCnpjFormatted || company.cnpj || 'Não configurado em Config. Fiscal',
+                            rawCopyValue: companyCnpjDigits || company.cnpj || '',
+                            origin: company.cnpj ? 'config' : 'missing',
+                            missing: !company.cnpj
+                        })}
+                        ${renderCopyRowHtml({
+                            label: 'Razão Social do Emitente',
+                            value: company.legalName || 'Não configurada em Config. Fiscal',
+                            rawCopyValue: company.legalName || '',
+                            origin: company.legalName ? 'config' : 'missing',
+                            missing: !company.legalName
+                        })}
+                        ${renderCopyRowHtml({
+                            label: 'Município do Emitente',
+                            value: municipality || 'Não configurado em Config. Fiscal',
+                            rawCopyValue: municipality,
+                            origin: municipality ? 'config' : 'check',
+                            warning: !municipality
+                        })}
+                        ${emitenteRegimeRow}
+                        ${emitenteApuracaoRow}
+                    `
+                })}
+
+                ${renderPrepGroup({
+                    title: '1.3 Dados do Tomador (Identificação)',
+                    copyAllText: tomadorIdCopyAll,
+                    open: true,
+                    badgeHtml: !item.psiEmail ? '<span class="nf-prep-origin nf-origin-missing">Sem e-mail</span>' : '',
+                    bodyHtml: `
+                        ${renderSelectRowHtml({
+                            label: 'Onde está localizado o estabelecimento/domicílio?',
+                            badgeType: 'sim',
+                            badgeText: 'SELECIONAR: Brasil',
+                            origin: 'auto'
+                        })}
+                        ${renderCopyRowHtml({
+                            label: 'CPF/CNPJ do Tomador',
+                            value: item.cnpjFormatted,
+                            rawCopyValue: item.cnpj,
+                            origin: 'auto',
+                            note: 'Digite/cole e clique na lupa 🔍 para o Emissor Nacional puxar Razão Social e Endereço da Receita Federal.'
+                        })}
+                        ${renderCopyRowHtml({
+                            label: 'Nome ou Razão Social',
+                            value: item.razaoSocial || item.psiNome,
+                            rawCopyValue: item.razaoSocial || item.psiNome,
+                            origin: item.razaoSocial ? 'auto' : 'check',
+                            warning: !item.razaoSocial,
+                            note: !item.razaoSocial ? 'Razão social não cadastrada na Yelo; confira com o retorno da lupa 🔍 na Receita Federal.' : ''
+                        })}
+                        ${renderSelectRowHtml({
+                            label: 'Inscrição Municipal (Indicador Municipal)',
+                            badgeType: 'empty',
+                            badgeText: 'NÃO PREENCHER',
+                            origin: 'auto',
+                            note: 'Deixe em branco para tomadores padrão de assinatura Yelo, salvo exigência municipal específica.'
+                        })}
+                        ${renderCopyRowHtml({
+                            label: 'Telefone',
+                            value: item.psiTelefone || 'Não cadastrado',
+                            rawCopyValue: phoneDigits,
+                            origin: phoneDigits ? 'auto' : 'missing',
+                            missing: !phoneDigits
+                        })}
+                        ${renderCopyRowHtml({
+                            label: 'E-mail',
+                            value: item.psiEmail || 'Sem e-mail cadastrado (necessário para envio da NFS-e)',
+                            rawCopyValue: item.psiEmail || '',
+                            origin: item.psiEmail ? 'auto' : 'missing',
+                            missing: !item.psiEmail
+                        })}
+                    `
+                })}
+
+                ${renderPrepGroup({
+                    title: '1.4 Endereço do Tomador',
+                    copyAllText: tomadorEndCopyAll,
+                    open: Boolean(item.hasFullAddress),
+                    subtitle: 'Auto pela lupa 🔍 ou manual',
+                    bodyHtml: `
+                        ${renderSelectRowHtml({
+                            label: 'Checkbox "Informar endereço"',
+                            badgeType: 'check',
+                            badgeText: 'MARCAR (ou conferir preenchimento da Receita via lupa 🔍)',
+                            origin: 'auto'
+                        })}
+                        ${renderCopyRowHtml({ label: 'CEP', value: item.cep || 'Puxar pela lupa 🔍', rawCopyValue: item.cep || '', origin: item.cep ? 'auto' : 'check' })}
+                        ${renderCopyRowHtml({ label: 'Estado (UF)', value: item.estado || 'Puxar pela lupa 🔍', rawCopyValue: item.estado || '', origin: item.estado ? 'auto' : 'check' })}
+                        ${renderCopyRowHtml({ label: 'Município', value: item.municipio || 'Puxar pela lupa 🔍', rawCopyValue: item.municipio || '', origin: item.municipio ? 'auto' : 'check' })}
+                        ${renderCopyRowHtml({ label: 'Bairro', value: item.bairro || 'Puxar pela lupa 🔍', rawCopyValue: item.bairro || '', origin: item.bairro ? 'auto' : 'check' })}
+                        ${renderCopyRowHtml({ label: 'Logradouro', value: item.logradouro || 'Puxar pela lupa 🔍', rawCopyValue: item.logradouro || '', origin: item.logradouro ? 'auto' : 'check' })}
+                        ${renderCopyRowHtml({ label: 'Número', value: item.numero || 'Puxar pela lupa 🔍', rawCopyValue: item.numero || '', origin: item.numero ? 'auto' : 'check' })}
+                        ${renderCopyRowHtml({ label: 'Complemento', value: item.complemento || 'Não informado', rawCopyValue: item.complemento || '', origin: item.complemento ? 'auto' : 'check' })}
+                    `
+                })}
+
+                ${renderPrepGroup({
+                    title: '1.5 Intermediário e Destinatário',
+                    open: true,
+                    bodyHtml: `${intermediarioHtml}${destinatarioHtml}`
+                })}
             </div>
         `;
 
+        // ---------------- ETAPA 2: SERVIÇO / FORNECIMENTO PRESTADO ----------------
+        const tribSelectedLabel = 'Operação tributável';
+
+        const serviceLocalCopyAll = formatCopyAllBlock('LOCAL E ENQUADRAMENTO DO SERVIÇO', [
+            ['País da prestação', 'Brasil'],
+            ['Município da prestação', municipality],
+            ['Código de Tributação Nacional', cTribNac],
+            ['Código Complementar Municipal', prep.codigoComplementarMunicipal]
+        ]);
+
+        const serviceDescCopyAll = formatCopyAllBlock('DESCRIÇÃO E COMPLEMENTARES', [
+            ['Descrição do Serviço', description],
+            ['Informações Complementares', prep.infoComplementares]
+        ]);
+
+        const ibsCodesCopyAll = ibsActive
+            ? formatCopyAllBlock('CÓDIGOS IBS/CBS', [
+                ['Código NBS', nbs],
+                ['CST', cst],
+                ['cClassTrib', cClassTrib],
+                ['cIndOp', cIndOp]
+            ])
+            : '';
+
+        const stage2Html = `
+            <div class="nf-prep-stage-card">
+                ${renderPrepGroup({
+                    title: '2.1 Local da Prestação e Códigos do Serviço',
+                    copyAllText: serviceLocalCopyAll,
+                    open: true,
+                    bodyHtml: `
+                        ${renderSelectRowHtml({
+                            label: 'País da Prestação do Serviço',
+                            badgeType: 'sim',
+                            badgeText: 'SELECIONAR: Brasil',
+                            origin: 'auto'
+                        })}
+                        ${renderCopyRowHtml({
+                            label: 'Município da Prestação',
+                            value: municipality || 'Não configurado — defina nas Configurações Fiscais',
+                            rawCopyValue: municipality,
+                            origin: municipality ? 'config' : 'check',
+                            warning: !municipality
+                        })}
+                        ${renderCopyRowHtml({
+                            label: 'Código de Tributação Nacional',
+                            value: cTribNac || 'Não configurado — CONFERÊNCIA NECESSÁRIA',
+                            rawCopyValue: cTribNac,
+                            origin: cTribNac ? 'config' : 'check',
+                            warning: !cTribNac,
+                            note: !cTribNac ? 'Configure em "Config. Fiscal" após validar seu CNAE/LC 116.' : ''
+                        })}
+                        ${prep.codigoComplementarMunicipal
+                            ? renderCopyRowHtml({
+                                label: 'Código Complementar Municipal',
+                                value: prep.codigoComplementarMunicipal,
+                                rawCopyValue: prep.codigoComplementarMunicipal,
+                                origin: 'config'
+                            })
+                            : renderSelectRowHtml({
+                                label: 'Código Complementar Municipal',
+                                badgeType: 'empty',
+                                badgeText: 'NÃO PREENCHER (ou conferir se município exigir)',
+                                origin: 'check',
+                                note: 'Se a prefeitura exigir código complementar, cadastre nas Configurações padrão do preparador.'
+                            })
+                        }
+                    `
+                })}
+
+                ${renderPrepGroup({
+                    title: '2.2 Tributação do Serviço',
+                    open: true,
+                    bodyHtml: `
+                        ${renderSelectRowHtml({
+                            label: 'Tributação do serviço',
+                            badgeType: 'opt',
+                            badgeText: 'SELECIONAR: Operação tributável',
+                            origin: 'auto'
+                        })}
+                        ${renderSelectRowHtml({
+                            label: 'O serviço é imunidade, exportação ou não incidência do ISSQN?',
+                            badgeType: 'nao',
+                            badgeText: 'SELECIONAR: NÃO',
+                            origin: 'auto',
+                            note: 'Assinatura de plano da Yelo para profissional atuante no Brasil caracteriza operação tributável comum.'
+                        })}
+                    `
+                })}
+
+                ${renderPrepGroup({
+                    title: '2.3 Descrição e Informações Complementares',
+                    copyAllText: serviceDescCopyAll,
+                    open: true,
+                    bodyHtml: `
+                        ${renderCopyRowHtml({
+                            label: 'Descrição do Serviço / Fornecimento',
+                            value: description,
+                            rawCopyValue: description,
+                            origin: 'auto'
+                        })}
+                        ${prep.infoComplementares
+                            ? renderCopyRowHtml({
+                                label: 'Informações Complementares',
+                                value: prep.infoComplementares,
+                                rawCopyValue: prep.infoComplementares,
+                                origin: 'config'
+                            })
+                            : renderSelectRowHtml({
+                                label: 'Informações Complementares',
+                                badgeType: 'empty',
+                                badgeText: 'NÃO PREENCHER (opcional)',
+                                origin: 'auto'
+                            })
+                        }
+                    `
+                })}
+
+                ${renderPrepGroup({
+                    title: '2.4 Classificação NBS e IBS/CBS (Transição 2026 / 2027+)',
+                    copyAllText: ibsCodesCopyAll,
+                    open: true,
+                    badgeHtml: (ibsActive && !prep.ibsCbsValidado) ? '<span class="nf-prep-origin nf-origin-check">Conferência necessária</span>' : '',
+                    bodyHtml: !ibsActive
+                        ? `
+                            ${renderSelectRowHtml({
+                                label: 'Campos NBS / CST / cClassTrib / cIndOp (IBS/CBS = NÃO)',
+                                badgeType: 'empty',
+                                badgeText: 'NÃO PREENCHER (campos bloqueados/opcionais em 2026)',
+                                origin: 'auto',
+                                note: 'Para competência em 2026 com IBS/CBS = Não, deixe esses campos em branco no portal. Em notas com competência a partir de 01/01/2027, eles passam a ser exibidos automaticamente.'
+                            })}
+                        `
+                        : `
+                            ${!prep.ibsCbsValidado
+                                ? `<div style="background:#fffbeb; border:1px solid #fcd34d; border-radius:9px; padding:8px 10px; font-size:0.75rem; color:#92400e;">
+                                    <strong>⚠️ CONFERÊNCIA NECESSÁRIA (Transição 2026/2027):</strong> confirme com sua contabilidade se os códigos abaixo correspondem ao enquadramento vigente antes de transmitir a NFS-e.
+                                   </div>`
+                                : ''
+                            }
+                            ${renderCopyRowHtml({
+                                label: 'Item da NBS correspondente (Código NBS)',
+                                value: nbs || 'Não configurado — CONFERÊNCIA NECESSÁRIA',
+                                rawCopyValue: nbs,
+                                origin: (nbs && prep.ibsCbsValidado) ? 'config' : 'check',
+                                warning: !nbs || !prep.ibsCbsValidado
+                            })}
+                            ${renderCopyRowHtml({
+                                label: 'Código de Situação Tributária (CST IBS/CBS)',
+                                value: cst || 'Não configurado — CONFERÊNCIA NECESSÁRIA',
+                                rawCopyValue: cst,
+                                origin: (cst && prep.ibsCbsValidado) ? 'config' : 'check',
+                                warning: !cst || !prep.ibsCbsValidado
+                            })}
+                            ${renderCopyRowHtml({
+                                label: 'Código de Classificação Tributária (cClassTrib)',
+                                value: cClassTrib || 'Não configurado — CONFERÊNCIA NECESSÁRIA',
+                                rawCopyValue: cClassTrib,
+                                origin: (cClassTrib && prep.ibsCbsValidado) ? 'config' : 'check',
+                                warning: !cClassTrib || !prep.ibsCbsValidado
+                            })}
+                            ${renderCopyRowHtml({
+                                label: 'Código Indicador da Operação (cIndOp)',
+                                value: cIndOp || 'Não configurado — CONFERÊNCIA NECESSÁRIA',
+                                rawCopyValue: cIndOp,
+                                origin: (cIndOp && prep.ibsCbsValidado) ? 'config' : 'check',
+                                warning: !cIndOp || !prep.ibsCbsValidado
+                            })}
+                        `
+                })}
+            </div>
+        `;
+
+        // ---------------- ETAPA 3: VALORES DO SERVIÇO ----------------
+        const parseNum = (s) => {
+            const n = parseFloat(String(s || '').replace(/\./g, '').replace(',', '.'));
+            return Number.isFinite(n) && n >= 0 ? n : 0;
+        };
+        const fmtBrNum = (n) => Number(n || 0).toFixed(2).replace('.', ',');
+        const baseCalculoVal = valueNum;
+        const baseCalculoStr = fmtBrNum(baseCalculoVal);
+        const aliqNum = parseNum(prep.issqnAliquota);
+        const issqnValorCalculado = taxRegime === 'MEI'
+            ? 0
+            : (aliqNum > 0 ? (baseCalculoVal * (aliqNum / 100)) : null);
+
+        const valoresBaseCopyAll = formatCopyAllBlock('VALORES DO SERVIÇO', [
+            ['Valor do Serviço (R$)', valueNumStr],
+            ['Desconto Incondicionado', '0,00'],
+            ['Desconto Condicionado', '0,00'],
+            ['Deduções e Reduções', '0,00']
+        ]);
+
+        const issqnGroupBody = `
+            ${renderSelectRowHtml({
+                label: 'Tributação do ISSQN',
+                badgeType: 'opt',
+                badgeText: `SELECIONAR: ${tribSelectedLabel}`,
+                origin: 'auto'
+            })}
+            ${prep.regimeEspecialTributacao
+                ? renderSelectRowHtml({
+                    label: 'Regime Especial de Tributação',
+                    badgeType: 'opt',
+                    badgeText: `SELECIONAR: ${prep.regimeEspecialTributacao}`,
+                    origin: 'config'
+                })
+                : renderSelectRowHtml({
+                    label: 'Regime Especial de Tributação',
+                    badgeType: taxRegime === 'MEI' ? 'opt' : 'warn',
+                    badgeText: taxRegime === 'MEI' ? 'SELECIONAR: Nenhum' : 'CONFERÊNCIA NECESSÁRIA (ex.: Sociedade de Profissionais)',
+                    origin: taxRegime === 'MEI' ? 'config' : 'check',
+                    warning: taxRegime !== 'MEI'
+                })
+            }
+            ${renderSelectRowHtml({
+                label: 'Exigibilidade do ISSQN suspensa?',
+                badgeType: 'nao',
+                badgeText: 'SELECIONAR: NÃO',
+                origin: 'auto',
+                note: 'Faturamento regular sem suspensão judicial ou administrativa.'
+            })}
+            ${renderSelectRowHtml({
+                label: 'Há retenção de ISSQN?',
+                badgeType: retencaoIssqnStatus === 'NAO' ? 'nao' : 'warn',
+                badgeText: retencaoIssqnStatus === 'NAO'
+                    ? 'SELECIONAR: NÃO'
+                    : 'CONFERÊNCIA NECESSÁRIA',
+                origin: retencaoIssqnStatus === 'NAO' ? 'config' : 'check',
+                warning: retencaoIssqnStatus === 'CONFERIR',
+                note: taxRegime === 'MEI'
+                    ? 'MEI possui recolhimento fixo via DAS e não sofre retenção de ISSQN na fonte (LC 123/2006).'
+                    : 'Verifique com sua contabilidade se este município exige retenção de ISSQN pelo tomador.'
+            })}
+            ${taxRegime === 'MEI'
+                ? renderSelectRowHtml({
+                    label: 'Alíquota do ISSQN',
+                    badgeType: 'empty',
+                    badgeText: 'NÃO PREENCHER (DAS fixo MEI)',
+                    origin: 'config'
+                })
+                : (aliqNum > 0
+                    ? renderCopyRowHtml({
+                        label: 'Alíquota do ISSQN (%)',
+                        value: `${fmtBrNum(aliqNum)}%`,
+                        rawCopyValue: fmtBrNum(aliqNum),
+                        origin: 'config'
+                    })
+                    : renderSelectRowHtml({
+                        label: 'Alíquota do ISSQN',
+                        badgeType: 'warn',
+                        badgeText: 'CONFERÊNCIA NECESSÁRIA (defina em Padrões do Preparador se aplicável)',
+                        origin: 'check',
+                        warning: true
+                    })
+                )
+            }
+            ${renderSelectRowHtml({
+                label: 'Existe benefício municipal?',
+                badgeType: 'nao',
+                badgeText: 'SELECIONAR: NÃO',
+                origin: 'auto',
+                note: 'Operação padrão de assinatura sem incentivo fiscal municipal.'
+            })}
+            ${renderCopyRowHtml({
+                label: 'Base de Cálculo do ISSQN (R$)',
+                value: `R$ ${baseCalculoStr}`,
+                rawCopyValue: baseCalculoStr,
+                origin: 'auto'
+            })}
+            ${taxRegime === 'MEI'
+                ? renderSelectRowHtml({
+                    label: 'Valor do ISSQN',
+                    badgeType: 'empty',
+                    badgeText: 'NÃO PREENCHER / R$ 0,00 (MEI recolhe no DAS)',
+                    origin: 'config'
+                })
+                : (issqnValorCalculado !== null
+                    ? renderCopyRowHtml({
+                        label: 'Valor do ISSQN (R$)',
+                        value: `R$ ${fmtBrNum(issqnValorCalculado)} (base ${fmtBrNum(baseCalculoVal)} x ${fmtBrNum(aliqNum)}%)`,
+                        rawCopyValue: fmtBrNum(issqnValorCalculado),
+                        origin: 'config'
+                    })
+                    : renderSelectRowHtml({
+                        label: 'Valor do ISSQN',
+                        badgeType: 'warn',
+                        badgeText: 'CONFERÊNCIA NECESSÁRIA (cadastre a alíquota em Padrões do Preparador ou confira no Emissor)',
+                        origin: 'check',
+                        warning: true
+                    })
+                )
+            }
+        `;
+
+        const ibsValuesGroupBody = !ibsActive
+            ? `
+                ${renderSelectRowHtml({
+                    label: 'Bloco Valores de IBS / CBS (Competência 2026 com IBS/CBS = NÃO)',
+                    badgeType: 'empty',
+                    badgeText: 'NÃO PREENCHER',
+                    origin: 'auto',
+                    note: 'Todos os campos de IBS/CBS permanecem inativos quando "Preencher informações IBS/CBS" estiver marcado como NÃO na Etapa 1.'
+                })}
+            `
+            : `
+                ${!prep.ibsCbsValidado
+                    ? `<div style="background:#fffbeb; border:1px solid #fcd34d; border-radius:9px; padding:8px 10px; font-size:0.75rem; color:#92400e;">
+                        <strong>⚠️ CONFERÊNCIA NECESSÁRIA:</strong> não inventamos alíquotas ou valores de IBS/CBS. Confira os códigos configurados e os valores calculados pelo portal ou contabilidade antes de emitir.
+                       </div>`
+                    : ''
+                }
+                ${renderCopyRowHtml({ label: 'Código de Situação Tributária (CST)', value: cst || 'CONFERÊNCIA NECESSÁRIA', rawCopyValue: cst, origin: (cst && prep.ibsCbsValidado) ? 'config' : 'check', warning: !cst || !prep.ibsCbsValidado })}
+                ${renderCopyRowHtml({ label: 'Código de Classificação Tributária (cClassTrib)', value: cClassTrib || 'CONFERÊNCIA NECESSÁRIA', rawCopyValue: cClassTrib, origin: (cClassTrib && prep.ibsCbsValidado) ? 'config' : 'check', warning: !cClassTrib || !prep.ibsCbsValidado })}
+                ${prep.ibsCbsCstRegular
+                    ? renderCopyRowHtml({ label: 'CST Regular', value: prep.ibsCbsCstRegular, rawCopyValue: prep.ibsCbsCstRegular, origin: 'config' })
+                    : renderSelectRowHtml({ label: 'CST Regular', badgeType: 'warn', badgeText: 'CONFERÊNCIA NECESSÁRIA (quando aplicável)', origin: 'check' })
+                }
+                ${prep.ibsCbsClassTribRegular
+                    ? renderCopyRowHtml({ label: 'cClassTrib Regular', value: prep.ibsCbsClassTribRegular, rawCopyValue: prep.ibsCbsClassTribRegular, origin: 'config' })
+                    : renderSelectRowHtml({ label: 'cClassTrib Regular', badgeType: 'warn', badgeText: 'CONFERÊNCIA NECESSÁRIA (quando aplicável)', origin: 'check' })
+                }
+                ${prep.ibsCbsInfoRegular
+                    ? renderCopyRowHtml({ label: 'Informações de Tributação Regular', value: prep.ibsCbsInfoRegular, rawCopyValue: prep.ibsCbsInfoRegular, origin: 'config' })
+                    : renderSelectRowHtml({ label: 'Informações de Tributação Regular', badgeType: 'empty', badgeText: 'NÃO PREENCHER (ou preencher se exigido)', origin: 'check' })
+                }
+                ${renderSelectRowHtml({
+                    label: 'Valores de IBS e CBS',
+                    badgeType: 'warn',
+                    badgeText: 'CONFERÊNCIA NECESSÁRIA (calculado pelo portal / alíquota vigente)',
+                    origin: 'check',
+                    warning: !prep.ibsCbsValidado,
+                    note: 'Confira no próprio Emissor Nacional o cálculo automático de IBS/CBS sobre a base de R$ ' + baseCalculoStr + '.'
+                })}
+                ${renderSelectRowHtml({
+                    label: 'Diferimento / Crédito Presumido / Ajustes da Base de Cálculo',
+                    badgeType: 'empty',
+                    badgeText: 'DEIXAR DESMARCADO / NÃO PREENCHER',
+                    origin: 'auto',
+                    note: 'Operação padrão de assinatura mensal da Yelo não utiliza diferimento, crédito presumido ou ajuste de base.'
+                })}
+            `;
+
+        const outrosTributosBody = retencaoFedStatus === 'NAO'
+            ? `
+                ${renderSelectRowHtml({
+                    label: 'Tipo de Retenção (PIS/COFINS/CSLL)',
+                    badgeType: 'nao',
+                    badgeText: 'SELECIONAR: Não retido',
+                    origin: 'config',
+                    note: 'MEI optante pelo Simples Nacional é dispensado das retenções federais na fonte (LC 123/2006).'
+                })}
+                ${renderSelectRowHtml({
+                    label: 'PIS / COFINS / CSLL / IRRF / Contribuição Previdenciária',
+                    badgeType: 'empty',
+                    badgeText: 'NÃO PREENCHER (R$ 0,00)',
+                    origin: 'config'
+                })}
+            `
+            : `
+                ${renderSelectRowHtml({
+                    label: 'PIS • COFINS • CSLL • IRRF • Contribuição Previdenciária • Tipo de Retenção',
+                    badgeType: 'warn',
+                    badgeText: 'CONFERÊNCIA NECESSÁRIA',
+                    origin: 'check',
+                    warning: true,
+                    note: `Regime ${taxRegimeLabel}: verifique com sua contabilidade se há dispensa pelo Simples Nacional ou retenção federal aplicável.`
+                })}
+            `;
+
+        const stage3Html = `
+            <div class="nf-prep-stage-card">
+                ${renderPrepGroup({
+                    title: '3.1 Valores do Serviço e Descontos',
+                    copyAllText: valoresBaseCopyAll,
+                    open: true,
+                    bodyHtml: `
+                        ${renderCopyRowHtml({
+                            label: 'Valor do Serviço (R$)',
+                            value: `R$ ${valueNumStr}`,
+                            rawCopyValue: valueNumStr,
+                            origin: 'auto'
+                        })}
+                        ${renderSelectRowHtml({
+                            label: 'Desconto Incondicionado',
+                            badgeType: 'empty',
+                            badgeText: 'NÃO PREENCHER (R$ 0,00)',
+                            origin: 'auto'
+                        })}
+                        ${renderSelectRowHtml({
+                            label: 'Desconto Condicionado',
+                            badgeType: 'empty',
+                            badgeText: 'NÃO PREENCHER (R$ 0,00)',
+                            origin: 'auto'
+                        })}
+                        ${renderSelectRowHtml({
+                            label: 'Deduções e Reduções',
+                            badgeType: 'empty',
+                            badgeText: 'NÃO PREENCHER',
+                            origin: 'auto',
+                            note: 'Assinatura cobrada pelo valor integral, sem descontos ou deduções na nota.'
+                        })}
+                    `
+                })}
+
+                ${renderPrepGroup({
+                    title: '3.2 ISSQN',
+                    open: true,
+                    badgeHtml: (retencaoIssqnStatus === 'CONFERIR' || (taxRegime !== 'MEI' && (!hasValidAliq || !prep.regimeEspecialTributacao))) ? '<span class="nf-prep-origin nf-origin-check">Conferência necessária</span>' : '',
+                    bodyHtml: issqnGroupBody
+                })}
+
+                ${renderPrepGroup({
+                    title: '3.3 IBS / CBS',
+                    open: Boolean(ibsActive),
+                    badgeHtml: ibsActive
+                        ? (!prep.ibsCbsValidado ? '<span class="nf-prep-origin nf-origin-check">Conferência necessária</span>' : '<span class="nf-prep-origin nf-origin-config">Ativo</span>')
+                        : '<span class="nf-prep-origin nf-origin-auto">Inativo em 2026</span>',
+                    bodyHtml: ibsValuesGroupBody
+                })}
+
+                ${renderPrepGroup({
+                    title: '3.4 Outros Tributos (PIS, COFINS, CSLL, IRRF, INSS)',
+                    open: true,
+                    badgeHtml: retencaoFedStatus === 'CONFERIR' ? '<span class="nf-prep-origin nf-origin-check">Conferência necessária</span>' : '',
+                    bodyHtml: outrosTributosBody
+                })}
+            </div>
+        `;
+
+        // ---------------- ETAPA 4: CONFERÊNCIA FINAL ----------------
+        const checkItems = [
+            {
+                key: 'tomador',
+                title: 'Dados do tomador',
+                detail: `${item.razaoSocial || item.psiNome} • CNPJ ${item.cnpjFormatted}${item.psiEmail ? ` • ${item.psiEmail}` : ' (sem e-mail)'}`,
+                status: (!item.cnpj || !item.psiEmail) ? 'Dado ausente' : 'Pronto',
+                statusType: (!item.cnpj || !item.psiEmail) ? 'missing' : 'ok',
+                goStage: '1'
+            },
+            {
+                key: 'local',
+                title: 'Local da prestação',
+                detail: `Brasil • ${municipality || 'Município não configurado'}`,
+                status: municipality ? 'Pronto' : 'Conferir',
+                statusType: municipality ? 'ok' : 'check',
+                goStage: '2'
+            },
+            {
+                key: 'codigo',
+                title: 'Código de tributação',
+                detail: cTribNac ? `cTribNac: ${cTribNac}${prep.codigoComplementarMunicipal ? ` • Comp.: ${prep.codigoComplementarMunicipal}` : ''}` : 'Código de Tributação Nacional não configurado',
+                status: cTribNac ? 'Pronto' : 'Conferir',
+                statusType: cTribNac ? 'ok' : 'check',
+                goStage: '2'
+            },
+            {
+                key: 'descricao',
+                title: 'Descrição do serviço',
+                detail: description,
+                status: 'Pronto',
+                statusType: 'ok',
+                goStage: '2'
+            },
+            {
+                key: 'valores',
+                title: 'Valores',
+                detail: `Serviço: R$ ${valueNumStr} • Base: R$ ${baseCalculoStr}`,
+                status: 'Pronto',
+                statusType: 'ok',
+                goStage: '3'
+            },
+            {
+                key: 'issqn',
+                title: 'ISSQN',
+                detail: `${tribSelectedLabel} • Retenção: ${retencaoIssqnStatus === 'NAO' ? 'Não' : 'Conferir'}`,
+                status: (retencaoIssqnStatus === 'CONFERIR' || (taxRegime !== 'MEI' && !hasValidAliq)) ? 'Conferir' : 'Pronto',
+                statusType: (retencaoIssqnStatus === 'CONFERIR' || (taxRegime !== 'MEI' && !hasValidAliq)) ? 'check' : 'ok',
+                goStage: '3'
+            },
+            {
+                key: 'ibscbs',
+                title: 'IBS/CBS',
+                detail: !ibsActive
+                    ? 'Desativado nesta nota (IBS/CBS = Não em 2026)'
+                    : `CST: ${cst || '—'} • cClassTrib: ${cClassTrib || '—'} • NBS: ${nbs || '—'}`,
+                status: (!ibsActive || (prep.ibsCbsValidado && cst && cClassTrib && nbs && cIndOp)) ? 'Pronto' : 'Conferir',
+                statusType: (!ibsActive || (prep.ibsCbsValidado && cst && cClassTrib && nbs && cIndOp)) ? 'ok' : 'check',
+                goStage: '2'
+            },
+            {
+                key: 'outrosTributos',
+                title: 'Outros tributos',
+                detail: retencaoFedStatus === 'NAO'
+                    ? 'Sem retenção de PIS/COFINS/CSLL/IRRF/INSS (MEI)'
+                    : `Conferência necessária conforme regime (${taxRegimeLabel})`,
+                status: retencaoFedStatus === 'CONFERIR' ? 'Conferir' : 'Pronto',
+                statusType: retencaoFedStatus === 'CONFERIR' ? 'check' : 'ok',
+                goStage: '3'
+            }
+        ];
+
+        const stage4Html = `
+            <div class="nf-prep-stage-card">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:10px 13px;">
+                    <div>
+                        <div style="font-size:0.84rem; font-weight:800; color:#1B4332;">Checklist de Conferência Final (${checkedCount}/8 conferidos)</div>
+                        <div style="font-size:0.74rem; color:#64748b;">Marque cada bloco após conferir no Emissor Nacional antes de finalizar a emissão.</div>
+                    </div>
+                    <button type="button" class="dre-btn dre-btn-outline" data-nf-action="check-all-final" style="font-size:0.75rem; padding:5px 11px;">✓ Marcar todos</button>
+                </div>
+
+                ${checkItems.map(ci => {
+                    const isChecked = Boolean(nfGuideState.checklist[ci.key]);
+                    const statusBadge = ci.statusType === 'ok'
+                        ? '<span class="nf-prep-origin nf-origin-auto" style="background:#dcfce7; color:#166534;">Pronto</span>'
+                        : (ci.statusType === 'missing'
+                            ? '<span class="nf-prep-origin nf-origin-missing">Dado ausente</span>'
+                            : '<span class="nf-prep-origin nf-origin-check">Conferência necessária</span>');
+                    return `
+                        <label class="nf-prep-checklist-item ${isChecked ? 'is-checked' : ''}">
+                            <div style="display:flex; align-items:flex-start; gap:10px; flex:1; min-width:0;">
+                                <input type="checkbox" data-nf-check="${escapeHtml(ci.key)}" ${isChecked ? 'checked' : ''} style="margin-top:3px; width:16px; height:16px; accent-color:#1B4332;">
+                                <div style="min-width:0; flex:1;">
+                                    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                                        <strong style="font-size:0.82rem; color:#0f172a;">${escapeHtml(ci.title)}</strong>
+                                        ${statusBadge}
+                                    </div>
+                                    <div style="font-size:0.74rem; color:#475569; margin-top:2px; word-break:break-word;">${escapeHtml(ci.detail)}</div>
+                                </div>
+                            </div>
+                            <button type="button" class="dre-btn dre-btn-outline" data-nf-action="goto-stage" data-stage="${ci.goStage}" style="padding:3px 9px; font-size:0.72rem; flex-shrink:0;">Ver Etapa ${ci.goStage}</button>
+                        </label>
+                    `;
+                }).join('')}
+            </div>
+        `;
+
+        // ---------------- PAINEL DE CONFIGURAÇÕES PADRÃO RECORRENTES ----------------
+        const defaultsPanelHtml = nfGuideState.showDefaultsEditor ? `
+            <div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:10px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <strong style="font-size:0.82rem; color:#1B4332;">⚙️ Configurações padrão recorrentes deste Preparador</strong>
+                    <button type="button" class="dre-btn dre-btn-outline" id="dre-guide-edit-defaults-btn" style="padding:4px 10px; font-size:0.72rem;">Editar CNPJ / Regime / Códigos no Banco</button>
+                </div>
+                <div class="nf-prep-inline-grid" style="background:#f8fafc;">
+                    <div class="dre-field">
+                        <label>Cód. Complementar Municipal</label>
+                        <input type="text" class="dre-input" data-nf-def="codigoComplementarMunicipal" value="${escapeHtml(prep.codigoComplementarMunicipal)}" placeholder="Opcional">
+                    </div>
+                    <div class="dre-field">
+                        <label>Regime Especial Tributação</label>
+                        <input type="text" class="dre-input" data-nf-def="regimeEspecialTributacao" value="${escapeHtml(prep.regimeEspecialTributacao)}" placeholder="Ex: Nenhum">
+                    </div>
+                    <div class="dre-field">
+                        <label>Alíquota ISSQN padrão (%)</label>
+                        <input type="text" class="dre-input" data-nf-def="issqnAliquota" value="${escapeHtml(prep.issqnAliquota)}" placeholder="Ex: 2,00 (vazio p/ MEI)">
+                    </div>
+                    <div class="dre-field">
+                        <label>Regime Apuração Simples</label>
+                        <input type="text" class="dre-input" data-nf-def="regimeApuracaoSimples" value="${escapeHtml(prep.regimeApuracaoSimples)}" placeholder="Se Simples Nacional">
+                    </div>
+                    <div class="dre-field">
+                        <label>CST Regular (IBS/CBS)</label>
+                        <input type="text" class="dre-input" data-nf-def="ibsCbsCstRegular" value="${escapeHtml(prep.ibsCbsCstRegular)}" placeholder="Opcional">
+                    </div>
+                    <div class="dre-field">
+                        <label>cClassTrib Regular (IBS/CBS)</label>
+                        <input type="text" class="dre-input" data-nf-def="ibsCbsClassTribRegular" value="${escapeHtml(prep.ibsCbsClassTribRegular)}" placeholder="Opcional">
+                    </div>
+                    <div class="dre-field" style="grid-column:1 / -1;">
+                        <label>Info. Tributação Regular (IBS/CBS)</label>
+                        <input type="text" class="dre-input" data-nf-def="ibsCbsInfoRegular" value="${escapeHtml(prep.ibsCbsInfoRegular)}" placeholder="Opcional">
+                    </div>
+                    <div class="dre-field" style="grid-column:1 / -1;">
+                        <label>Informações Complementares padrão</label>
+                        <textarea class="dre-input" rows="2" data-nf-def="infoComplementares" placeholder="Texto adicional opcional para o campo Informações Complementares">${escapeHtml(prep.infoComplementares)}</textarea>
+                    </div>
+                </div>
+                <label style="display:flex; align-items:center; gap:8px; font-size:0.78rem; color:#334155; cursor:pointer;">
+                    <input type="checkbox" data-nf-def-chk="ibsCbsValidado" ${prep.ibsCbsValidado ? 'checked' : ''} style="width:15px; height:15px; accent-color:#1B4332;">
+                    <span>Confirmo que os códigos NBS / CST / cClassTrib / cIndOp foram validados com minha contabilidade (remove alerta de conferência).</span>
+                </label>
+                <div style="display:flex; justify-content:flex-end; gap:8px;">
+                    <button type="button" class="dre-btn dre-btn-outline" data-nf-action="toggle-defaults" style="padding:5px 12px; font-size:0.76rem;">Fechar painel</button>
+                    <button type="button" class="dre-btn dre-btn-primary" data-nf-action="save-defaults" style="padding:5px 12px; font-size:0.76rem;">💾 Salvar padrões do preparador</button>
+                </div>
+            </div>
+        ` : '';
+
+        const stage = nfGuideState.activeStage;
+        const stageContentHtml = stage === 'all'
+            ? `
+                <div style="font-size:0.84rem; font-weight:800; color:#1B4332; margin-top:4px;">1️⃣ ETAPA 1: PESSOAS</div>
+                ${stage1Html}
+                <div style="font-size:0.84rem; font-weight:800; color:#1B4332; margin-top:10px;">2️⃣ ETAPA 2: SERVIÇO / FORNECIMENTO PRESTADO</div>
+                ${stage2Html}
+                <div style="font-size:0.84rem; font-weight:800; color:#1B4332; margin-top:10px;">3️⃣ ETAPA 3: VALORES DO SERVIÇO</div>
+                ${stage3Html}
+                <div style="font-size:0.84rem; font-weight:800; color:#1B4332; margin-top:10px;">4️⃣ ETAPA 4: CONFERÊNCIA FINAL</div>
+                ${stage4Html}
+            `
+            : (stage === '1' ? stage1Html : (stage === '2' ? stage2Html : (stage === '3' ? stage3Html : stage4Html)));
+
+        const prevStage = stage === '2' ? '1' : (stage === '3' ? '2' : (stage === '4' ? '3' : null));
+        const nextStage = stage === '1' ? '2' : (stage === '2' ? '3' : (stage === '3' ? '4' : null));
+
+        const stageFooterNav = stage !== 'all' ? `
+            <div class="nf-prep-nav-footer">
+                ${prevStage ? `<button type="button" class="dre-btn dre-btn-outline" data-nf-action="goto-stage" data-stage="${prevStage}">← Etapa ${prevStage}</button>` : '<span></span>'}
+                ${nextStage ? `<button type="button" class="dre-btn dre-btn-primary" data-nf-action="goto-stage" data-stage="${nextStage}">Avançar para Etapa ${nextStage} →</button>` : '<span></span>'}
+            </div>
+        ` : '';
+
+        body.innerHTML = `
+            <div class="nf-prep-summary-bar">
+                <div style="min-width:0; flex:1;">
+                    <strong>Regime Emitente:</strong> ${escapeHtml(taxRegimeLabel)} •
+                    <strong>Competência:</strong> ${escapeHtml(competenciaBr)} (${nfGuideState.is2027OrLater ? '2027+' : 'Transição 2026'}) •
+                    <strong>Valor:</strong> R$ ${escapeHtml(valueNumStr)}
+                </div>
+                <button type="button" class="dre-btn dre-btn-outline" data-nf-action="toggle-defaults" style="padding:4px 10px; font-size:0.73rem; background:#ffffff;">⚙️ Padrões do Preparador</button>
+            </div>
+
+            ${defaultsPanelHtml}
+
+            <div class="nf-prep-stepper">
+                <button type="button" class="nf-prep-step-btn ${stage === '1' ? 'active' : ''} ${stage1WarnCount > 0 ? 'step-warn' : ''}" data-nf-action="goto-stage" data-stage="1">1. Pessoas ${stage1WarnCount > 0 ? `(${stage1WarnCount} ⚠️)` : '✓'}</button>
+                <button type="button" class="nf-prep-step-btn ${stage === '2' ? 'active' : ''} ${stage2WarnCount > 0 ? 'step-warn' : ''}" data-nf-action="goto-stage" data-stage="2">2. Serviço ${stage2WarnCount > 0 ? `(${stage2WarnCount} ⚠️)` : '✓'}</button>
+                <button type="button" class="nf-prep-step-btn ${stage === '3' ? 'active' : ''} ${stage3WarnCount > 0 ? 'step-warn' : ''}" data-nf-action="goto-stage" data-stage="3">3. Valores ${stage3WarnCount > 0 ? `(${stage3WarnCount} ⚠️)` : '✓'}</button>
+                <button type="button" class="nf-prep-step-btn ${stage === '4' ? 'active' : ''}" data-nf-action="goto-stage" data-stage="4">4. Conferência (${checkedCount}/8)</button>
+                <button type="button" class="nf-prep-step-btn ${stage === 'all' ? 'active' : ''}" data-nf-action="goto-stage" data-stage="all" style="margin-left:auto;">Ver todas</button>
+            </div>
+
+            ${stageContentHtml}
+            ${stageFooterNav}
+        `;
+
+        // Bind de eventos sem handlers inline
         body.querySelectorAll('.dre-guide-copy-btn').forEach(btn => {
             btn.addEventListener('click', async () => {
                 const txt = btn.getAttribute('data-copy') || '';
                 if (!txt) return;
-                try {
-                    await navigator.clipboard.writeText(txt);
+                const ok = await copyTextToClipboard(txt);
+                if (ok) {
                     const old = btn.textContent;
-                    btn.textContent = 'Copiado!';
+                    btn.textContent = 'COPIADO!';
                     setTimeout(() => { btn.textContent = old; }, 1200);
                     showToast('Copiado para a área de transferência!');
-                } catch (_) {
+                } else {
                     showToast('Não foi possível copiar automaticamente.', true);
                 }
             });
         });
+
+        body.querySelectorAll('.dre-guide-copy-all-btn').forEach(btn => {
+            btn.addEventListener('click', async (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const txt = btn.getAttribute('data-copy') || '';
+                if (!txt) return;
+                const ok = await copyTextToClipboard(txt);
+                if (ok) {
+                    const old = btn.textContent;
+                    btn.textContent = 'GRUPO COPIADO!';
+                    setTimeout(() => { btn.textContent = old; }, 1400);
+                    showToast('Bloco completo copiado!');
+                } else {
+                    showToast('Não foi possível copiar o grupo.', true);
+                }
+            });
+        });
+
+        body.querySelectorAll('[data-nf-action]').forEach(el => {
+            el.addEventListener('click', () => {
+                if (!nfGuideState) return;
+                const act = el.getAttribute('data-nf-action');
+                if (act === 'goto-stage') {
+                    nfGuideState.activeStage = el.getAttribute('data-stage') || '1';
+                    body.scrollTop = 0;
+                    renderCnpjNfGuideModal();
+                } else if (act === 'toggle-defaults') {
+                    nfGuideState.showDefaultsEditor = !nfGuideState.showDefaultsEditor;
+                    renderCnpjNfGuideModal();
+                } else if (act === 'save-defaults') {
+                    saveNfPrepDefaults(nfGuideState.prepDefaults);
+                    nfGuideState.showDefaultsEditor = false;
+                    showToast('Padrões do preparador salvos!');
+                    renderCnpjNfGuideModal();
+                } else if (act === 'check-all-final') {
+                    Object.keys(nfGuideState.checklist).forEach(k => { nfGuideState.checklist[k] = true; });
+                    renderCnpjNfGuideModal();
+                }
+            });
+        });
+
+        body.querySelectorAll('[data-nf-def]').forEach(input => {
+            input.addEventListener('input', () => {
+                if (!nfGuideState) return;
+                const key = input.getAttribute('data-nf-def');
+                if (key) nfGuideState.prepDefaults[key] = input.value;
+            });
+        });
+
+        body.querySelectorAll('[data-nf-def-chk]').forEach(chk => {
+            chk.addEventListener('change', () => {
+                if (!nfGuideState) return;
+                const key = chk.getAttribute('data-nf-def-chk');
+                if (key) nfGuideState.prepDefaults[key] = Boolean(chk.checked);
+            });
+        });
+
+        body.querySelectorAll('[data-nf-check]').forEach(chk => {
+            chk.addEventListener('change', () => {
+                if (!nfGuideState) return;
+                const key = chk.getAttribute('data-nf-check');
+                if (key) {
+                    nfGuideState.checklist[key] = Boolean(chk.checked);
+                    renderCnpjNfGuideModal();
+                }
+            });
+        });
+
         const cfgShortcutBtn = document.getElementById('dre-guide-edit-defaults-btn');
         if (cfgShortcutBtn) {
             cfgShortcutBtn.addEventListener('click', () => {
@@ -1243,6 +2331,15 @@
         }
 
         modal.style.display = 'flex';
+    }
+
+    function openCnpjNfGuideModal(paymentId) {
+        const item = findCnpjItemByPaymentId(paymentId);
+        if (!item) return;
+        activeGuideNfPaymentId = paymentId;
+        const company = (state.report && state.report.company) || {};
+        nfGuideState = createInitialNfGuideState(item, company);
+        renderCnpjNfGuideModal();
     }
 
     function openCnpjNfMissingModal(paymentId) {
@@ -1721,12 +2818,12 @@
         const nfCstEl = document.getElementById('cfg-nf-cst');
         const nfClassEl = document.getElementById('cfg-nf-classtrib');
         const nfIndOpEl = document.getElementById('cfg-nf-indop');
-        if (nfMunEl) nfMunEl.value = nfDefaults.municipality || 'São Paulo';
-        if (nfCtribEl) nfCtribEl.value = nfDefaults.cTribNac || '17.06.01';
-        if (nfNbsEl) nfNbsEl.value = nfDefaults.nbs || '1.1406.19.00';
-        if (nfCstEl) nfCstEl.value = nfDefaults.cst || '000';
-        if (nfClassEl) nfClassEl.value = nfDefaults.cClassTrib || '000001';
-        if (nfIndOpEl) nfIndOpEl.value = nfDefaults.cIndOp || '100301';
+        if (nfMunEl) nfMunEl.value = nfDefaults.municipality || '';
+        if (nfCtribEl) nfCtribEl.value = nfDefaults.cTribNac || '';
+        if (nfNbsEl) nfNbsEl.value = nfDefaults.nbs || '';
+        if (nfCstEl) nfCstEl.value = nfDefaults.cst || '';
+        if (nfClassEl) nfClassEl.value = nfDefaults.cClassTrib || '';
+        if (nfIndOpEl) nfIndOpEl.value = nfDefaults.cIndOp || '';
 
         document.getElementById('cfg-month-label').textContent = `${meta.selectedMonthLabel}/${meta.year}`;
         document.getElementById('cfg-month-var-tax').value = cfg.taxSource === 'MONTH_SNAPSHOT' && cfg.variableRate !== null
@@ -1765,12 +2862,12 @@
             defaultTaxVariableRate: pctToDecimal(document.getElementById('cfg-default-var-tax').value),
             defaultTaxFixedMonthly: document.getElementById('cfg-default-fixed-tax').value,
             creditCardClosingDay: Number(document.getElementById('cfg-card-closing-day')?.value || 26),
-            nfServiceMunicipality: document.getElementById('cfg-nf-municipality')?.value.trim() || 'São Paulo',
-            nfCtribNac: document.getElementById('cfg-nf-ctrib')?.value.trim() || '17.06.01',
-            nfServiceNbs: document.getElementById('cfg-nf-nbs')?.value.trim() || '1.1406.19.00',
-            nfIbsCst: document.getElementById('cfg-nf-cst')?.value.trim() || '000',
-            nfIbsClassTrib: document.getElementById('cfg-nf-classtrib')?.value.trim() || '000001',
-            nfIbsIndOp: document.getElementById('cfg-nf-indop')?.value.trim() || '100301',
+            nfServiceMunicipality: document.getElementById('cfg-nf-municipality')?.value.trim() || '',
+            nfCtribNac: document.getElementById('cfg-nf-ctrib')?.value.trim() || '',
+            nfServiceNbs: document.getElementById('cfg-nf-nbs')?.value.trim() || '',
+            nfIbsCst: document.getElementById('cfg-nf-cst')?.value.trim() || '',
+            nfIbsClassTrib: document.getElementById('cfg-nf-classtrib')?.value.trim() || '',
+            nfIbsIndOp: document.getElementById('cfg-nf-indop')?.value.trim() || '',
             monthYear: state.report.meta.selectedMonthKey,
             monthTaxVariableRate: pctToDecimal(document.getElementById('cfg-month-var-tax').value),
             monthTaxFixedMonthly: document.getElementById('cfg-month-fixed-tax').value,

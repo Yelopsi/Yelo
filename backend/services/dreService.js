@@ -1121,6 +1121,14 @@ async function getCnpjNfQueue() {
             nfEmailSentAt: r.nfEmailSentAt ? toIsoDateBRT(r.nfEmailSentAt) : null,
             nfUrl: r.nfUrl || null,
             cep: r.cep || null,
+            logradouro: r.rua || null,
+            numero: r.numero || null,
+            complemento: r.complemento || null,
+            bairro: r.bairro || null,
+            municipio: r.cidade || null,
+            estado: r.estado || null,
+            pais: 'Brasil',
+            inscricaoMunicipal: null,
             addressLine: addrParts.join(', '),
             cityState: [r.cidade, r.estado].filter(Boolean).join('/'),
             hasFullAddress,
@@ -2323,12 +2331,12 @@ async function buildDreReport({ year, month = null, regime = 'accrual' }) {
             nfDefaults: {
                 municipality: (settings.nf_service_municipality && settings.nf_service_municipality !== 'São Paulo/SP')
                     ? settings.nf_service_municipality
-                    : 'São Paulo',
-                cTribNac: settings.nf_ctrib_nac || '17.06.01',
-                nbs: settings.nf_service_nbs || '1.1406.19.00',
-                cst: settings.nf_ibs_cst || '000',
-                cClassTrib: settings.nf_ibs_class_trib || '000001',
-                cIndOp: settings.nf_ibs_ind_op || '100301'
+                    : (settings.nf_service_municipality === 'São Paulo/SP' ? 'São Paulo' : ''),
+                cTribNac: settings.nf_ctrib_nac || '',
+                nbs: settings.nf_service_nbs || '',
+                cst: settings.nf_ibs_cst || '',
+                cClassTrib: settings.nf_ibs_class_trib || '',
+                cIndOp: settings.nf_ibs_ind_op || ''
             }
         },
         selectedMonthSummary: {
