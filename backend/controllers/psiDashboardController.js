@@ -13,7 +13,8 @@ const { normalizeTheme: normalizeMatchTheme } = require('../services/matchServic
 const {
     PSI_REACH_DISPLAY_OFFSET,
     PSI_WEEKLY_DAILY_APPEARANCE_OFFSET,
-    shouldApplyPsiReachDisplayOffset
+    shouldApplyPsiReachDisplayOffset,
+    calibrateMatchedThemes
 } = require('../utils/psiMetricDisplayCalibration');
 
 const NON_PATIENT_ACTORS = Array.from(new Set([
@@ -27,7 +28,10 @@ const PEER_DISPLAY_MATCHES_OFFSET = 20;
 const PEER_DISPLAY_CLICKS_OFFSET = 10;
 
 function formatPeerOpportunityResult(scope, peerCount, rawMatches30d, rawMatches7d, rawClicks30d, rawClicks7d) {
-    const matches30d = rawMatches30d + PEER_DISPLAY_MATCHES_OFFSET;
+    // Coorte acompanha a calibração interna dos perfis ativos (+7 por perfil ativo em 30d);
+    // cliques no WhatsApp permanecem 100% brutos e matches7d segue bruto para getAnalyticsData.
+    const calibratedPeerMatches30d = rawMatches30d + (peerCount > 0 ? peerCount * PSI_REACH_DISPLAY_OFFSET : 0);
+    const matches30d = calibratedPeerMatches30d + PEER_DISPLAY_MATCHES_OFFSET;
     const clicks30d = rawClicks30d + PEER_DISPLAY_CLICKS_OFFSET;
     return {
         scope,
@@ -36,7 +40,7 @@ function formatPeerOpportunityResult(scope, peerCount, rawMatches30d, rawMatches
         matches7d: rawMatches7d,
         clicks30d,
         clicks7d: rawClicks7d,
-        rawMatches30d,
+        rawMatches30d: calibratedPeerMatches30d,
         rawClicks30d,
         avgMatchesPerProfile30d: peerCount > 0 ? parseFloat((matches30d / peerCount).toFixed(1)) : 0,
         avgClicksPerProfile30d: peerCount > 0 ? parseFloat((clicks30d / peerCount).toFixed(1)) : 0
@@ -1119,11 +1123,17 @@ exports.getAnalyticsData = async (req, res) => {
                 matchedThemesAgg = agg30;
             }
         }
-        const matchedThemes = {
-            windowDays: matchedThemesWindowDays,
+        const matchedThemes = calibrateMatchedThemes({
+            items: matchedThemesAgg.items,
             totalTaggedMatches: matchedThemesAgg.totalTaggedMatches,
-            items: matchedThemesAgg.items
-        };
+            windowDays: matchedThemesWindowDays,
+            offset: weeklyReachOffset,
+            maxMatchesPerTheme: matchedThemesWindowDays === 7
+                ? currentWeekTotal
+                : Math.max(currentWeekTotal, matchedThemesAgg.totalTaggedMatches + weeklyReachOffset),
+            fallbackProfileThemes: psychologist.temas_atuacao,
+            platformTopTopics: topTopics
+        });
 
         const { betterThanPercentage, profileStrength } = await computeProfileStrength({ psychologist });
 

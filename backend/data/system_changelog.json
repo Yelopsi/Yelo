@@ -1,5 +1,33 @@
 [
   {
+    "id": "change-git-8090e3ea",
+    "date": "2026-12-12T16:02:06.000Z",
+    "commit": "8090e3ea",
+    "author": "Anderson",
+    "title": "Manutenção: Calibrate reach and profile view reporting across dashboard and weekly digest (metrics)",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "calibrate reach and profile view reporting across dashboard and weekly digest",
+    "description": "Commit registrado no repositório: \"chore(metrics): calibrate reach and profile view reporting across dashboard and weekly digest\". Arquivos modificados: backend/.data/system_changelog.json, backend/controllers/psiDashboardController.js, backend/data/system_changelog.json, backend/services/weeklyPerformanceService.js, backend/utils/psiMetricDisplayCalibration.js (+1 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #8090e3ea"
+    },
+    "after": {
+      "nova_versao": "calibrate reach and profile view reporting across dashboard and weekly digest"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/controllers/psiDashboardController.js",
+      "backend/data/system_changelog.json",
+      "backend/services/weeklyPerformanceService.js",
+      "backend/utils/psiMetricDisplayCalibration.js",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
     "id": "change-git-7b7b5cde",
     "date": "2026-12-12T15:50:18.000Z",
     "commit": "7b7b5cde",
