@@ -1126,11 +1126,9 @@ exports.getAnalyticsData = async (req, res) => {
         const matchedThemes = calibrateMatchedThemes({
             items: matchedThemesAgg.items,
             totalTaggedMatches: matchedThemesAgg.totalTaggedMatches,
-            windowDays: matchedThemesWindowDays,
+            windowDays: applyReachOffset ? 7 : matchedThemesWindowDays,
             offset: weeklyReachOffset,
-            maxMatchesPerTheme: matchedThemesWindowDays === 7
-                ? currentWeekTotal
-                : Math.max(currentWeekTotal, matchedThemesAgg.totalTaggedMatches + weeklyReachOffset),
+            maxTotalSum: currentWeekTotal,
             fallbackProfileThemes: psychologist.temas_atuacao,
             platformTopTopics: topTopics
         });

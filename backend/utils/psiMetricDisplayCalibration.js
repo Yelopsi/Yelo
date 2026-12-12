@@ -15,8 +15,8 @@
  * - No gráfico diário de 7 dias ("Visibilidade na Busca"), o deslocamento de +7 é dividido
  *   em +1 por dia para que a soma das barras bata com o total semanal; o mesmo +7 também é
  *   aplicado em `previousWeekTotal`, `peerAverage7d`, coorte de oportunidades (`Oportunidades
- *   na Yelo`) e na distribuição proporcional do card "Motivos dos seus Matches" para manter
- *   todos os cards coerentes entre si.
+ *   na Yelo`) e no card "Motivos dos seus Matches", cuja soma dos temas é sempre limitada ao
+ *   teto de `visibility.currentWeekTotal` (`maxTotalSum`).
  */
 const PSI_REACH_DISPLAY_OFFSET = 7;
 const PSI_WEEKLY_DAILY_APPEARANCE_OFFSET = 1;
@@ -70,14 +70,60 @@ function shouldApplyPsiReachDisplayOffset(psychologist, { isRestrictedComunidade
 }
 
 /**
+ * Distribui `targetTotal` proporcionalmente entre as entradas usando o método do maior resto,
+ * garantindo que a soma final seja exatamente `targetTotal` (nunca ultrapassando o teto).
+ */
+function allocateTotalByWeights(targetTotal, weightedEntries) {
+    const safeTarget = Math.max(0, Math.round(Number(targetTotal || 0)));
+    const entries = Array.isArray(weightedEntries) ? weightedEntries : [];
+    if (safeTarget <= 0 || entries.length === 0) return [];
+
+    const totalWeight = entries.reduce((acc, e) => acc + Math.max(0, Number(e.weight || 0)), 0);
+    const allocations = entries.map((entry, fallbackIdx) => {
+        const w = totalWeight > 0 ? Math.max(0, Number(entry.weight || 0)) / totalWeight : 1 / entries.length;
+        const exact = w * safeTarget;
+        const floorVal = Math.floor(exact);
+        return {
+            idx: Number.isFinite(entry.idx) ? entry.idx : fallbackIdx,
+            label: entry.label,
+            weight: Math.max(0, Number(entry.weight || 0)),
+            count: floorVal,
+            remainder: exact - floorVal
+        };
+    });
+
+    let assigned = allocations.reduce((acc, a) => acc + a.count, 0);
+    let remaining = Math.max(0, safeTarget - assigned);
+
+    const byRemainder = [...allocations].sort((a, b) =>
+        b.remainder - a.remainder || b.weight - a.weight || a.idx - b.idx
+    );
+    for (const entry of byRemainder) {
+        if (remaining <= 0) break;
+        entry.count += 1;
+        remaining -= 1;
+    }
+
+    return allocations
+        .filter((entry) => entry.count > 0)
+        .sort((a, b) => b.count - a.count || a.idx - b.idx)
+        .map((entry) => ({
+            label: entry.label,
+            count: entry.count,
+            sharePercent: Math.min(100, Math.round((entry.count / Math.max(safeTarget, 1)) * 100))
+        }));
+}
+
+/**
  * Distribui o deslocamento interno no card "Motivos dos seus Matches" de forma proporcional
- * e limitada para manter consistência com o total de aparições no Match exibido ao psicólogo.
+ * e garantindo que a soma de todos os temas nunca ultrapasse o card "Visibilidade na Busca".
  */
 function calibrateMatchedThemes({
     items = [],
     totalTaggedMatches = 0,
     windowDays = 7,
     offset = 0,
+    maxTotalSum = null,
     maxMatchesPerTheme = null,
     fallbackProfileThemes = [],
     platformTopTopics = []
@@ -85,84 +131,50 @@ function calibrateMatchedThemes({
     const safeOffset = Math.max(0, Math.round(Number(offset || 0)));
     const rawTotal = Math.max(0, Math.round(Number(totalTaggedMatches || 0)));
     const rawItems = Array.isArray(items) ? items : [];
+    const effectiveCeiling = maxTotalSum !== null && maxTotalSum !== undefined
+        ? maxTotalSum
+        : maxMatchesPerTheme;
+    const sumCap = effectiveCeiling !== null && effectiveCeiling !== undefined
+        ? Math.max(0, Math.round(Number(effectiveCeiling)))
+        : null;
+
+    if (sumCap === 0) {
+        return { windowDays, totalTaggedMatches: 0, items: [] };
+    }
 
     if (safeOffset <= 0) {
+        if (rawItems.length === 0) {
+            return { windowDays, totalTaggedMatches: 0, items: [] };
+        }
+        const rawSum = rawItems.reduce((acc, it) => acc + Math.max(0, Math.round(Number(it.count || 0))), 0);
+        if (sumCap !== null && rawSum > sumCap) {
+            const cappedItems = allocateTotalByWeights(
+                sumCap,
+                rawItems.map((it, idx) => ({
+                    idx,
+                    label: it.label,
+                    weight: Math.max(1, Math.round(Number(it.count || 0)))
+                }))
+            );
+            return { windowDays, totalTaggedMatches: sumCap, items: cappedItems };
+        }
         return { windowDays, totalTaggedMatches: rawTotal, items: rawItems };
     }
 
+    const targetSum = sumCap !== null ? sumCap : (rawTotal + safeOffset);
+
     if (rawItems.length > 0) {
-        const calibratedTotal = rawTotal + safeOffset;
-        const cap = Math.max(calibratedTotal, Number(maxMatchesPerTheme || 0));
-        const rawSum = rawItems.reduce((acc, it) => acc + Math.max(0, Number(it.count || 0)), 0);
-
-        const allocations = rawItems.map((item, idx) => {
-            const rawCount = Math.max(0, Math.round(Number(item.count || 0)));
-            const weight = rawSum > 0 ? rawCount / rawSum : 1 / rawItems.length;
-            const exact = weight * safeOffset;
-            const floorVal = Math.floor(exact);
-            return {
+        const calibratedItems = allocateTotalByWeights(
+            targetSum,
+            rawItems.map((it, idx) => ({
                 idx,
-                label: item.label,
-                rawCount,
-                add: floorVal,
-                remainder: exact - floorVal
-            };
-        });
-
-        let assigned = allocations.reduce((acc, a) => acc + a.add, 0);
-        let remaining = Math.max(0, safeOffset - assigned);
-
-        // Distribui resto pelo método do maior quociente (prioridade: maior resto, maior contagem bruta, ordem original)
-        const byRemainder = [...allocations].sort((a, b) =>
-            b.remainder - a.remainder || b.rawCount - a.rawCount || a.idx - b.idx
+                label: it.label,
+                weight: Math.max(1, Math.round(Number(it.count || 0)))
+            }))
         );
-        for (const entry of byRemainder) {
-            if (remaining <= 0) break;
-            entry.add += 1;
-            remaining -= 1;
-        }
-
-        // Garante que nenhum tema isolado ultrapasse o teto do card de visibilidade
-        let excess = 0;
-        for (const entry of allocations) {
-            if (entry.rawCount + entry.add > cap) {
-                const clampedAdd = Math.max(0, cap - entry.rawCount);
-                excess += entry.add - clampedAdd;
-                entry.add = clampedAdd;
-            }
-        }
-        if (excess > 0) {
-            const byPriority = [...allocations].sort((a, b) => b.rawCount - a.rawCount || a.idx - b.idx);
-            let progress = true;
-            while (excess > 0 && progress) {
-                progress = false;
-                for (const entry of byPriority) {
-                    if (excess <= 0) break;
-                    if (entry.rawCount + entry.add < cap) {
-                        entry.add += 1;
-                        excess -= 1;
-                        progress = true;
-                    }
-                }
-            }
-        }
-
-        const calibratedItems = allocations
-            .map((entry) => {
-                const count = entry.rawCount + entry.add;
-                return {
-                    idx: entry.idx,
-                    label: entry.label,
-                    count,
-                    sharePercent: Math.min(100, Math.round((count / Math.max(calibratedTotal, 1)) * 100))
-                };
-            })
-            .sort((a, b) => b.count - a.count || a.idx - b.idx)
-            .map(({ label, count, sharePercent }) => ({ label, count, sharePercent }));
-
         return {
             windowDays,
-            totalTaggedMatches: calibratedTotal,
+            totalTaggedMatches: targetSum,
             items: calibratedItems
         };
     }
@@ -171,7 +183,7 @@ function calibrateMatchedThemes({
     // priorizando temas com maior demanda na plataforma.
     const cleanFallback = parseCleanThemeList(fallbackProfileThemes);
     if (cleanFallback.length === 0) {
-        return { windowDays, totalTaggedMatches: 0, items: [] };
+        return { windowDays: 7, totalTaggedMatches: 0, items: [] };
     }
 
     const topicKeys = (Array.isArray(platformTopTopics) ? platformTopTopics : [])
@@ -191,28 +203,22 @@ function calibrateMatchedThemes({
     };
 
     const orderedThemes = cleanFallback
-        .map((label, origIdx) => {
-            const key = normalizeThemeKey(label);
-            return { label, origIdx, rank: resolveTopicRank(key) };
-        })
+        .map((label, origIdx) => ({
+            label,
+            origIdx,
+            rank: resolveTopicRank(normalizeThemeKey(label))
+        }))
         .sort((a, b) => a.rank - b.rank || a.origIdx - b.origIdx)
         .slice(0, 3);
 
-    const baseShare = Math.floor(safeOffset / orderedThemes.length);
-    const remainder = safeOffset % orderedThemes.length;
-
-    const seededItems = orderedThemes.map((entry, idx) => {
-        const count = baseShare + (idx < remainder ? 1 : 0);
-        return {
-            label: entry.label,
-            count,
-            sharePercent: Math.min(100, Math.round((count / Math.max(safeOffset, 1)) * 100))
-        };
-    });
+    const seededItems = allocateTotalByWeights(
+        targetSum,
+        orderedThemes.map((entry, idx) => ({ idx, label: entry.label, weight: 1 }))
+    );
 
     return {
         windowDays: 7,
-        totalTaggedMatches: safeOffset,
+        totalTaggedMatches: targetSum,
         items: seededItems
     };
 }

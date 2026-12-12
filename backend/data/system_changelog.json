@@ -1,5 +1,32 @@
 [
   {
+    "id": "change-git-b7bb47b2",
+    "date": "2026-12-12T16:26:51.000Z",
+    "commit": "b7bb47b2",
+    "author": "Anderson",
+    "title": "Manutenção: Align matched themes and peer opportunity cards with reach calibration (metrics)",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "align matched themes and peer opportunity cards with reach calibration",
+    "description": "Commit registrado no repositório: \"chore(metrics): align matched themes and peer opportunity cards with reach calibration\". Arquivos modificados: backend/.data/system_changelog.json, backend/controllers/psiDashboardController.js, backend/data/system_changelog.json, backend/utils/psiMetricDisplayCalibration.js, security/reports/gate_report.json.",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #b7bb47b2"
+    },
+    "after": {
+      "nova_versao": "align matched themes and peer opportunity cards with reach calibration"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/controllers/psiDashboardController.js",
+      "backend/data/system_changelog.json",
+      "backend/utils/psiMetricDisplayCalibration.js",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
     "id": "change-git-8090e3ea",
     "date": "2026-12-12T16:02:06.000Z",
     "commit": "8090e3ea",
