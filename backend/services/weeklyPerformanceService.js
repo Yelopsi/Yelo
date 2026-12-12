@@ -5,6 +5,7 @@ const {
     UNLOGGED_NON_PATIENT_TYPES
 } = require('../utils/actorClassifier');
 const { normalizeTheme, NORMALIZED_MAPA_TEMAS } = require('./matchService');
+const { PSI_REACH_DISPLAY_OFFSET } = require('../utils/psiMetricDisplayCalibration');
 
 const WEEKLY_RUN_LOG_PREFIX = '[YELO_WEEKLY_SUMMARY_RUN]';
 const FORUM_AWAITING_REPLY_LOG_PREFIX = '[FORUM_AWAITING_REPLY_REMINDER]';
@@ -600,17 +601,18 @@ async function buildWeeklyPerformanceBatch(now = new Date()) {
     const matchCounts = matchStats.current || {};
     const prevMatchCounts = matchStats.previous || {};
     const totalCurrentMatches = Object.values(matchCounts).reduce((acc, v) => acc + (Number(v) || 0), 0);
+    // Calibração interna de alcance/visualização alinhada com /me/stats e /me/analytics (ver backend/utils/psiMetricDisplayCalibration.js)
     const peerAverage7d = eligiblePsis.length > 0
-        ? parseFloat((totalCurrentMatches / eligiblePsis.length).toFixed(1))
+        ? parseFloat(((totalCurrentMatches / eligiblePsis.length) + PSI_REACH_DISPLAY_OFFSET).toFixed(1))
         : 0;
 
     return eligiblePsis.map(psi => {
-        const matchesCount = matchCounts[psi.id] || 0;
-        const previousMatchesCount = prevMatchCounts[psi.id] || 0;
+        const matchesCount = (matchCounts[psi.id] || 0) + PSI_REACH_DISPLAY_OFFSET;
+        const previousMatchesCount = (prevMatchCounts[psi.id] || 0) + PSI_REACH_DISPLAY_OFFSET;
         const matchesDeltaPercent = previousMatchesCount > 0
             ? Math.round(((matchesCount - previousMatchesCount) / previousMatchesCount) * 100)
             : null;
-        const profileViewsCount = viewCounts[psi.id] || 0;
+        const profileViewsCount = (viewCounts[psi.id] || 0) + PSI_REACH_DISPLAY_OFFSET;
         const whatsappClicksCount = clickCounts[psi.id] || 0;
 
         const psiMatchedBucket = matchedThemesByPsi[psi.id] || {};

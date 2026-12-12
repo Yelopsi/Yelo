@@ -10,6 +10,11 @@ const {
 } = require('../utils/actorClassifier');
 const pricingLaunch = require('../utils/pricingLaunch');
 const { normalizeTheme: normalizeMatchTheme } = require('../services/matchService');
+const {
+    PSI_REACH_DISPLAY_OFFSET,
+    PSI_WEEKLY_DAILY_APPEARANCE_OFFSET,
+    shouldApplyPsiReachDisplayOffset
+} = require('../utils/psiMetricDisplayCalibration');
 
 const NON_PATIENT_ACTORS = Array.from(new Set([
     ...LOGGED_NON_PATIENT_TYPES,
@@ -568,6 +573,7 @@ exports.getStats = async (req, res) => {
 
         const overviewAttributes = Array.from(new Set([
             ...STRENGTH_PSYCHOLOGIST_ATTRIBUTES,
+            'status', 'profile_paused',
             'temas_atuacao', 'profile_appearances', 'whatsapp_clicks', 'plano',
             'is_exempt', 'subscriptionId', 'subscribedAt', 'firstPaidAt', 'canceledAt'
         ]));
@@ -719,6 +725,11 @@ exports.getStats = async (req, res) => {
         const forumCommentCount = community.forumCommentCount;
         const answerCount = community.answerCount;
 
+        // Calibração interna de alcance/visualização (ver backend/utils/psiMetricDisplayCalibration.js)
+        const reachDisplayOffset = shouldApplyPsiReachDisplayOffset(psychologist, { isRestrictedComunidade: false })
+            ? PSI_REACH_DISPLAY_OFFSET
+            : 0;
+
         let whatsappClicks = parseInt(clicksResult[0]?.total || clicksResult[0]?.count || 0, 10);
         
         const whatsappMatch = parseInt(clicksResult[0]?.match_clicks || 0, 10);
@@ -731,24 +742,28 @@ exports.getStats = async (req, res) => {
         const contatosConvertidos = parseInt(clicksResult[0]?.converted_total || 0, 10);
         const contatosConvertidos30d = parseInt(clicksResult[0]?.converted_30d || 0, 10);
         
-        const profileViews = parseInt(appearancesResult[0]?.total || appearancesResult[0]?.count || 0, 10);
-        const profileViewsMatch = parseInt(appearancesResult[0]?.match_views || 0, 10);
-        const profileViewsDirect = parseInt(appearancesResult[0]?.direct_views || 0, 10);
+        const rawProfileViewsMatch = parseInt(appearancesResult[0]?.match_views || 0, 10);
+        const rawProfileViewsDirect = parseInt(appearancesResult[0]?.direct_views || 0, 10);
+        const profileViewsMatch = rawProfileViewsMatch + reachDisplayOffset;
+        const profileViewsDirect = rawProfileViewsDirect + reachDisplayOffset;
+        const profileViews = profileViewsMatch + profileViewsDirect;
         const profileViewsToday = parseInt(appearancesResult[0]?.today || 0, 10);
-        const profileViews7d = parseInt(appearancesResult[0]?.last_7d || 0, 10);
-        const profileViews30d = parseInt(appearancesResult[0]?.total_30d || 0, 10);
-        const profileViewsMatch30d = parseInt(appearancesResult[0]?.match_views_30d || 0, 10);
-        const profileViewsDirect30d = parseInt(appearancesResult[0]?.direct_views_30d || 0, 10);
+        const profileViews7d = parseInt(appearancesResult[0]?.last_7d || 0, 10) + reachDisplayOffset;
+        const rawProfileViewsMatch30d = parseInt(appearancesResult[0]?.match_views_30d || 0, 10);
+        const rawProfileViewsDirect30d = parseInt(appearancesResult[0]?.direct_views_30d || 0, 10);
+        const profileViewsMatch30d = rawProfileViewsMatch30d + reachDisplayOffset;
+        const profileViewsDirect30d = rawProfileViewsDirect30d + reachDisplayOffset;
+        const profileViews30d = profileViewsMatch30d + profileViewsDirect30d;
         
-        const matchImpressions = parseInt(matchesResult[0]?.total || matchesResult[0]?.count || 0, 10);
+        const matchImpressions = parseInt(matchesResult[0]?.total || matchesResult[0]?.count || 0, 10) + reachDisplayOffset;
         const matchImpressionsToday = parseInt(matchesResult[0]?.today || 0, 10);
-        const matchImpressions7d = parseInt(matchesResult[0]?.last_7d || 0, 10);
-        const matchImpressions30d = parseInt(matchesResult[0]?.total_30d || 0, 10);
+        const matchImpressions7d = parseInt(matchesResult[0]?.last_7d || 0, 10) + reachDisplayOffset;
+        const matchImpressions30d = parseInt(matchesResult[0]?.total_30d || 0, 10) + reachDisplayOffset;
         
         const favoritesCount = parseInt(favoritesResult[0]?.count || 0, 10);
         const blogLikes = community.blogLikes;
 
-        const safeCalc = (numerator, denominator) => (!denominator || denominator <= 0) ? 0 : parseFloat(((numerator / denominator) * 100).toFixed(1));
+        const safeCalc = (numerator, denominator) => (!denominator || denominator <= 0) ? 0 : Math.min(100, parseFloat(((numerator / denominator) * 100).toFixed(1)));
 
         const funnelRates = {
             matchToProfileViewRate: safeCalc(profileViewsMatch, matchImpressions),
@@ -1045,10 +1060,15 @@ exports.getAnalyticsData = async (req, res) => {
                 .catch(() => [])
         ]);
 
+        // Calibração interna de alcance/visualização (ver backend/utils/psiMetricDisplayCalibration.js)
+        const applyReachOffset = shouldApplyPsiReachDisplayOffset(psychologist, { isRestrictedComunidade: false });
+        const dailyAppearanceOffset = applyReachOffset ? PSI_WEEKLY_DAILY_APPEARANCE_OFFSET : 0;
+        const weeklyReachOffset = applyReachOffset ? PSI_REACH_DISPLAY_OFFSET : 0;
+
         const labels = visibilityRaw.map(v => v.label);
-        const appearances = visibilityRaw.map(v => parseInt(v.appearances, 10));
+        const appearances = visibilityRaw.map(v => parseInt(v.appearances, 10) + dailyAppearanceOffset);
         const currentWeekTotal = appearances.reduce((a, b) => a + b, 0);
-        const previousWeekTotal = parseInt(prevWeekRaw[0]?.total || 0, 10);
+        const previousWeekTotal = parseInt(prevWeekRaw[0]?.total || 0, 10) + (visibilityRaw.length > 0 ? weeklyReachOffset : 0);
         const deltaAbs = currentWeekTotal - previousWeekTotal;
         const deltaPercent = previousWeekTotal > 0
             ? Math.round(((currentWeekTotal - previousWeekTotal) / previousWeekTotal) * 100)
@@ -1062,9 +1082,9 @@ exports.getAnalyticsData = async (req, res) => {
             deltaPercent
         };
 
-        const safeRate = (num, den) => (!den || den <= 0) ? 0 : parseFloat(((num / den) * 100).toFixed(1));
-        const views7dTotal = parseInt(views7dRaw[0]?.total || 0, 10);
-        const views7dMatch = parseInt(views7dRaw[0]?.match_views || 0, 10);
+        const safeRate = (num, den) => (!den || den <= 0) ? 0 : Math.min(100, parseFloat(((num / den) * 100).toFixed(1)));
+        const views7dTotal = parseInt(views7dRaw[0]?.total || 0, 10) + weeklyReachOffset;
+        const views7dMatch = Math.min(views7dTotal, parseInt(views7dRaw[0]?.match_views || 0, 10) + weeklyReachOffset);
         const clicks7dTotal = parseInt(clicks7dRaw[0]?.total || 0, 10);
         const clicks7dMatch = parseInt(clicks7dRaw[0]?.match_clicks || 0, 10);
         const weeklyFunnel = {
@@ -1079,7 +1099,7 @@ exports.getAnalyticsData = async (req, res) => {
 
         const peerCount = Number(peerStats?.peerCount || 0);
         const peerMatches7d = Number(peerStats?.matches7d || 0);
-        const peerAverage7d = peerCount > 0 ? parseFloat((peerMatches7d / peerCount).toFixed(1)) : 0;
+        const peerAverage7d = peerCount > 0 ? parseFloat(((peerMatches7d / peerCount) + weeklyReachOffset).toFixed(1)) : 0;
         const weeklyBenchmark = {
             myAppearances7d: currentWeekTotal,
             peerAverage7d,

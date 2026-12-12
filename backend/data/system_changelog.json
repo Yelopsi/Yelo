@@ -1,5 +1,34 @@
 [
   {
+    "id": "change-git-7b7b5cde",
+    "date": "2026-12-12T15:50:18.000Z",
+    "commit": "7b7b5cde",
+    "author": "Anderson",
+    "title": "Novo: Restructure deterministic NFS-e preparer aligned with Emissor Nacional (admin-dre)",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "restructure deterministic NFS-e preparer aligned with Emissor Nacional",
+    "description": "Commit registrado no repositório: \"feat(admin-dre): restructure deterministic NFS-e preparer aligned with Emissor Nacional\". Arquivos modificados: admin/admin_dre.html, admin/admin_dre.js, backend/.data/system_changelog.json, backend/controllers/dreController.js, backend/data/system_changelog.json (+2 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #7b7b5cde"
+    },
+    "after": {
+      "nova_versao": "restructure deterministic NFS-e preparer aligned with Emissor Nacional"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "admin/admin_dre.html",
+      "admin/admin_dre.js",
+      "backend/.data/system_changelog.json",
+      "backend/controllers/dreController.js",
+      "backend/data/system_changelog.json",
+      "backend/services/dreService.js",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
     "id": "change-git-cec4664d",
     "date": "2026-12-12T14:46:38.000Z",
     "commit": "cec4664d",
