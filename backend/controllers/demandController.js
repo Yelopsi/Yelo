@@ -1,6 +1,6 @@
 const db = require('../models');
 const { Op } = require('sequelize');
-const { resolveActor } = require('../utils/actorClassifier');
+const { resolveActor, isNonFunnelEntryPath } = require('../utils/actorClassifier');
 const { isBotRequest } = require('../utils/botDetector');
 
 const NON_PATIENT_TYPES = new Set([
@@ -171,22 +171,46 @@ exports.getRatings = async (req, res) => {
  * Rota: POST /api/demand/visit
  * Descrição: Contador simples de acessos (Pixel de Rastreamento)
  */
+const VISIT_DEDUP_COOKIE = 'yelo_visit_seen';
+const VISIT_DEDUP_MAX_AGE_MS = 30 * 60 * 1000;
+
 exports.recordVisit = async (req, res) => {
     try {
         if (isBotRequest(req)) {
             return res.status(200).send('ok');
         }
-        const page = req.body?.page || 'home';
+        const cleanedPath = String(req.body?.page || '/').split('?')[0].split('#')[0]
+            .replace(/\.html$/i, '')
+            .replace(/\/+$/, '')
+            .trim();
+        const page = cleanedPath || '/';
+
+        if (isNonFunnelEntryPath(page)) {
+            return res.status(200).send('ok');
+        }
+
+        if (req.cookies && req.cookies[VISIT_DEDUP_COOKIE] === '1') {
+            return res.status(200).send('ok');
+        }
+
         const actor = resolveActor(req, { ...(req.body || {}), page });
 
-        await db.SiteVisit.create({ 
-            page,
+        res.cookie(VISIT_DEDUP_COOKIE, '1', {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === 'production',
+            sameSite: 'lax',
+            maxAge: VISIT_DEDUP_MAX_AGE_MS,
+            path: '/'
+        });
+
+        await db.SiteVisit.create({
+            page: page.slice(0, 255),
             actor_type: actor.actorType
         });
         res.status(200).send('ok'); // Resposta leve e rápida
     } catch (error) {
         // Falha silenciosa para não atrapalhar a navegação do usuário
         console.error('Erro ao registrar visita:', error.message);
-        res.status(200).send('ok'); 
+        res.status(200).send('ok');
     }
 };

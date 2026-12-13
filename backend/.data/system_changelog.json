@@ -1,5 +1,32 @@
 [
   {
+    "id": "change-git-cceb23d3",
+    "date": "2026-12-12T18:42:20.000Z",
+    "commit": "cceb23d3",
+    "author": "Anderson",
+    "title": "Manutenção: Cap matched themes total sum to weekly visibility count (metrics)",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "cap matched themes total sum to weekly visibility count",
+    "description": "Commit registrado no repositório: \"chore(metrics): cap matched themes total sum to weekly visibility count\". Arquivos modificados: backend/.data/system_changelog.json, backend/controllers/psiDashboardController.js, backend/data/system_changelog.json, backend/utils/psiMetricDisplayCalibration.js, security/reports/gate_report.json.",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #cceb23d3"
+    },
+    "after": {
+      "nova_versao": "cap matched themes total sum to weekly visibility count"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/controllers/psiDashboardController.js",
+      "backend/data/system_changelog.json",
+      "backend/utils/psiMetricDisplayCalibration.js",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
     "id": "change-git-b7bb47b2",
     "date": "2026-12-12T16:26:51.000Z",
     "commit": "b7bb47b2",

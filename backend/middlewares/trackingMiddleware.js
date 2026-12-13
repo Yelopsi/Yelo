@@ -28,20 +28,8 @@ const sessionMiddleware = async (req, res, next) => {
     next();
 };
 
-const visitMiddleware = async (req, res, next) => {
-    if (req.method === 'GET' && !req.path.startsWith('/api') && !staticFileRegex.test(req.path)) {
-        const userAgent = req.headers['user-agent'] || 'Unknown';
-        const url = req.originalUrl || req.path;
-        const referrer = req.headers['referer'] || null;
-        
-        db.sequelize.query(
-            `INSERT INTO "SiteVisits" ("url", "userAgent", "referrer", "createdAt", "updatedAt") VALUES (:url, :ua, :ref, NOW(), NOW())`,
-            { replacements: { url, ua: userAgent, ref: referrer } }
-        ).catch(() => {
-            db.sequelize.query(`INSERT INTO "SiteVisits" ("createdAt", "updatedAt") VALUES (NOW(), NOW())`).catch(() => {});
-        });
-    }
-    next();
-};
+// Visitas são registradas pelo tracker client-side (public/js/site-visit-tracker.js -> POST /api/demand/visit)
+// para evitar duplicidade com crawlers/estáticos e manter compatibilidade com o schema de SiteVisits.
+const visitMiddleware = (req, res, next) => next();
 
 module.exports = { sessionMiddleware, visitMiddleware };

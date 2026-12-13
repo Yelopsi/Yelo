@@ -19,6 +19,12 @@ const UNLOGGED_NON_PATIENT_TYPES = new Set([
 const B2B_OR_PRO_PAGE_SQL = `(
     COALESCE("page", '') = '/profissionais'
     OR COALESCE("page", '') LIKE '/profissionais/%'
+    OR COALESCE("page", '') = '/sobre_psis'
+    OR COALESCE("page", '') LIKE '/sobre_psis/%'
+    OR COALESCE("page", '') IN (
+        '/calculadora-psi', '/gerador-bio', '/sem_crp',
+        '/material_divulgacao', '/convite', '/banco-de-talentos', '/banco_talentos'
+    )
     OR COALESCE("page", '') = '/psi'
     OR COALESCE("page", '') LIKE '/psi/%'
     OR COALESCE("page", '') LIKE '/psi\\_%' ESCAPE '\\'
@@ -26,6 +32,56 @@ const B2B_OR_PRO_PAGE_SQL = `(
     OR COALESCE("page", '') LIKE '/admin/%'
     OR COALESCE("page", '') LIKE '/admin\\_%' ESCAPE '\\'
 )`;
+
+const NON_FUNNEL_ENTRY_PAGES = new Set([
+    '/resultados',
+    '/paciente_resultados',
+    '/menor_de_idade',
+    '/obrigado_lista_espera',
+    '/esqueci_senha',
+    '/redefinir_senha',
+    '/registro',
+    '/login',
+    '/cadastro',
+    '/auth_callback',
+    '/logout',
+    '/unsubscribe',
+    '/subscribe',
+    '/preferencias-email',
+    '/feedback',
+    '/magic-feedback',
+    '/copiar-pix',
+    '/404'
+]);
+
+const NON_FUNNEL_ENTRY_PAGE_SQL = `(
+    LOWER(REGEXP_REPLACE(REPLACE(COALESCE("page", ''), '.html', ''), '/+$', '')) IN (
+        '/resultados', '/paciente_resultados', '/menor_de_idade', '/obrigado_lista_espera',
+        '/esqueci_senha', '/redefinir_senha', '/registro', '/login', '/cadastro',
+        '/auth_callback', '/logout', '/unsubscribe', '/subscribe', '/preferencias-email',
+        '/feedback', '/magic-feedback', '/copiar-pix', '/404'
+    )
+    OR LOWER(COALESCE("page", '')) LIKE '/resultados/%'
+    OR LOWER(COALESCE("page", '')) LIKE '/login/%'
+    OR LOWER(COALESCE("page", '')) LIKE '/cadastro/%'
+)`;
+
+function normalizePagePathForMatch(rawPath) {
+    const clean = String(rawPath || '').split('?')[0].split('#')[0].trim().toLowerCase();
+    const stripped = clean.replace(/\.html$/i, '').replace(/\/+$/, '');
+    return stripped || (clean.startsWith('/') ? '/' : '');
+}
+
+/**
+ * Indica se o caminho representa página pós-funil, de autenticação, utilitária ou erro
+ * que não deve ser contabilizada como entrada (visita B2C) no topo do funil.
+ */
+function isNonFunnelEntryPath(rawPath) {
+    const p = normalizePagePathForMatch(rawPath);
+    if (!p || p === '/') return false;
+    if (NON_FUNNEL_ENTRY_PAGES.has(p)) return true;
+    return p.startsWith('/resultados/') || p.startsWith('/login/') || p.startsWith('/cadastro/');
+}
 
 /**
  * Normaliza papel bruto para 'admin', 'psychologist' ou 'patient'.
@@ -51,11 +107,20 @@ function normalizeBaseRole(rawRole) {
  * Usa fronteiras explícitas para não confundir slugs públicos como /psicologo-fulano.
  */
 function isProOrAdminPath(rawPath) {
-    const p = String(rawPath || '').split('?')[0].trim().toLowerCase();
+    const p = normalizePagePathForMatch(rawPath);
     if (!p) return false;
     return (
         p === '/profissionais' ||
         p.startsWith('/profissionais/') ||
+        p === '/sobre_psis' ||
+        p.startsWith('/sobre_psis/') ||
+        p === '/calculadora-psi' ||
+        p === '/gerador-bio' ||
+        p === '/sem_crp' ||
+        p === '/material_divulgacao' ||
+        p === '/convite' ||
+        p === '/banco-de-talentos' ||
+        p === '/banco_talentos' ||
         p === '/psi' ||
         p.startsWith('/psi/') ||
         p.startsWith('/psi_') ||
@@ -240,8 +305,11 @@ module.exports = {
     LOGGED_NON_PATIENT_TYPES,
     UNLOGGED_NON_PATIENT_TYPES,
     B2B_OR_PRO_PAGE_SQL,
+    NON_FUNNEL_ENTRY_PAGES,
+    NON_FUNNEL_ENTRY_PAGE_SQL,
     normalizeBaseRole,
     isProOrAdminPath,
+    isNonFunnelEntryPath,
     setKnownProCookie,
     extractOptionalToken,
     resolveActor,

@@ -3,7 +3,8 @@ const { Op } = require('sequelize');
 const {
     LOGGED_NON_PATIENT_TYPES,
     UNLOGGED_NON_PATIENT_TYPES,
-    B2B_OR_PRO_PAGE_SQL
+    B2B_OR_PRO_PAGE_SQL,
+    NON_FUNNEL_ENTRY_PAGE_SQL
 } = require('../utils/actorClassifier');
 const { extractLogReferences, formatSystemLog } = require('../utils/systemLogFormatter');
 const subscriptionRevenue = require('../utils/subscriptionRevenue');
@@ -1309,6 +1310,7 @@ const fetchFunnelPeriodMetrics = async (rangeStart, rangeEnd) => {
                 ) AS unlogged_count
             FROM "SiteVisits"
             WHERE "createdAt" BETWEEN :start AND :end
+              AND NOT ${NON_FUNNEL_ENTRY_PAGE_SQL}
         `).catch(() => ({ patient_count: 0, logged_count: 0, unlogged_count: 0 })),
 
         queryOne(`
