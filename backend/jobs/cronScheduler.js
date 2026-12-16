@@ -849,11 +849,8 @@ const startCronJobs = () => {
     let lastBillingReminderDay = -1;
     let lastScraperDay = -1;
     let lastAiGenDay = '';
-    let lastAiScheduleDay = '';
-    let lastAiReleaseMinute = '';
     let lastPrivacyPruningDay = -1;
     let lastWeeklySummaryDay = -1;
-    let aiScheduleTimes = [];
 
     setInterval(async () => {
         const now = new Date();
@@ -910,8 +907,8 @@ const startCronJobs = () => {
             }
         }
 
-        // 5. MOTOR EDITORIAL DA COMUNIDADE (Geração + Publicação Gradual de Perguntas IA)
-        // 5A. Geração automática diária às 08h BRT (até 2 rascunhos/dia, teto de 5 pendentes na fila)
+        // 5. MOTOR EDITORIAL DA COMUNIDADE (Geração automática diária de rascunhos; publicação somente sob aprovação manual no Admin)
+        // Geração automática diária às 08h BRT (até 2 rascunhos/dia, teto de 5 pendentes na fila)
         if (brtSchedule.brtHour === 8 && brtSchedule.brtDateKey !== lastAiGenDay) {
             lastAiGenDay = brtSchedule.brtDateKey;
             (async () => {
@@ -928,27 +925,8 @@ const startCronJobs = () => {
             })().catch(err => console.error('Erro na geração diária da IA:', err));
         }
 
-        // 5B. Sorteia de 1 a 2 horários entre 11h e 21h BRT para publicação gradual (com janela mínima de 2h de moderação)
-        if (brtSchedule.brtDateKey !== lastAiScheduleDay) {
-            lastAiScheduleDay = brtSchedule.brtDateKey;
-            const timeSet = new Set();
-            const numJobs = Math.floor(Math.random() * 2) + 1;
-            while (timeSet.size < numJobs) {
-                const h = Math.floor(Math.random() * (21 - 11 + 1)) + 11;
-                const m = Math.floor(Math.random() * 60);
-                timeSet.add(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
-            }
-            aiScheduleTimes = Array.from(timeSet).sort();
-            console.log(`🤖 [CRON IA] Agenda de publicação gradual de hoje (${brtSchedule.brtDateKey}): ${aiScheduleTimes.join(', ')}`);
-        }
-
-        // Se o minuto atual bater com algum horário sorteado, publica 1 rascunho que já esteja na fila há >= 2h
-        if (aiScheduleTimes.includes(currentHM) && currentHM !== lastAiReleaseMinute) {
-            lastAiReleaseMinute = currentHM;
-            console.log(`🤖 [CRON IA] Horário sorteado atingido (${currentHM}). Liberando rascunho elegível...`);
-            const releaseAiDraft = require('./releaseAiDraft');
-            releaseAiDraft({ minAgeMinutes: 120 }).catch(err => console.error('Erro na liberação da IA:', err));
-        }
+        // Publicação automática (releaseAiDraft) desativada por preferência do Admin:
+        // as perguntas geradas permanecem em ai_question_drafts até aprovação manual no painel Web/App.
 
         // 6. ROBÔ DE PROSPECÇÃO (Scraper) DIÁRIO (Roda uma vez às 9h da manhã)
         if (currentBrtHour === 9 && currentDay !== lastScraperDay) {
