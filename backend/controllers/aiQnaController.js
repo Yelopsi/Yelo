@@ -41,7 +41,8 @@ exports.approveDraft = async (req, res) => {
         const seoService = require('../services/seoService');
         
         let finalTitle = draft.title;
-        let finalMeta = draft.meta_description;
+        const rawDraftMeta = String(draft.meta_description || '').trim();
+        let finalMeta = rawDraftMeta && !rawDraftMeta.startsWith('{') ? rawDraftMeta : null;
         
         // Se a pergunta tem conteúdo suficiente, gera um título de SEO focado
         if (draft.content && draft.content.length > 10) {
@@ -101,8 +102,18 @@ exports.rejectDraft = async (req, res) => {
 exports.generateNow = async (req, res) => {
     try {
         const generateAiQuestionV2 = require('../jobs/generateAiQuestionV2');
-        await generateAiQuestionV2(); // Executa e espera terminar
-        res.json({ message: 'Rotina de geração de IA concluída! Verifique a lista de rascunhos.' });
+        const result = await generateAiQuestionV2(); // Executa e espera terminar
+        if (result && result.created) {
+            return res.json({
+                created: true,
+                message: 'Nova pergunta gerada e adicionada à fila de moderação!',
+                draft: result.draft
+            });
+        }
+        return res.json({
+            created: false,
+            message: (result && result.reason) || 'Nenhuma candidata foi aprovada pelo filtro editorial nesta rodada. Tente novamente.'
+        });
     } catch (error) {
         console.error('Erro ao chamar rotina da IA:', error);
         res.status(500).json({ error: 'Erro ao chamar rotina.' });

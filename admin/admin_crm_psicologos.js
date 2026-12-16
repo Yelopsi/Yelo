@@ -1569,6 +1569,50 @@ window.initializePage = function () {
     // MODERAÇÃO DE IA (MOTOR EDITORIAL)
     // ==============================================
 
+    function escapeAiHtml(raw) {
+        return String(raw || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function parseAiDraftMeta(rawMeta) {
+        if (!rawMeta || typeof rawMeta !== 'string') return {};
+        const trimmed = rawMeta.trim();
+        if (!trimmed.startsWith('{')) return {};
+        try {
+            return JSON.parse(trimmed) || {};
+        } catch (_) {
+            return {};
+        }
+    }
+
+    function updateAiDraftsBadge(count) {
+        const badge = document.getElementById('ai-drafts-badge');
+        if (!badge) return;
+        const safeCount = Number(count) || 0;
+        if (safeCount > 0) {
+            badge.textContent = safeCount;
+            badge.style.display = 'inline-flex';
+        } else {
+            badge.textContent = '0';
+            badge.style.display = 'none';
+        }
+    }
+
+    async function refreshAiDraftsCount() {
+        try {
+            const res = await fetch(`${API_BASE_URL}/api/admin/qna/ai-drafts`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (!res.ok) return;
+            const drafts = await res.json();
+            if (Array.isArray(drafts)) updateAiDraftsBadge(drafts.length);
+        } catch (_) {}
+    }
+
     window.toggleAiDrawer = function () {
         const drawer = document.getElementById('ai-drawer');
         if (drawer) {
@@ -1594,29 +1638,42 @@ window.initializePage = function () {
             if (!res.ok) throw new Error(drafts.error || 'Erro ao carregar rascunhos da IA');
 
             listContainer.innerHTML = '';
+            const safeDrafts = Array.isArray(drafts) ? drafts : [];
+            updateAiDraftsBadge(safeDrafts.length);
 
-            if (!drafts || drafts.length === 0) {
+            if (safeDrafts.length === 0) {
                 listContainer.innerHTML = '<div style="text-align: center; color: #94a3b8; margin-top: 40px; padding: 20px;">Nenhum rascunho de IA pendente no momento.</div>';
                 return;
             }
 
-            drafts.forEach(draft => {
+            safeDrafts.forEach(draft => {
                 const card = document.createElement('div');
                 card.style.cssText = "background: white; border: 1px solid #e2e8f0; border-radius: 12px; padding: 15px; box-shadow: 0 2px 4px rgba(0,0,0,0.02); display: flex; flex-direction: column; gap: 10px;";
 
                 const dateStr = new Date(draft.createdAt).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+                const meta = parseAiDraftMeta(draft.meta_description);
+                const topicLabel = meta.especialidade_label || meta.tema || '';
+                const topicPill = topicLabel
+                    ? `<span style="font-size: 0.72rem; color: #1B4332; background: #ecfdf5; border: 1px solid #bbf7d0; padding: 3px 8px; border-radius: 12px; font-weight: 600;">${escapeAiHtml(topicLabel)}</span>`
+                    : '';
+                const fiscalNote = meta.motivo_fiscal
+                    ? `<div style="font-size: 0.76rem; color: #64748b; background: #f8fafc; padding: 6px 9px; border-radius: 8px; border-left: 3px solid #cbd5e1; line-height: 1.35;"><strong>Fiscal:</strong> ${escapeAiHtml(meta.motivo_fiscal)}</div>`
+                    : '';
 
                 card.innerHTML = `
-                    <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-                        <span style="font-size: 0.75rem; color: #64748b; background: #f1f5f9; padding: 3px 8px; border-radius: 12px; font-weight: 600;">🤖 IA Gerador</span>
-                        <span style="font-size: 0.75rem; color: #94a3b8;">${dateStr}</span>
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                            <span style="font-size: 0.75rem; color: #64748b; background: #f1f5f9; padding: 3px 8px; border-radius: 12px; font-weight: 600;">🤖 IA Gerador</span>
+                            ${topicPill}
+                        </div>
+                        <span style="font-size: 0.75rem; color: #94a3b8;">${escapeAiHtml(dateStr)}</span>
                     </div>
                     <!-- O título será gerado pela Inteligência SEO no backend ao aprovar -->
-                    <div style="position: relative; margin-top: 5px;">
-                        <textarea id="ai-content-${draft.id}" style="width: 100%; border: 1px dashed transparent; font-size: 0.9rem; color: #475569; outline: none; resize: vertical; min-height: 80px; background: #f8fafc; border-radius: 8px; padding: 10px; padding-right: 30px; transition: all 0.2s;" onfocus="this.style.border='1px solid #1B4332'; this.style.background='white';" onblur="this.style.border='1px dashed transparent'; this.style.background='#f8fafc';" placeholder="Conteúdo da pergunta">${draft.content}</textarea>
+                    <div style="position: relative; margin-top: 2px;">
+                        <textarea id="ai-content-${draft.id}" style="width: 100%; border: 1px dashed transparent; font-size: 0.9rem; color: #475569; outline: none; resize: vertical; min-height: 80px; background: #f8fafc; border-radius: 8px; padding: 10px; padding-right: 30px; transition: all 0.2s;" onfocus="this.style.border='1px solid #1B4332'; this.style.background='white';" onblur="this.style.border='1px dashed transparent'; this.style.background='#f8fafc';" placeholder="Conteúdo da pergunta">${escapeAiHtml(draft.content)}</textarea>
                         <svg onclick="document.getElementById('ai-content-${draft.id}').focus()" style="position: absolute; right: 10px; top: 10px; cursor: pointer; color: #94a3b8;" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
                     </div>
-                    
+                    ${fiscalNote}
                     <div style="display: flex; gap: 10px; margin-top: 5px;">
                         <button onclick="window.moderateAiDraft(${draft.id}, 'reject')" style="flex: 1; padding: 8px; border: 1px solid #ef4444; background: white; color: #ef4444; border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.2s;">❌ Rejeitar</button>
                         <button onclick="window.moderateAiDraft(${draft.id}, 'approve')" style="flex: 1; padding: 8px; border: none; background: #1B4332; color: white; border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.2s;">✅ Aprovar (Gera SEO)</button>
@@ -1627,7 +1684,7 @@ window.initializePage = function () {
             });
 
         } catch (error) {
-            listContainer.innerHTML = `<div style="text-align: center; color: #ef4444; margin-top: 40px; padding: 20px;">Erro: ${error.message}</div>`;
+            listContainer.innerHTML = `<div style="text-align: center; color: #ef4444; margin-top: 40px; padding: 20px;">Erro: ${escapeAiHtml(error.message)}</div>`;
         }
     }
 
@@ -1686,9 +1743,13 @@ window.initializePage = function () {
 
             const data = await res.json();
             if (res.ok) {
-                if (window.showToast) window.showToast(data.message, 'success');
-                // Recarrega a lista para mostrar a nova pergunta
-                loadAiDrafts();
+                if (data.created === false) {
+                    if (window.showToast) window.showToast(data.message, 'info');
+                } else {
+                    if (window.showToast) window.showToast(data.message, 'success');
+                    // Recarrega a lista para mostrar a nova pergunta
+                    loadAiDrafts();
+                }
             } else {
                 throw new Error(data.error || 'Erro ao forçar geração.');
             }
@@ -1730,5 +1791,6 @@ window.initializePage = function () {
     }
 
     fetchPendingCounts();
+    refreshAiDraftsCount();
     fetchAndRenderPsis(1);
 };

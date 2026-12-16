@@ -26,6 +26,7 @@ import api from '../../../services/api';
 import NativeSelectMenu from '../../../components/NativeSelectMenu';
 import { resolvePhotoUrl } from '../../../utils/imageUrl';
 import { fetchPublicNewPricingStatus } from '../../../utils/pricingLaunch';
+import { showGlobalToast } from '../../../contexts/ToastContext';
 
 // -------------------------------------------------------------
 // Helper: Cálculo de Força do Perfil (espelha calculateProfileHealth do Admin Web)
@@ -339,6 +340,14 @@ export default function AdminCRMPsicologosScreen() {
   const [aiDiagnosis, setAiDiagnosis] = useState<{ diagnosis?: string; copy?: string } | null>(null);
   const [aiDiagnosisLoading, setAiDiagnosisLoading] = useState(false);
 
+  // Fila de Moderação IA (/perguntas)
+  const [aiDrawerVisible, setAiDrawerVisible] = useState(false);
+  const [aiDrafts, setAiDrafts] = useState<any[]>([]);
+  const [loadingAiDrafts, setLoadingAiDrafts] = useState(false);
+  const [generatingAi, setGeneratingAi] = useState(false);
+  const [moderatingDraftId, setModeratingDraftId] = useState<number | null>(null);
+  const [draftEdits, setDraftEdits] = useState<Record<number, string>>({});
+
   // Modal de Confirmação Genérico
   const [confirmModal, setConfirmModal] = useState<{
     visible: boolean;
@@ -531,6 +540,7 @@ export default function AdminCRMPsicologosScreen() {
 
   useEffect(() => {
     loadHeaderMetrics();
+    fetchAiDrafts();
   }, []);
 
   useEffect(() => {
@@ -544,6 +554,7 @@ export default function AdminCRMPsicologosScreen() {
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     loadHeaderMetrics();
+    fetchAiDrafts();
     fetchData(currentPage);
   }, [activeFilter, currentPage, searchTerm]);
 
@@ -1120,6 +1131,86 @@ export default function AdminCRMPsicologosScreen() {
     }
   };
 
+  // -------------------------------------------------------------
+  // Fila de Moderação IA (/perguntas)
+  // -------------------------------------------------------------
+  const parseDraftMeta = (raw?: string): { tema?: string; especialidade_label?: string; motivo_fiscal?: string } => {
+    if (!raw || typeof raw !== 'string') return {};
+    const trimmed = raw.trim();
+    if (!trimmed.startsWith('{')) return {};
+    try {
+      return JSON.parse(trimmed) || {};
+    } catch (_) {
+      return {};
+    }
+  };
+
+  const fetchAiDrafts = async () => {
+    try {
+      setLoadingAiDrafts(true);
+      const res = await api.get('/api/admin/qna/ai-drafts');
+      const drafts = Array.isArray(res.data) ? res.data : [];
+      setAiDrafts(drafts);
+      const nextEdits: Record<number, string> = {};
+      drafts.forEach((d: any) => {
+        nextEdits[d.id] = String(d.content || '');
+      });
+      setDraftEdits(nextEdits);
+    } catch (e) {
+      console.log('Erro ao carregar rascunhos da IA:', e);
+    } finally {
+      setLoadingAiDrafts(false);
+    }
+  };
+
+  const openAiModerationDrawer = () => {
+    setAiDrawerVisible(true);
+    fetchAiDrafts();
+  };
+
+  const handleForceAiGeneration = async () => {
+    try {
+      setGeneratingAi(true);
+      const res = await api.post('/api/admin/qna/ai-drafts/generate-now');
+      const msg = res.data?.message || 'Rotina de geração concluída.';
+      const isCreated = res.data?.created !== false;
+      showGlobalToast(msg, isCreated ? 'success' : 'info');
+      if (isCreated) {
+        await fetchAiDrafts();
+      }
+    } catch (e: any) {
+      const msg = e?.response?.data?.error || e?.message || 'Erro ao forçar geração.';
+      showGlobalToast(msg, 'error');
+    } finally {
+      setGeneratingAi(false);
+    }
+  };
+
+  const handleModerateAiDraft = async (id: number, action: 'approve' | 'reject') => {
+    const editedContent = String(draftEdits[id] ?? '').trim();
+    if (action === 'approve' && !editedContent) {
+      showGlobalToast('O conteúdo não pode estar vazio.', 'error');
+      return;
+    }
+
+    try {
+      setModeratingDraftId(id);
+      if (action === 'approve') {
+        const res = await api.put(`/api/admin/qna/ai-drafts/${id}/approve`, { content: editedContent });
+        showGlobalToast(res.data?.message || 'Pergunta aprovada e publicada!', 'success');
+      } else {
+        const res = await api.delete(`/api/admin/qna/ai-drafts/${id}`);
+        showGlobalToast(res.data?.message || 'Rascunho rejeitado e deletado.', 'success');
+      }
+      await fetchAiDrafts();
+    } catch (e: any) {
+      const msg = e?.response?.data?.error || e?.message || 'Erro na moderação do rascunho.';
+      showGlobalToast(msg, 'error');
+    } finally {
+      setModeratingDraftId(null);
+    }
+  };
+
   // Render Diff Badge para Header (+X.X p.p., -X.X p.p., = 0.0 p.p.)
   const renderMetricDiff = (diff: number | undefined, unit: string = ' p.p.') => {
     if (diff === undefined || diff === null || isNaN(diff)) {
@@ -1364,19 +1455,36 @@ export default function AdminCRMPsicologosScreen() {
         {/* 2. AÇÕES PRIORITÁRIAS (VERTICAL STACK RESPONSIVO WEB)      */}
         {/* ========================================================= */}
         <View className="mt-1 mb-5">
-          <View className="flex-row items-center justify-between mb-2.5">
+          <View className="flex-row items-center justify-between mb-2.5 gap-2">
             <View className="flex-row items-center gap-2">
               <Feather name="alert-triangle" size={18} color="#f59e0b" />
               <Text className="font-title text-[#1e293b] text-[18px]">Ações Prioritárias</Text>
             </View>
-            {activeFilter.startsWith('pending_') && (
+            <View className="flex-row items-center gap-2">
+              {activeFilter.startsWith('pending_') && (
+                <TouchableOpacity
+                  onPress={() => setActiveFilter('')}
+                  className="bg-slate-200/80 px-2.5 py-1.5 rounded-full"
+                >
+                  <Text className="font-sans text-[11px] text-[#475569] font-bold">Limpar ✕</Text>
+                </TouchableOpacity>
+              )}
               <TouchableOpacity
-                onPress={() => setActiveFilter('')}
-                className="bg-slate-200/80 px-2.5 py-1 rounded-full"
+                onPress={openAiModerationDrawer}
+                activeOpacity={0.85}
+                className="bg-[#1B4332] px-3 py-1.5 rounded-full flex-row items-center gap-1.5 shadow-xs"
               >
-                <Text className="font-sans text-[11px] text-[#475569] font-bold">Limpar ✕</Text>
+                <Feather name="cpu" size={13} color="#ffffff" />
+                <Text className="font-sans text-[12px] text-white font-bold">Moderação IA</Text>
+                {aiDrafts.length > 0 && (
+                  <View className="bg-[#FFEE8C] px-1.5 py-0.5 rounded-full">
+                    <Text className="font-sans text-[10px] text-[#1B4332] font-extrabold">
+                      {aiDrafts.length}
+                    </Text>
+                  </View>
+                )}
               </TouchableOpacity>
-            )}
+            </View>
           </View>
 
           <View className="gap-2.5">
@@ -3380,6 +3488,178 @@ export default function AdminCRMPsicologosScreen() {
             </TouchableOpacity>
           </View>
         </View>
+      </Modal>
+
+      {/* ========================================================= */}
+      {/* 12. MODAL FILA DE MODERAÇÃO IA (/perguntas)               */}
+      {/* ========================================================= */}
+      <Modal
+        visible={aiDrawerVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setAiDrawerVisible(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          className="flex-1 bg-black/50 justify-end"
+        >
+          <View
+            className="bg-[#f8fafc] rounded-t-[24px] max-h-[88%] overflow-hidden"
+            style={{ paddingBottom: Math.max(insets.bottom, 16) }}
+          >
+            {/* Header */}
+            <View className="bg-white px-[20px] py-[16px] border-b border-slate-200 flex-row items-center justify-between">
+              <View className="flex-1 pr-3">
+                <Text className="font-title text-[#1e293b] text-[18px]">
+                  🤖 Fila de Moderação IA
+                </Text>
+                <Text className="font-sans text-[#64748b] text-[12px] mt-0.5">
+                  Aprove, edite ou gere perguntas para /perguntas.
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setAiDrawerVisible(false)}
+                className="w-[34px] h-[34px] rounded-full bg-slate-100 items-center justify-center"
+              >
+                <Feather name="x" size={18} color="#475569" />
+              </TouchableOpacity>
+            </View>
+
+            {/* Ação Forçar Geração + Aviso Cron */}
+            <View className="bg-white px-[20px] py-[14px] border-b border-slate-200">
+              <TouchableOpacity
+                onPress={handleForceAiGeneration}
+                disabled={generatingAi}
+                activeOpacity={0.85}
+                className={`py-[11px] px-[16px] rounded-full border border-[#1B4332] flex-row items-center justify-center gap-2 ${
+                  generatingAi ? 'bg-slate-100' : 'bg-white'
+                }`}
+              >
+                {generatingAi ? (
+                  <ActivityIndicator size="small" color="#1B4332" />
+                ) : (
+                  <Feather name="zap" size={15} color="#1B4332" />
+                )}
+                <Text className="font-sans font-bold text-[#1B4332] text-[13px]">
+                  {generatingAi ? 'Gerando pergunta...' : 'Forçar Geração Agora'}
+                </Text>
+              </TouchableOpacity>
+              <View className="mt-2.5 bg-slate-100 px-3 py-2 rounded-[10px]">
+                <Text className="font-sans text-[11px] text-[#475569] leading-4 text-center">
+                  Cron automático ativo: gera até 2 rascunhos/dia às 08h (alinhados às LPs) e publica 1–2/dia após 2h na fila.
+                </Text>
+              </View>
+            </View>
+
+            {/* Lista de Rascunhos */}
+            <ScrollView
+              className="px-[16px] pt-[14px]"
+              contentContainerStyle={{ paddingBottom: 24, gap: 12 }}
+              showsVerticalScrollIndicator={false}
+            >
+              {loadingAiDrafts ? (
+                <View className="py-10 items-center">
+                  <ActivityIndicator size="small" color="#1B4332" />
+                  <Text className="font-sans text-[#94a3b8] text-[13px] mt-2">
+                    Carregando rascunhos...
+                  </Text>
+                </View>
+              ) : aiDrafts.length === 0 ? (
+                <View className="py-10 px-4 items-center bg-white rounded-[16px] border border-slate-200">
+                  <Feather name="inbox" size={28} color="#94a3b8" />
+                  <Text className="font-sans text-[#64748b] text-[13px] text-center mt-2">
+                    Nenhum rascunho de IA pendente no momento.
+                  </Text>
+                </View>
+              ) : (
+                aiDrafts.map((draft: any) => {
+                  const meta = parseDraftMeta(draft.meta_description);
+                  const topicLabel = meta.especialidade_label || meta.tema || '';
+                  const isBusy = moderatingDraftId === draft.id;
+                  const dateStr = draft.createdAt
+                    ? new Date(draft.createdAt).toLocaleDateString('pt-BR', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })
+                    : '';
+
+                  return (
+                    <View
+                      key={draft.id}
+                      className="bg-white rounded-[16px] border border-slate-200 p-[14px] gap-2.5 shadow-xs"
+                    >
+                      <View className="flex-row items-center justify-between gap-2 flex-wrap">
+                        <View className="flex-row items-center gap-1.5 flex-wrap flex-1">
+                          <View className="bg-slate-100 px-2.5 py-1 rounded-full">
+                            <Text className="font-sans text-[11px] font-bold text-[#475569]">
+                              🤖 IA Gerador
+                            </Text>
+                          </View>
+                          {!!topicLabel && (
+                            <View className="bg-[#ecfdf5] border border-[#bbf7d0] px-2.5 py-1 rounded-full">
+                              <Text className="font-sans text-[11px] font-bold text-[#1B4332]">
+                                {topicLabel}
+                              </Text>
+                            </View>
+                          )}
+                        </View>
+                        {!!dateStr && (
+                          <Text className="font-sans text-[11px] text-[#94a3b8]">{dateStr}</Text>
+                        )}
+                      </View>
+
+                      <TextInput
+                        value={draftEdits[draft.id] ?? draft.content ?? ''}
+                        onChangeText={(txt) =>
+                          setDraftEdits((prev) => ({ ...prev, [draft.id]: txt }))
+                        }
+                        multiline
+                        placeholder="Conteúdo da pergunta"
+                        placeholderTextColor="#94a3b8"
+                        className="bg-[#f8fafc] border border-slate-200 rounded-[10px] p-3 font-sans text-[13.5px] text-[#334155] min-h-[84px]"
+                        style={{ textAlignVertical: 'top' }}
+                      />
+
+                      {!!meta.motivo_fiscal && (
+                        <View className="bg-slate-50 border-l-2 border-slate-300 px-2.5 py-1.5 rounded-r-[8px]">
+                          <Text className="font-sans text-[11.5px] text-[#64748b] leading-4">
+                            <Text className="font-bold">Fiscal: </Text>
+                            {meta.motivo_fiscal}
+                          </Text>
+                        </View>
+                      )}
+
+                      <View className="flex-row gap-2.5 mt-1">
+                        <TouchableOpacity
+                          onPress={() => handleModerateAiDraft(draft.id, 'reject')}
+                          disabled={isBusy}
+                          activeOpacity={0.85}
+                          className="flex-1 py-2.5 rounded-[10px] border border-[#ef4444] bg-white items-center justify-center"
+                        >
+                          <Text className="font-sans font-bold text-[#ef4444] text-[12.5px]">
+                            {isBusy ? '...' : '❌ Rejeitar'}
+                          </Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          onPress={() => handleModerateAiDraft(draft.id, 'approve')}
+                          disabled={isBusy}
+                          activeOpacity={0.85}
+                          className="flex-1 py-2.5 rounded-[10px] bg-[#1B4332] items-center justify-center"
+                        >
+                          <Text className="font-sans font-bold text-white text-[12.5px]">
+                            {isBusy ? 'Publicando...' : '✅ Aprovar (Gera SEO)'}
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  );
+                })
+              )}
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
       </Modal>
     </KeyboardAvoidingView>
   );

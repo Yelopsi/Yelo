@@ -1,5 +1,88 @@
 const { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } = require("@google/generative-ai");
 const db = require('../models');
+const { SPECIALTY_PAGES } = require('../data/specialtyPages');
+
+const CANDIDATE_MODELS = ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
+const SAFETY_SETTINGS = [
+    { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
+    { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_NONE },
+    { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
+    { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE }
+];
+
+function normalizeForMatch(raw) {
+    return String(raw || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
+}
+
+function shuffleArray(list) {
+    const arr = [...list];
+    for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+}
+
+function pickPrioritySpecialties(recentItems, count = 2) {
+    const recentCorpus = normalizeForMatch(
+        recentItems.slice(0, 5).map((q) => `${q.title || ''} ${q.content || ''}`).join(' ')
+    );
+
+    const eligible = SPECIALTY_PAGES.filter((sp) => {
+        const keywords = Array.isArray(sp.contentKeywords) ? sp.contentKeywords : [];
+        return !keywords.some((kw) => recentCorpus.includes(normalizeForMatch(kw)));
+    });
+
+    const pool = eligible.length >= count ? eligible : SPECIALTY_PAGES;
+    return shuffleArray(pool).slice(0, count);
+}
+
+async function generateTextWithFallback(genAI, prompt, temperature) {
+    let lastErr = null;
+    for (const modelName of CANDIDATE_MODELS) {
+        try {
+            const model = genAI.getGenerativeModel({
+                model: modelName,
+                safetySettings: SAFETY_SETTINGS
+            }, { apiVersion: 'v1beta' });
+            const result = await model.generateContent({
+                contents: [{ role: 'user', parts: [{ text: prompt }] }],
+                generationConfig: { temperature }
+            });
+            return result.response.text().trim();
+        } catch (err) {
+            lastErr = err;
+            console.warn(`⚠️ [CRON IA] Falha com modelo ${modelName}:`, err?.message || err);
+        }
+    }
+    throw lastErr || new Error('Nenhum modelo Gemini respondeu.');
+}
+
+function extractJsonPayload(rawText, expectedType) {
+    if (!rawText) return null;
+    let cleaned = String(rawText)
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .trim();
+
+    try {
+        return JSON.parse(cleaned);
+    } catch (_) {}
+
+    const startChar = expectedType === 'array' ? '[' : '{';
+    const endChar = expectedType === 'array' ? ']' : '}';
+    const startIdx = cleaned.indexOf(startChar);
+    const endIdx = cleaned.lastIndexOf(endChar);
+    if (startIdx !== -1 && endIdx > startIdx) {
+        try {
+            return JSON.parse(cleaned.slice(startIdx, endIdx + 1));
+        } catch (_) {}
+    }
+    return null;
+}
 
 async function generateAiQuestionV2() {
     try {
@@ -7,20 +90,10 @@ async function generateAiQuestionV2() {
 
         if (!process.env.GEMINI_API_KEY) {
             console.error("❌ ERRO: Chave da API do Gemini não configurada.");
-            return;
+            return { created: false, reason: 'Chave da API do Gemini não configurada no servidor.' };
         }
 
         const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-        // Modelo base (vamos usar configurações de temperatura diferentes nas chamadas)
-        const getModel = (temp) => genAI.getGenerativeModel({ 
-            model: "gemini-3.1-flash-lite", 
-            safetySettings: [
-                { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
-                { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_NONE },
-                { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
-                { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE }
-            ]
-        }, { apiVersion: 'v1beta' });
 
         // 1. DADOS DA YELO: Busca Histórico Recente
         // Vamos buscar as 50 mais recentes para evitar repetições
@@ -38,7 +111,12 @@ async function generateAiQuestionV2() {
         });
 
         const combinedHistory = [...recentDrafts, ...recentQuestions].slice(0, 50);
-        const historyText = combinedHistory.map((q, i) => `${i+1}. ${q.title || ''} (${q.content.substring(0, 80)}...)`).join('\n');
+        const historyText = combinedHistory.map((q, i) => `${i + 1}. ${q.title || ''} (${q.content.substring(0, 80)}...)`).join('\n');
+
+        const prioritySpecialties = pickPrioritySpecialties(combinedHistory, 2);
+        const prioritySpecialtiesText = prioritySpecialties
+            .map((sp, idx) => `${idx + 1}. slug: "${sp.slug}" | tema: ${sp.navLabel} (ex.: ${(sp.contentKeywords || []).slice(0, 5).join(', ')})`)
+            .join('\n');
 
         // ============================================================================
         // FASE 1: O GERADOR (Temperatura Alta - Explorar)
@@ -80,9 +158,15 @@ MUITO IMPORTANTE SOBRE A LINGUAGEM E O CONTEXTO:
 1. Cuidado com clichês de IA (ex: sempre terminar com "Isso é normal?" ou "Isso tem nome?"). Varie! Use "o que pode ser?", "é loucura né", ou simplesmente termine no ponto final sem fazer pergunta alguma.
 2. NUNCA use "Alguém mais sente isso?" ou dirija-se a outras pessoas (como num fórum). O paciente não interage com outros pacientes, ele apenas escreve para um Psicólogo ler e responder. 
 
-MUITO IMPORTANTE SOBRE OS TEMAS (VARIEDADE):
+MUITO IMPORTANTE SOBRE OS TEMAS (VARIEDADE E ALINHAMENTO EDITORIAL):
 1. É ESTRITAMENTE PROIBIDO gerar perguntas sobre os mesmos assuntos das PERGUNTAS RECENTES. Leia as últimas 5 do histórico e fuja desse assunto. Se o histórico recente fala de "Luto", você NÃO PODE fazer perguntas de "Luto".
-2. As 4 perguntas candidatas que você vai gerar DEVEM ter temas COMPLETAMENTE DIFERENTES entre si. (Ex: uma sobre relacionamento abusivo, outra sobre síndrome do impostor, outra sobre fobia social, outra sobre insônia, etc.).
+2. As 4 perguntas candidatas que você vai gerar DEVEM ter temas COMPLETAMENTE DIFERENTES entre si.
+3. DISTRIBUIÇÃO OBRIGATÓRIA DAS 4 CANDIDATAS:
+   - 2 candidatas DEVEM nascer de vivências cotidianas relacionadas às 2 especialidades prioritárias abaixo, usando linguagem 100% natural de paciente (SEM jargão clínico/SEO e SEM mencionar nomes de páginas ou "landing page"). Nelas, preencha "especialidade_slug" com o slug correspondente.
+   - 2 candidatas DEVEM explorar outros temas livres variados do dia a dia emocional ou dúvidas práticas sobre terapia. Nelas, defina "especialidade_slug": null.
+
+ESPECIALIDADES PRIORITÁRIAS DESTA RODADA (use 1 para cada uma das 2 candidatas direcionadas):
+${prioritySpecialtiesText}
 
 PERGUNTAS RECENTES (Não repita os temas abaixo!):
 ${historyText || "Nenhuma ainda."}
@@ -94,32 +178,19 @@ Formato:
   {
     "id_candidata": 1,
     "pergunta": "Texto final da pergunta com a situação concreta e a dúvida.",
-    "tema": "tema geral"
-  },
-  ...
+    "tema": "tema geral",
+    "especialidade_slug": "slug-da-especialidade-ou-null"
+  }
 ]
         `;
 
         console.log("🧠 FASE 1: Acionando o GERADOR...");
-        const resultGerador = await getModel(0.8).generateContent({
-            contents: [{ role: 'user', parts: [{ text: promptGerador }] }],
-            generationConfig: { temperature: 0.8 }
-        });
-        
-        let responseGerador = resultGerador.response.text().trim();
-        if (responseGerador.startsWith('```json')) responseGerador = responseGerador.replace(/^```json/, '').replace(/```$/, '').trim();
-
-        let candidates;
-        try {
-            candidates = JSON.parse(responseGerador);
-        } catch (err) {
-            console.error("❌ ERRO: O Gerador não retornou um JSON válido.");
-            return;
-        }
+        const responseGerador = await generateTextWithFallback(genAI, promptGerador, 0.8);
+        const candidates = extractJsonPayload(responseGerador, 'array');
 
         if (!Array.isArray(candidates) || candidates.length !== 4) {
-            console.error("❌ ERRO: O Gerador não retornou 4 candidatos.");
-            return;
+            console.error("❌ ERRO: O Gerador não retornou 4 candidatos válidos.");
+            return { created: false, reason: 'O Gerador editorial não retornou 4 candidatas válidas nesta tentativa.' };
         }
 
         // ============================================================================
@@ -127,7 +198,9 @@ Formato:
         // ============================================================================
         console.log("🕵️ FASE 2: Acionando o FISCAL EDITORIAL...");
         
-        const candidatasTexto = candidates.map(c => `Candidata ${c.id_candidata}: "${c.pergunta}" (Tema: ${c.tema})`).join('\n\n');
+        const candidatasTexto = candidates.map((c) => (
+            `Candidata ${c.id_candidata}: "${c.pergunta}" (Tema: ${c.tema}${c.especialidade_slug ? ` | Especialidade: ${c.especialidade_slug}` : ''})`
+        )).join('\n\n');
 
         const promptFiscal = `
 # FISCAL E CURADOR EDITORIAL
@@ -157,28 +230,29 @@ Retorne SOMENTE um JSON válido neste formato exato, sem markdown:
 }
         `;
 
-        const resultFiscal = await getModel(0.2).generateContent({
-            contents: [{ role: 'user', parts: [{ text: promptFiscal }] }],
-            generationConfig: { temperature: 0.2 }
-        });
+        const responseFiscal = await generateTextWithFallback(genAI, promptFiscal, 0.2);
+        const fiscalDecisao = extractJsonPayload(responseFiscal, 'object');
 
-        let responseFiscal = resultFiscal.response.text().trim();
-        if (responseFiscal.startsWith('```json')) responseFiscal = responseFiscal.replace(/^```json/, '').replace(/```$/, '').trim();
-
-        let fiscalDecisao;
-        try {
-            fiscalDecisao = JSON.parse(responseFiscal);
-        } catch (err) {
+        if (!fiscalDecisao) {
             console.error("❌ ERRO: O Fiscal retornou um JSON inválido.");
-            return;
+            return { created: false, reason: 'O Fiscal editorial retornou uma resposta inválida.' };
         }
 
         if (fiscalDecisao.rejeitou_todas || !fiscalDecisao.id_escolhida) {
             console.log("⚠️ O Fiscal rejeitou todas as 4 candidatas desta rodada.");
-            return;
+            return { created: false, reason: 'O Fiscal editorial rejeitou as 4 candidatas desta rodada por baixa naturalidade ou repetição.' };
         }
 
-        const perguntaEscolhida = fiscalDecisao.texto_original;
+        const chosenCandidate = candidates.find((c) => Number(c.id_candidata) === Number(fiscalDecisao.id_escolhida)) || {};
+        const perguntaEscolhida = String(fiscalDecisao.texto_original || chosenCandidate.pergunta || '').trim();
+        if (!perguntaEscolhida) {
+            return { created: false, reason: 'A candidata escolhida veio sem texto.' };
+        }
+
+        const matchedSpecialty = chosenCandidate.especialidade_slug
+            ? SPECIALTY_PAGES.find((sp) => sp.slug === chosenCandidate.especialidade_slug)
+            : null;
+
         console.log(`✅ O Fiscal escolheu a candidata ${fiscalDecisao.id_escolhida}: "${perguntaEscolhida.substring(0, 40)}..."`);
 
         // ============================================================================
@@ -207,42 +281,40 @@ Retorne SOMENTE um JSON válido:
 }
         `;
 
-        const resultSeguranca = await getModel(0.0).generateContent({
-            contents: [{ role: 'user', parts: [{ text: promptSeguranca }] }],
-            generationConfig: { temperature: 0.0 }
-        });
+        const responseSeg = await generateTextWithFallback(genAI, promptSeguranca, 0.0);
+        const segDecisao = extractJsonPayload(responseSeg, 'object');
 
-        let responseSeg = resultSeguranca.response.text().trim();
-        if (responseSeg.startsWith('```json')) responseSeg = responseSeg.replace(/^```json/, '').replace(/```$/, '').trim();
-
-        let segDecisao;
-        try {
-            segDecisao = JSON.parse(responseSeg);
-        } catch (err) {
+        if (!segDecisao) {
             console.error("❌ ERRO: Filtro de Segurança retornou JSON inválido.");
-            return;
+            return { created: false, reason: 'O Filtro de Segurança retornou resposta inválida.' };
         }
 
         if (segDecisao.aprovado) {
             console.log("✅ Filtro de Segurança APROVOU. Salvando no Rascunho!");
             
-            await db.AiQuestionDraft.create({
+            const draft = await db.AiQuestionDraft.create({
                 title: perguntaEscolhida.substring(0, 250), // Trunca só por segurança de limite do campo (não é usado na tela)
                 content: perguntaEscolhida,
-                meta_description: JSON.stringify({ 
-                    motivo_fiscal: fiscalDecisao.motivo_da_escolha,
-                    motivo_seguranca: segDecisao.motivo
+                meta_description: JSON.stringify({
+                    tema: chosenCandidate.tema || null,
+                    especialidade_slug: matchedSpecialty ? matchedSpecialty.slug : null,
+                    especialidade_label: matchedSpecialty ? matchedSpecialty.navLabel : null,
+                    motivo_fiscal: fiscalDecisao.motivo_da_escolha || null,
+                    motivo_seguranca: segDecisao.motivo || null
                 }),
                 status: 'pending'
             });
             
             console.log("🎉 Pergunta guardada com sucesso na Fila da IA!");
+            return { created: true, draft };
         } else {
             console.log(`❌ Filtro de Segurança REJEITOU a pergunta: ${segDecisao.motivo}`);
+            return { created: false, reason: `Filtro de Segurança rejeitou: ${segDecisao.motivo || 'regra clínica'}` };
         }
 
     } catch (error) {
         console.error("❌ Erro fatal no Motor Editorial V3:", error);
+        return { created: false, reason: error?.message || 'Erro interno no Motor Editorial V3.' };
     }
 }
 

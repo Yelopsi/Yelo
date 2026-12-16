@@ -848,7 +848,9 @@ const startCronJobs = () => {
     let lastAuditDay = -1;
     let lastBillingReminderDay = -1;
     let lastScraperDay = -1;
-    let lastAiScheduleDay = -1;
+    let lastAiGenDay = '';
+    let lastAiScheduleDay = '';
+    let lastAiReleaseMinute = '';
     let lastPrivacyPruningDay = -1;
     let lastWeeklySummaryDay = -1;
     let aiScheduleTimes = [];
@@ -908,29 +910,44 @@ const startCronJobs = () => {
             }
         }
 
-        // 5. MOTOR EDITORIAL DA COMUNIDADE (Geração Aleatória de Perguntas IA)
-        // Resetamos e definimos a agenda de IA uma vez por dia, à meia-noite (ou no primeiro minuto que o app rodar no dia)
-        if (currentDay !== lastAiScheduleDay) {
-            lastAiScheduleDay = currentDay;
-            aiScheduleTimes = [];
-            const numJobs = Math.floor(Math.random() * 4) + 3; // Gera entre 3 e 6
-            for (let i = 0; i < numJobs; i++) {
-                // Sorteia uma hora entre 08h e 22h, e um minuto entre 0 e 59
-                const h = Math.floor(Math.random() * (22 - 8 + 1)) + 8;
-                const m = Math.floor(Math.random() * 60);
-                const timeStr = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-                aiScheduleTimes.push(timeStr);
-            }
-            console.log(`🤖 [CRON IA] Sorteada a agenda editorial de hoje: ${aiScheduleTimes.length} rascunhos. Horários: ${aiScheduleTimes.join(', ')}`);
+        // 5. MOTOR EDITORIAL DA COMUNIDADE (Geração + Publicação Gradual de Perguntas IA)
+        // 5A. Geração automática diária às 08h BRT (até 2 rascunhos/dia, teto de 5 pendentes na fila)
+        if (brtSchedule.brtHour === 8 && brtSchedule.brtDateKey !== lastAiGenDay) {
+            lastAiGenDay = brtSchedule.brtDateKey;
+            (async () => {
+                const pendingCount = await db.AiQuestionDraft.count({ where: { status: 'pending' } });
+                if (pendingCount >= 5) {
+                    console.log(`🤖 [CRON IA] Fila já possui ${pendingCount} rascunhos pendentes (teto 5). Pulando geração de hoje.`);
+                    return;
+                }
+                const generateAiQuestionV2 = require('./generateAiQuestionV2');
+                const toGenerate = Math.min(2, 5 - pendingCount);
+                for (let i = 0; i < toGenerate; i++) {
+                    await generateAiQuestionV2();
+                }
+            })().catch(err => console.error('Erro na geração diária da IA:', err));
         }
 
-        // Se o minuto atual bater com algum horário sorteado, dispara o robô da IA
-        if (aiScheduleTimes.includes(currentHM)) {
-            console.log(`🤖 [CRON IA] Horário sorteado atingido (${currentHM}). Iniciando Motor de Publicação Gradual...`);
+        // 5B. Sorteia de 1 a 2 horários entre 11h e 21h BRT para publicação gradual (com janela mínima de 2h de moderação)
+        if (brtSchedule.brtDateKey !== lastAiScheduleDay) {
+            lastAiScheduleDay = brtSchedule.brtDateKey;
+            const timeSet = new Set();
+            const numJobs = Math.floor(Math.random() * 2) + 1;
+            while (timeSet.size < numJobs) {
+                const h = Math.floor(Math.random() * (21 - 11 + 1)) + 11;
+                const m = Math.floor(Math.random() * 60);
+                timeSet.add(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
+            }
+            aiScheduleTimes = Array.from(timeSet).sort();
+            console.log(`🤖 [CRON IA] Agenda de publicação gradual de hoje (${brtSchedule.brtDateKey}): ${aiScheduleTimes.join(', ')}`);
+        }
+
+        // Se o minuto atual bater com algum horário sorteado, publica 1 rascunho que já esteja na fila há >= 2h
+        if (aiScheduleTimes.includes(currentHM) && currentHM !== lastAiReleaseMinute) {
+            lastAiReleaseMinute = currentHM;
+            console.log(`🤖 [CRON IA] Horário sorteado atingido (${currentHM}). Liberando rascunho elegível...`);
             const releaseAiDraft = require('./releaseAiDraft');
-            releaseAiDraft().catch(err => console.error("Erro na liberação da IA:", err));
-            // Remove o horário para não rodar mais de uma vez naquele minuto,
-            // mas o SetInterval já roda a cada 60s, então o "currentHM" muda e não roda duplo.
+            releaseAiDraft({ minAgeMinutes: 120 }).catch(err => console.error('Erro na liberação da IA:', err));
         }
 
         // 6. ROBÔ DE PROSPECÇÃO (Scraper) DIÁRIO (Roda uma vez às 9h da manhã)
