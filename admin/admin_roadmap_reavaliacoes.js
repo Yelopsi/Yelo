@@ -18,7 +18,7 @@ window.initializePage = async function() {
         return `Passou há ${ago} ${ago === 1 ? 'dia' : 'dias'}`;
     }
 
-    const seoText = formatCountdown('2026-12-14T00:00:00-03:00');
+    const seoText = formatCountdown('2027-01-14T00:00:00-03:00');
     const trafficText = formatCountdown('2026-12-23T00:00:00-03:00');
 
     const seoCd = document.getElementById('rm-cd-seo');
@@ -28,7 +28,7 @@ window.initializePage = async function() {
 
     if (seoCd) seoCd.textContent = seoText;
     if (trafficCd) trafficCd.textContent = trafficText;
-    if (chipSeo) chipSeo.textContent = `14/12 · ${seoText}`;
+    if (chipSeo) chipSeo.textContent = `14/01 · ${seoText}`;
     if (chipTraffic) chipTraffic.textContent = `23/12 · ${trafficText}`;
 
     const marcosEl = document.getElementById('rm-marcos-line');

@@ -6,6 +6,7 @@ const Post = db.Post;
 const Psychologist = db.Psychologist || db.psychologist || db.Sequelize.models.Psychologist;
 const gamificationService = require('../services/gamificationService');
 const seoService = require('../services/seoService'); // Importa o serviço de IA
+const { findRelatedSpecialtyPages } = require('../utils/specialtyLinkMatcher');
 const fs = require('fs').promises;
 
 const cloudinary = require('cloudinary').v2;
@@ -911,10 +912,18 @@ module.exports = {
                 return rData;
             });
 
+            const relatedSpecialties = findRelatedSpecialtyPages({
+                title: postData.titulo,
+                tags: postData.tags,
+                content: postData.conteudo,
+                limit: 3
+            });
+
             res.render('post_completo', { 
                 post: postData, 
                 recentes: recentesData, // Enviamos a lista para a lateral
-                formatImageUrl: formatImageUrl
+                formatImageUrl: formatImageUrl,
+                relatedSpecialties
             });
 
         } catch (error) {

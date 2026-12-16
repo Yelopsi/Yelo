@@ -142,6 +142,20 @@
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                 Fazer Match com um Psicólogo na Yelo
             </a>
+            <% if (typeof relatedSpecialties !== 'undefined' && relatedSpecialties && Array.isArray(relatedSpecialties.related) && relatedSpecialties.related.length > 0) { %>
+            <div style="margin-top: 20px; padding-top: 16px; border-top: 1px dashed rgba(255,255,255,0.22);">
+                <span style="display: block; font-size: 0.78rem; font-weight: 700; color: #86efac; margin-bottom: 10px;">
+                    Explore especialistas por tema:
+                </span>
+                <div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;">
+                    <% relatedSpecialties.related.forEach(function(lp) { %>
+                        <a href="/<%= lp.slug %>" style="display: inline-flex; align-items: center; gap: 5px; background: rgba(255,255,255,0.12); color: #FFEE8C; border: 1px solid rgba(255,255,255,0.25); padding: 6px 13px; border-radius: 999px; font-size: 0.82rem; font-weight: 700; text-decoration: none;">
+                            <%= lp.navLabel %> &rarr;
+                        </a>
+                    <% }); %>
+                </div>
+            </div>
+            <% } %>
             <p style="margin: 14px 0 0 0; font-size: 0.88rem; color: rgba(255,255,255,0.85);">
                 Ou <a href="/sobre_psis" style="color: #FFEE8C; font-weight: 700; text-decoration: underline;">conheça nossa rede de psicólogos verificados (CRP)</a>.
             </p>

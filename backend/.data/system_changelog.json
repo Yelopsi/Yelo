@@ -1,5 +1,41 @@
 [
   {
+    "id": "change-git-7df84f91",
+    "date": "2026-12-13T21:22:48.000Z",
+    "commit": "7df84f91",
+    "author": "Anderson",
+    "title": "Correção: Deduplicate and unify B2C site visit tracking across all public pages (analytics)",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "deduplicate and unify B2C site visit tracking across all public pages",
+    "description": "Commit registrado no repositório: \"fix(analytics): deduplicate and unify B2C site visit tracking across all public pages\". Arquivos modificados: backend/.data/system_changelog.json, backend/controllers/adminDashboardController.js, backend/controllers/demandController.js, backend/data/system_changelog.json, backend/middlewares/trackingMiddleware.js (+9 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #7df84f91"
+    },
+    "after": {
+      "nova_versao": "deduplicate and unify B2C site visit tracking across all public pages"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/controllers/adminDashboardController.js",
+      "backend/controllers/demandController.js",
+      "backend/data/system_changelog.json",
+      "backend/middlewares/trackingMiddleware.js",
+      "backend/utils/actorClassifier.js",
+      "public/ferramentas.html",
+      "public/js/site-visit-tracker.js",
+      "public/roda-da-vida.html",
+      "public/sos-ansiedade.html",
+      "public/teste-terapia.html",
+      "security/reports/gate_report.json",
+      "views/partials/footer.ejs",
+      "views/partials/head.ejs"
+    ]
+  },
+  {
     "id": "change-git-cceb23d3",
     "date": "2026-12-12T18:42:20.000Z",
     "commit": "cceb23d3",

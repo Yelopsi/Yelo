@@ -2,6 +2,7 @@ const db = require('../models');
 const { Op } = require('sequelize');
 const seoService = require('../services/seoService'); // Importa a Inteligência Artificial
 const pricingLaunch = require('../utils/pricingLaunch');
+const { findRelatedSpecialtyPages } = require('../utils/specialtyLinkMatcher');
 
 // --- ÁREA PÚBLICA (PACIENTE) ---
 
@@ -253,8 +254,14 @@ exports.getQuestionBySlug = async (req, res) => {
         // 3. Garante que a capitalização do paciente não quebre a tela
         if (!questionData.Patient && questionData.patient) questionData.Patient = questionData.patient;
 
+        const relatedSpecialties = findRelatedSpecialtyPages({
+            title: questionData.title,
+            content: questionData.content,
+            limit: 3
+        });
+
         // Renderiza o arquivo pergunta_unica.ejs injetando a variável question
-        res.render('pergunta_unica', { question: questionData });
+        res.render('pergunta_unica', { question: questionData, relatedSpecialties });
     } catch (error) {
         console.error("Erro ao buscar pergunta por slug:", error);
         res.status(500).send(`

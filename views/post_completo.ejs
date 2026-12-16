@@ -436,6 +436,20 @@
                         </a>
                         <% } %>
                     </div>
+                    <% if (typeof relatedSpecialties !== 'undefined' && relatedSpecialties && Array.isArray(relatedSpecialties.related) && relatedSpecialties.related.length > 0) { %>
+                    <div style="margin-top: 20px; padding-top: 16px; border-top: 1px dashed #bbf7d0;">
+                        <span style="display: block; font-size: 0.78rem; font-weight: 700; color: #166534; margin-bottom: 10px;">
+                            Explore especialistas por tema:
+                        </span>
+                        <div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;">
+                            <% relatedSpecialties.related.forEach(function(lp) { %>
+                                <a href="/<%= lp.slug %>" style="display: inline-flex; align-items: center; gap: 5px; background: #ffffff; color: #1B4332; border: 1px solid #bbf7d0; padding: 6px 13px; border-radius: 999px; font-size: 0.82rem; font-weight: 700; text-decoration: none;">
+                                    <%= lp.navLabel %> &rarr;
+                                </a>
+                            <% }); %>
+                        </div>
+                    </div>
+                    <% } %>
                     <p style="margin: 14px 0 0 0; font-size: 0.85rem; color: #15803d;">
                         Quer saber mais antes de começar? <a href="/sobre_psis" style="color: #1B4332; font-weight: 700; text-decoration: underline;">Conheça nossos psicólogos verificados</a>.
                     </p>
