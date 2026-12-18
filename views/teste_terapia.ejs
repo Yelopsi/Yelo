@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <title>Qual a Terapia Ideal para Você? Teste Gratuito | Yelo</title>
+    <meta name="description" content="Descubra gratuitamente qual abordagem psicológica (TCC, Psicanálise ou Humanista) combina com o seu momento e estilo de conversa.">
+    <%- include('partials/head') %>
+    <link rel="stylesheet" href="/css/ferramentas.css">
+    <style>
+        .yt-quiz-result-box {
+            display: none;
+            animation: ytFadeUp 0.35s ease;
+        }
+        .yt-quiz-result-box.active {
+            display: block;
+        }
+        .yt-result-title {
+            font-family: var(--font-titulos, 'New Kansas', serif);
+            font-size: clamp(1.6rem, 3.4vw, 2.1rem);
+            margin: 14px 0 10px;
+            color: var(--verde-escuro, #1B4332);
+            line-height: 1.18;
+        }
+        .yt-result-desc {
+            font-size: 1rem;
+            color: #4b5563;
+            line-height: 1.62;
+            margin: 0 0 20px;
+        }
+        .yt-result-highlights {
+            background: #F8F3ED;
+            border: 1px solid rgba(27, 67, 50, 0.08);
+            border-radius: 18px;
+            padding: 18px 20px;
+            margin-bottom: 22px;
+        }
+        .yt-result-highlights h3 {
+            margin: 0 0 10px;
+            font-size: 0.84rem;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            color: #1B4332;
+        }
+        .yt-result-highlights ul {
+            margin: 0;
+            padding-left: 18px;
+            color: #374151;
+            font-size: 0.94rem;
+            line-height: 1.55;
+        }
+        .yt-result-highlights li + li { margin-top: 6px; }
+        .yt-affinity-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 24px;
+        }
+        .yt-affinity-head {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.86rem;
+            font-weight: 600;
+            color: #1f2937;
+            margin-bottom: 5px;
+        }
+        .yt-affinity-track {
+            height: 8px;
+            background: #e5e7eb;
+            border-radius: 999px;
+            overflow: hidden;
+        }
+        .yt-affinity-fill {
+            height: 100%;
+            border-radius: 999px;
+            background: #1B4332;
+        }
+        .yt-affinity-fill--muted { background: #94a3b8; }
+        .yt-result-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .yt-reset-link {
+            background: transparent;
+            border: none;
+            color: #6b7280;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 14px;
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body class="pagina-com-conteudo-atras">
+
+    <%- include('partials/header') %>
+
+    <main>
+        <section class="faq-hero ruido yt-hero-section">
+            <div class="container-sobre yt-hero-container">
+                <div class="mobile-top-links">
+                    <a href="/sobre">Sobre</a>
+                    <a href="/faq">FAQ</a>
+                    <a href="/blog">Blog</a>
+                </div>
+
+                <a href="/ferramentas" class="yt-breadcrumb">&larr; Todas as Ferramentas</a>
+                <h1>Teste de Abordagem Ideal</h1>
+                <p class="subtitulo-secao">Responda a 7 perguntas rápidas e descubra se TCC, Psicanálise ou Humanista faz mais sentido para o seu momento.</p>
+            </div>
+
+            <div class="faq-wave-bottom">
+                <svg data-name="Layer 1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 120" preserveAspectRatio="none">
+                    <path d="M985.66,92.83C906.67,72,823.78,31,743.84,14.19c-82.26-17.34-168.06-16.33-250.45.39-57.84,11.73-114,31.07-172,41.86A600.21,600.21,0,0,1,0,27.35V120H1200V95.8C1132.19,118.92,1055.71,111.31,985.66,92.83Z" class="shape-fill"></path>
+                </svg>
+            </div>
+        </section>
+
+        <section class="secao-conteudo-pagina yt-content-section">
+            <svg class="yt-doodle-bg yt-doodle-bg--tl" viewBox="0 0 200 200" fill="currentColor"><path d="M45.7,-76.3C58.9,-69.3,69.1,-55.6,76.3,-41.2C83.5,-26.8,87.7,-11.7,85.6,2.6C83.5,16.9,75.1,30.4,65.6,42.2C56.1,54,45.5,64.1,33.3,70.3C21.1,76.5,7.3,78.8,-5.3,76.9C-17.9,75,-34.7,68.9,-48.6,59.6C-62.5,50.3,-73.5,37.8,-79.6,23.3C-85.7,8.8,-86.9,-7.7,-80.7,-21.8C-74.5,-35.9,-60.9,-47.6,-46.8,-54.3C-32.7,-61,-18.1,-62.7,-2.9,-62.2C12.3,-61.7,24.6,-59,32.5,-83.3L45.7,-76.3Z" transform="translate(100 100)" /></svg>
+            <svg class="yt-doodle-bg yt-doodle-bg--br" viewBox="0 0 200 200" fill="currentColor"><path d="M38.1,-63.8C49.3,-54.6,58.3,-43.3,65.5,-30.8C72.7,-18.3,78.1,-4.6,76.3,8.3C74.5,21.2,65.5,33.3,55.3,43.4C45.1,53.5,33.7,61.6,21.1,66.1C8.5,70.6,-5.3,71.5,-18.4,67.8C-31.5,64.1,-43.9,55.8,-53.4,45.2C-62.9,34.6,-69.5,21.7,-70.8,8.2C-72.1,-5.3,-68.1,-19.4,-59.6,-31.1C-51.1,-42.8,-38.1,-52.1,-25.3,-60.1C-12.5,-68.1,0.1,-74.8,12.7,-74.8C25.3,-74.8,38.1,-68.1,38.1,-63.8Z" transform="translate(100 100)" /></svg>
+
+            <div class="yt-container yt-container--narrow">
+                <!-- Etapa do Quiz -->
+                <div class="yt-quiz-card" id="quiz-card">
+                    <div class="yt-quiz-progress"><div class="yt-quiz-progress-fill" id="progress-bar"></div></div>
+                    <div id="quiz-area"></div>
+                </div>
+
+                <!-- Resultado -->
+                <div id="result-area" class="yt-quiz-result-box">
+                    <div class="yt-organic-card">
+                        <span class="yt-badge yt-badge-mint">Afinidade principal encontrada</span>
+                        <h2 class="yt-result-title" id="res-title">TCC (Cognitivo-Comportamental)</h2>
+                        <p class="yt-result-desc" id="res-desc"></p>
+
+                        <div class="yt-result-highlights">
+                            <h3>Como funciona na prática</h3>
+                            <ul id="res-bullets"></ul>
+                        </div>
+
+                        <div class="yt-affinity-list" id="res-affinities"></div>
+
+                        <div class="yt-result-actions">
+                            <a href="/questionario" class="yt-btn yt-btn-primary">Encontrar meu psicólogo &rarr;</a>
+                            <a href="/psicologo-tcc-online" id="res-specialty-link" class="yt-btn yt-btn-outline">Ver especialistas nessa abordagem</a>
+                        </div>
+
+                        <div style="text-align: center;">
+                            <button type="button" class="yt-reset-link" id="btn-restart-quiz">Refazer teste</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="yt-cta-box">
+                    <h3>Ainda em dúvida sobre qual abordagem escolher?</h3>
+                    <p>No Match Inteligente da Yelo você também pode marcar "Indiferente" e deixar que o sistema indique psicólogos compatíveis com a sua queixa.</p>
+                    <a href="/questionario" class="btn-verde">Fazer Match agora</a>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <%- include('partials/footer') %>
+
+    <script nonce="<%= nonce %>">
+        document.addEventListener('DOMContentLoaded', function () {
+            const LETTERS = ['A', 'B', 'C'];
+            const QUESTIONS = [
+                {
+                    q: "Quando você enfrenta um problema, qual é a sua reação natural?",
+                    options: [
+                        { t: "Gosto de focar em soluções práticas e agir.", type: "tcc" },
+                        { t: "Prefiro refletir sobre como cheguei a essa situação.", type: "psi" },
+                        { t: "Foco em como aquilo me faz sentir no momento.", type: "hum" }
+                    ]
+                },
+                {
+                    q: "O que você espera do seu psicólogo?",
+                    options: [
+                        { t: "Que seja um parceiro ativo, passando exercícios e tarefas.", type: "tcc" },
+                        { t: "Que escute bastante e me ajude a interpretar o que digo.", type: "psi" },
+                        { t: "Que seja extremamente acolhedor e me aceite como sou.", type: "hum" }
+                    ]
+                },
+                {
+                    q: "Em qual destes focos você prefere trabalhar?",
+                    options: [
+                        { t: "Mudar hábitos e comportamentos do meu dia a dia.", type: "tcc" },
+                        { t: "Entender traumas da infância e meu inconsciente.", type: "psi" },
+                        { t: "Desenvolver meu potencial e tomar minhas próprias decisões.", type: "hum" }
+                    ]
+                },
+                {
+                    q: "Sobre a sua relação com o tempo nas sessões, o que faz mais sentido?",
+                    options: [
+                        { t: "Quero focar em como melhorar meu hoje e o meu amanhã.", type: "tcc" },
+                        { t: "Preciso investigar meu passado e minha infância para entender o presente.", type: "psi" },
+                        { t: "Quero explorar meus sentimentos atuais e quem eu sou neste exato momento.", type: "hum" }
+                    ]
+                },
+                {
+                    q: "Como você prefere que a dinâmica das sessões funcione?",
+                    options: [
+                        { t: "Gosto de conversas estruturadas, objetivas e focadas em metas.", type: "tcc" },
+                        { t: "Prefiro um espaço livre, onde eu falo o que vem à mente e o terapeuta faz pontuações.", type: "psi" },
+                        { t: "Gosto de um diálogo fluido, focado na empatia e na minha autoaceitação.", type: "hum" }
+                    ]
+                },
+                {
+                    q: "Qual sua opinião sobre atividades entre as sessões?",
+                    options: [
+                        { t: "Adoro! Quero ter exercícios práticos para aplicar na semana.", type: "tcc" },
+                        { t: "Prefiro que o trabalho aconteça pela fala e reflexão livre em sessão.", type: "psi" },
+                        { t: "Prefiro apenas observar minhas emoções no meu próprio ritmo.", type: "hum" }
+                    ]
+                },
+                {
+                    q: "Qual é o seu objetivo principal ao buscar ajuda agora?",
+                    options: [
+                        { t: "Aliviar sintomas específicos (ansiedade, fobias, rotina) de forma prática.", type: "tcc" },
+                        { t: "Descobrir a origem de padrões e ciclos que se repetem na minha vida.", type: "psi" },
+                        { t: "Encontrar um sentido maior para a minha vida e me desenvolver como pessoa.", type: "hum" }
+                    ]
+                }
+            ];
+
+            const RESULTS = {
+                tcc: {
+                    label: "TCC",
+                    title: "TCC (Cognitivo-Comportamental)",
+                    desc: "A TCC combina muito com você: é estruturada, focada no presente e trabalha para identificar pensamentos automáticos e construir novos hábitos.",
+                    bullets: [
+                        "Sessões com objetivos claros e acompanhamento progressivo.",
+                        "Estratégias práticas para aplicar entre uma sessão e outra.",
+                        "Muito procurada para ansiedade, fobias, procrastinação e mudança de rotina."
+                    ],
+                    specialtyHref: "/psicologo-tcc-online",
+                    specialtyLabel: "Explorar Match em TCC Online"
+                },
+                psi: {
+                    label: "Psicanálise",
+                    title: "Psicanálise",
+                    desc: "A Psicanálise se alinha ao seu perfil: valoriza a escuta profunda, a associação livre e a compreensão de padrões emocionais ligados à sua história.",
+                    bullets: [
+                        "Espaço aberto para falar livremente sem roteiros engessados.",
+                        "Investigação de conflitos inconscientes e repetições afetivas.",
+                        "Favorece autoconhecimento profundo e mudanças duradouras."
+                    ],
+                    specialtyHref: "/psicanalise-online",
+                    specialtyLabel: "Explorar Match em Psicanálise Online"
+                },
+                hum: {
+                    label: "Humanista",
+                    title: "Abordagem Humanista",
+                    desc: "Abordagens Humanistas (como ACP e Gestalt) combinam com o seu momento: colocam empatia, presença e autenticidade no centro do processo.",
+                    bullets: [
+                        "Vínculo terapêutico acolhedor e sem julgamentos.",
+                        "Foco em como você vivencia suas emoções no aqui e agora.",
+                        "Fortalece autonomia, autoestima e clareza sobre suas escolhas."
+                    ],
+                    specialtyHref: "/terapia-autoestima",
+                    specialtyLabel: "Explorar Match em Autoestima e Acolhimento"
+                }
+            };
+
+            let currentQ = 0;
+            let answers = [];
+
+            const quizCard = document.getElementById('quiz-card');
+            const quizArea = document.getElementById('quiz-area');
+            const resultArea = document.getElementById('result-area');
+            const progressBar = document.getElementById('progress-bar');
+
+            function renderQuestion() {
+                resultArea.classList.remove('active');
+                quizCard.style.display = 'block';
+
+                if (currentQ >= QUESTIONS.length) {
+                    showResult();
+                    return;
+                }
+
+                const q = QUESTIONS[currentQ];
+                const prevSelected = answers[currentQ];
+                quizArea.innerHTML = '';
+
+                const topbar = document.createElement('div');
+                topbar.className = 'yt-quiz-topbar';
+
+                const stepPill = document.createElement('span');
+                stepPill.className = 'yt-pill-eyebrow';
+                stepPill.style.marginBottom = '0';
+                stepPill.textContent = `Pergunta ${currentQ + 1} de ${QUESTIONS.length}`;
+                topbar.appendChild(stepPill);
+
+                if (currentQ > 0) {
+                    const backBtn = document.createElement('button');
+                    backBtn.type = 'button';
+                    backBtn.className = 'yt-quiz-prev-btn';
+                    backBtn.textContent = '← Voltar pergunta';
+                    backBtn.addEventListener('click', function () {
+                        currentQ = Math.max(0, currentQ - 1);
+                        renderQuestion();
+                    });
+                    topbar.appendChild(backBtn);
+                }
+
+                const title = document.createElement('h2');
+                title.className = 'yt-quiz-question';
+                title.textContent = q.q;
+
+                quizArea.appendChild(topbar);
+                quizArea.appendChild(title);
+
+                q.options.forEach((opt, idx) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'yt-quiz-option' + (prevSelected === opt.type ? ' selected' : '');
+
+                    const badge = document.createElement('span');
+                    badge.className = 'yt-quiz-letter';
+                    badge.textContent = LETTERS[idx] || String(idx + 1);
+
+                    const txt = document.createElement('span');
+                    txt.textContent = opt.t;
+
+                    btn.appendChild(badge);
+                    btn.appendChild(txt);
+                    btn.addEventListener('click', function () {
+                        answers[currentQ] = opt.type;
+                        currentQ += 1;
+                        renderQuestion();
+                    });
+                    quizArea.appendChild(btn);
+                });
+
+                progressBar.style.width = `${(currentQ / QUESTIONS.length) * 100}%`;
+            }
+
+            function showResult() {
+                progressBar.style.width = '100%';
+                quizCard.style.display = 'none';
+
+                const counts = { tcc: 0, psi: 0, hum: 0 };
+                answers.forEach((t) => { if (counts[t] !== undefined) counts[t] += 1; });
+
+                const ordered = ['tcc', 'psi', 'hum'].sort((a, b) => counts[b] - counts[a]);
+                const topKey = ordered[0];
+                const data = RESULTS[topKey];
+
+                document.getElementById('res-title').textContent = data.title;
+                document.getElementById('res-desc').textContent = data.desc;
+
+                const bulletsEl = document.getElementById('res-bullets');
+                bulletsEl.innerHTML = '';
+                data.bullets.forEach((item) => {
+                    const li = document.createElement('li');
+                    li.textContent = item;
+                    bulletsEl.appendChild(li);
+                });
+
+                const total = Math.max(1, answers.length);
+                const affEl = document.getElementById('res-affinities');
+                affEl.innerHTML = '';
+                ordered.forEach((key, idx) => {
+                    const pct = Math.round((counts[key] / total) * 100);
+                    const row = document.createElement('div');
+                    const head = document.createElement('div');
+                    head.className = 'yt-affinity-head';
+                    const left = document.createElement('span');
+                    left.textContent = RESULTS[key].label;
+                    const right = document.createElement('span');
+                    right.textContent = `${pct}%`;
+                    head.appendChild(left);
+                    head.appendChild(right);
+
+                    const track = document.createElement('div');
+                    track.className = 'yt-affinity-track';
+                    const fill = document.createElement('div');
+                    fill.className = 'yt-affinity-fill' + (idx === 0 ? '' : ' yt-affinity-fill--muted');
+                    fill.style.width = `${Math.max(pct, 6)}%`;
+                    track.appendChild(fill);
+
+                    row.appendChild(head);
+                    row.appendChild(track);
+                    affEl.appendChild(row);
+                });
+
+                const specLink = document.getElementById('res-specialty-link');
+                specLink.href = data.specialtyHref;
+                specLink.textContent = data.specialtyLabel;
+
+                resultArea.classList.add('active');
+            }
+
+            document.getElementById('btn-restart-quiz').addEventListener('click', function () {
+                currentQ = 0;
+                answers = [];
+                renderQuestion();
+            });
+
+            renderQuestion();
+        });
+    </script>
+</body>
+</html>

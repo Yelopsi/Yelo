@@ -89,6 +89,7 @@ export default function Footer({ topBgColor = '#ffffff' }: FooterProps) {
           <View className="mb-10 items-center">
             <Text className="font-title text-white text-[20px] mb-4">Recursos gratuitos</Text>
             <View className="flex-row flex-wrap justify-center gap-x-6 gap-y-4 mb-5">
+              <TouchableOpacity onPress={() => router.push('/ferramentas' as any)}><Text className="font-sans text-[#FFEE8C] font-bold text-[15px]">Todas as Ferramentas</Text></TouchableOpacity>
               <TouchableOpacity onPress={() => router.push('/ferramentas/teste-terapia')}><Text className="font-sans text-[#adb5bd] text-[15px]">Terapia Ideal</Text></TouchableOpacity>
               <TouchableOpacity onPress={() => router.push('/ferramentas/sos-ansiedade')}><Text className="font-sans text-[#adb5bd] text-[15px]">SOS Ansiedade</Text></TouchableOpacity>
               <TouchableOpacity onPress={() => router.push('/ferramentas/roda-da-vida')}><Text className="font-sans text-[#adb5bd] text-[15px]">Roda da Vida</Text></TouchableOpacity>

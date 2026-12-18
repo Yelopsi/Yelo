@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <title>Roda da Vida - Autoavaliação Gratuita | Yelo</title>
+    <meta name="description" content="Avalie gratuitamente seu equilíbrio emocional, físico, profissional e pessoal com a Roda da Vida interativa da Yelo.">
+    <%- include('partials/head') %>
+    <link rel="stylesheet" href="/css/ferramentas.css">
+    <script nonce="<%= nonce %>" src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .roda-head-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 18px;
+        }
+        .btn-reset-notes {
+            background: #F8F3ED;
+            color: #1B4332;
+            border: 1px solid rgba(27, 67, 50, 0.14);
+            border-radius: 999px;
+            padding: 6px 13px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .slider-item { margin-bottom: 20px; }
+        .slider-item:last-child { margin-bottom: 0; }
+        .slider-val-pill {
+            font-weight: 700;
+            font-size: 0.86rem;
+            padding: 3px 11px;
+            border-radius: 999px;
+            min-width: 34px;
+            text-align: center;
+        }
+        .val-low { background: #fef3c7; color: #92400e; }
+        .val-mid { background: #FFEE8C; color: #1B4332; }
+        .val-high { background: #d8f3dc; color: #1B4332; }
+        .roda-kpi-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 16px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid rgba(27, 67, 50, 0.08);
+        }
+        .roda-avg-label {
+            font-size: 0.76rem;
+            color: #6b7280;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            margin-bottom: 4px;
+        }
+        .roda-avg-num {
+            font-family: var(--font-titulos, 'New Kansas', serif);
+            font-size: 2rem;
+            color: var(--verde-escuro, #1B4332);
+            line-height: 1;
+            font-weight: 700;
+        }
+        .roda-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            height: 320px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .summary-card {
+            background: #F8F3ED;
+            border-radius: 22px;
+            padding: 22px 24px;
+            margin-top: 20px;
+            border: 1px solid rgba(27, 67, 50, 0.08);
+            border-left: 5px solid var(--cor-Yelo, #FFEE8C);
+        }
+        .summary-card h3 {
+            margin: 0 0 8px;
+            color: var(--verde-escuro, #1B4332);
+            font-family: var(--font-titulos, 'New Kansas', serif);
+            font-size: 1.22rem;
+        }
+        .summary-card p {
+            margin: 0;
+            color: #374151;
+            font-size: 0.96rem;
+            line-height: 1.6;
+        }
+        .summary-tip {
+            margin-top: 12px;
+            padding: 12px 14px;
+            background: #ffffff;
+            border-radius: 14px;
+            font-size: 0.89rem;
+            color: #4b5563;
+            line-height: 1.5;
+        }
+    </style>
+</head>
+<body class="pagina-com-conteudo-atras">
+
+    <%- include('partials/header') %>
+
+    <main>
+        <section class="faq-hero ruido yt-hero-section">
+            <div class="container-sobre yt-hero-container">
+                <div class="mobile-top-links">
+                    <a href="/sobre">Sobre</a>
+                    <a href="/faq">FAQ</a>
+                    <a href="/blog">Blog</a>
+                </div>
+
+                <a href="/ferramentas" class="yt-breadcrumb">&larr; Todas as Ferramentas</a>
+                <h1>Sua Roda da Vida</h1>
+                <p class="subtitulo-secao">Dê uma nota de 1 a 10 para cada pilar e visualize com clareza onde sua energia está equilibrada ou pedindo cuidado.</p>
+            </div>
+
+            <div class="faq-wave-bottom">
+                <svg data-name="Layer 1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 120" preserveAspectRatio="none">
+                    <path d="M985.66,92.83C906.67,72,823.78,31,743.84,14.19c-82.26-17.34-168.06-16.33-250.45.39-57.84,11.73-114,31.07-172,41.86A600.21,600.21,0,0,1,0,27.35V120H1200V95.8C1132.19,118.92,1055.71,111.31,985.66,92.83Z" class="shape-fill"></path>
+                </svg>
+            </div>
+        </section>
+
+        <section class="secao-conteudo-pagina yt-content-section">
+            <svg class="yt-doodle-bg yt-doodle-bg--tl" viewBox="0 0 200 200" fill="currentColor"><path d="M45.7,-76.3C58.9,-69.3,69.1,-55.6,76.3,-41.2C83.5,-26.8,87.7,-11.7,85.6,2.6C83.5,16.9,75.1,30.4,65.6,42.2C56.1,54,45.5,64.1,33.3,70.3C21.1,76.5,7.3,78.8,-5.3,76.9C-17.9,75,-34.7,68.9,-48.6,59.6C-62.5,50.3,-73.5,37.8,-79.6,23.3C-85.7,8.8,-86.9,-7.7,-80.7,-21.8C-74.5,-35.9,-60.9,-47.6,-46.8,-54.3C-32.7,-61,-18.1,-62.7,-2.9,-62.2C12.3,-61.7,24.6,-59,32.5,-83.3L45.7,-76.3Z" transform="translate(100 100)" /></svg>
+            <svg class="yt-doodle-bg yt-doodle-bg--br" viewBox="0 0 200 200" fill="currentColor"><path d="M38.1,-63.8C49.3,-54.6,58.3,-43.3,65.5,-30.8C72.7,-18.3,78.1,-4.6,76.3,8.3C74.5,21.2,65.5,33.3,55.3,43.4C45.1,53.5,33.7,61.6,21.1,66.1C8.5,70.6,-5.3,71.5,-18.4,67.8C-31.5,64.1,-43.9,55.8,-53.4,45.2C-62.9,34.6,-69.5,21.7,-70.8,8.2C-72.1,-5.3,-68.1,-19.4,-59.6,-31.1C-51.1,-42.8,-38.1,-52.1,-25.3,-60.1C-12.5,-68.1,0.1,-74.8,12.7,-74.8C25.3,-74.8,38.1,-68.1,38.1,-63.8Z" transform="translate(100 100)" /></svg>
+
+            <div class="yt-container">
+                <div class="yt-grid-2">
+                    <!-- Sliders -->
+                    <div class="yt-organic-card">
+                        <div class="roda-head-row">
+                            <div>
+                                <h2 class="yt-card-title">Avalie seu momento</h2>
+                                <p class="yt-card-sub" style="margin-bottom: 0;">Ajuste os controles conforme sua percepção atual.</p>
+                            </div>
+                            <button type="button" class="btn-reset-notes" id="btn-reset-roda">Resetar (5)</button>
+                        </div>
+
+                        <div class="slider-item">
+                            <label class="yt-label" for="inp-saude">
+                                <span>Saúde Física e Disposição</span>
+                                <span id="val-saude" class="slider-val-pill val-mid">5</span>
+                            </label>
+                            <input type="range" id="inp-saude" min="1" max="10" value="5" class="yt-range roda-range">
+                        </div>
+
+                        <div class="slider-item">
+                            <label class="yt-label" for="inp-mental">
+                                <span>Saúde Mental e Emocional</span>
+                                <span id="val-mental" class="slider-val-pill val-mid">5</span>
+                            </label>
+                            <input type="range" id="inp-mental" min="1" max="10" value="5" class="yt-range roda-range">
+                        </div>
+
+                        <div class="slider-item">
+                            <label class="yt-label" for="inp-rel">
+                                <span>Relacionamentos e Família</span>
+                                <span id="val-rel" class="slider-val-pill val-mid">5</span>
+                            </label>
+                            <input type="range" id="inp-rel" min="1" max="10" value="5" class="yt-range roda-range">
+                        </div>
+
+                        <div class="slider-item">
+                            <label class="yt-label" for="inp-carreira">
+                                <span>Carreira e Estudos</span>
+                                <span id="val-carreira" class="slider-val-pill val-mid">5</span>
+                            </label>
+                            <input type="range" id="inp-carreira" min="1" max="10" value="5" class="yt-range roda-range">
+                        </div>
+
+                        <div class="slider-item">
+                            <label class="yt-label" for="inp-financas">
+                                <span>Finanças</span>
+                                <span id="val-financas" class="slider-val-pill val-mid">5</span>
+                            </label>
+                            <input type="range" id="inp-financas" min="1" max="10" value="5" class="yt-range roda-range">
+                        </div>
+
+                        <div class="slider-item">
+                            <label class="yt-label" for="inp-lazer">
+                                <span>Lazer e Hobbies</span>
+                                <span id="val-lazer" class="slider-val-pill val-mid">5</span>
+                            </label>
+                            <input type="range" id="inp-lazer" min="1" max="10" value="5" class="yt-range roda-range">
+                        </div>
+                    </div>
+
+                    <!-- Radar + Análise -->
+                    <div>
+                        <div class="yt-organic-card">
+                            <div class="roda-kpi-row">
+                                <div>
+                                    <div class="roda-avg-label">Média geral</div>
+                                    <div class="roda-avg-num" id="roda-avg-display">5.0 / 10</div>
+                                </div>
+                                <div class="roda-chips">
+                                    <span class="yt-badge yt-badge-mint" id="chip-strong">Equilíbrio uniforme</span>
+                                    <span class="yt-badge yt-badge-butter" id="chip-attention" style="display: none;"></span>
+                                </div>
+                            </div>
+
+                            <div class="chart-container">
+                                <canvas id="rodaChart"></canvas>
+                            </div>
+                        </div>
+
+                        <div class="summary-card" id="summary-box">
+                            <h3>Análise do seu momento</h3>
+                            <p id="summary-text"></p>
+                            <div class="summary-tip" id="summary-tip" style="display: none;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="yt-cta-box">
+                    <h3>Quer cuidar das áreas que puxaram sua nota para baixo?</h3>
+                    <p>No Match Inteligente da Yelo você encontra até 3 psicólogos com CRP ativo alinhados às suas prioridades e ao seu orçamento.</p>
+                    <a href="/questionario" class="btn-verde">Encontrar meu psicólogo</a>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <%- include('partials/footer') %>
+
+    <script nonce="<%= nonce %>">
+        document.addEventListener('DOMContentLoaded', function () {
+            const FIELDS = [
+                { inp: 'inp-saude', val: 'val-saude', label: 'Saúde Física', short: 'Saúde Física' },
+                { inp: 'inp-mental', val: 'val-mental', label: 'Saúde Mental', short: 'Saúde Mental' },
+                { inp: 'inp-rel', val: 'val-rel', label: 'Relacionamentos', short: 'Relações' },
+                { inp: 'inp-carreira', val: 'val-carreira', label: 'Carreira', short: 'Carreira' },
+                { inp: 'inp-financas', val: 'val-financas', label: 'Finanças', short: 'Finanças' },
+                { inp: 'inp-lazer', val: 'val-lazer', label: 'Lazer', short: 'Lazer' }
+            ];
+
+            const canvas = document.getElementById('rodaChart');
+            const ctx = canvas.getContext('2d');
+            let radarChart;
+
+            function styleScorePill(el, score) {
+                el.textContent = score;
+                el.classList.remove('val-low', 'val-mid', 'val-high');
+                if (score <= 4) el.classList.add('val-low');
+                else if (score <= 7) el.classList.add('val-mid');
+                else el.classList.add('val-high');
+            }
+
+            function updateChart() {
+                const dataValues = FIELDS.map(f => {
+                    const v = parseInt(document.getElementById(f.inp).value, 10) || 1;
+                    styleScorePill(document.getElementById(f.val), v);
+                    return v;
+                });
+
+                const labels = FIELDS.map(f => f.label);
+                const minVal = Math.min(...dataValues);
+                const maxVal = Math.max(...dataValues);
+                const avg = dataValues.reduce((a, b) => a + b, 0) / dataValues.length;
+
+                const minAreas = labels.filter((_, i) => dataValues[i] === minVal);
+                const maxAreas = labels.filter((_, i) => dataValues[i] === maxVal);
+
+                document.getElementById('roda-avg-display').textContent = `${avg.toFixed(1)} / 10`;
+
+                const chipStrong = document.getElementById('chip-strong');
+                const chipAttention = document.getElementById('chip-attention');
+
+                if (maxVal === minVal) {
+                    chipStrong.textContent = `Todas em ${avg.toFixed(0)}/10`;
+                    chipAttention.style.display = 'none';
+                } else {
+                    chipStrong.textContent = `Forte: ${maxAreas[0]} (${maxVal})`;
+                    chipAttention.style.display = 'inline-flex';
+                    chipAttention.textContent = `Atenção: ${minAreas[0]} (${minVal})`;
+                }
+
+                const summaryEl = document.getElementById('summary-text');
+                const tipEl = document.getElementById('summary-tip');
+
+                if (maxVal === minVal) {
+                    if (avg >= 8) {
+                        summaryEl.textContent = `Sua média geral é ${avg.toFixed(1)}. Você mantém um nível alto e equilibrado em todos os pilares avaliados.`;
+                    } else if (avg >= 5) {
+                        summaryEl.textContent = `Sua média geral é ${avg.toFixed(1)}. Há estabilidade entre as áreas, com espaço para escolher 1 pilar prioritário e ganhar fôlego.`;
+                    } else {
+                        summaryEl.textContent = `Sua média geral é ${avg.toFixed(1)}. Várias áreas estão sobrecarregadas ao mesmo tempo — vale olhar com carinho e buscar apoio para reorganizar prioridades.`;
+                    }
+                } else {
+                    summaryEl.textContent = `Sua média geral é ${avg.toFixed(1)}. Você está indo bem em ${maxAreas.join(' e ')} (${maxVal}/10), enquanto ${minAreas.join(' e ')} (${minVal}/10) ${minAreas.length > 1 ? 'estão pedindo' : 'está pedindo'} mais atenção no momento.`;
+                }
+
+                if (minVal <= 4 && maxVal > minVal) {
+                    tipEl.style.display = 'block';
+                    tipEl.textContent = 'Dica clínica: uma área muito baixa costuma drenar energia das outras. Pequenos ajustes práticos justamente no ponto mais frágil tendem a destravar o restante.';
+                } else {
+                    tipEl.style.display = 'none';
+                }
+
+                if (typeof Chart === 'undefined') return;
+
+                if (radarChart) {
+                    radarChart.data.datasets[0].data = dataValues;
+                    radarChart.update();
+                } else {
+                    radarChart = new Chart(ctx, {
+                        type: 'radar',
+                        data: {
+                            labels: FIELDS.map(f => f.short),
+                            datasets: [{
+                                label: 'Sua Roda da Vida',
+                                data: dataValues,
+                                backgroundColor: 'rgba(27, 67, 50, 0.18)',
+                                borderColor: '#1B4332',
+                                pointBackgroundColor: '#FFEE8C',
+                                pointBorderColor: '#1B4332',
+                                pointHoverBackgroundColor: '#ffffff',
+                                pointHoverBorderColor: '#1B4332',
+                                borderWidth: 2.5,
+                                pointRadius: 4.5
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: {
+                                r: {
+                                    angleLines: { color: 'rgba(27, 67, 50, 0.1)' },
+                                    grid: { color: 'rgba(27, 67, 50, 0.08)' },
+                                    pointLabels: {
+                                        font: { size: 12, weight: '600', family: 'Inter, sans-serif' },
+                                        color: '#1B4332'
+                                    },
+                                    suggestedMin: 0,
+                                    suggestedMax: 10,
+                                    ticks: { stepSize: 2, display: false }
+                                }
+                            },
+                            plugins: { legend: { display: false } }
+                        }
+                    });
+                }
+            }
+
+            document.querySelectorAll('.roda-range').forEach(el => el.addEventListener('input', updateChart));
+            document.getElementById('btn-reset-roda').addEventListener('click', function () {
+                FIELDS.forEach(f => { document.getElementById(f.inp).value = 5; });
+                updateChart();
+            });
+
+            updateChart();
+        });
+    </script>
+</body>
+</html>

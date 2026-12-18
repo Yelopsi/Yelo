@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <title>SOS Ansiedade - Respiração Guiada Gratuita | Yelo</title>
+    <meta name="description" content="Técnica gratuita de respiração guiada (4-4-6, Quadrada e 4-7-8) para aliviar crises de ansiedade e estresse em minutos. Respire no ritmo da Yelo.">
+    <%- include('partials/head') %>
+    <link rel="stylesheet" href="/css/ferramentas.css">
+</head>
+<body class="pagina-com-conteudo-atras">
+
+    <%- include('partials/header') %>
+
+    <main>
+        <section class="faq-hero ruido yt-hero-section">
+            <div class="container-sobre yt-hero-container">
+                <div class="mobile-top-links">
+                    <a href="/sobre">Sobre</a>
+                    <a href="/faq">FAQ</a>
+                    <a href="/blog">Blog</a>
+                </div>
+
+                <a href="/ferramentas" class="yt-breadcrumb">&larr; Todas as Ferramentas</a>
+                <h1>SOS Ansiedade</h1>
+                <p class="subtitulo-secao">Respiração guiada com 3 ritmos clínicos para ajudar seu corpo a desacelerar em poucos minutos.</p>
+            </div>
+
+            <div class="faq-wave-bottom">
+                <svg data-name="Layer 1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 120" preserveAspectRatio="none">
+                    <path d="M985.66,92.83C906.67,72,823.78,31,743.84,14.19c-82.26-17.34-168.06-16.33-250.45.39-57.84,11.73-114,31.07-172,41.86A600.21,600.21,0,0,1,0,27.35V120H1200V95.8C1132.19,118.92,1055.71,111.31,985.66,92.83Z" class="shape-fill"></path>
+                </svg>
+            </div>
+        </section>
+
+        <section class="secao-conteudo-pagina yt-content-section">
+            <svg class="yt-doodle-bg yt-doodle-bg--tl" viewBox="0 0 200 200" fill="currentColor"><path d="M45.7,-76.3C58.9,-69.3,69.1,-55.6,76.3,-41.2C83.5,-26.8,87.7,-11.7,85.6,2.6C83.5,16.9,75.1,30.4,65.6,42.2C56.1,54,45.5,64.1,33.3,70.3C21.1,76.5,7.3,78.8,-5.3,76.9C-17.9,75,-34.7,68.9,-48.6,59.6C-62.5,50.3,-73.5,37.8,-79.6,23.3C-85.7,8.8,-86.9,-7.7,-80.7,-21.8C-74.5,-35.9,-60.9,-47.6,-46.8,-54.3C-32.7,-61,-18.1,-62.7,-2.9,-62.2C12.3,-61.7,24.6,-59,32.5,-83.3L45.7,-76.3Z" transform="translate(100 100)" /></svg>
+            <svg class="yt-doodle-bg yt-doodle-bg--br" viewBox="0 0 200 200" fill="currentColor"><path d="M38.1,-63.8C49.3,-54.6,58.3,-43.3,65.5,-30.8C72.7,-18.3,78.1,-4.6,76.3,8.3C74.5,21.2,65.5,33.3,55.3,43.4C45.1,53.5,33.7,61.6,21.1,66.1C8.5,70.6,-5.3,71.5,-18.4,67.8C-31.5,64.1,-43.9,55.8,-53.4,45.2C-62.9,34.6,-69.5,21.7,-70.8,8.2C-72.1,-5.3,-68.1,-19.4,-59.6,-31.1C-51.1,-42.8,-38.1,-52.1,-25.3,-60.1C-12.5,-68.1,0.1,-74.8,12.7,-74.8C25.3,-74.8,38.1,-68.1,38.1,-63.8Z" transform="translate(100 100)" /></svg>
+
+            <div class="yt-container yt-container--narrow">
+                <div class="yt-sos-stage">
+                    <span class="yt-pill-eyebrow">Escolha um ritmo e acompanhe o círculo</span>
+
+                    <div class="yt-rhythm-pills" role="group" aria-label="Escolha o ritmo respiratório">
+                        <button type="button" class="yt-rhythm-btn active" data-pattern="calma">Calma (4-4-6)</button>
+                        <button type="button" class="yt-rhythm-btn" data-pattern="quadrada">Foco (4-4-4-4)</button>
+                        <button type="button" class="yt-rhythm-btn" data-pattern="profunda">Profunda (4-7-8)</button>
+                    </div>
+
+                    <div class="yt-breathing-wrapper">
+                        <div class="yt-circle-guide"></div>
+                        <div class="yt-circle-halo" id="breathe-halo"></div>
+                        <div class="yt-circle-animated" id="breathe-circle"></div>
+                        <div class="yt-instruction-stack">
+                            <div class="yt-instruction-text" id="breathe-text">Acalme-se</div>
+                            <div class="yt-instruction-seconds" id="breathe-seconds">Toque para começar</div>
+                        </div>
+                    </div>
+
+                    <div class="yt-cycle-counter" id="cycle-counter">Ritmo selecionado: Inspire 4s • Segure 4s • Expire 6s</div>
+
+                    <div>
+                        <button type="button" class="yt-btn yt-btn-yelo" id="btn-start">Começar a respirar</button>
+                        <button type="button" class="yt-btn-sos-stop" id="btn-stop" style="display: none;">Pausar / Reiniciar</button>
+                    </div>
+
+                    <p class="yt-sos-cvv">Em situação de emergência emocional, ligue gratuitamente para o CVV pelo 188 (atendimento 24h).</p>
+                </div>
+
+                <div class="yt-cta-box">
+                    <h3>Quando se sentir mais estável, cuide da causa raiz</h3>
+                    <p>A respiração alivia o momento da crise. Para compreender e tratar a ansiedade com continuidade, encontre um psicólogo compatível pelo Match da Yelo.</p>
+                    <a href="/questionario" class="btn-verde">Encontrar meu psicólogo</a>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <%- include('partials/footer') %>
+
+    <script nonce="<%= nonce %>">
+        document.addEventListener('DOMContentLoaded', function () {
+            const PATTERNS = {
+                calma: {
+                    hint: 'Inspire 4s • Segure 4s • Expire 6s',
+                    steps: [
+                        { label: 'Inspire...', seconds: 4, scale: 1.85 },
+                        { label: 'Segure...', seconds: 4, scale: 1.85 },
+                        { label: 'Expire...', seconds: 6, scale: 1.0 }
+                    ]
+                },
+                quadrada: {
+                    hint: 'Inspire 4s • Segure 4s • Expire 4s • Pausa 4s',
+                    steps: [
+                        { label: 'Inspire...', seconds: 4, scale: 1.85 },
+                        { label: 'Segure...', seconds: 4, scale: 1.85 },
+                        { label: 'Expire...', seconds: 4, scale: 1.0 },
+                        { label: 'Aguarde...', seconds: 4, scale: 1.0 }
+                    ]
+                },
+                profunda: {
+                    hint: 'Inspire 4s • Segure 7s • Expire 8s',
+                    steps: [
+                        { label: 'Inspire...', seconds: 4, scale: 1.85 },
+                        { label: 'Segure...', seconds: 7, scale: 1.85 },
+                        { label: 'Expire...', seconds: 8, scale: 1.0 }
+                    ]
+                }
+            };
+
+            const circle = document.getElementById('breathe-circle');
+            const halo = document.getElementById('breathe-halo');
+            const textEl = document.getElementById('breathe-text');
+            const secEl = document.getElementById('breathe-seconds');
+            const counterEl = document.getElementById('cycle-counter');
+            const btnStart = document.getElementById('btn-start');
+            const btnStop = document.getElementById('btn-stop');
+            const rhythmBtns = document.querySelectorAll('.yt-rhythm-btn');
+
+            let activePatternKey = 'calma';
+            let isRunning = false;
+            let stepTimeout = null;
+            let tickInterval = null;
+            let completedCycles = 0;
+
+            function clearTimers() {
+                if (stepTimeout) { clearTimeout(stepTimeout); stepTimeout = null; }
+                if (tickInterval) { clearInterval(tickInterval); tickInterval = null; }
+            }
+
+            function resetVisuals() {
+                clearTimers();
+                isRunning = false;
+                circle.style.transition = 'transform 0.5s ease-out';
+                halo.style.transition = 'transform 0.5s ease-out';
+                circle.style.transform = 'scale(1)';
+                halo.style.transform = 'scale(1)';
+                textEl.textContent = 'Acalme-se';
+                secEl.textContent = 'Toque para começar';
+                counterEl.textContent = 'Ritmo selecionado: ' + PATTERNS[activePatternKey].hint;
+                btnStart.style.display = 'inline-flex';
+                btnStop.style.display = 'none';
+            }
+
+            function runStep(stepIdx) {
+                if (!isRunning) return;
+                const steps = PATTERNS[activePatternKey].steps;
+                if (stepIdx >= steps.length) {
+                    completedCycles += 1;
+                    stepIdx = 0;
+                }
+                const step = steps[stepIdx];
+                textEl.textContent = step.label;
+                counterEl.textContent = completedCycles === 0
+                    ? 'Ciclo em andamento • ' + PATTERNS[activePatternKey].hint
+                    : `${completedCycles} ${completedCycles === 1 ? 'ciclo concluído' : 'ciclos concluídos'}`;
+
+                circle.style.transition = `transform ${step.seconds}s ease-in-out`;
+                halo.style.transition = `transform ${step.seconds}s ease-in-out`;
+                circle.style.transform = `scale(${step.scale})`;
+                halo.style.transform = `scale(${step.scale > 1 ? 2.1 : 1})`;
+
+                let remaining = step.seconds;
+                secEl.textContent = `${remaining}s`;
+                if (tickInterval) clearInterval(tickInterval);
+                tickInterval = setInterval(() => {
+                    remaining -= 1;
+                    if (remaining > 0) secEl.textContent = `${remaining}s`;
+                }, 1000);
+
+                stepTimeout = setTimeout(() => { runStep(stepIdx + 1); }, step.seconds * 1000);
+            }
+
+            rhythmBtns.forEach(btn => {
+                btn.addEventListener('click', function () {
+                    activePatternKey = btn.dataset.pattern;
+                    rhythmBtns.forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    completedCycles = 0;
+                    if (isRunning) {
+                        clearTimers();
+                        runStep(0);
+                    } else {
+                        resetVisuals();
+                    }
+                });
+            });
+
+            btnStart.addEventListener('click', function () {
+                completedCycles = 0;
+                isRunning = true;
+                btnStart.style.display = 'none';
+                btnStop.style.display = 'inline-flex';
+                runStep(0);
+            });
+
+            btnStop.addEventListener('click', resetVisuals);
+        });
+    </script>
+</body>
+</html>

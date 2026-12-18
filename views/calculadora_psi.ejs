@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <title>Calculadora de Honorários para Psicólogos Grátis | Yelo</title>
+    <meta name="description" content="Calcule grátis o valor ideal da sua sessão de psicoterapia considerando renda líquida, custos do consultório, taxa de ocupação e férias.">
+    <%- include('partials/head') %>
+    <link rel="stylesheet" href="/css/ferramentas.css">
+    <style>
+        .calc-slider-badge {
+            min-width: 58px;
+            text-align: center;
+            font-weight: 700;
+            font-size: 0.92rem;
+            color: var(--verde-escuro, #1B4332);
+            background: var(--cor-Yelo, #FFEE8C);
+            padding: 4px 10px;
+            border-radius: 999px;
+            flex-shrink: 0;
+        }
+        .calc-fine-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
+            background: #F8F3ED;
+            border: 1px solid rgba(27, 67, 50, 0.08);
+            border-radius: 18px;
+            padding: 18px;
+            margin-top: 22px;
+        }
+        .calc-kpis {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 12px;
+            margin-top: 24px;
+        }
+        @media (max-width: 640px) {
+            .calc-fine-grid,
+            .calc-kpis {
+                grid-template-columns: 1fr;
+            }
+        }
+        .calc-kpi-box {
+            background: #fdfaf6;
+            border: 1px solid rgba(27, 67, 50, 0.1);
+            border-radius: 18px;
+            padding: 16px 18px;
+        }
+        .calc-kpi-box--highlight {
+            background: #E6F4F1;
+            border-color: rgba(27, 67, 50, 0.18);
+        }
+        .calc-kpi-label {
+            font-size: 0.76rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.35px;
+            color: #5b6470;
+            margin-bottom: 6px;
+        }
+        .calc-kpi-value {
+            font-family: var(--font-titulos, 'New Kansas', serif);
+            font-size: 1.46rem;
+            font-weight: 700;
+            color: var(--verde-escuro, #1B4332);
+            line-height: 1.15;
+        }
+        .calc-kpi-sub {
+            font-size: 0.78rem;
+            color: #6b7280;
+            margin-top: 4px;
+        }
+        .calc-summary-card {
+            background: #F8F3ED;
+            border: 1px solid rgba(27, 67, 50, 0.08);
+            border-left: 5px solid var(--cor-Yelo, #FFEE8C);
+            border-radius: 18px;
+            padding: 18px 20px;
+            margin-top: 20px;
+        }
+        .calc-summary-card h3 {
+            margin: 0 0 8px;
+            font-family: var(--font-titulos, 'New Kansas', serif);
+            font-size: 1.16rem;
+            color: var(--verde-escuro, #1B4332);
+        }
+        .calc-summary-card p {
+            margin: 0;
+            color: #374151;
+            font-size: 0.94rem;
+            line-height: 1.58;
+        }
+        .calc-overload-note {
+            margin-top: 10px !important;
+            padding: 10px 12px;
+            border-radius: 12px;
+            background: #fef2f2;
+            color: #991b1b !important;
+            font-size: 0.86rem !important;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body class="pagina-com-conteudo-atras">
+
+    <%- include('partials/header') %>
+
+    <main>
+        <section class="faq-hero ruido yt-hero-section">
+            <div class="container-sobre yt-hero-container">
+                <div class="mobile-top-links">
+                    <a href="/sobre">Sobre</a>
+                    <a href="/faq">FAQ</a>
+                    <a href="/blog">Blog</a>
+                </div>
+
+                <a href="/ferramentas?tab=psicologos" class="yt-breadcrumb">&larr; Todas as Ferramentas</a>
+                <h1>Calculadora de Honorários</h1>
+                <p class="subtitulo-secao">Descubra o valor realista por sessão considerando sua meta líquida, despesas do consultório, ocupação da agenda e férias anuais.</p>
+            </div>
+
+            <div class="faq-wave-bottom">
+                <svg data-name="Layer 1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 120" preserveAspectRatio="none">
+                    <path d="M985.66,92.83C906.67,72,823.78,31,743.84,14.19c-82.26-17.34-168.06-16.33-250.45.39-57.84,11.73-114,31.07-172,41.86A600.21,600.21,0,0,1,0,27.35V120H1200V95.8C1132.19,118.92,1055.71,111.31,985.66,92.83Z" class="shape-fill"></path>
+                </svg>
+            </div>
+        </section>
+
+        <section class="secao-conteudo-pagina yt-content-section">
+            <svg class="yt-doodle-bg yt-doodle-bg--tl" viewBox="0 0 200 200" fill="currentColor"><path d="M45.7,-76.3C58.9,-69.3,69.1,-55.6,76.3,-41.2C83.5,-26.8,87.7,-11.7,85.6,2.6C83.5,16.9,75.1,30.4,65.6,42.2C56.1,54,45.5,64.1,33.3,70.3C21.1,76.5,7.3,78.8,-5.3,76.9C-17.9,75,-34.7,68.9,-48.6,59.6C-62.5,50.3,-73.5,37.8,-79.6,23.3C-85.7,8.8,-86.9,-7.7,-80.7,-21.8C-74.5,-35.9,-60.9,-47.6,-46.8,-54.3C-32.7,-61,-18.1,-62.7,-2.9,-62.2C12.3,-61.7,24.6,-59,32.5,-83.3L45.7,-76.3Z" transform="translate(100 100)" /></svg>
+            <svg class="yt-doodle-bg yt-doodle-bg--br" viewBox="0 0 200 200" fill="currentColor"><path d="M38.1,-63.8C49.3,-54.6,58.3,-43.3,65.5,-30.8C72.7,-18.3,78.1,-4.6,76.3,8.3C74.5,21.2,65.5,33.3,55.3,43.4C45.1,53.5,33.7,61.6,21.1,66.1C8.5,70.6,-5.3,71.5,-18.4,67.8C-31.5,64.1,-43.9,55.8,-53.4,45.2C-62.9,34.6,-69.5,21.7,-70.8,8.2C-72.1,-5.3,-68.1,-19.4,-59.6,-31.1C-51.1,-42.8,-38.1,-52.1,-25.3,-60.1C-12.5,-68.1,0.1,-74.8,12.7,-74.8C25.3,-74.8,38.1,-68.1,38.1,-63.8Z" transform="translate(100 100)" /></svg>
+
+            <div class="yt-container yt-container--narrow">
+                <div class="yt-organic-card">
+                    <h2 class="yt-card-title">Seus objetivos e estrutura clínica</h2>
+                    <p class="yt-card-sub">Os números atualizam automaticamente conforme você ajusta os campos abaixo.</p>
+
+                    <div class="yt-grid-2" style="gap: 18px;">
+                        <div class="yt-field" style="margin-bottom: 0;">
+                            <label class="yt-label" for="inp-renda">Renda líquida desejada / mês</label>
+                            <div class="yt-input-prefix">
+                                <span>R$</span>
+                                <input type="number" id="inp-renda" min="0" step="100" value="5000" class="trigger-calc">
+                            </div>
+                        </div>
+
+                        <div class="yt-field" style="margin-bottom: 0;">
+                            <label class="yt-label" for="inp-custos">Custos mensais do consultório</label>
+                            <div class="yt-input-prefix">
+                                <span>R$</span>
+                                <input type="number" id="inp-custos" min="0" step="50" value="800" placeholder="Aluguel, supervisão, impostos..." class="trigger-calc">
+                            </div>
+                            <span class="yt-hint">Sublocação, supervisão, CRP, contabilidade e internet.</span>
+                        </div>
+                    </div>
+
+                    <div class="yt-field" style="margin-top: 22px;">
+                        <label class="yt-label" for="inp-horas">
+                            <span>Horas de atendimento clínico por semana</span>
+                            <span id="lbl-horas" class="calc-slider-badge">20h</span>
+                        </label>
+                        <input type="range" id="inp-horas" min="5" max="40" value="20" class="yt-range trigger-calc">
+                    </div>
+
+                    <div class="calc-fine-grid">
+                        <div>
+                            <label class="yt-label" for="inp-ocupacao">
+                                <span>Taxa de ocupação</span>
+                                <span id="lbl-ocupacao" class="calc-slider-badge">75%</span>
+                            </label>
+                            <input type="range" id="inp-ocupacao" min="50" max="100" step="5" value="75" class="yt-range trigger-calc">
+                            <span class="yt-hint">Percentual real de horários ocupados (faltas/janelas).</span>
+                        </div>
+
+                        <div>
+                            <label class="yt-label" for="inp-ferias">
+                                <span>Férias no ano</span>
+                                <span id="lbl-ferias" class="calc-slider-badge">4 sem</span>
+                            </label>
+                            <input type="range" id="inp-ferias" min="0" max="8" step="1" value="4" class="yt-range trigger-calc">
+                            <span class="yt-hint">Semanas de descanso diluídas no cálculo mensal.</span>
+                        </div>
+                    </div>
+
+                    <!-- 3 Mini-KPIs -->
+                    <div class="calc-kpis">
+                        <div class="calc-kpi-box">
+                            <div class="calc-kpi-label">Sessões / mês</div>
+                            <div class="calc-kpi-value" id="kpi-sessoes">60</div>
+                            <div class="calc-kpi-sub" id="kpi-sessoes-sub">Considerando 75% e 4 sem. de férias</div>
+                        </div>
+                        <div class="calc-kpi-box">
+                            <div class="calc-kpi-label">Faturamento bruto meta</div>
+                            <div class="calc-kpi-value" id="kpi-bruto">R$ 5.800</div>
+                            <div class="calc-kpi-sub">Renda líquida + custos fixos</div>
+                        </div>
+                        <div class="calc-kpi-box calc-kpi-box--highlight">
+                            <div class="calc-kpi-label">Sessão recomendada</div>
+                            <div class="calc-kpi-value" id="kpi-sessao">R$ 96,67</div>
+                            <div class="calc-kpi-sub">Para fechar a conta com folga</div>
+                        </div>
+                    </div>
+
+                    <!-- Destaque Resultado Inline -->
+                    <div class="yt-calc-result-banner" role="status" aria-live="polite">
+                        <div>
+                            <span>Valor sugerido por sessão</span>
+                            <strong id="out-valor">R$ 0,00</strong>
+                        </div>
+                        <a href="/psi_questionario" class="yt-btn yt-btn-yelo">Captar pacientes agora &rarr;</a>
+                    </div>
+
+                    <!-- Análise Dinâmica -->
+                    <div class="calc-summary-card">
+                        <h3>Análise da sua Meta</h3>
+                        <p id="summary-text"></p>
+                        <p id="summary-overload" class="calc-overload-note" style="display: none;">
+                            Atenção: você selecionou uma carga clínica igual ou superior a 35h semanais. Reserve tempo na agenda para evoluções, supervisão e descanso.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="yt-cta-box">
+                    <h3>Preencha sua agenda sem pagar comissão por sessão</h3>
+                    <p>Na Yelo você define seus honorários com autonomia e recebe pacientes qualificados direto no seu WhatsApp.</p>
+                    <a href="/profissionais" class="btn-verde">Conhecer plano para psicólogos</a>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <%- include('partials/footer') %>
+
+    <script nonce="<%= nonce %>">
+        document.addEventListener('DOMContentLoaded', function () {
+            function formatCurrency(val) {
+                return val.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+            }
+
+            function calcular() {
+                const renda = Math.max(0, parseFloat(document.getElementById('inp-renda').value) || 0);
+                const custos = Math.max(0, parseFloat(document.getElementById('inp-custos').value) || 0);
+                const horas = parseInt(document.getElementById('inp-horas').value, 10) || 5;
+                const ocupacao = parseInt(document.getElementById('inp-ocupacao').value, 10) || 75;
+                const ferias = parseInt(document.getElementById('inp-ferias').value, 10) || 0;
+
+                document.getElementById('lbl-horas').textContent = horas + 'h';
+                document.getElementById('lbl-ocupacao').textContent = ocupacao + '%';
+                document.getElementById('lbl-ferias').textContent = ferias + ' sem';
+
+                const semanasUteisMes = Math.max(1, (52 - ferias) / 12);
+                const sessoesPorMes = Math.max(1, Math.floor(horas * semanasUteisMes * (ocupacao / 100)));
+                const faturamentoMeta = renda + custos;
+                const valorSessao = faturamentoMeta / sessoesPorMes;
+
+                document.getElementById('kpi-sessoes').textContent = String(sessoesPorMes);
+                document.getElementById('kpi-sessoes-sub').textContent = `Considerando ${ocupacao}% e ${ferias} sem. de férias`;
+                document.getElementById('kpi-bruto').textContent = formatCurrency(faturamentoMeta);
+                document.getElementById('kpi-sessao').textContent = formatCurrency(valorSessao);
+                document.getElementById('out-valor').textContent = formatCurrency(valorSessao);
+
+                const mediaMercado = 150;
+                const summaryEl = document.getElementById('summary-text');
+                if (valorSessao > mediaMercado * 1.3) {
+                    summaryEl.textContent = `O valor ideal (${formatCurrency(valorSessao)}) está acima da média de referência (${formatCurrency(mediaMercado)}). É viável, especialmente com nicho bem definido, prova social e posicionamento claro.`;
+                } else if (valorSessao < mediaMercado * 0.7) {
+                    summaryEl.textContent = `O valor calculado (${formatCurrency(valorSessao)}) está abaixo da média de mercado (${formatCurrency(mediaMercado)}). Você alcança sua meta com menos atrito, e pode avaliar um ajuste gradual para valorizar sua hora clínica.`;
+                } else {
+                    summaryEl.textContent = `Excelente equilíbrio: ${formatCurrency(valorSessao)} está alinhado com a faixa mais buscada na Yelo (em torno de ${formatCurrency(mediaMercado)}), mantendo sua meta realista e sustentável.`;
+                }
+
+                document.getElementById('summary-overload').style.display = horas >= 35 ? 'block' : 'none';
+            }
+
+            document.querySelectorAll('.trigger-calc').forEach(el => el.addEventListener('input', calcular));
+            calcular();
+        });
+    </script>
+</body>
+</html>

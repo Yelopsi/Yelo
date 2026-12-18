@@ -315,13 +315,21 @@ router.get('/patient/patient_dashboard', (req, res) => res.render('patient/patie
 router.get('/resultados', (req, res) => res.render('resultados'));
 router.get('/menor_de_idade', (req, res) => res.render('menor_de_idade'));
 
-// --- RECURSOS GRATUITOS (Arquivos HTML na raiz) ---
-router.get('/sos-ansiedade', (req, res) => res.sendFile(path.join(__dirname, '../../public/sos-ansiedade.html')));
-router.get('/gerador-bio', (req, res) => res.sendFile(path.join(__dirname, '../../public/gerador-bio.html')));
-router.get('/teste-terapia', (req, res) => res.sendFile(path.join(__dirname, '../../public/teste-terapia.html')));
-router.get('/roda-da-vida', (req, res) => res.sendFile(path.join(__dirname, '../../public/roda-da-vida.html')));
-router.get('/calculadora-psi', (req, res) => res.sendFile(path.join(__dirname, '../../public/calculadora-psi.html')));
-router.get('/ferramentas', (req, res) => res.sendFile(path.join(__dirname, '../../public/ferramentas.html')));
+// --- RECURSOS GRATUITOS (Views EJS oficiais com Header, Onda e Footer globais) ---
+router.get('/sos-ansiedade', (req, res) => res.render('sos_ansiedade', { canonicalUrl: 'https://www.yelopsi.com.br/sos-ansiedade' }));
+router.get('/gerador-bio', (req, res) => res.render('gerador_bio', { canonicalUrl: 'https://www.yelopsi.com.br/gerador-bio' }));
+router.get('/teste-terapia', (req, res) => res.render('teste_terapia', { canonicalUrl: 'https://www.yelopsi.com.br/teste-terapia' }));
+router.get('/roda-da-vida', (req, res) => res.render('roda_da_vida', { canonicalUrl: 'https://www.yelopsi.com.br/roda-da-vida' }));
+router.get('/calculadora-psi', (req, res) => res.render('calculadora_psi', { canonicalUrl: 'https://www.yelopsi.com.br/calculadora-psi' }));
+router.get('/ferramentas', (req, res) => res.render('ferramentas', { canonicalUrl: 'https://www.yelopsi.com.br/ferramentas' }));
+
+// Redirecionamentos 301 de compatibilidade para URLs .html antigas
+router.get('/sos-ansiedade.html', (req, res) => res.redirect(301, '/sos-ansiedade'));
+router.get('/gerador-bio.html', (req, res) => res.redirect(301, '/gerador-bio'));
+router.get('/teste-terapia.html', (req, res) => res.redirect(301, '/teste-terapia'));
+router.get('/roda-da-vida.html', (req, res) => res.redirect(301, '/roda-da-vida'));
+router.get('/calculadora-psi.html', (req, res) => res.redirect(301, '/calculadora-psi'));
+router.get('/ferramentas.html', (req, res) => res.redirect(301, '/ferramentas'));
 router.get('/feedback', (req, res) => res.sendFile(path.join(__dirname, '../../public/feedback.html')));
 router.get('/copiar-pix', (req, res) => res.sendFile(path.join(__dirname, '../../public/copiar-pix.html')));
 
