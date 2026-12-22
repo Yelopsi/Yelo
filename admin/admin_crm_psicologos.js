@@ -869,9 +869,98 @@ window.initializePage = function () {
         }
     }
 
+    function normalizeWhatsAppBoldLine(line) {
+        const bulletMatch = line.match(/^([ \t]*\*[ \t]+)(.*)$/);
+        const prefix = bulletMatch ? bulletMatch[1] : '';
+        const body = bulletMatch ? bulletMatch[2] : line;
+
+        const indices = [];
+        for (let i = 0; i < body.length; i++) {
+            if (body[i] === '*') indices.push(i);
+        }
+        if (indices.length < 2) return line;
+
+        let out = '';
+        let cursor = 0;
+        for (let i = 0; i + 1 < indices.length; i += 2) {
+            const open = indices[i];
+            const close = indices[i + 1];
+            out += body.slice(cursor, open);
+            const rawInner = body.slice(open + 1, close);
+            const trimmed = rawInner.replace(/^[ \t]+|[ \t]+$/g, '');
+            if (!trimmed) {
+                out += body.slice(open, close + 1);
+                cursor = close + 1;
+                continue;
+            }
+            const prevChar = out.length > 0 ? out[out.length - 1] : '';
+            if (prevChar && !/[\s(\[{"'“‘«\/—–\-•]/.test(prevChar)) {
+                out += ' ';
+            }
+            out += `*${trimmed}*`;
+            const nextChar = close + 1 < body.length ? body[close + 1] : '';
+            if (nextChar && !/[\s.,;:!?)\]}"'”’»…—–\-]/.test(nextChar)) {
+                out += ' ';
+            }
+            cursor = close + 1;
+        }
+        out += body.slice(cursor);
+        return prefix + out;
+    }
+
+    function normalizeWhatsAppItalicLine(line) {
+        const urlRanges = [];
+        const urlRegex = /https?:\/\/\S+/g;
+        let urlMatch;
+        while ((urlMatch = urlRegex.exec(line)) !== null) {
+            urlRanges.push([urlMatch.index, urlMatch.index + urlMatch[0].length]);
+        }
+        const isInsideUrl = (pos) => urlRanges.some(([start, end]) => pos >= start && pos < end);
+
+        const indices = [];
+        for (let i = 0; i < line.length; i++) {
+            if (line[i] !== '_') continue;
+            if (isInsideUrl(i)) continue;
+            const prev = i > 0 ? line[i - 1] : '';
+            const next = i + 1 < line.length ? line[i + 1] : '';
+            if (/[A-Za-z0-9]/.test(prev) && /[A-Za-z0-9]/.test(next)) continue;
+            indices.push(i);
+        }
+        if (indices.length < 2) return line;
+
+        let out = '';
+        let cursor = 0;
+        for (let i = 0; i + 1 < indices.length; i += 2) {
+            const open = indices[i];
+            const close = indices[i + 1];
+            out += line.slice(cursor, open);
+            const rawInner = line.slice(open + 1, close);
+            const trimmed = rawInner.replace(/^[ \t]+|[ \t]+$/g, '');
+            if (!trimmed) {
+                out += line.slice(open, close + 1);
+                cursor = close + 1;
+                continue;
+            }
+            const prevChar = out.length > 0 ? out[out.length - 1] : '';
+            if (prevChar && !/[\s(\[{"'“‘«\/—–\-•]/.test(prevChar)) {
+                out += ' ';
+            }
+            out += `_${trimmed}_`;
+            const nextChar = close + 1 < line.length ? line[close + 1] : '';
+            if (nextChar && !/[\s.,;:!?)\]}"'”’»…—–\-]/.test(nextChar)) {
+                out += ' ';
+            }
+            cursor = close + 1;
+        }
+        out += line.slice(cursor);
+        return out;
+    }
+
     function formatForWhatsApp(text) {
         if (!text || typeof text !== 'string') return '';
         return text
+            .replace(/\\r\\n/g, '\n')
+            .replace(/\\n/g, '\n')
             .replace(/\r\n/g, '\n')
             .replace(/\r/g, '\n')
             .replace(/^```[a-zA-Z]*\n?/gm, '')
@@ -883,12 +972,11 @@ window.initializePage = function () {
             .replace(/\*\*([^*\n]+?)\*\*/g, '*$1*')
             .replace(/__([^_\n]+?)__/g, '_$1_')
             .replace(/^[-]\s+/gm, '* ')
-            .replace(/\*[ \t]+([^*\n]+?)[ \t]+\*/g, '*$1*')
-            .replace(/\*[ \t]+([^*\n]+?)\*/g, '*$1*')
-            .replace(/\*([^*\n]+?)[ \t]+\*/g, '*$1*')
-            .replace(/_[ \t]+([^_\n]+?)[ \t]+_/g, '_$1_')
-            .replace(/_[ \t]+([^_\n]+?)_/g, '_$1_')
-            .replace(/_([^_\n]+?)[ \t]+_/g, '_$1_')
+            .split('\n')
+            .map(normalizeWhatsAppBoldLine)
+            .map(normalizeWhatsAppItalicLine)
+            .join('\n')
+            .replace(/[ \t]+$/gm, '')
             .replace(/\n{3,}/g, '\n\n')
             .trim();
     }

@@ -18,6 +18,93 @@
  * 10. Normaliza quebras de linha Windows/Mac (\r\n -> \n) e remove excesso de quebras em branco.
  */
 
+function normalizeWhatsAppBoldLine(line) {
+    const bulletMatch = line.match(/^([ \t]*\*[ \t]+)(.*)$/);
+    const prefix = bulletMatch ? bulletMatch[1] : '';
+    const body = bulletMatch ? bulletMatch[2] : line;
+
+    const indices = [];
+    for (let i = 0; i < body.length; i++) {
+        if (body[i] === '*') indices.push(i);
+    }
+    if (indices.length < 2) return line;
+
+    let out = '';
+    let cursor = 0;
+    for (let i = 0; i + 1 < indices.length; i += 2) {
+        const open = indices[i];
+        const close = indices[i + 1];
+        out += body.slice(cursor, open);
+        const rawInner = body.slice(open + 1, close);
+        const trimmed = rawInner.replace(/^[ \t]+|[ \t]+$/g, '');
+        if (!trimmed) {
+            out += body.slice(open, close + 1);
+            cursor = close + 1;
+            continue;
+        }
+        const prevChar = out.length > 0 ? out[out.length - 1] : '';
+        if (prevChar && !/[\s(\[{"'“‘«\/—–\-•]/.test(prevChar)) {
+            out += ' ';
+        }
+        out += `*${trimmed}*`;
+        const nextChar = close + 1 < body.length ? body[close + 1] : '';
+        if (nextChar && !/[\s.,;:!?)\]}"'”’»…—–\-]/.test(nextChar)) {
+            out += ' ';
+        }
+        cursor = close + 1;
+    }
+    out += body.slice(cursor);
+    return prefix + out;
+}
+
+function normalizeWhatsAppItalicLine(line) {
+    const urlRanges = [];
+    const urlRegex = /https?:\/\/\S+/g;
+    let urlMatch;
+    while ((urlMatch = urlRegex.exec(line)) !== null) {
+        urlRanges.push([urlMatch.index, urlMatch.index + urlMatch[0].length]);
+    }
+    const isInsideUrl = (pos) => urlRanges.some(([start, end]) => pos >= start && pos < end);
+
+    const indices = [];
+    for (let i = 0; i < line.length; i++) {
+        if (line[i] !== '_') continue;
+        if (isInsideUrl(i)) continue;
+        const prev = i > 0 ? line[i - 1] : '';
+        const next = i + 1 < line.length ? line[i + 1] : '';
+        if (/[A-Za-z0-9]/.test(prev) && /[A-Za-z0-9]/.test(next)) continue;
+        indices.push(i);
+    }
+    if (indices.length < 2) return line;
+
+    let out = '';
+    let cursor = 0;
+    for (let i = 0; i + 1 < indices.length; i += 2) {
+        const open = indices[i];
+        const close = indices[i + 1];
+        out += line.slice(cursor, open);
+        const rawInner = line.slice(open + 1, close);
+        const trimmed = rawInner.replace(/^[ \t]+|[ \t]+$/g, '');
+        if (!trimmed) {
+            out += line.slice(open, close + 1);
+            cursor = close + 1;
+            continue;
+        }
+        const prevChar = out.length > 0 ? out[out.length - 1] : '';
+        if (prevChar && !/[\s(\[{"'“‘«\/—–\-•]/.test(prevChar)) {
+            out += ' ';
+        }
+        out += `_${trimmed}_`;
+        const nextChar = close + 1 < line.length ? line[close + 1] : '';
+        if (nextChar && !/[\s.,;:!?)\]}"'”’»…—–\-]/.test(nextChar)) {
+            out += ' ';
+        }
+        cursor = close + 1;
+    }
+    out += line.slice(cursor);
+    return out;
+}
+
 function formatForWhatsApp(text, options = {}) {
     if (!text || typeof text !== 'string') return '';
 
@@ -73,19 +160,11 @@ function formatForWhatsApp(text, options = {}) {
     }
 
     cleaned = cleaned
-        // Corrige espaços inválidos dentro de negrito (* texto * -> *texto*) pareado na mesma linha,
-        // sem cruzar fechamentos para o próximo bloco, e garante espaço após *negrito* colado a letra/dígito.
-        .replace(/\*([^*\n]+?)\*([A-Za-zÀ-ÿ0-9])?/g, (match, inner, nextChar) => {
-            const trimmed = inner.replace(/^[ \t]+|[ \t]+$/g, '');
-            if (!trimmed) return match;
-            return `*${trimmed}*${nextChar ? ' ' + nextChar : ''}`;
-        })
-        // Corrige espaços inválidos dentro de itálico (_ texto _ -> _texto_) sem afetar underscores de URLs.
-        .replace(/_([^_\n]+?)_/g, (match, inner) => {
-            if (!/^[ \t]|[ \t]$/.test(inner)) return match;
-            const trimmed = inner.replace(/^[ \t]+|[ \t]+$/g, '');
-            return trimmed ? `_${trimmed}_` : match;
-        })
+        // Normaliza *negrito* e _itálico_ par a par na linha (evita cruzar pares e garante espaços antes/depois)
+        .split('\n')
+        .map(normalizeWhatsAppBoldLine)
+        .map(normalizeWhatsAppItalicLine)
+        .join('\n')
         // Remove espaços sobrando ao final de cada linha mantendo as quebras intactas
         .replace(/[ \t]+$/gm, '')
         // Limpa quebras de linha triplas ou maiores

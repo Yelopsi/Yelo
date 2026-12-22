@@ -201,7 +201,6 @@ function diagnoseLowPerformanceProfile(psi, {
 
     const plainBio = stripHtmlText(psi?.bio);
     const hasPhoto = Boolean(psi?.fotoUrl && String(psi.fotoUrl).trim() !== '' && !String(psi.fotoUrl).includes('placehold.co'));
-    const price = resolveEffectivePrice(psi);
     const temas = toStringArray(psi?.temas_atuacao);
     const temasLower = temas.map(t => t.toLowerCase());
     const hasHighDemandTheme = temasLower.some(t => t.includes('ansiedade') || t.includes('depress'));
@@ -252,9 +251,6 @@ function diagnoseLowPerformanceProfile(psi, {
     }
     if (allowsPublicAgenda && futureSlotsCount > 0) {
         strengths.push(`Agenda pública ativa com ${futureSlotsCount} horário(s) próximo(s) visível(is)`);
-    }
-    if (price > 0 && price <= 95) {
-        strengths.push(`Valor da sessão competitivo (R$ ${Math.round(price)}), alinhado à maior faixa de busca da plataforma`);
     }
     if (temas.length >= 3) strengths.push(`${temas.length} temas de atuação configurados`);
     if (abordagens.length > 0) strengths.push(`Abordagem definida (${abordagens.slice(0, 2).join(', ')})`);
@@ -327,7 +323,7 @@ function diagnoseLowPerformanceProfile(psi, {
             '1ª conversa gratuita ativada sem duração definida (o selo fica oculto na página pública)',
             'Definir a duração da 1ª conversa gratuita (ex: 15 ou 30 minutos) em Ajustes > Meu Perfil > Atendimento e Valores para ativar o selo de destaque na sua página pública'
         );
-    } else if (!hasFreeSession && (isConversion || isMatchToProfile) && (price > 90 || totalReviewsCount === 0)) {
+    } else if (!hasFreeSession && (isConversion || isMatchToProfile)) {
         addFinding(
             isConversion ? 72 : 48,
             'Sem atendimento breve inicial gratuito ativo para reduzir atrito do 1º contato',
@@ -341,25 +337,7 @@ function diagnoseLowPerformanceProfile(psi, {
         );
     }
 
-    // 7. Preço vs Demanda Real da Plataforma & Experiência
-    if (price <= 0) {
-        addFinding(88, 'Valor da sessão como "A combinar" (exclui buscas com filtro de preço)', 'Definir um valor numérico de sessão em Ajustes > Meu Perfil > Atendimento e Valores para aparecer nas buscas por orçamento');
-    } else if (price >= 160) {
-        addFinding(
-            isMatchToProfile ? 94 : (isConversion ? 76 : 86),
-            `Valor da sessão elevado (R$ ${Math.round(price)}) restringe orçamento e aumenta exigência`,
-            'Avaliar tornar o valor mais competitivo no início ou reforçar especialização, vídeo e avaliações logo no topo da página'
-        );
-    } else if (price > 90 && (totalReviewsCount === 0 || (yearsExp !== null && yearsExp <= 1))) {
-        const expDetail = yearsExp !== null && yearsExp <= 1 ? 'pouco tempo de formado(a)' : 'sem avaliações visíveis ainda';
-        addFinding(
-            isConversion ? 84 : (isMatchToProfile ? 88 : 66),
-            `Valor de R$ ${Math.round(price)} acima da maior faixa buscada (até R$ 90) com perfil ${expDetail}`,
-            'Como ~84% das buscas atuais filtram até R$ 90, sem avaliações visíveis o paciente costuma clicar em opções mais baratas: considere testar faixa até R$ 90/100 ou reforçar vídeo, agenda aberta e avaliações'
-        );
-    }
-
-    // 8. Abertura e profundidade da Bio
+    // 7. Abertura e profundidade da Bio
     if (plainBio.length < 10) {
         addFinding(96, 'Bio não preenchida (derruba pontuação no Match e conversão)', 'Escrever uma bio em Ajustes > Meu Perfil conectando com as dores que você acolhe e como funcionam as sessões');
     } else {
@@ -430,7 +408,7 @@ function diagnoseLowPerformanceProfile(psi, {
                 : 'Combinação restrita aos filtros mais buscados pelos pacientes recentes',
             isConversion
                 ? 'Revisar foto principal, título do vídeo, horários na agenda pública e as 2 primeiras linhas da Bio'
-                : 'Revisar faixa de valor, turnos e abertura da Bio em Ajustes > Meu Perfil'
+                : 'Revisar temas de atuação, turnos de atendimento e a abertura da Bio em Ajustes > Meu Perfil'
         );
     }
 
@@ -785,7 +763,6 @@ exports.generateAiDiagnosis = async (req, res) => {
         });
 
         const matchToViewRate = matches14d > 0 ? ((views14d / matches14d) * 100).toFixed(0) : '0';
-        const priceDisplay = resolveEffectivePrice(psi);
         const expDisplay = psi?.ano_inicio_experiencia
             ? `${Math.max(0, new Date().getFullYear() - parseInt(psi.ano_inicio_experiencia, 10))} ano(s) (desde ${psi.ano_inicio_experiencia})`
             : 'Não informado';
@@ -814,7 +791,6 @@ ${diag.findings.slice(0, 5).map((f, i) => `  ${i + 1}. [Problema] ${f.issue} →
 - 1ª conversa breve gratuita: ${psi.free_session_active ? (psi.free_session_time && String(psi.free_session_time).trim() ? `Ativa (${String(psi.free_session_time).trim()})` : 'Ativada MAS SEM DURAÇÃO DEFINIDA (selo oculto na página pública!)') : 'Desativada'}
 - Agenda pública ("Próximo horário"): ${psi.show_public_availability !== false ? `Ativada (${futureSlotsCount} horário(s) futuro(s) cadastrado(s))` : 'Desativada'}
 - Avaliações: ${reviews.length} na Yelo + ${liveGoogle.count} ao vivo no Google Meu Negócio
-- Valor da sessão: ${priceDisplay > 0 ? 'R$ ' + Math.round(priceDisplay) : 'A combinar'} (Referência: ~84% das buscas na Yelo filtram até R$ 90)
 - Formação e experiência: ${psi.formacao_nivel || 'Não informado'} | Tempo de experiência: ${expDisplay} | Descrição: ${stripHtmlText(psi.formacao_desc) ? 'Preenchida' : 'Vazia'}
 - Público-Alvo (dropdown): ${toStringArray(psi.publico_alvo).join(', ') || 'Não preenchido'}
 - Abordagens (dropdown): ${toStringArray(psi.abordagens_tecnicas).join(', ') || 'Não preenchido'}
@@ -832,7 +808,7 @@ ${diag.findings.slice(0, 5).map((f, i) => `  ${i + 1}. [Problema] ${f.issue} →
 - Pacientes fechados (agendados): ${closedLogs.length}
 - Link rápido de feedback: ${magicLink}
 
-ATENÇÃO: Use formatação nativa do WhatsApp (*negrito*, _itálico_) e quebras de linha (\\n\\n) para ficar leve e escaneável.
+ATENÇÃO: Use formatação nativa do WhatsApp (*negrito*, _itálico_) e quebras de linha (\\n\\n) para ficar leve e escaneável. Sempre deixe espaço antes e depois de cada trecho em *negrito* quando houver palavras adjacentes (ex: "em *Ajustes > Meu Perfil* para"), nunca cole palavras aos asteriscos.
 
 REGRAS DA CONSULTORIA:
 1. CAMPOS DE EDIÇÃO: Os campos "Temas de Atuação", "Público-Alvo", "Abordagens Técnicas", "Turnos" e "Práticas Inclusivas" SÃO SELEÇÕES FECHADAS (dropdowns) em *Ajustes > Meu Perfil*. Para nichar em texto livre e falar da dor do paciente, o campo é a *Bio*.
@@ -840,7 +816,7 @@ REGRAS DA CONSULTORIA:
    - Se houver contradição entre Bio e Público-Alvo/Modalidade (ex: cita adolescentes ou casais na bio mas não marcou o filtro), destaque isso primeiro pois é ajuste de 1 minuto que muda o algoritmo.
    - Se já tiver Vídeo (Reels) ou 1ª conversa gratuita ativa, ELOGIE e sugira melhorar apenas o que falta (ex: título do vídeo ou citar a 1ª conversa gratuita logo no início da Bio). Se NÃO tiver vídeo e tiver visitas sem clique, sugira gravar um vídeo curto.
    - Se tiver 0 avaliações no Google e na Yelo, lembre dos dois caminhos: *Evolução > Solicitar Avaliações* ou sincronizar o *Google Meu Negócio* em *Ajustes > Meu Perfil*. (Se já tiver avaliações do Google ou Yelo, NÃO diga que está sem avaliações).
-   - Se o valor for > R$ 90 sem avaliações ou início recente, explique com tato que boa parte das buscas atuais está até R$ 90, então o perfil precisa compensar com prova social forte (vídeo, avaliações, abertura acolhedora ou triagem grátis) ou testar uma faixa mais competitiva.
+   - REGRA INVIOLÁVEL SOBRE VALOR DA SESSÃO: NUNCA mencione, questione ou sugira alterar o valor da sessão, faixa de preço, desconto ou política de honorários do profissional. O honorário é 100% autonomia clínica do psicólogo; foque exclusivamente em elementos de perfil e conversão (Bio, foto, vídeo de apresentação, avaliações, agenda pública, filtros de Match e conteúdos).
    - Se Agenda Pública estiver sem horários futuros, sugira cadastrar horários em *Clínica > Agenda* para ativar o aviso de "Próximo horário livre".
 3. ESTRUTURA: Divida claramente em "*O que já está ótimo ✅*" (2-3 pontos reais do Raio-X) e "*O que recomendo ajustar agora 🔧*" (3 ajustes práticos de maior impacto com o caminho exato no painel).
 4. FEEDBACKS WHATSAPP: só peça atualização via ${magicLink} se "Há feedbacks pendentes?" for SIM.
@@ -879,7 +855,7 @@ Retorne SOMENTE um JSON puro (sem blocos markdown):
                 bottleneckLabel: diag.bottleneckLabel,
                 strengths: diag.strengths,
                 suggestedActions: diag.suggestedActions,
-                whatsappCopy: fallbackLowPerfCopy,
+                whatsappCopy: formatForWhatsApp(fallbackLowPerfCopy),
                 history: history
             });
         }
