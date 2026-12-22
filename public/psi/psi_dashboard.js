@@ -320,7 +320,8 @@ document.addEventListener('DOMContentLoaded', function () {
         // Formatações Markdown padrão
         formatted = formatted.replace(/'''([\s\S]*?)'''/g, '<code style="background:#f4f4f4; padding:2px 6px; border-radius:4px; font-family:monospace; color:#333; font-size:0.9em;">$1</code>');
         formatted = formatted.replace(/__([\s\S]*?)__/g, '<u>$1</u>');
-        formatted = formatted.replace(/\*([\s\S]*?)\*/g, '<strong>$1</strong>');
+        formatted = formatted.replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>');
+        formatted = formatted.replace(/\*([^*\n]+?)\*/g, '<strong>$1</strong>');
         formatted = formatted.replace(/_([\s\S]*?)_/g, '<em>$1</em>');
         formatted = formatted.replace(/~([\s\S]*?)~/g, '<del>$1</del>');
 

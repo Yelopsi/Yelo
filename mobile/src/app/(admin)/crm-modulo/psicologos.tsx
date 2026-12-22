@@ -985,7 +985,15 @@ export default function AdminCRMPsicologosScreen() {
         try {
           const res = await api.post(`/api/admin/psychologists/${id}/ai-conversion-failure`);
           if (res.data?.whatsappCopy) msg = res.data.whatsappCopy;
-        } catch (_) { }
+        } catch (err: any) {
+          if (err?.response?.status === 400) {
+            Alert.alert(
+              'Ação indisponível',
+              err.response?.data?.error || 'Esta orientação só fica disponível quando o psicólogo recebeu a mensagem do paciente e não fechou.'
+            );
+            return;
+          }
+        }
 
         if (!msg) {
           const hasBeenSentBefore = metrics.hasBeenSentBefore === true;

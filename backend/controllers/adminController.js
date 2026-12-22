@@ -2350,6 +2350,34 @@ exports.generateAiConversionFailure = async (req, res) => {
             attributes: ['nome', 'bio', 'valor_sessao_numero', 'temas_atuacao', 'aiOptimizationHistory']
         });
         if (!psi) return res.status(404).json({ error: 'Psicólogo não encontrado.' });
+
+        if (db.WhatsAppClickLog) {
+            const EXCLUDED_NON_CONVERSATION_STATUSES = ['colleague_inquiry', 'no_contact', 'wpp_issue', 'unknown'];
+            const CLOSED_OR_ACTIVE_STATUSES = ['yes', 'started', 'talking'];
+            const receivedRaw = await db.WhatsAppClickLog.findAll({
+                where: {
+                    psychologistId: id,
+                    feedbackGiven: true,
+                    contactReceived: true
+                },
+                order: [['createdAt', 'DESC']],
+                attributes: ['contactReceived', 'dealClosed', 'createdAt']
+            });
+            const receivedLogs = receivedRaw.filter(
+                (l) => l.contactReceived === true && !EXCLUDED_NON_CONVERSATION_STATUSES.includes(l.dealClosed)
+            );
+            const isEligible =
+                receivedLogs.length >= 2 &&
+                Boolean(receivedLogs[0].dealClosed) &&
+                Boolean(receivedLogs[1].dealClosed) &&
+                !CLOSED_OR_ACTIVE_STATUSES.includes(receivedLogs[0].dealClosed) &&
+                !CLOSED_OR_ACTIVE_STATUSES.includes(receivedLogs[1].dealClosed);
+            if (!isEligible) {
+                return res.status(400).json({
+                    error: 'Esta orientação só fica disponível quando o psicólogo recebeu a mensagem do paciente no WhatsApp e não fechou (2 contatos recebidos seguidos).'
+                });
+            }
+        }
         
         const historyArray = Array.isArray(psi.aiOptimizationHistory) ? psi.aiOptimizationHistory : [];
         const prevFailures = historyArray.filter(h => h && h.action === 'conversion_failure');

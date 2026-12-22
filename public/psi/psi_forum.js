@@ -1257,24 +1257,28 @@
                 const postTimeEl = postEl.querySelector('.post-timestamp-text') || postEl.querySelector('.post-time');
                 if (postTimeEl) postTimeEl.textContent = `Publicado há ${timeSince(post.createdAt)}`;
 
-                // --- Banner de Redirecionamento Oficial (se post vinculado) ---
+                // --- Banner superior desativado para evitar duplicação com a faixa compacta acima dos comentários e o comentário da Yara ---
                 const redirectBanner = postEl.querySelector('.full-post-redirect-banner');
                 if (redirectBanner) {
-                    if (post.redirectPost && post.redirectPost.id) {
-                        redirectBanner.classList.remove('hidden');
-                        redirectBanner.innerHTML = `
-                            <div class="forum-official-redirect-banner">
-                                <div class="redirect-banner-icon">💡</div>
-                                <div class="redirect-banner-content">
-                                    <strong>Aviso da Comunidade</strong>
-                                    <p>Este assunto já possui um debate ativo em <em>"${sanitizeHTML(post.redirectPost.title)}"</em>. Recomendamos concentrar as respostas por lá para centralizar o conhecimento!</p>
-                                </div>
-                                <button type="button" class="redirect-banner-btn" onclick="window.yeloOpenForumPost(${post.redirectPost.id})">Abrir Discussão ➔</button>
-                            </div>
-                        `;
+                    redirectBanner.classList.add('hidden');
+                    redirectBanner.innerHTML = '';
+                }
+
+                // Pílula discreta de status no cabeçalho do post (ao lado do autor)
+                const isPostRedirected = Boolean(post.redirectPost && post.redirectPost.id);
+                const isPostClosed = isPostRedirected || Boolean(post.isClosed || post.status === 'archived' || post.status === 'closed' || post.status === 'encerrada');
+                const fullClosedPill = postEl.querySelector('.full-post-closed-pill');
+                if (fullClosedPill) {
+                    const closedTextEl = fullClosedPill.querySelector('.post-closed-pill-text');
+                    if (isPostClosed) {
+                        fullClosedPill.classList.remove('hidden');
+                        fullClosedPill.style.display = 'inline-flex';
+                        if (closedTextEl) {
+                            closedTextEl.textContent = isPostRedirected ? '↪ Redirecionado' : '🔒 Encerrado';
+                        }
                     } else {
-                        redirectBanner.classList.add('hidden');
-                        redirectBanner.innerHTML = '';
+                        fullClosedPill.classList.add('hidden');
+                        fullClosedPill.style.display = 'none';
                     }
                 }
 
@@ -1369,22 +1373,21 @@
                 if (commentForm) {
                     if (post.redirectPost && post.redirectPost.id) {
                         commentForm.innerHTML = `
-                            <div style="background: #f8fafc; border: 1.5px dashed #cbd5e1; border-radius: 14px; padding: 18px 20px; text-align: center; margin: 15px 0;">
-                                <span style="font-size: 1.5rem; display: block; margin-bottom: 6px;">🔒</span>
-                                <p style="color: #475569; font-weight: 700; font-size: 0.92rem; margin: 0 0 6px;">Discussão Encerrada / Redirecionada</p>
-                                <p style="color: #64748b; font-size: 0.84rem; margin: 0 0 12px; max-width: 480px; margin-left: auto; margin-right: auto;">Já existe uma discussão ativa sobre este assunto. Encerramos este post para concentrar a troca por lá e você pode continuar a conversa com os colegas na discussão principal:</p>
-                                <button type="button" class="btn btn-principal" onclick="window.yeloOpenForumPost(${post.redirectPost.id})" style="padding: 8px 20px; border-radius: 50px; font-size: 0.86rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">
-                                    <span>Ir para a Discussão Principal</span>
+                            <div style="background: #F4FBF7; border: 1px solid #C7E2D4; border-radius: 12px; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 4px 0 14px;">
+                                <p style="color: #1E293B; font-size: 0.88rem; line-height: 1.45; margin: 0; flex: 1; min-width: 210px;">
+                                    🔒 <strong>Discussão encerrada</strong> · Continue em <strong style="color: #1B4332;">"${sanitizeHTML(post.redirectPost.title)}"</strong>
+                                </p>
+                                <button type="button" class="btn btn-principal" onclick="window.yeloOpenForumPost(${post.redirectPost.id})" style="padding: 8px 16px; border-radius: 50px; font-size: 0.82rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex-shrink: 0;">
+                                    <span>Ir para a discussão</span>
                                     <span>➔</span>
                                 </button>
                             </div>
                         `;
                     } else if (post.isClosed || post.status === 'archived' || post.status === 'closed' || post.status === 'encerrada') {
                         commentForm.innerHTML = `
-                            <div style="background: #f8fafc; border: 1.5px dashed #cbd5e1; border-radius: 14px; padding: 18px 20px; text-align: center; margin: 15px 0;">
-                                <span style="font-size: 1.5rem; display: block; margin-bottom: 6px;">🔒</span>
-                                <p style="color: #475569; font-weight: 700; font-size: 0.92rem; margin: 0 0 6px;">Discussão Encerrada</p>
-                                <p style="color: #64748b; font-size: 0.84rem; margin: 0; max-width: 480px; margin-left: auto; margin-right: auto;">Este debate foi encerrado para novas interações.</p>
+                            <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 10px 14px; display: flex; align-items: center; gap: 8px; color: #475569; font-size: 0.86rem; font-weight: 600; margin: 4px 0 14px;">
+                                <span>🔒</span>
+                                <span>Discussão encerrada para novos comentários</span>
                             </div>
                         `;
                     } else {

@@ -241,6 +241,128 @@ function personalizeMediatorMessage(message, postOrCtx = {}) {
     return sanitizeModeratorCopy(out);
 }
 
+function normalizeInlineBoldSpacing(text) {
+    return String(text || '')
+        .split('\n')
+        .map((line) => {
+            const indices = [];
+            for (let i = 0; i < line.length; i++) {
+                if (line[i] === '*') indices.push(i);
+            }
+            if (indices.length < 2) return line;
+            let out = '';
+            let cursor = 0;
+            for (let i = 0; i + 1 < indices.length; i += 2) {
+                const open = indices[i];
+                const close = indices[i + 1];
+                out += line.slice(cursor, open);
+                const inner = line.slice(open + 1, close).replace(/^[ \t]+|[ \t]+$/g, '');
+                if (!inner) {
+                    out += line.slice(open, close + 1);
+                    cursor = close + 1;
+                    continue;
+                }
+                const prevChar = out.length > 0 ? out[out.length - 1] : '';
+                if (prevChar && !/[\s(\[{"'“‘«\/—–\-•]/.test(prevChar)) {
+                    out += ' ';
+                }
+                out += `*${inner}*`;
+                const nextChar = close + 1 < line.length ? line[close + 1] : '';
+                if (nextChar && !/[\s.,;:!?)\]}"'”’»…—–\-]/.test(nextChar)) {
+                    out += ' ';
+                }
+                cursor = close + 1;
+            }
+            out += line.slice(cursor);
+            return out;
+        })
+        .join('\n');
+}
+
+function wrapTermInBoldIfUnbolded(text, rawTerm, { withQuotes = true, allowShortCategory = false } = {}) {
+    const clean = String(rawTerm || '').trim();
+    if (!clean || clean.length < 3) return text;
+
+    const cleanNoPunct = clean.replace(/[.!?]+$/, '').trim();
+    const noEmoji = clean.replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u, '').trim();
+    const noEmojiNoPunct = noEmoji.replace(/[.!?]+$/, '').trim();
+
+    const ordered = [cleanNoPunct, clean, noEmojiNoPunct, noEmoji];
+    if (allowShortCategory) {
+        const shortCat = clean.replace(/\s*\([^)]*\)\s*$/, '').trim();
+        if (shortCat && shortCat.length >= 3) {
+            ordered.push(shortCat);
+        }
+    }
+
+    const candidates = [];
+    const seen = new Set();
+    for (const item of ordered) {
+        if (!item || item.length < 3) continue;
+        const key = item.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        candidates.push(item);
+    }
+
+    const quoteRe = /["“”']/;
+    for (const term of candidates) {
+        const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const re = new RegExp(`([*"“”']{0,2})(${escaped})([*"“”']{0,2})`, 'i');
+        const match = re.exec(text);
+        if (!match) continue;
+
+        const [full, leftWrap, matchedText, rightWrap] = match;
+        const start = match.index;
+        const end = start + full.length;
+
+        // Evita quebrar palavras ou frases maiores (ex.: se o match curto estiver dentro de um nome já formatado)
+        const hasLeftStar = leftWrap.includes('*');
+        const hasRightStar = rightWrap.includes('*');
+        const hasLeftQuote = quoteRe.test(leftWrap);
+        const hasRightQuote = quoteRe.test(rightWrap);
+
+        if (hasLeftStar && hasRightStar) {
+            if (withQuotes && !(hasLeftQuote && hasRightQuote)) {
+                const cleanMatched = matchedText.trim();
+                return `${text.slice(0, start)}*"${cleanMatched}"*${text.slice(end)}`;
+            }
+            return text;
+        }
+
+        if (!hasLeftStar) {
+            const asterisksBefore = (text.slice(0, start).match(/\*/g) || []).length;
+            if (asterisksBefore % 2 === 1) return text;
+        }
+
+        const cleanMatched = matchedText.trim();
+        const replacement = withQuotes ? `*"${cleanMatched}"*` : `*${cleanMatched}*`;
+        return `${text.slice(0, start)}${replacement}${text.slice(end)}`;
+    }
+    return text;
+}
+
+function emphasizeMediatorMessage(message, { action = '', targetPostTitle = '', targetCategory = '' } = {}) {
+    let out = String(message || '').trim();
+    if (!out) return '';
+
+    // Normaliza **negrito** do Markdown para *negrito* do fórum
+    out = out.replace(/\*\*([^*\n]+?)\*\*/g, '*$1*');
+
+    if (targetPostTitle) {
+        out = wrapTermInBoldIfUnbolded(out, targetPostTitle, { withQuotes: true });
+    }
+    if (targetCategory) {
+        out = wrapTermInBoldIfUnbolded(out, targetCategory, { withQuotes: true, allowShortCategory: true });
+    }
+    for (const cat of FORUM_CATEGORIES) {
+        if (targetCategory && cat.toLowerCase() === String(targetCategory).trim().toLowerCase()) continue;
+        out = wrapTermInBoldIfUnbolded(out, cat, { withQuotes: true, allowShortCategory: true });
+    }
+
+    return normalizeInlineBoldSpacing(out);
+}
+
 async function callGeminiMediator(prompt) {
     if (!process.env.GEMINI_API_KEY) {
         throw new Error('GEMINI_API_KEY não configurada');
@@ -444,6 +566,7 @@ ${welcomeConstraint}
 - PROIBIDO TRAVESSÃO: NUNCA use travessão (meia-risca, travessão longo ou hífen isolado com espaços " - ") em "commentMessage". Use apenas vírgula ou ponto final (hífens internos de palavras como "bem-vindo" ou "off-topic" são permitidos).
 - POSIÇÃO DO BOTÃO: se orientar a clicar no botão ou card de redirecionamento, diga sempre que ele fica ACIMA dos comentários (ex.: "clique no botão acima"). NUNCA escreva "abaixo".
 - NUNCA escreva IDs numéricos técnicos como "(ID: 123)", "[ID 123]" ou "#999999" dentro de "commentMessage": cite apenas o título do tópico, pois a plataforma já exibe automaticamente o botão clicável de redirecionamento acima dos comentários.
+- DESTAQUES EM NEGRITO E ASPAS: Use asterisco simples com aspas (*"texto"*) para destacar títulos de tópicos e nomes de categorias em "commentMessage" (ex.: *"Título do tópico"* em REDIRECT_DUPLICATE e *"Marketing e Carreira"* em MOVE_CATEGORY), e asterisco simples (*texto*) para destacar os *temas separados* em MULTI_TOPIC_SPLIT e o *canal recomendado* (ex.: *Central de Ajuda* ou *Suporte*) em CLOSE_OFF_SCOPE. Sempre deixe espaço antes e depois dos asteriscos quando houver palavras adjacentes.
 - Discussões clínicas legítimas que façam sentido na categoria NÃO devem ser fechadas; use "APPROVE".
 - Só retorne "confidence" >= 0.85 quando tiver certeza clara da regra aplicada. Caso contrário use confidence < 0.80.
 
@@ -461,6 +584,14 @@ Responda ESTRITAMENTE em JSON puro (sem markdown):
     const decision = normalizeAiDecision(rawText, post, candidateMap);
     if (decision.commentMessage) {
         decision.commentMessage = personalizeMediatorMessage(decision.commentMessage, authorProfile);
+        const targetTitle = decision.targetPostId && candidateMap.has(decision.targetPostId)
+            ? candidateMap.get(decision.targetPostId).title
+            : '';
+        decision.commentMessage = emphasizeMediatorMessage(decision.commentMessage, {
+            action: decision.action,
+            targetPostTitle: targetTitle,
+            targetCategory: decision.targetCategory || ''
+        });
     }
 
     if (decision.action !== 'APPROVE' && decision.action !== 'DEFER_INVALID_TARGET' && decision.action !== 'DEFER_EMPTY_COMMENT') {
@@ -554,7 +685,13 @@ async function notifyAuthorQuietly(db, post, mediatorCommentText, mediatorAction
         title = 'Orientação sobre seu tópico no Fórum';
     }
 
-    const preview = stripHtmlAndCompact(mediatorCommentText, 180);
+    const rawPreview = stripHtmlAndCompact(mediatorCommentText, 180);
+    const preview = rawPreview
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*([^*\n]+?)\*/g, '<strong>$1</strong>');
     const content = `A Yara (Moderadora Yelo) deixou uma orientação no seu tópico "<strong>${post.title}</strong>":<br><br><em>"${preview}"</em><br><br><a href="#" class="aviso-link-direto" data-post-id="${post.id}" onclick="window.loadPage('psi_forum.html?postId=${post.id}'); return false;" style="color: #1B4332; font-weight: bold; text-decoration: underline;">Ver orientação completa no Fórum</a>.`;
 
     await db.Aviso.create({
@@ -996,6 +1133,7 @@ module.exports = {
     sanitizeModeratorCopy,
     stripNonFirstPostWelcome,
     personalizeMediatorMessage,
+    emphasizeMediatorMessage,
     normalizeAiDecision,
     analyzePostWithAI,
     ensureMediatorAccount,

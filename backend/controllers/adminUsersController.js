@@ -1188,16 +1188,24 @@ exports.getPendingActions = async (req, res) => {
         });
         incompleteCandidates.forEach(p => pendingList.push({ ...p.toJSON(), actionType: 'incomplete', reason: 'Perfil incompleto há mais de 24h' }));
 
-        // 3. Falha de Conversão (quando o psicólogo não fechar dois contatos seguidos)
+        // 3. Falha de Conversão (somente quando o psicólogo recebeu a mensagem do paciente e não fechou 2 contatos seguidos)
         if (db.WhatsAppClickLog) {
+            const EXCLUDED_NON_CONVERSATION_STATUSES = ['colleague_inquiry', 'no_contact', 'wpp_issue', 'unknown'];
+            const CLOSED_OR_ACTIVE_STATUSES = ['yes', 'started', 'talking'];
+
             const allAnsweredClicks = await db.WhatsAppClickLog.findAll({
-                where: { feedbackGiven: true },
+                where: {
+                    feedbackGiven: true,
+                    contactReceived: true
+                },
                 order: [['psychologistId', 'ASC'], ['createdAt', 'DESC']],
-                attributes: ['psychologistId', 'dealClosed', 'createdAt']
+                attributes: ['psychologistId', 'contactReceived', 'dealClosed', 'createdAt']
             });
 
             const groupedByPsi = {};
             allAnsweredClicks.forEach(c => {
+                if (c.contactReceived !== true) return;
+                if (EXCLUDED_NON_CONVERSATION_STATUSES.includes(c.dealClosed)) return;
                 if (!groupedByPsi[c.psychologistId]) groupedByPsi[c.psychologistId] = [];
                 groupedByPsi[c.psychologistId].push(c);
             });
@@ -1205,13 +1213,19 @@ exports.getPendingActions = async (req, res) => {
             const conversionFailureIds = [];
             const failureDataMap = {};
 
+            const isReceivedAndNotClosed = (log) =>
+                Boolean(log) &&
+                log.contactReceived === true &&
+                Boolean(log.dealClosed) &&
+                !CLOSED_OR_ACTIVE_STATUSES.includes(log.dealClosed) &&
+                !EXCLUDED_NON_CONVERSATION_STATUSES.includes(log.dealClosed);
+
             Object.keys(groupedByPsi).forEach(psiId => {
                 const logs = groupedByPsi[psiId];
                 if (logs.length >= 2) {
                     const first = logs[0];
                     const second = logs[1];
-                    const isNotClosed = (status) => status && !['yes', 'started', 'talking'].includes(status);
-                    if (isNotClosed(first.dealClosed) && isNotClosed(second.dealClosed)) {
+                    if (isReceivedAndNotClosed(first) && isReceivedAndNotClosed(second)) {
                         conversionFailureIds.push(psiId);
                         failureDataMap[psiId] = {
                             latestFailureDate: first.createdAt,
@@ -1249,7 +1263,7 @@ exports.getPendingActions = async (req, res) => {
                         pendingList.push({ 
                             ...pObj, 
                             actionType: 'conversion_failure', 
-                            reason: 'Não fechou 2 contatos seguidos recentemente',
+                            reason: 'Recebeu 2 contatos seguidos no WhatsApp e não fechou',
                             metrics: { hasBeenSentBefore: false, totalPreviousSent: 0 }
                         });
                     }

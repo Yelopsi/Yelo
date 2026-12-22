@@ -1255,6 +1255,12 @@ window.initializePage = function () {
                         headers: { 'Authorization': `Bearer ${tokenAdmin}`, 'Content-Type': 'application/json' },
                         credentials: 'include'
                     });
+                    if (resAi.status === 400) {
+                        const data = await resAi.json().catch(() => ({}));
+                        if (popupWindow) popupWindow.close();
+                        if (window.showToast) window.showToast(data.error || 'Ação indisponível: o psicólogo não possui contatos recebidos sem fechamento.', 'error');
+                        return;
+                    }
                     if (resAi.ok) {
                         const data = await resAi.json();
                         if (data && data.whatsappCopy) {

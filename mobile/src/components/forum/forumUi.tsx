@@ -284,25 +284,42 @@ export function ForumAvatar({
 // Texto com menções @Nome (hydrateForumMentions da web: verde escuro, negrito)
 // ---------------------------------------------------------------------------
 
-const MENTION_REGEX = /(@[^\s@,;:!?()"']+)/g;
+const MENTION_AND_BOLD_REGEX = /(\*\*[^*\n]+?\*\*|\*[^*\n]+?\*|@[^\s@,;:!?()"']+)/g;
 
 export function MentionText({ text, style, ...rest }: { text: string; style?: any; numberOfLines?: number; onTextLayout?: (e: any) => void }) {
-  const parts = (text || '').split(MENTION_REGEX);
+  const parts = (text || '').split(MENTION_AND_BOLD_REGEX);
   return (
     <Text style={style} {...rest}>
-      {parts.map((part, i) =>
-        part.startsWith('@') && part.length > 1 ? (
-          <Text key={i} style={mentionStyles.mention}>
-            {part}
-          </Text>
-        ) : (
-          <Text key={i}>{part}</Text>
-        )
-      )}
+      {parts.map((part, i) => {
+        if (!part) return null;
+        if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+          return (
+            <Text key={i} style={mentionStyles.bold}>
+              {part.slice(2, -2)}
+            </Text>
+          );
+        }
+        if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+          return (
+            <Text key={i} style={mentionStyles.bold}>
+              {part.slice(1, -1)}
+            </Text>
+          );
+        }
+        if (part.startsWith('@') && part.length > 1) {
+          return (
+            <Text key={i} style={mentionStyles.mention}>
+              {part}
+            </Text>
+          );
+        }
+        return <Text key={i}>{part}</Text>;
+      })}
     </Text>
   );
 }
 
 const mentionStyles = StyleSheet.create({
   mention: { color: '#1B4332', fontWeight: '700' },
+  bold: { fontWeight: '700', color: '#0F172A' },
 });

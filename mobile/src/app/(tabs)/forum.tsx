@@ -1130,26 +1130,6 @@ export default function ForumScreen() {
             </View>
 
             <View style={{ gap: 14 }}>
-              {/* Banner de redirecionamento oficial */}
-              {activePost.redirectPost?.id ? (
-                <View style={styles.redirectBanner}>
-                  <Text style={{ fontSize: 22 }}>💡</Text>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.redirectBannerTitle}>Aviso da Comunidade</Text>
-                    <Text style={styles.redirectBannerText}>
-                      Este assunto já possui um debate ativo em <Text style={{ fontStyle: 'italic' }}>"{activePost.redirectPost.title}"</Text>. Recomendamos concentrar as respostas por lá para centralizar o conhecimento!
-                    </Text>
-                    <TouchableOpacity
-                      onPress={() => openPostById(activePost.redirectPost.id)}
-                      style={styles.redirectBannerBtn}
-                      activeOpacity={0.85}
-                    >
-                      <Text style={styles.redirectBannerBtnText}>Abrir Discussão ➔</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              ) : null}
-
               {/* CARD 1: ARTIGO DA DISCUSSÃO ABERTA */}
               <View style={styles.pfCard}>
                 <View style={styles.pfAuthorRow}>
@@ -1172,6 +1152,13 @@ export default function ForumScreen() {
                         <View style={styles.pfPinnedPill}>
                           <PinIcon size={9} color="#92400E" />
                           <Text style={styles.pfPinnedText}>Fixado</Text>
+                        </View>
+                      )}
+                      {isDiscussionClosed && (
+                        <View style={styles.pfClosedPill}>
+                          <Text style={styles.pfClosedPillText}>
+                            {activePost.redirectPost?.id ? '↪ Redirecionado' : '🔒 Encerrado'}
+                          </Text>
                         </View>
                       )}
                     </View>
@@ -1239,26 +1226,25 @@ export default function ForumScreen() {
                 </View>
 
                 {isDiscussionClosed ? (
-                  <View style={styles.closedBox}>
-                    <Text style={{ fontSize: 24, marginBottom: 6 }}>🔒</Text>
-                    <Text style={styles.closedTitle}>
-                      {activePost.redirectPost?.id ? 'Discussão Encerrada / Redirecionada' : 'Discussão Encerrada'}
-                    </Text>
-                    <Text style={styles.closedText}>
-                      {activePost.redirectPost?.id
-                        ? 'Já existe uma discussão ativa sobre este assunto. Encerramos este post para concentrar a troca por lá e você pode continuar a conversa com os colegas na discussão principal.'
-                        : 'Este debate foi encerrado para novas interações.'}
-                    </Text>
-                    {activePost.redirectPost?.id ? (
+                  activePost.redirectPost?.id ? (
+                    <View style={styles.redirectCompactBar}>
+                      <Text style={styles.redirectCompactText}>
+                        🔒 <Text style={{ fontWeight: '700' }}>Discussão encerrada</Text> · Continue em{' '}
+                        <Text style={{ fontWeight: '700', color: '#1B4332' }}>"{activePost.redirectPost.title}"</Text>
+                      </Text>
                       <TouchableOpacity
                         onPress={() => openPostById(activePost.redirectPost.id)}
                         style={styles.closedBtn}
                         activeOpacity={0.85}
                       >
-                        <Text style={styles.closedBtnText}>Ir para a Discussão Principal ➔</Text>
+                        <Text style={styles.closedBtnText}>Ir para a discussão ➔</Text>
                       </TouchableOpacity>
-                    ) : null}
-                  </View>
+                    </View>
+                  ) : (
+                    <View style={styles.closedCompactBar}>
+                      <Text style={styles.closedCompactText}>🔒 Discussão encerrada para novos comentários</Text>
+                    </View>
+                  )
                 ) : (
                   <MainComposer
                     ref={composerRef}
@@ -2892,6 +2878,50 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '700',
     color: '#FFFFFF',
+  },
+  pfClosedPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  pfClosedPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  redirectCompactBar: {
+    backgroundColor: '#F4FBF7',
+    borderWidth: 1,
+    borderColor: '#C7E2D4',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 14,
+    gap: 10,
+    alignItems: 'flex-start',
+  },
+  redirectCompactText: {
+    fontSize: 13.5,
+    color: '#1E293B',
+    lineHeight: 19,
+  },
+  closedCompactBar: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    marginBottom: 14,
+  },
+  closedCompactText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#475569',
   },
   emptyThreadText: {
     fontSize: 13.5,
