@@ -293,7 +293,7 @@ export default function VisaoGeralScreen() {
           Precisa de uma nova recomendação?
         </Text>
         <Text className="font-sans text-[#15803d] text-[13px] text-center mb-4 leading-5">
-          Nosso algoritmo leva menos de 2 minutos para conectar você aos psicólogos mais adequados para o seu momento.
+          Nosso algoritmo leva menos de 1 minuto para conectar você aos psicólogos mais adequados para o seu momento.
         </Text>
         <TouchableOpacity
           onPress={() => router.push('/questionario')}

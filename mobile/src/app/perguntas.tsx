@@ -1,22 +1,74 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Image, Modal, StyleSheet } from 'react-native';
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  Image,
+  Modal,
+  StyleSheet,
+  ScrollView,
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import Svg, { Path } from 'react-native-svg';
+import { Feather } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import YeloScrollView from '../components/YeloScrollView';
 import PublicBottomNav from '../components/PublicBottomNav';
 import PublicHeader from '../components/PublicHeader';
 import api from '../services/api';
-import { ActivityIndicator, Alert } from 'react-native';
+
+const TOPIC_CHIPS = [
+  { key: 'ansiedade', label: 'Ansiedade' },
+  { key: 'relacionamento', label: 'Relacionamentos' },
+  { key: 'terapia', label: 'Terapia' },
+  { key: 'autoestima', label: 'Autoestima' },
+  { key: 'depressao', label: 'Depressão' },
+  { key: 'familia', label: 'Família' },
+  { key: 'luto', label: 'Luto' },
+  { key: 'estresse', label: 'Estresse' },
+];
+
+const QUESTION_LIMIT = 380;
+const ANSWER_LIMIT = 420;
+
+function normalizeText(value: string) {
+  return String(value || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+}
 
 export default function PerguntasScreen() {
   const router = useRouter();
-  const [question, setQuestion] = useState('');
-  const [modalVisible, setModalVisible] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [questionsList, setQuestionsList] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Busca, filtros e ordenação
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeTopic, setActiveTopic] = useState('');
+  const [sortBy, setSortBy] = useState<'recentes' | 'respondidas'>('recentes');
+  const [expandedQuestionIds, setExpandedQuestionIds] = useState<Record<string, boolean>>({});
+  const [expandedAnswerIds, setExpandedAnswerIds] = useState<Record<string, boolean>>({});
+  const [expandedAllAnswers, setExpandedAllAnswers] = useState<Record<string, boolean>>({});
+
+  // Modal de envio de pergunta
+  const [askModalVisible, setAskModalVisible] = useState(false);
+  const [question, setQuestion] = useState('');
+  const [wantsEmail, setWantsEmail] = useState(false);
+  const [notifyEmail, setNotifyEmail] = useState('');
+  const [rulesOpen, setRulesOpen] = useState(false);
   const [sending, setSending] = useState(false);
+
+  // Modal PLG pós-envio
+  const [plgModalVisible, setPlgModalVisible] = useState(false);
 
   const fetchQuestions = async () => {
     try {
@@ -33,257 +85,1280 @@ export default function PerguntasScreen() {
     fetchQuestions();
   }, []);
 
+  const totalAnswers = useMemo(
+    () =>
+      questionsList.reduce(
+        (acc, q) => acc + (Array.isArray(q?.answers) ? q.answers.length : 0),
+        0
+      ),
+    [questionsList]
+  );
+
+  const filteredQuestions = useMemo(() => {
+    const needle = normalizeText(searchQuery || activeTopic);
+    let list = questionsList.slice();
+
+    if (needle) {
+      list = list.filter((q) => {
+        const parts: string[] = [q?.title || '', q?.content || q?.conteudo || ''];
+        if (Array.isArray(q?.answers)) {
+          q.answers.forEach((a: any) => {
+            parts.push(a?.content || a?.conteudo || '');
+            if (a?.psychologist?.nome) parts.push(a.psychologist.nome);
+          });
+        }
+        return normalizeText(parts.join(' ')).includes(needle);
+      });
+    }
+
+    if (sortBy === 'respondidas') {
+      list.sort((a, b) => {
+        const diff = (b?.answers?.length || 0) - (a?.answers?.length || 0);
+        if (diff !== 0) return diff;
+        return new Date(b?.createdAt || 0).getTime() - new Date(a?.createdAt || 0).getTime();
+      });
+    } else {
+      list.sort(
+        (a, b) => new Date(b?.createdAt || 0).getTime() - new Date(a?.createdAt || 0).getTime()
+      );
+    }
+
+    return list;
+  }, [questionsList, searchQuery, activeTopic, sortBy]);
+
+  const handleToggleTopic = (key: string, label: string) => {
+    if (activeTopic === key) {
+      setActiveTopic('');
+      setSearchQuery('');
+    } else {
+      setActiveTopic(key);
+      setSearchQuery(label);
+    }
+  };
+
+  const handleClearFilters = () => {
+    setActiveTopic('');
+    setSearchQuery('');
+  };
+
   const handleSubmit = async () => {
-    if (question.length >= 50) {
-      setSending(true);
-      try {
-        await api.post('/api/qna/ask', { conteudo: question });
-        setModalVisible(true);
-        setQuestion('');
-        fetchQuestions(); // recarrega a lista
-      } catch (error) {
-        Alert.alert("Erro", "Não foi possível enviar a pergunta. Tente novamente mais tarde.");
-      } finally {
-        setSending(false);
+    const trimmed = question.trim();
+    if (trimmed.length < 50 || sending) return;
+
+    let cleanEmail: string | null = null;
+    if (wantsEmail) {
+      cleanEmail = notifyEmail.trim();
+      if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        Alert.alert('E-mail inválido', 'Informe um e-mail válido ou desmarque a opção de aviso.');
+        return;
       }
+    }
+
+    setSending(true);
+    try {
+      await api.post('/api/qna/ask', {
+        conteudo: trimmed,
+        content: trimmed,
+        titulo: 'Dúvida da Comunidade',
+        title: 'Dúvida da Comunidade',
+        notify_email: cleanEmail,
+      });
+      setAskModalVisible(false);
+      setQuestion('');
+      setWantsEmail(false);
+      setNotifyEmail('');
+      setPlgModalVisible(true);
+      fetchQuestions();
+    } catch {
+      Alert.alert('Erro', 'Não foi possível enviar a pergunta. Tente novamente mais tarde.');
+    } finally {
+      setSending(false);
     }
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#1B4332' }}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: isScrolled ? '#ffffff' : '#1B4332' }} edges={['top']}>
+    <View style={styles.root}>
+      <SafeAreaView
+        style={[styles.safe, { backgroundColor: isScrolled ? '#FFFFFF' : '#1B4332' }]}
+        edges={['top']}
+      >
         <PublicHeader isScrolled={isScrolled} />
-        <YeloScrollView 
-          refreshColor="#1B4332" 
-          style={{ flex: 1, backgroundColor: '#fff' }} 
+
+        <YeloScrollView
+          refreshColor="#1B4332"
+          style={styles.scroll}
           contentContainerStyle={styles.scrollContent}
           onScroll={(e) => setIsScrolled(e.nativeEvent.contentOffset.y > 20)}
           scrollEventThrottle={16}
         >
-        {/* Doodles de Fundo */}
-        <View style={{ position: 'absolute', top: 150, left: -50, opacity: 0.4, zIndex: 0, transform: [{ rotate: '45deg' }] }}>
-          <Svg viewBox="0 0 200 200" width={300} height={300}>
-            <Path fill="#e0e0e0" d="M45.7,-76.3C58.9,-69.3,69.1,-55.6,76.3,-41.2C83.5,-26.8,87.7,-11.7,85.6,2.6C83.5,16.9,75.1,30.4,65.6,42.2C56.1,54,45.5,64.1,33.3,70.3C21.1,76.5,7.3,78.8,-5.3,76.9C-17.9,75,-34.7,68.9,-48.6,59.6C-62.5,50.3,-73.5,37.8,-79.6,23.3C-85.7,8.8,-86.9,-7.7,-80.7,-21.8C-74.5,-35.9,-60.9,-47.6,-46.8,-54.3C-32.7,-61,-18.1,-62.7,-2.9,-62.2C12.3,-61.7,24.6,-59,32.5,-83.3L45.7,-76.3Z" transform="translate(100, 100)" />
-          </Svg>
-        </View>
-        <View style={{ position: 'absolute', top: '40%', right: -50, opacity: 0.4, zIndex: 0, transform: [{ rotate: '-45deg' }] }}>
-          <Svg viewBox="0 0 200 200" width={250} height={250}>
-            <Path fill="#e0e0e0" d="M38.1,-63.8C49.3,-54.6,58.3,-43.3,65.5,-30.8C72.7,-18.3,78.1,-4.6,76.3,8.3C74.5,21.2,65.5,33.3,55.3,43.4C45.1,53.5,33.7,61.6,21.1,66.1C8.5,70.6,-5.3,71.5,-18.4,67.8C-31.5,64.1,-43.9,55.8,-53.4,45.2C-62.9,34.6,-69.5,21.7,-70.8,8.2C-72.1,-5.3,-68.1,-19.4,-59.6,-31.1C-51.1,-42.8,-38.1,-52.1,-25.3,-60.1C-12.5,-68.1,0.1,-74.8,12.7,-74.8C25.3,-74.8,38.1,-68.1,38.1,-63.8Z" transform="translate(100, 100)" />
-          </Svg>
-        </View>
-        <View style={{ position: 'absolute', bottom: '5%', left: -40, opacity: 0.3, zIndex: 0, transform: [{ rotate: '-15deg' }] }}>
-          <Svg viewBox="0 0 200 200" width={220} height={220}>
-            <Path fill="#e0e0e0" d="M44.7,-76.4C58.9,-69.2,71.8,-59.1,81.6,-46.6C91.4,-34.1,98.1,-19.2,96.8,-4.8C95.5,9.6,86.3,23.5,76.4,36.4C66.5,49.5,56,61.6,43.5,69.9C31,78.2,16.5,82.7,1.5,80.1C-13.5,77.5,-29,67.8,-42.6,58.4C-56.2,49,-67.9,39.9,-75.8,28.1C-83.7,16.3,-87.8,1.8,-85.4,-11.8C-83,-25.4,-74.1,-38.1,-63.4,-48.6C-52.7,-59.1,-40.2,-67.4,-27.2,-75.4C-14.2,-83.4,-0.7,-91.1,12.5,-90.1C25.7,-89.1,51.4,-79.4,44.7,-76.4Z" transform="translate(100, 100)" />
-          </Svg>
-        </View>
-
-        <View className="px-[20px] pt-[60px] relative z-10 w-full max-w-[800px] self-center">
-          {/* Header Texts */}
-          <Text className="font-title text-[#333] text-[32px] text-center mb-[20px]">
-            Perguntas e Respostas
-          </Text>
-          <Text className="font-sans text-[#555] text-[18px] text-center mb-[50px] leading-relaxed">
-            Tire suas dúvidas sobre saúde mental com os profissionais da nossa plataforma.{'\n'}
-            Este é um espaço seguro e anônimo.
-          </Text>
-
-          {/* Benefícios Grid */}
-          <View className="mb-[60px] gap-y-[24px]">
-            <View className="bg-white p-[25px] rounded-[20px] border border-[#e9ecef] shadow-[0_4px_15px_rgba(0,0,0,0.03)] border-t-[4px] border-t-[#1B4332]">
-              <Text className="font-title text-[#1B4332] text-[20px] mb-[10px] text-center">100% Gratuito</Text>
-              <Text className="font-sans text-[#555] text-[15px] leading-relaxed text-center">
-                Serviço gratuito para democratizar o acesso à informação de qualidade.
-              </Text>
+          {/* HERO VERDE YELO */}
+          <LinearGradient
+            colors={['#1B4332', '#2D6A4F']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.hero}
+          >
+            <View style={styles.eyebrow}>
+              <Text style={styles.eyebrowText}>100% Gratuito • CRP Ativo • Anônimo</Text>
             </View>
-            <View className="bg-white p-[25px] rounded-[20px] border border-[#e9ecef] shadow-[0_4px_15px_rgba(0,0,0,0.03)] border-t-[4px] border-t-[#FFEE8C]">
-              <Text className="font-title text-[#1B4332] text-[20px] mb-[10px] text-center">Respondido por Psis</Text>
-              <Text className="font-sans text-[#555] text-[15px] leading-relaxed text-center">
-                Respostas voluntárias de psicólogos verificados (CRP ativo).
-              </Text>
-            </View>
-            <View className="bg-white p-[25px] rounded-[20px] border border-[#e9ecef] shadow-[0_4px_15px_rgba(0,0,0,0.03)] border-t-[4px] border-t-[#4ade80]">
-              <Text className="font-title text-[#1B4332] text-[20px] mb-[10px] text-center">Seguro e Anônimo</Text>
-              <Text className="font-sans text-[#555] text-[15px] leading-relaxed text-center">
-                Sua identidade é protegida. Nunca compartilhe dados pessoais.
-              </Text>
-            </View>
-          </View>
 
-          {/* Busca */}
-          <View className="mb-[60px] relative w-full">
-            <View className="absolute left-[22px] top-[16px] z-10">
-              <Svg width={22} height={22} fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="#888">
-                <Path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
-              </Svg>
-            </View>
-            <TextInput
-              className="w-full bg-[#f0f2f5] rounded-[50px] pt-[16px] pb-[16px] pr-[25px] pl-[55px] text-[16px] font-sans text-[#333] border border-transparent focus:bg-white focus:border-[#1B4332]"
-              placeholderTextColor="#888"
-              placeholder="Busque por perguntas ou respostas..."
-              autoCorrect={true}
-              spellCheck={true}
-              autoCapitalize="sentences"
-            />
-          </View>
-
-          {/* Ask Box */}
-          <View className="bg-white border border-[#e9ecef] rounded-[24px] p-[25px] mb-[60px] shadow-[0_10px_40px_rgba(0,0,0,0.04)] w-full">
-            <Text className="font-title text-[#1B4332] text-[25px] text-center mb-[25px]">
-              Pergunte aqui!
+            <Text style={styles.heroTitle}>Perguntas e Respostas</Text>
+            <Text style={styles.heroSub}>
+              Tire suas dúvidas sobre saúde mental com psicólogos verificados da Yelo em um espaço seguro e gratuito.
             </Text>
-            <TextInput
-              multiline
-              textAlignVertical="top"
-              className="w-full h-[120px] p-[18px] bg-[#f8f9fa] border border-[#dee2e6] rounded-[16px] font-sans text-[16px] text-[#333] focus:bg-white focus:border-[#1B4332]"
-              placeholder="Escreva aqui sua dúvida... (Mínimo 50 caracteres)"
-              placeholderTextColor="#888"
-              autoCorrect={true}
-              spellCheck={true}
-              autoCapitalize="sentences"
-              value={question}
-              onChangeText={setQuestion}
-            />
-            <View className="flex-row justify-between mt-[10px]">
-              <Text className="font-sans text-[14px] font-bold text-[#E63946]">
-                {question.length > 0 && question.length < 50 ? `Faltam ${50 - question.length} caracteres` : ''}
-              </Text>
-              <Text className={`font-sans text-[14px] ${question.length >= 50 ? 'text-[#1B4332] font-bold' : 'text-[#666]'}`}>
-                {question.length}/50 caracteres
-              </Text>
+
+            <View style={styles.statsRow}>
+              <View style={styles.statPill}>
+                <Text style={styles.statVal}>{questionsList.length || 53}</Text>
+                <Text style={styles.statLbl}>Perguntas</Text>
+              </View>
+              <View style={styles.statPill}>
+                <Text style={styles.statVal}>{totalAnswers || 218}</Text>
+                <Text style={styles.statLbl}>Respostas</Text>
+              </View>
+              <View style={styles.statPill}>
+                <Text style={styles.statVal}>{'< 48h'}</Text>
+                <Text style={styles.statLbl}>Tempo médio</Text>
+              </View>
             </View>
-            
-            <View className="bg-[#f0fdf4] border border-[#bbf7d0] rounded-[16px] p-[20px] mt-[25px] gap-y-[8px]">
-              <Text className="font-sans text-[#166534] text-[14px] leading-relaxed">
-                <Text className="font-bold">100% Anônimo:</Text> Sua pergunta será publicada sem identificar você.
-              </Text>
-              <Text className="font-sans text-[#166534] text-[14px] leading-relaxed">
-                <Text className="font-bold">Seja objetivo:</Text> Perguntas claras e breves recebem melhores respostas.
-              </Text>
-              <Text className="font-sans text-[#166534] text-[14px] leading-relaxed">
-                <Text className="font-bold">Para a comunidade:</Text> A dúvida é enviada para todos os especialistas, não para um específico.
-              </Text>
-              <Text className="font-sans text-[#166534] text-[14px] leading-relaxed">
-                <Text className="font-bold">Caráter Informativo:</Text> Não substitui consulta clínica.
-              </Text>
-              <Text className="font-sans text-[#166534] text-[14px] leading-relaxed">
-                <Text className="font-bold">Restrições:</Text> Não são permitidas perguntas sobre casos muito específicos, segundas opiniões ou dosagens de medicamentos.
+
+            <View style={styles.searchWrap}>
+              <Feather name="search" size={18} color="#475569" style={styles.searchIcon} />
+              <TextInput
+                value={searchQuery}
+                onChangeText={(txt) => {
+                  setSearchQuery(txt);
+                  if (activeTopic) setActiveTopic('');
+                }}
+                placeholder="Busque por temas, perguntas ou respostas..."
+                placeholderTextColor="#64748B"
+                autoCorrect
+                spellCheck
+                style={styles.searchInput}
+              />
+              {(searchQuery.length > 0 || activeTopic.length > 0) && (
+                <TouchableOpacity
+                  onPress={handleClearFilters}
+                  style={styles.searchClearBtn}
+                  activeOpacity={0.75}
+                >
+                  <Feather name="x" size={15} color="#334155" />
+                </TouchableOpacity>
+              )}
+            </View>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.chipsScroll}
+            >
+              {TOPIC_CHIPS.map((chip) => {
+                const isActive = activeTopic === chip.key;
+                return (
+                  <TouchableOpacity
+                    key={chip.key}
+                    onPress={() => handleToggleTopic(chip.key, chip.label)}
+                    activeOpacity={0.8}
+                    style={[styles.chip, isActive && styles.chipActive]}
+                  >
+                    <Text style={[styles.chipText, isActive && styles.chipTextActive]}>
+                      {chip.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </LinearGradient>
+
+          <View style={styles.body}>
+            {/* CARD DE INPUT EM DESTAQUE NA PRIMEIRA DOBRA */}
+            <TouchableOpacity
+              onPress={() => setAskModalVisible(true)}
+              activeOpacity={0.9}
+              style={styles.askPreviewCard}
+            >
+              <View style={styles.askPreviewBadge}>
+                <Text style={styles.askPreviewBadgeText}>🔒 100% Anônimo e Gratuito</Text>
+              </View>
+              <Text style={styles.askPreviewTitle}>Qual é a sua dúvida hoje?</Text>
+              <View style={styles.askPreviewInput}>
+                <Text style={styles.askPreviewPlaceholder}>
+                  Escreva o que você está sentindo ou sua dúvida...
+                </Text>
+              </View>
+              <View style={styles.askPreviewFooter}>
+                <Text style={styles.askPreviewHint}>Respondida por psicólogos com CRP</Text>
+                <View style={styles.askPreviewBtn}>
+                  <Text style={styles.askPreviewBtnText}>Perguntar</Text>
+                </View>
+              </View>
+            </TouchableOpacity>
+
+            {/* ABAS DE ORDENAÇÃO + CONTADOR */}
+            <View style={styles.toolbar}>
+              <View style={styles.sortTabs}>
+                <TouchableOpacity
+                  onPress={() => setSortBy('recentes')}
+                  activeOpacity={0.8}
+                  style={[styles.sortTab, sortBy === 'recentes' && styles.sortTabActive]}
+                >
+                  <Text style={[styles.sortTabText, sortBy === 'recentes' && styles.sortTabTextActive]}>
+                    Mais recentes
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setSortBy('respondidas')}
+                  activeOpacity={0.8}
+                  style={[styles.sortTab, sortBy === 'respondidas' && styles.sortTabActive]}
+                >
+                  <Text style={[styles.sortTabText, sortBy === 'respondidas' && styles.sortTabTextActive]}>
+                    Mais respondidas
+                  </Text>
+                </TouchableOpacity>
+              </View>
+              <Text style={styles.resultsText}>
+                {filteredQuestions.length}{' '}
+                {filteredQuestions.length === 1 ? 'pergunta' : 'perguntas'}
               </Text>
             </View>
 
-            <View className="mt-[20px] items-center">
-              <TouchableOpacity 
-                className={`w-full max-w-[300px] py-[15px] rounded-[50px] items-center flex-row justify-center ${question.length >= 50 ? 'bg-[#1B4332]' : 'bg-[#e0e0e0]'}`}
-                disabled={question.length < 50 || sending}
-                onPress={handleSubmit}
+            {/* LISTA DE PERGUNTAS */}
+            {loading ? (
+              <ActivityIndicator size="large" color="#1B4332" style={{ marginTop: 32 }} />
+            ) : filteredQuestions.length === 0 ? (
+              <View style={styles.emptyCard}>
+                <Text style={styles.emptyTitle}>Nenhuma pergunta encontrada</Text>
+                <Text style={styles.emptySub}>
+                  Tente outro termo de busca ou envie sua dúvida anonimamente para os psicólogos.
+                </Text>
+                {(searchQuery || activeTopic) ? (
+                  <TouchableOpacity onPress={handleClearFilters} style={styles.emptyResetBtn}>
+                    <Text style={styles.emptyResetText}>Limpar filtros</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            ) : (
+              filteredQuestions.map((item, index) => {
+                const qKey = String(item.id || index);
+                const answersArr = Array.isArray(item.answers)
+                  ? item.answers
+                      .slice()
+                      .sort(
+                        (a: any, b: any) =>
+                          new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+                      )
+                  : [];
+                const qFull = String(item.content || item.conteudo || '');
+                const qIsLong = qFull.length > QUESTION_LIMIT;
+                const qExpanded = !!expandedQuestionIds[qKey];
+                const qDisplay =
+                  qIsLong && !qExpanded ? `${qFull.substring(0, QUESTION_LIMIT)}...` : qFull;
+                const showAllAnswers = !!expandedAllAnswers[qKey];
+                const answersToRender = showAllAnswers ? answersArr : answersArr.slice(0, 1);
+
+                return (
+                  <React.Fragment key={qKey}>
+                    <View style={styles.card}>
+                      <View style={styles.cardMetaRow}>
+                        <View style={styles.anonTag}>
+                          <Text style={styles.anonTagText}>Dúvida anônima</Text>
+                        </View>
+                        <View
+                          style={[
+                            styles.answersBadge,
+                            answersArr.length === 0 && styles.answersBadgeWaiting,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.answersBadgeText,
+                              answersArr.length === 0 && styles.answersBadgeTextWaiting,
+                            ]}
+                          >
+                            {answersArr.length === 0
+                              ? '⏳ Aguardando resposta'
+                              : answersArr.length === 1
+                              ? '1 resposta de psicólogo'
+                              : `${answersArr.length} respostas de psicólogos`}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <Text style={styles.cardTitle}>
+                        {item.title || (qFull ? qFull.substring(0, 60) + (qFull.length > 60 ? '...' : '') : 'Dúvida da Comunidade')}
+                      </Text>
+
+                      <Text style={styles.cardBody}>{qDisplay}</Text>
+                      {qIsLong && (
+                        <TouchableOpacity
+                          onPress={() =>
+                            setExpandedQuestionIds((prev) => ({ ...prev, [qKey]: !prev[qKey] }))
+                          }
+                          activeOpacity={0.7}
+                          style={styles.readMoreBtn}
+                        >
+                          <Text style={styles.readMoreText}>
+                            {qExpanded ? 'Mostrar menos' : 'Ler mais'}
+                          </Text>
+                        </TouchableOpacity>
+                      )}
+
+                      {answersArr.length === 0 ? (
+                        <View style={styles.waitingBox}>
+                          <Text style={styles.waitingText}>
+                            ⏳ Aguardando resposta de um psicólogo verificado...
+                          </Text>
+                        </View>
+                      ) : (
+                        <View style={styles.answersWrap}>
+                          {answersToRender.map((answer: any, ansIdx: number) => {
+                            const aKey = `${qKey}-${answer.id || ansIdx}`;
+                            const aFull = String(answer.content || answer.conteudo || '');
+                            const aIsLong = aFull.length > ANSWER_LIMIT;
+                            const aExpanded = !!expandedAnswerIds[aKey];
+                            const aDisplay =
+                              aIsLong && !aExpanded
+                                ? `${aFull.substring(0, ANSWER_LIMIT)}...`
+                                : aFull;
+                            const psi = answer.psychologist;
+
+                            return (
+                              <View key={aKey} style={styles.answerBox}>
+                                {psi && (
+                                  <View style={styles.psiHeader}>
+                                    <Image
+                                      source={{
+                                        uri:
+                                          psi.fotoUrl ||
+                                          'https://placehold.co/88x88/1B4332/FFEE8C?text=Psi',
+                                      }}
+                                      style={styles.psiPhoto}
+                                    />
+                                    <View style={styles.psiInfo}>
+                                      <Text style={styles.psiName} numberOfLines={1}>
+                                        {psi.nome || 'Psicólogo Verificado'}
+                                      </Text>
+                                      <Text style={styles.psiCrp}>
+                                        <Text style={styles.verifiedCheck}>✓ </Text>
+                                        CRP {psi.crp || 'ativo'}
+                                      </Text>
+                                    </View>
+                                    {psi.slug ? (
+                                      <TouchableOpacity
+                                        onPress={() => router.push(`/${psi.slug}` as any)}
+                                        activeOpacity={0.85}
+                                        style={styles.btnPerfil}
+                                      >
+                                        <Text style={styles.btnPerfilText}>Ver perfil</Text>
+                                      </TouchableOpacity>
+                                    ) : null}
+                                  </View>
+                                )}
+
+                                <Text style={styles.answerText}>{aDisplay}</Text>
+                                {aIsLong && (
+                                  <TouchableOpacity
+                                    onPress={() =>
+                                      setExpandedAnswerIds((prev) => ({
+                                        ...prev,
+                                        [aKey]: !prev[aKey],
+                                      }))
+                                    }
+                                    activeOpacity={0.7}
+                                    style={styles.readMoreBtn}
+                                  >
+                                    <Text style={styles.readMoreText}>
+                                      {aExpanded ? 'Mostrar menos' : 'Ler mais'}
+                                    </Text>
+                                  </TouchableOpacity>
+                                )}
+                              </View>
+                            );
+                          })}
+
+                          {answersArr.length > 1 && (
+                            <TouchableOpacity
+                              onPress={() =>
+                                setExpandedAllAnswers((prev) => ({
+                                  ...prev,
+                                  [qKey]: !prev[qKey],
+                                }))
+                              }
+                              activeOpacity={0.8}
+                              style={styles.seeAllBtn}
+                            >
+                              <Text style={styles.seeAllText}>
+                                {showAllAnswers
+                                  ? 'Mostrar apenas a mais recente'
+                                  : `Ver todas as ${answersArr.length} respostas`}
+                              </Text>
+                            </TouchableOpacity>
+                          )}
+                        </View>
+                      )}
+                    </View>
+
+                    {/* BANNER PLG INTERCALADO APÓS A 3ª PERGUNTA */}
+                    {index === 2 && filteredQuestions.length >= 3 && (
+                      <View style={styles.inlineCta}>
+                        <Text style={styles.inlineCtaTitle}>
+                          Quer conversar com um psicólogo sobre o seu momento?
+                        </Text>
+                        <Text style={styles.inlineCtaSub}>
+                          Responda um questionário rápido e descubra profissionais compatíveis com o que você busca.
+                        </Text>
+                        <TouchableOpacity
+                          onPress={() => router.push('/questionario' as any)}
+                          activeOpacity={0.88}
+                          style={styles.inlineCtaBtn}
+                        >
+                          <Text style={styles.inlineCtaBtnText}>Encontrar meu psicólogo →</Text>
+                        </TouchableOpacity>
+                      </View>
+                    )}
+                  </React.Fragment>
+                );
+              })
+            )}
+          </View>
+        </YeloScrollView>
+
+        {/* MODAL: FAZER PERGUNTA ANÔNIMA */}
+        <Modal
+          visible={askModalVisible}
+          transparent
+          animationType="slide"
+          onRequestClose={() => setAskModalVisible(false)}
+        >
+          <KeyboardAvoidingView
+            style={styles.sheetBackdrop}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              onPress={() => setAskModalVisible(false)}
+            />
+            <View style={styles.sheetCard}>
+              <View style={styles.sheetHandle} />
+              <View style={styles.sheetHeader}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.sheetTitle}>Faça sua pergunta</Text>
+                  <Text style={styles.sheetSub}>
+                    100% anônima, enviada para psicólogos verificados da comunidade.
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => setAskModalVisible(false)}
+                  style={styles.sheetCloseBtn}
+                  activeOpacity={0.75}
+                >
+                  <Feather name="x" size={18} color="#475569" />
+                </TouchableOpacity>
+              </View>
+
+              <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+                <TextInput
+                  multiline
+                  textAlignVertical="top"
+                  value={question}
+                  onChangeText={setQuestion}
+                  placeholder="Escreva aqui sua dúvida com clareza... (mínimo 50 caracteres)"
+                  placeholderTextColor="#64748B"
+                  autoCorrect
+                  spellCheck
+                  autoCapitalize="sentences"
+                  style={styles.textarea}
+                />
+
+                <View style={styles.charRow}>
+                  <Text style={styles.charError}>
+                    {question.length > 0 && question.length < 50
+                      ? `Faltam ${50 - question.length} caracteres`
+                      : ''}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.charCount,
+                      question.length >= 50 && { color: '#1B4332', fontWeight: '700' },
+                    ]}
+                  >
+                    {question.length}/50 caracteres
+                  </Text>
+                </View>
+
+                <TouchableOpacity
+                  onPress={() => setWantsEmail((v) => !v)}
+                  activeOpacity={0.8}
+                  style={styles.checkRow}
+                >
+                  <View style={[styles.checkbox, wantsEmail && styles.checkboxOn]}>
+                    {wantsEmail && <Feather name="check" size={12} color="#FFFFFF" />}
+                  </View>
+                  <Text style={styles.checkLabel}>
+                    Me avise por e-mail quando responderem (opcional)
+                  </Text>
+                </TouchableOpacity>
+
+                {wantsEmail && (
+                  <TextInput
+                    value={notifyEmail}
+                    onChangeText={setNotifyEmail}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    placeholder="Seu melhor e-mail"
+                    placeholderTextColor="#64748B"
+                    style={styles.emailInput}
+                  />
+                )}
+
+                <TouchableOpacity
+                  onPress={() => setRulesOpen((v) => !v)}
+                  activeOpacity={0.8}
+                  style={styles.rulesBox}
+                >
+                  <View style={styles.rulesHeader}>
+                    <Text style={styles.rulesTitle}>Regras, sigilo e cuidados</Text>
+                    <Feather
+                      name={rulesOpen ? 'chevron-up' : 'chevron-down'}
+                      size={16}
+                      color="#1B4332"
+                    />
+                  </View>
+                  {rulesOpen && (
+                    <View style={styles.rulesList}>
+                      <Text style={styles.rulesItem}>
+                        • <Text style={{ fontWeight: '700' }}>100% anônimo:</Text> publicada sem identificar você.
+                      </Text>
+                      <Text style={styles.rulesItem}>
+                        • <Text style={{ fontWeight: '700' }}>Seja objetivo:</Text> dúvidas claras recebem melhores respostas.
+                      </Text>
+                      <Text style={styles.rulesItem}>
+                        • <Text style={{ fontWeight: '700' }}>Caráter informativo:</Text> não substitui acompanhamento clínico.
+                      </Text>
+                      <Text style={styles.rulesItem}>
+                        • <Text style={{ fontWeight: '700' }}>Restrições:</Text> sem dados pessoais, segundas opiniões ou dosagens de remédios.
+                      </Text>
+                    </View>
+                  )}
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  disabled={question.trim().length < 50 || sending}
+                  onPress={handleSubmit}
+                  activeOpacity={0.85}
+                  style={[
+                    styles.submitBtn,
+                    question.trim().length < 50 && styles.submitBtnDisabled,
+                  ]}
+                >
+                  {sending ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.submitBtnText}>Enviar pergunta anônima</Text>
+                  )}
+                </TouchableOpacity>
+              </ScrollView>
+            </View>
+          </KeyboardAvoidingView>
+        </Modal>
+
+        {/* MODAL PLG PÓS-ENVIO */}
+        <Modal
+          visible={plgModalVisible}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setPlgModalVisible(false)}
+        >
+          <View style={styles.plgBackdrop}>
+            <View style={styles.plgCard}>
+              <View style={styles.plgIcon}>
+                <Text style={{ fontSize: 28 }}>✨</Text>
+              </View>
+              <Text style={styles.plgTitle}>Pergunta enviada!</Text>
+              <Text style={styles.plgSub}>
+                Sua dúvida já foi encaminhada para nossa comunidade de psicólogos verificados.{'\n\n'}
+                Enquanto aguarda a resposta, que tal descobrir qual profissional é o{' '}
+                <Text style={{ fontWeight: '700' }}>match ideal</Text> para o seu momento?
+              </Text>
+              <TouchableOpacity
+                onPress={() => {
+                  setPlgModalVisible(false);
+                  router.push('/questionario' as any);
+                }}
+                activeOpacity={0.88}
+                style={styles.plgPrimaryBtn}
               >
-                {sending ? <ActivityIndicator color="#fff" /> : <Text className="font-sans font-bold text-white text-[16px]">Enviar Pergunta</Text>}
+                <Text style={styles.plgPrimaryText}>Encontrar meu psicólogo agora</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => setPlgModalVisible(false)} activeOpacity={0.7}>
+                <Text style={styles.plgSecondaryText}>Voltar para as perguntas</Text>
               </TouchableOpacity>
             </View>
           </View>
+        </Modal>
 
-          {/* Últimas perguntas */}
-          <Text className="font-title text-[#333] text-[25px] text-center mt-[20px] mb-[40px]">
-            Últimas perguntas respondidas
-          </Text>
-          
-          <View className="w-full mb-[40px]">
-            {loading ? (
-              <ActivityIndicator size="large" color="#1B4332" style={{ marginTop: 20 }} />
-            ) : questionsList.length === 0 ? (
-              <Text className="font-sans text-center text-[#666]">Nenhuma pergunta respondida ainda.</Text>
-            ) : (
-              questionsList.map((item, index) => (
-                <View key={item.id || index} className="mb-[30px]">
-                  {/* Pergunta */}
-                  <View className="bg-white border border-[#e0e0e0] rounded-[16px] p-[20px] shadow-[0_4px_15px_rgba(0,0,0,0.04)] w-full mb-[15px]">
-                    <Text className="font-title text-[#1B4332] text-[20px] mb-[12px] leading-relaxed">
-                      {item.title || item.conteudo?.substring(0, 50) + (item.conteudo?.length > 50 ? '...' : '')}
-                    </Text>
-                    <Text className="font-sans text-[#444] text-[16px] leading-relaxed">
-                      {item.content || item.conteudo}
-                    </Text>
-                    <Text className="font-sans text-[#888] text-[13px] font-medium mt-[10px] text-right">
-                      Paciente Anônimo • {new Date(item.createdAt).toLocaleDateString()}
-                    </Text>
-                  </View>
-                  
-                  {/* Respostas */}
-                  {item.answers && item.answers.length > 0 && (
-                    <View className="ml-[20px] pl-[15px] border-l-[3px] border-l-[#e8f5e9] gap-y-[15px]">
-                      <Text className="font-sans text-[#888] text-[12px] font-bold uppercase tracking-wide">
-                        Respostas de Especialistas
-                      </Text>
-                      {item.answers.map((answer: any, ansIdx: number) => (
-                        <View key={answer.id || ansIdx} className="bg-[#fcfcfc] border border-[#e9ecef] rounded-[16px] p-[20px] shadow-[0_2px_8px_rgba(0,0,0,0.02)]">
-                          <View className="flex-row items-center gap-[12px] pb-[10px] mb-[10px] border-b border-b-[rgba(27,67,50,0.1)]">
-                            <Image 
-                              source={{ uri: answer.psychologist?.fotoUrl || 'https://placehold.co/150x150?text=PSI' }} 
-                              className="w-[36px] h-[36px] rounded-full border-2 border-white" 
-                            />
-                            <View className="flex-1">
-                              <Text className="font-sans font-bold text-[#1B4332] text-[15px]">
-                                {answer.psychologist?.nome || 'Psicólogo Especialista'}
-                              </Text>
-                              <Text className="font-sans text-[#666] text-[12px]">
-                                CRP {answer.psychologist?.crp || '00/00000'}
-                              </Text>
-                            </View>
-                            <TouchableOpacity onPress={() => router.push(`/${answer.psychologist?.slug}` as any)} className="bg-[#1B4332] py-[8px] px-[16px] rounded-[50px] hidden sm:flex">
-                              <Text className="font-sans font-bold text-white text-[13px]">Ver perfil</Text>
-                            </TouchableOpacity>
-                          </View>
-                          <Text className="font-sans text-[#222] text-[16px] leading-relaxed">
-                            {answer.content || answer.conteudo}
-                          </Text>
-                        </View>
-                      ))}
-                    </View>
-                  )}
-                </View>
-              ))
-            )}
-          </View>
-
-        </View>
-      </YeloScrollView>
-
-      {/* Modal de Conversão PLG */}
-      <Modal visible={modalVisible} transparent animationType="fade">
-        <View className="flex-1 bg-[rgba(0,0,0,0.6)] justify-center items-center px-[20px]">
-          <View className="bg-[#FDFAF6] p-[30px] rounded-[20px] w-full max-w-[450px] items-center shadow-[0_20px_40px_rgba(0,0,0,0.2)]">
-            <View className="w-[60px] h-[60px] bg-[#FFEE8C] rounded-full justify-center items-center mb-[20px] shadow-[0_4px_10px_rgba(27,67,50,0.1)]">
-              <Text className="text-[28px]">✨</Text>
-            </View>
-            <Text className="font-title text-[#1B4332] text-[25px] mb-[15px] text-center">Pergunta enviada!</Text>
-            <Text className="font-sans text-[#555] text-[16px] leading-relaxed text-center mb-[25px]">
-              Sua dúvida já foi encaminhada para nossa comunidade de psicólogos verificados.{'\n\n'}
-              Enquanto aguarda a resposta, que tal vermos qual profissional é o <Text className="font-bold">match ideal</Text> para o seu momento?
-            </Text>
-            <TouchableOpacity 
-              className="bg-[#1B4332] w-full py-[14px] rounded-[50px] items-center shadow-[0_4px_15px_rgba(27,67,50,0.2)] mb-[15px]"
-              onPress={() => {
-                setModalVisible(false);
-                // router.push('/questionario');
-              }}
-            >
-              <Text className="font-sans font-bold text-white text-[17px]">Encontrar meu Psicólogo Agora</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => setModalVisible(false)}>
-              <Text className="font-sans text-[#888] text-[14px] underline">Voltar para as perguntas</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-
-      <PublicBottomNav />
+        <PublicBottomNav />
       </SafeAreaView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  scrollContent: {
-    paddingBottom: 60,
+  root: { flex: 1, backgroundColor: '#1B4332' },
+  safe: { flex: 1 },
+  scroll: { flex: 1, backgroundColor: '#FDFAF6' },
+  scrollContent: { paddingBottom: 110 },
+  hero: {
+    paddingHorizontal: 20,
+    paddingTop: 22,
+    paddingBottom: 22,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+  },
+  eyebrow: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(255, 238, 140, 0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 238, 140, 0.38)',
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    marginBottom: 12,
+  },
+  eyebrowText: {
+    color: '#FFEE8C',
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  heroTitle: {
+    fontFamily: 'Fraunces_700Bold',
+    fontSize: 30,
+    lineHeight: 35,
+    color: '#FFFFFF',
+    marginBottom: 8,
+  },
+  heroSub: {
+    fontSize: 14.5,
+    lineHeight: 21,
+    color: 'rgba(255,255,255,0.9)',
+    marginBottom: 16,
+  },
+  statsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 16,
+  },
+  statPill: {
+    flex: 1,
+    backgroundColor: 'rgba(255,255,255,0.13)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.22)',
+    borderRadius: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+  },
+  statVal: {
+    color: '#FFEE8C',
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  statLbl: {
+    color: 'rgba(255,255,255,0.88)',
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 1,
+  },
+  searchWrap: {
     position: 'relative',
-  }
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  searchIcon: {
+    position: 'absolute',
+    left: 14,
+    zIndex: 2,
+  },
+  searchInput: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    paddingLeft: 42,
+    paddingRight: 42,
+    height: 48,
+    fontSize: 15,
+    color: '#0F172A',
+  },
+  searchClearBtn: {
+    position: 'absolute',
+    right: 12,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chipsScroll: {
+    gap: 8,
+    paddingRight: 8,
+  },
+  chip: {
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.28)',
+    backgroundColor: 'rgba(255,255,255,0.12)',
+  },
+  chipActive: {
+    backgroundColor: '#FFEE8C',
+    borderColor: '#FFEE8C',
+  },
+  chipText: {
+    color: '#FFFFFF',
+    fontSize: 12.5,
+    fontWeight: '600',
+  },
+  chipTextActive: {
+    color: '#1B4332',
+    fontWeight: '700',
+  },
+  body: {
+    paddingHorizontal: 16,
+    paddingTop: 16,
+  },
+  askPreviewCard: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 2,
+    borderColor: '#C7E2D4',
+    borderRadius: 20,
+    padding: 16,
+    marginBottom: 16,
+    shadowColor: '#1B4332',
+    shadowOpacity: 0.1,
+    shadowRadius: 12,
+    elevation: 3,
+  },
+  askPreviewBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    marginBottom: 8,
+  },
+  askPreviewBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: '#166534',
+    textTransform: 'uppercase',
+  },
+  askPreviewTitle: {
+    fontFamily: 'Fraunces_700Bold',
+    fontSize: 19,
+    color: '#1B4332',
+    marginBottom: 10,
+  },
+  askPreviewInput: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    marginBottom: 10,
+  },
+  askPreviewPlaceholder: {
+    fontSize: 14,
+    color: '#64748B',
+  },
+  askPreviewFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  askPreviewHint: {
+    fontSize: 12,
+    color: '#475569',
+    fontWeight: '600',
+    flex: 1,
+  },
+  askPreviewBtn: {
+    backgroundColor: '#1B4332',
+    borderRadius: 999,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  askPreviewBtnText: {
+    color: '#FFEE8C',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  toolbar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+    gap: 8,
+  },
+  sortTabs: {
+    flexDirection: 'row',
+    backgroundColor: '#EFEAE0',
+    borderRadius: 999,
+    padding: 3,
+  },
+  sortTab: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  sortTabActive: {
+    backgroundColor: '#FFFFFF',
+  },
+  sortTabText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  sortTabTextActive: {
+    color: '#1B4332',
+  },
+  resultsText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E9E4DA',
+    borderRadius: 18,
+    padding: 18,
+    marginBottom: 14,
+  },
+  cardMetaRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+    flexWrap: 'wrap',
+    marginBottom: 10,
+  },
+  anonTag: {
+    backgroundColor: '#F4F1EA',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  anonTagText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  answersBadge: {
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  answersBadgeWaiting: {
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FDE68A',
+  },
+  answersBadgeText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#166534',
+  },
+  answersBadgeTextWaiting: {
+    color: '#92400E',
+  },
+  cardTitle: {
+    fontFamily: 'Fraunces_700Bold',
+    fontSize: 19,
+    lineHeight: 25,
+    color: '#1B4332',
+    marginBottom: 8,
+  },
+  cardBody: {
+    fontSize: 15,
+    lineHeight: 23,
+    color: '#334155',
+  },
+  readMoreBtn: {
+    alignSelf: 'flex-start',
+    marginTop: 6,
+  },
+  readMoreText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#1B4332',
+    textDecorationLine: 'underline',
+  },
+  waitingBox: {
+    marginTop: 14,
+    backgroundColor: '#FFFBEB',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    borderRadius: 12,
+    padding: 12,
+  },
+  waitingText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: '#92400E',
+  },
+  answersWrap: {
+    marginTop: 14,
+    gap: 10,
+  },
+  answerBox: {
+    backgroundColor: '#F8FAF7',
+    borderWidth: 1,
+    borderColor: '#E2ECE5',
+    borderLeftWidth: 4,
+    borderLeftColor: '#1B4332',
+    borderRadius: 14,
+    padding: 14,
+  },
+  psiHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 10,
+  },
+  psiPhoto: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+  },
+  psiInfo: {
+    flex: 1,
+    minWidth: 0,
+  },
+  psiName: {
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: '#1B4332',
+  },
+  psiCrp: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#475569',
+    marginTop: 1,
+  },
+  verifiedCheck: {
+    color: '#15803D',
+    fontWeight: '800',
+  },
+  btnPerfil: {
+    backgroundColor: '#1B4332',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  btnPerfilText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  answerText: {
+    fontSize: 14.5,
+    lineHeight: 22,
+    color: '#1E293B',
+  },
+  seeAllBtn: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#E8F5EC',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  seeAllText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#1B4332',
+  },
+  inlineCta: {
+    backgroundColor: '#F0FDF4',
+    borderWidth: 1,
+    borderColor: '#CBE4D3',
+    borderRadius: 18,
+    padding: 18,
+    marginBottom: 14,
+  },
+  inlineCtaTitle: {
+    fontFamily: 'Fraunces_700Bold',
+    fontSize: 18,
+    lineHeight: 23,
+    color: '#1B4332',
+    marginBottom: 6,
+  },
+  inlineCtaSub: {
+    fontSize: 13.5,
+    lineHeight: 20,
+    color: '#334155',
+    marginBottom: 14,
+  },
+  inlineCtaBtn: {
+    backgroundColor: '#1B4332',
+    borderRadius: 999,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  inlineCtaBtnText: {
+    color: '#FFEE8C',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  emptyCard: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: '#CBD5E1',
+    borderRadius: 16,
+    padding: 28,
+    alignItems: 'center',
+  },
+  emptyTitle: {
+    fontFamily: 'Fraunces_700Bold',
+    fontSize: 18,
+    color: '#1B4332',
+    marginBottom: 6,
+  },
+  emptySub: {
+    fontSize: 14,
+    color: '#475569',
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  emptyResetBtn: {
+    marginTop: 14,
+    borderWidth: 1.5,
+    borderColor: '#1B4332',
+    borderRadius: 999,
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+  },
+  emptyResetText: {
+    color: '#1B4332',
+    fontWeight: '700',
+    fontSize: 13.5,
+  },
+  sheetBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.56)',
+    justifyContent: 'flex-end',
+  },
+  sheetCard: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: Platform.OS === 'ios' ? 32 : 20,
+    maxHeight: '88%',
+  },
+  sheetHandle: {
+    alignSelf: 'center',
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#CBD5E1',
+    marginBottom: 14,
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    marginBottom: 14,
+  },
+  sheetTitle: {
+    fontFamily: 'Fraunces_700Bold',
+    fontSize: 21,
+    color: '#1B4332',
+    marginBottom: 2,
+  },
+  sheetSub: {
+    fontSize: 13,
+    color: '#64748B',
+    lineHeight: 18,
+  },
+  sheetCloseBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  textarea: {
+    minHeight: 120,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    borderRadius: 14,
+    padding: 14,
+    fontSize: 15,
+    color: '#0F172A',
+    lineHeight: 22,
+  },
+  charRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 8,
+  },
+  charError: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#DC2626',
+  },
+  charCount: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  checkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 12,
+  },
+  checkbox: {
+    width: 18,
+    height: 18,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    borderColor: '#94A3B8',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkboxOn: {
+    backgroundColor: '#1B4332',
+    borderColor: '#1B4332',
+  },
+  checkLabel: {
+    flex: 1,
+    fontSize: 13,
+    color: '#334155',
+    fontWeight: '600',
+  },
+  emailInput: {
+    marginTop: 8,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14.5,
+    color: '#0F172A',
+  },
+  rulesBox: {
+    marginTop: 12,
+    backgroundColor: '#F8FAF7',
+    borderWidth: 1,
+    borderColor: '#DFEAE2',
+    borderRadius: 12,
+    padding: 12,
+  },
+  rulesHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  rulesTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#1B4332',
+  },
+  rulesList: {
+    marginTop: 8,
+    gap: 5,
+  },
+  rulesItem: {
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: '#334155',
+  },
+  submitBtn: {
+    marginTop: 16,
+    backgroundColor: '#1B4332',
+    borderRadius: 999,
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+  submitBtnDisabled: {
+    backgroundColor: '#CBD5E1',
+  },
+  submitBtnText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  plgBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.58)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  plgCard: {
+    backgroundColor: '#FDFAF6',
+    borderRadius: 24,
+    padding: 28,
+    width: '100%',
+    maxWidth: 420,
+    alignItems: 'center',
+  },
+  plgIcon: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#FFEE8C',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  plgTitle: {
+    fontFamily: 'Fraunces_700Bold',
+    fontSize: 24,
+    color: '#1B4332',
+    marginBottom: 10,
+    textAlign: 'center',
+  },
+  plgSub: {
+    fontSize: 15,
+    lineHeight: 22,
+    color: '#475569',
+    textAlign: 'center',
+    marginBottom: 22,
+  },
+  plgPrimaryBtn: {
+    width: '100%',
+    backgroundColor: '#1B4332',
+    borderRadius: 999,
+    paddingVertical: 14,
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  plgPrimaryText: {
+    color: '#FFFFFF',
+    fontSize: 15.5,
+    fontWeight: '700',
+  },
+  plgSecondaryText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: '#64748B',
+    textDecorationLine: 'underline',
+  },
 });

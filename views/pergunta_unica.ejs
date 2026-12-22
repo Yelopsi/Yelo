@@ -60,117 +60,818 @@
     </script>
 
     <%- include('partials/head') %>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600;700&family=Mulish:wght@400;500;600&display=swap" rel="stylesheet">
     <style>
-        :root {
-            --fonte-titulo: 'Lora', serif;
-            --fonte-corpo: 'Mulish', sans-serif;
+        body {
+            background-color: #FDFAF6;
+            color: #1E293B;
+            font-family: var(--font-principal);
         }
-        body { font-family: var(--fonte-corpo); background-color: #fdfaf6; }
-        h1, h2, h3 { font-family: var(--fonte-titulo); font-weight: 600; color: #1B4332; }
-        
-        .qna-single-container { max-width: 800px; margin: 120px auto 60px; padding: 0 20px; min-height: 60vh; }
-        .question-box { background: #fff; padding: 30px; border-radius: 16px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin-bottom: 40px; border: 1px solid #eee; }
-        .question-box h1 { font-size: 1.8rem; margin-top: 0; margin-bottom: 15px; line-height: 1.3; }
-        .question-box p { font-size: 1.1rem; line-height: 1.6; color: #444; white-space: pre-wrap; margin: 0; }
-        .question-author { text-align: right; font-size: 0.85rem; color: #888; margin-top: 20px; font-style: italic; }
-        
-        .answer-box { background: #E6F4F1; padding: 25px; border-radius: 16px; margin-bottom: 20px; border-left: 4px solid #1B4332; }
-        .psy-header { display: flex; align-items: center; gap: 15px; margin-bottom: 15px; flex-wrap: wrap; }
-        .psy-header img { width: 50px; height: 50px; border-radius: 50%; object-fit: cover; background: #fff; border: 2px solid #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
-        .psy-info h4 { margin: 0; font-size: 1.1rem; color: #1B4332; }
-        .psy-info span { font-size: 0.85rem; color: #555; }
-        .answer-content { font-size: 1.05rem; line-height: 1.6; color: #333; white-space: pre-wrap; margin: 0; }
-        .btn-ver-perfil { padding: 8px 18px; background: #fff; border: 1px solid #1B4332; color: #1B4332; border-radius: 50px; text-decoration: none; font-size: 0.85rem; font-weight: bold; transition: 0.2s; margin-left: auto; white-space: nowrap; }
-        .btn-ver-perfil:hover { background: #1B4332; color: #fff; }
-        
-        @media (max-width: 600px) {
-            .btn-ver-perfil { margin-left: 0; width: 100%; text-align: center; margin-top: 10px; }
+
+        .yqas-main {
+            padding-top: 124px;
+            padding-bottom: 68px;
+            min-height: 100vh;
+            background: #FDFAF6;
+        }
+
+        .yqas-shell {
+            max-width: 1380px;
+            margin: 0 auto;
+            padding: 0 28px;
+            box-sizing: border-box;
+        }
+
+        /* BARRA SUPERIOR / BREADCRUMB */
+        .yqas-topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 14px;
+            margin-bottom: 24px;
+        }
+
+        .yqas-back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 9px 18px;
+            border-radius: 999px;
+            background: #FFFFFF;
+            border: 1px solid #DCEBE4;
+            color: #1B4332 !important;
+            text-decoration: none;
+            font-size: 0.9rem;
+            font-weight: 700;
+            box-shadow: 0 4px 12px -8px rgba(27, 67, 50, 0.25);
+            transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+        }
+
+        .yqas-back-link:hover {
+            background: #F0F7F4;
+            border-color: #1B4332;
+            transform: translateX(-2px);
+        }
+
+        .yqas-breadcrumb {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.85rem;
+            color: #64748B;
+            font-weight: 500;
+        }
+
+        .yqas-breadcrumb a {
+            color: #1B4332;
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        .yqas-breadcrumb a:hover {
+            text-decoration: underline;
+        }
+
+        .yqas-breadcrumb-sep {
+            color: #94A3B8;
+        }
+
+        /* GRID HORIZONTAL 2 COLUNAS NO DESKTOP */
+        .yqas-layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 370px;
+            gap: 30px;
+            align-items: start;
+        }
+
+        .yqas-primary {
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 28px;
+        }
+
+        /* CARD DA PERGUNTA */
+        .yqas-question-card {
+            background: #FFFFFF;
+            border: 1px solid #E5E7EB;
+            border-top: 4px solid #1B4332;
+            border-radius: 22px;
+            padding: 32px 36px;
+            box-shadow: 0 12px 32px -18px rgba(27, 67, 50, 0.16);
+        }
+
+        .yqas-meta-row {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 18px;
+        }
+
+        .yqas-anon-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 12px;
+            border-radius: 999px;
+            background: #F0F7F4;
+            border: 1px solid #D3E8DD;
+            color: #1B4332;
+            font-size: 0.8rem;
+            font-weight: 700;
+        }
+
+        .yqas-status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 12px;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            font-weight: 700;
+        }
+
+        .yqas-status-badge.is-answered {
+            background: #DCFCE7;
+            color: #166534;
+            border: 1px solid #BBF7D0;
+        }
+
+        .yqas-status-badge.is-waiting {
+            background: #FEF3C7;
+            color: #92400E;
+            border: 1px solid #FDE68A;
+        }
+
+        .yqas-date {
+            font-size: 0.82rem;
+            color: #64748B;
+            font-weight: 500;
+            margin-left: auto;
+        }
+
+        .yqas-question-title {
+            margin: 0 0 16px 0;
+            font-family: var(--font-titulos);
+            font-size: clamp(1.75rem, 2.7vw, 2.35rem);
+            line-height: 1.18;
+            font-weight: 700;
+            color: #1B4332;
+            letter-spacing: -0.015em;
+        }
+
+        .yqas-question-body {
+            margin: 0;
+            font-size: 1.06rem;
+            line-height: 1.72;
+            color: #334155;
+            white-space: pre-wrap;
+            overflow-wrap: break-word;
+        }
+
+        /* SEÇÃO DE RESPOSTAS */
+        .yqas-answers-section {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        .yqas-answers-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            padding: 0 4px;
+        }
+
+        .yqas-answers-heading {
+            margin: 0;
+            font-family: var(--font-titulos);
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: #1B4332;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .yqas-answers-count {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 28px;
+            height: 28px;
+            padding: 0 10px;
+            border-radius: 999px;
+            background: #1B4332;
+            color: #FFEE8C;
+            font-family: var(--font-principal);
+            font-size: 0.85rem;
+            font-weight: 800;
+        }
+
+        .yqas-answer-card {
+            background: #FFFFFF;
+            border: 1px solid #DCEBE4;
+            border-left: 4px solid #1B4332;
+            border-radius: 20px;
+            padding: 26px 30px;
+            box-shadow: 0 10px 26px -18px rgba(27, 67, 50, 0.16);
+            scroll-margin-top: 112px;
+        }
+
+        .yqas-psi-header {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            flex-wrap: wrap;
+            padding-bottom: 18px;
+            margin-bottom: 18px;
+            border-bottom: 1px solid #EEF2F0;
+        }
+
+        .yqas-psi-avatar {
+            width: 54px;
+            height: 54px;
+            border-radius: 50%;
+            object-fit: cover;
+            background: #F0F7F4;
+            border: 2px solid #DCEBE4;
+            flex-shrink: 0;
+        }
+
+        .yqas-psi-info {
+            min-width: 0;
+            flex: 1;
+        }
+
+        .yqas-psi-name {
+            margin: 0 0 4px 0;
+            font-family: var(--font-principal);
+            font-size: 1.06rem;
+            font-weight: 800;
+            color: #1B4332;
+            line-height: 1.25;
+        }
+
+        .yqas-psi-meta {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            font-size: 0.84rem;
+            color: #475569;
+            font-weight: 600;
+        }
+
+        .yqas-crp-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            color: #166534;
+        }
+
+        .yqas-verified-dot {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 17px;
+            height: 17px;
+            border-radius: 50%;
+            background: #1B4332;
+            color: #FFEE8C;
+            font-size: 0.68rem;
+            font-weight: 900;
+            flex-shrink: 0;
+        }
+
+        .yqas-psi-date {
+            color: #64748B;
+            font-weight: 500;
+            font-size: 0.8rem;
+        }
+
+        .yqas-btn-perfil {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 9px 18px;
+            border-radius: 999px;
+            background: #F4F9F6;
+            border: 1px solid #1B4332;
+            color: #1B4332 !important;
+            text-decoration: none;
+            font-size: 0.86rem;
+            font-weight: 700;
+            margin-left: auto;
+            white-space: nowrap;
+            transition: background 0.16s ease, color 0.16s ease, transform 0.16s ease;
+        }
+
+        .yqas-btn-perfil:hover {
+            background: #1B4332;
+            color: #FFFFFF !important;
+            transform: translateY(-1px);
+        }
+
+        .yqas-answer-body {
+            margin: 0;
+            font-size: 1.04rem;
+            line-height: 1.75;
+            color: #1E293B;
+            white-space: pre-wrap;
+            overflow-wrap: break-word;
+        }
+
+        /* ESTADO VAZIO (AGUARDANDO RESPOSTA) */
+        .yqas-empty-answers {
+            background: #FFFFFF;
+            border: 1px dashed #B7CFC3;
+            border-radius: 20px;
+            padding: 36px 28px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .yqas-empty-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            background: #FEF3C7;
+            font-size: 1.45rem;
+            margin-bottom: 4px;
+        }
+
+        .yqas-empty-answers h3 {
+            margin: 0;
+            font-family: var(--font-titulos);
+            font-size: 1.25rem;
+            color: #1B4332;
+        }
+
+        .yqas-empty-answers p {
+            margin: 0;
+            max-width: 520px;
+            font-size: 0.96rem;
+            line-height: 1.6;
+            color: #475569;
+        }
+
+        .yqas-empty-link {
+            margin-top: 8px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 10px 20px;
+            border-radius: 999px;
+            background: #F0F7F4;
+            border: 1px solid #C5DDD1;
+            color: #1B4332 !important;
+            text-decoration: none;
+            font-size: 0.88rem;
+            font-weight: 700;
+            transition: background 0.16s ease, border-color 0.16s ease;
+        }
+
+        .yqas-empty-link:hover {
+            background: #E2F1EA;
+            border-color: #1B4332;
+        }
+
+        /* SIDEBAR STICKY À DIREITA */
+        .yqas-sidebar {
+            position: sticky;
+            top: 108px;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        .yqas-match-card {
+            position: relative;
+            overflow: hidden;
+            background: linear-gradient(135deg, #1B4332 0%, #245741 58%, #2D6A4F 100%);
+            color: #FFFFFF;
+            border-radius: 22px;
+            padding: 28px 26px;
+            box-shadow: 0 18px 36px -18px rgba(27, 67, 50, 0.42);
+        }
+
+        .yqas-match-card::after {
+            content: '';
+            position: absolute;
+            right: -34px;
+            bottom: -34px;
+            width: 140px;
+            height: 140px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.05);
+            pointer-events: none;
+        }
+
+        .yqas-match-eyebrow {
+            display: inline-flex;
+            align-items: center;
+            padding: 5px 12px;
+            border-radius: 999px;
+            background: rgba(255, 238, 140, 0.18);
+            border: 1px solid rgba(255, 238, 140, 0.4);
+            color: #FFEE8C;
+            font-size: 0.74rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            margin-bottom: 14px;
+        }
+
+        .yqas-match-card h2 {
+            position: relative;
+            z-index: 1;
+            margin: 0 0 10px 0;
+            font-family: var(--font-titulos);
+            font-size: 1.42rem;
+            line-height: 1.24;
+            color: #FFFFFF;
+            font-weight: 700;
+        }
+
+        .yqas-match-desc {
+            position: relative;
+            z-index: 1;
+            margin: 0 0 20px 0;
+            font-size: 0.94rem;
+            line-height: 1.6;
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        .yqas-match-btn {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            box-sizing: border-box;
+            padding: 13px 20px;
+            border-radius: 999px;
+            background: #FFEE8C;
+            color: #1B4332 !important;
+            text-decoration: none;
+            font-size: 0.95rem;
+            font-weight: 800;
+            box-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.3);
+            transition: transform 0.16s ease, background 0.16s ease;
+        }
+
+        .yqas-match-btn:hover {
+            background: #FFF3AA;
+            transform: translateY(-1px);
+        }
+
+        .yqas-related-box {
+            position: relative;
+            z-index: 1;
+            margin-top: 20px;
+            padding-top: 16px;
+            border-top: 1px dashed rgba(255, 255, 255, 0.24);
+        }
+
+        .yqas-related-label {
+            display: block;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: #FFEE8C;
+            margin-bottom: 10px;
+        }
+
+        .yqas-related-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 7px;
+        }
+
+        .yqas-related-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 6px 12px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            color: #FFFFFF !important;
+            font-size: 0.8rem;
+            font-weight: 700;
+            text-decoration: none;
+            transition: background 0.16s ease, border-color 0.16s ease;
+        }
+
+        .yqas-related-pill:hover {
+            background: rgba(255, 255, 255, 0.22);
+            border-color: rgba(255, 238, 140, 0.65);
+        }
+
+        .yqas-match-foot {
+            position: relative;
+            z-index: 1;
+            margin: 16px 0 0 0;
+            font-size: 0.84rem;
+            line-height: 1.5;
+            color: rgba(255, 255, 255, 0.86);
+            text-align: center;
+        }
+
+        .yqas-match-foot a {
+            color: #FFEE8C !important;
+            font-weight: 700;
+            text-decoration: underline;
+        }
+
+        .yqas-ask-cta-card {
+            background: #FFFFFF;
+            border: 1px solid #DCEBE4;
+            border-radius: 20px;
+            padding: 24px;
+            box-shadow: 0 10px 24px -18px rgba(27, 67, 50, 0.16);
+        }
+
+        .yqas-ask-cta-card h3 {
+            margin: 0 0 8px 0;
+            font-family: var(--font-titulos);
+            font-size: 1.24rem;
+            line-height: 1.28;
+            color: #1B4332;
+        }
+
+        .yqas-ask-cta-card p {
+            margin: 0 0 16px 0;
+            font-size: 0.92rem;
+            line-height: 1.58;
+            color: #475569;
+        }
+
+        .yqas-ask-cta-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            box-sizing: border-box;
+            padding: 12px 18px;
+            border-radius: 999px;
+            background: #1B4332;
+            color: #FFFFFF !important;
+            text-decoration: none;
+            font-size: 0.92rem;
+            font-weight: 700;
+            transition: background 0.16s ease, transform 0.16s ease;
+        }
+
+        .yqas-ask-cta-btn:hover {
+            background: #245741;
+            transform: translateY(-1px);
+        }
+
+        .yqas-trust-card {
+            background: #F4F9F6;
+            border: 1px solid #DCEBE4;
+            border-radius: 18px;
+            padding: 18px 20px;
+            font-size: 0.85rem;
+            line-height: 1.58;
+            color: #334155;
+        }
+
+        .yqas-trust-card strong {
+            display: block;
+            color: #1B4332;
+            font-size: 0.88rem;
+            margin-bottom: 6px;
+        }
+
+        .yqas-trust-card a {
+            color: #1B4332;
+            font-weight: 700;
+            text-decoration: underline;
+        }
+
+        /* RESPONSIVIDADE */
+        @media (max-width: 1024px) {
+            .yqas-layout {
+                grid-template-columns: 1fr;
+                gap: 24px;
+            }
+
+            .yqas-sidebar {
+                position: static;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .yqas-main {
+                padding-top: 96px;
+                padding-bottom: 48px;
+            }
+
+            .yqas-shell {
+                padding: 0 16px;
+            }
+
+            .yqas-breadcrumb {
+                display: none;
+            }
+
+            .yqas-question-card,
+            .yqas-answer-card {
+                padding: 22px 18px;
+                border-radius: 18px;
+            }
+
+            .yqas-date {
+                margin-left: 0;
+                width: 100%;
+            }
+
+            .yqas-psi-header {
+                gap: 12px;
+            }
+
+            .yqas-btn-perfil {
+                width: 100%;
+                justify-content: center;
+                margin-left: 0;
+                margin-top: 8px;
+            }
+
+            .yqas-match-card {
+                padding: 24px 20px;
+            }
         }
     </style>
 </head>
 <body>
     <%- include('partials/header') %>
 
-    <main class="qna-single-container">
-        <a href="/comunidade" style="display: inline-flex; align-items: center; gap: 5px; color: #1B4332; text-decoration: none; font-weight: bold; margin-bottom: 20px;">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
-            Voltar para a Comunidade
-        </a>
+    <%
+      const answersList = Array.isArray(question.answers) ? question.answers : [];
+      const answersCount = answersList.length;
+      const formatPtDate = (value) => {
+        if (!value) return '';
+        const dt = new Date(value);
+        if (isNaN(dt.getTime())) return '';
+        return dt.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      };
+      const questionDate = formatPtDate(question.createdAt);
+      const campaignSlug = question.slug || question.id;
+    %>
 
-        <div class="question-box">
-            <h1><%= question.title || 'Dúvida Psicológica' %></h1>
-            <p><%= question.content %></p>
-            <div class="question-author">Enviado por: <%= question.Patient ? question.Patient.nome : 'Anônimo' %></div>
-        </div>
+    <main class="yqas-main">
+        <div class="yqas-shell">
 
-        <h3 style="margin-bottom: 20px;">Respostas dos Especialistas (<%= question.answers ? question.answers.length : 0 %>)</h3>
+            <div class="yqas-topbar">
+                <a href="/comunidade" class="yqas-back-link">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                    <span>Voltar para Perguntas e Respostas</span>
+                </a>
+                <nav class="yqas-breadcrumb" aria-label="Caminho da página">
+                    <a href="/comunidade">Comunidade</a>
+                    <span class="yqas-breadcrumb-sep" aria-hidden="true">/</span>
+                    <span>Pergunta</span>
+                </nav>
+            </div>
 
-        <% if (question.answers && question.answers.length > 0) { %>
-            <% question.answers.forEach(function(resposta) { %>
-                <div class="answer-box" id="resposta-<%= resposta.id %>">
-                    <div class="psy-header">
-                        <img src="<%= resposta.psychologist && resposta.psychologist.fotoUrl ? resposta.psychologist.fotoUrl : 'https://placehold.co/50x50/1B4332/FFFFFF?text=Psi' %>" alt="Foto Psicólogo">
-                        <div class="psy-info">
-                            <h4>Psi. <%= resposta.psychologist ? resposta.psychologist.nome : 'Especialista Yelo' %></h4>
-                            <span>CRP: <%= resposta.psychologist ? resposta.psychologist.crp : 'Verificado' %></span>
+            <div class="yqas-layout">
+                <!-- COLUNA PRINCIPAL -->
+                <div class="yqas-primary">
+                    <article class="yqas-question-card">
+                        <div class="yqas-meta-row">
+                            <span class="yqas-anon-badge">🔒 Dúvida anônima</span>
+                            <% if (answersCount > 0) { %>
+                                <span class="yqas-status-badge is-answered">
+                                    <%= answersCount %> <%= answersCount === 1 ? 'resposta de psicólogo' : 'respostas de psicólogos' %>
+                                </span>
+                            <% } else { %>
+                                <span class="yqas-status-badge is-waiting">⏳ Aguardando resposta</span>
+                            <% } %>
+                            <% if (questionDate) { %>
+                                <span class="yqas-date">Publicada em <%= questionDate %></span>
+                            <% } %>
                         </div>
-                        <% if (resposta.psychologist && resposta.psychologist.slug) { %>
-                            <a href="/<%= resposta.psychologist.slug %>?utm_source=qna_answer&utm_medium=verified_badge" class="btn-ver-perfil">Ver perfil profissional</a>
+
+                        <h1 class="yqas-question-title"><%= question.title || 'Dúvida Psicológica' %></h1>
+                        <p class="yqas-question-body"><%= (question.content || '').trim() %></p>
+                    </article>
+
+                    <section class="yqas-answers-section" aria-labelledby="yqas-answers-heading">
+                        <div class="yqas-answers-header">
+                            <h2 class="yqas-answers-heading" id="yqas-answers-heading">
+                                <span>Respostas de Psicólogos Verificados</span>
+                                <span class="yqas-answers-count"><%= answersCount %></span>
+                            </h2>
+                        </div>
+
+                        <% if (answersCount > 0) { %>
+                            <% answersList.forEach(function(resposta) { %>
+                                <% const ansDate = formatPtDate(resposta.createdAt); %>
+                                <article class="yqas-answer-card" id="resposta-<%= resposta.id %>">
+                                    <div class="yqas-psi-header">
+                                        <img
+                                            class="yqas-psi-avatar"
+                                            src="<%= resposta.psychologist && resposta.psychologist.fotoUrl ? resposta.psychologist.fotoUrl : 'https://placehold.co/108x108/1B4332/FFEE8C?text=Psi' %>"
+                                            alt="Foto de <%= resposta.psychologist ? resposta.psychologist.nome : 'Especialista Yelo' %>"
+                                        >
+                                        <div class="yqas-psi-info">
+                                            <h3 class="yqas-psi-name">Psi. <%= resposta.psychologist ? resposta.psychologist.nome : 'Especialista Yelo' %></h3>
+                                            <div class="yqas-psi-meta">
+                                                <span class="yqas-crp-badge">
+                                                    <span class="yqas-verified-dot" aria-hidden="true">✓</span>
+                                                    <span>CRP <%= resposta.psychologist && resposta.psychologist.crp ? resposta.psychologist.crp : 'Verificado' %></span>
+                                                </span>
+                                                <% if (ansDate) { %>
+                                                    <span class="yqas-psi-date">• <%= ansDate %></span>
+                                                <% } %>
+                                            </div>
+                                        </div>
+                                        <% if (resposta.psychologist && resposta.psychologist.slug) { %>
+                                            <a href="/<%= resposta.psychologist.slug %>?utm_source=qna_answer&utm_medium=verified_badge" class="yqas-btn-perfil">
+                                                <span>Ver perfil profissional</span>
+                                                <span aria-hidden="true">→</span>
+                                            </a>
+                                        <% } %>
+                                    </div>
+                                    <p class="yqas-answer-body"><%= (resposta.content || '').trim() %></p>
+                                </article>
+                            <% }); %>
+                        <% } else { %>
+                            <div class="yqas-empty-answers">
+                                <span class="yqas-empty-icon" aria-hidden="true">⏳</span>
+                                <h3>Aguardando resposta dos especialistas</h3>
+                                <p>Esta pergunta já está visível para os psicólogos verificados da comunidade Yelo. Assim que um profissional enviar uma orientação, ela aparecerá aqui.</p>
+                                <a href="/comunidade" class="yqas-empty-link">Explorar outras perguntas respondidas →</a>
+                            </div>
                         <% } %>
-                    </div>
-                    <div class="answer-content"><p><%= resposta.content %></p></div>
+                    </section>
                 </div>
-            <% }); %>
-        <% } else { %>
-            <div style="text-align: center; padding: 40px; background: #fff; border-radius: 16px; border: 1px dashed #ccc;">
-                <p style="color: #666; margin: 0;">Esta pergunta ainda não foi respondida por nossos especialistas.</p>
-            </div>
-        <% } %>
 
-        <!-- CTA DE MATCH COM PSICÓLOGO ESPECIALISTA -->
-        <div style="background: linear-gradient(135deg, #1B4332 0%, #0f2b20 100%); color: white; padding: 35px 25px; border-radius: 16px; margin: 40px 0 25px 0; text-align: center; box-shadow: 0 10px 25px rgba(27,67,50,0.15); position: relative; overflow: hidden;">
-            <div style="position: absolute; right: -20px; bottom: -20px; width: 120px; height: 120px; background: rgba(255,255,255,0.04); border-radius: 50%; pointer-events: none;"></div>
-            <span style="background: rgba(255,255,255,0.15); color: #86efac; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 1.2px; font-weight: 700; padding: 4px 12px; border-radius: 20px; display: inline-block; margin-bottom: 12px;">Atendimento Psicológico</span>
-            <h2 style="font-family: var(--fonte-titulo); color: #ffffff; font-size: 1.65rem; margin: 0 0 10px 0; line-height: 1.25;">Precisa de ajuda individual para lidar com esta questão?</h2>
-            <p style="color: rgba(255,255,255,0.85); font-size: 1rem; max-width: 600px; margin: 0 auto 22px auto; line-height: 1.6;">
-                Receber uma orientação é um ótimo passo. Iniciar a psicoterapia com um especialista verificado pode transformar sua qualidade de vida com acolhimento e sigilo.
-            </p>
-            <a href="/questionario?utm_source=qna_cta&utm_medium=question_bottom&utm_campaign=<%= question.slug %>" style="display: inline-flex; align-items: center; gap: 8px; background: #ffffff; color: #1B4332; font-weight: 700; padding: 14px 28px; border-radius: 50px; text-decoration: none; font-size: 1rem; box-shadow: 0 4px 15px rgba(0,0,0,0.1); transition: transform 0.2s;">
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                Fazer Match com um Psicólogo na Yelo
-            </a>
-            <% if (typeof relatedSpecialties !== 'undefined' && relatedSpecialties && Array.isArray(relatedSpecialties.related) && relatedSpecialties.related.length > 0) { %>
-            <div style="margin-top: 20px; padding-top: 16px; border-top: 1px dashed rgba(255,255,255,0.22);">
-                <span style="display: block; font-size: 0.78rem; font-weight: 700; color: #86efac; margin-bottom: 10px;">
-                    Explore especialistas por tema:
-                </span>
-                <div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;">
-                    <% relatedSpecialties.related.forEach(function(lp) { %>
-                        <a href="/<%= lp.slug %>" style="display: inline-flex; align-items: center; gap: 5px; background: rgba(255,255,255,0.12); color: #FFEE8C; border: 1px solid rgba(255,255,255,0.25); padding: 6px 13px; border-radius: 999px; font-size: 0.82rem; font-weight: 700; text-decoration: none;">
-                            <%= lp.navLabel %> &rarr;
+                <!-- SIDEBAR STICKY -->
+                <aside class="yqas-sidebar" aria-label="Ações recomendadas">
+                    <div class="yqas-match-card">
+                        <span class="yqas-match-eyebrow">Atendimento Psicológico</span>
+                        <h2>Precisa de ajuda individual para lidar com esta questão?</h2>
+                        <p class="yqas-match-desc">
+                            Receber uma orientação é um ótimo passo. Iniciar a psicoterapia com um especialista verificado pode transformar sua qualidade de vida com acolhimento e sigilo.
+                        </p>
+                        <a href="/questionario?utm_source=qna_cta&utm_medium=question_bottom&utm_campaign=<%= campaignSlug %>" class="yqas-match-btn">
+                            <span>Fazer Match com um Psicólogo</span>
+                            <span aria-hidden="true">→</span>
                         </a>
-                    <% }); %>
-                </div>
+
+                        <% if (typeof relatedSpecialties !== 'undefined' && relatedSpecialties && Array.isArray(relatedSpecialties.related) && relatedSpecialties.related.length > 0) { %>
+                            <div class="yqas-related-box">
+                                <span class="yqas-related-label">Explore especialistas por tema:</span>
+                                <div class="yqas-related-pills">
+                                    <% relatedSpecialties.related.forEach(function(lp) { %>
+                                        <a href="/<%= lp.slug %>" class="yqas-related-pill"><%= lp.navLabel %> →</a>
+                                    <% }); %>
+                                </div>
+                            </div>
+                        <% } %>
+
+                        <p class="yqas-match-foot">
+                            Ou <a href="/sobre_psis">conheça nossa rede de psicólogos verificados (CRP)</a>.
+                        </p>
+                    </div>
+
+                    <div class="yqas-ask-cta-card">
+                        <h3>Também tem alguma dúvida ou angústia?</h3>
+                        <p>
+                            Nossa comunidade é um espaço <strong>seguro, anônimo e 100% gratuito</strong>. Envie sua pergunta e receba orientações de psicólogos verificados.
+                        </p>
+                        <a href="/comunidade#yqa-ask-card" class="yqas-ask-cta-btn">Fazer uma pergunta anônima</a>
+                    </div>
+
+                    <div class="yqas-trust-card">
+                        <strong>Espaço ético e informativo</strong>
+                        As respostas publicadas nesta página são escritas por psicólogos com CRP verificado e têm caráter informativo, não substituindo atendimento clínico individual. Em situações de crise, acesse nossos <a href="/ajuda">recursos de ajuda imediata</a>.
+                    </div>
+                </aside>
             </div>
-            <% } %>
-            <p style="margin: 14px 0 0 0; font-size: 0.88rem; color: rgba(255,255,255,0.85);">
-                Ou <a href="/sobre_psis" style="color: #FFEE8C; font-weight: 700; text-decoration: underline;">conheça nossa rede de psicólogos verificados (CRP)</a>.
-            </p>
         </div>
 
-        <!-- CTA SECUNDÁRIO: ENVIAR DÚVIDA ANÔNIMA -->
-        <div class="cta-seo-perguntas" style="background: #e8f5e9; border-radius: 16px; padding: 35px 20px; text-align: center; border: 1px dashed #1B4332;">
-            <h3 style="font-family: var(--fonte-titulo); color: #1B4332; font-size: 1.45rem; margin-top: 0; margin-bottom: 10px;">Também tem alguma dúvida ou angústia?</h3>
-            <p style="font-size: 0.98rem; color: #444; max-width: 600px; margin: 0 auto 20px auto; line-height: 1.5;">
-                Nossa comunidade é um espaço <strong>seguro, anônimo e 100% gratuito</strong>. Envie sua pergunta e receba orientações de psicólogos verificados.
-            </p>
-            <a href="/comunidade" class="btn-principal" style="display: inline-block; padding: 12px 26px; font-size: 0.95rem; font-weight: bold; border-radius: 50px; text-decoration: none; background: #1B4332; color: #fff;">
-                Fazer uma pergunta anônima
-            </a>
-        </div>
+        <section class="aviso-crise ruido" style="margin-top: 56px;">
+            <div class="aviso-conteudo">
+                <div class="aviso-texto">
+                    <p>Se você está em crise, <strong>não</strong> use este site. <a href="/ajuda">Estes recursos</a> podem fornecer ajuda imediata.</p>
+                </div>
+            </div>
+        </section>
     </main>
 
     <%- include('partials/footer') %>

@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, Image, Dimensions, Animated } from 'react-native';
+import { View, Text, TouchableOpacity, Image, Dimensions, Animated, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Path, Rect, Circle } from 'react-native-svg';
 import YeloScrollView from '../components/YeloScrollView';
 import Footer from '../components/Footer';
 import PublicBottomNav from '../components/PublicBottomNav';
@@ -11,7 +11,8 @@ import api from '../services/api';
 
 const { width } = Dimensions.get('window');
 const gap = 8;
-const itemWidth = (width - 40 - (gap * 2)) / 3; // 40 is horizontal padding (20 + 20)
+// 16px outer horizontal padding * 2 + 20px card inner padding * 2 + 2px border + 2px subpixel buffer = 76px
+const itemWidth = Math.floor((width - 76 - (gap * 2)) / 3);
 
 export default function SobrePsisScreen() {
   const [isScrolled, setIsScrolled] = useState(false);
@@ -32,7 +33,7 @@ export default function SobrePsisScreen() {
     };
 
     api.get('/api/psychologists/showcase?limit=1000')
-      .then(res => {
+      .then((res) => {
         if (!isMounted || !Array.isArray(res.data)) return;
         const validPhotos = Array.from(new Set(
           res.data
@@ -75,19 +76,18 @@ export default function SobrePsisScreen() {
             const currentSlots = visibleSlotsRef.current;
             const currentUri = currentSlots[slotIdx];
 
-            // Conta aparições atuais na grade visível (espelha a lógica Web)
             const visibleCounts: Record<string, number> = {};
-            pool.forEach(uri => { visibleCounts[uri] = 0; });
-            currentSlots.forEach(uri => {
+            pool.forEach((uri) => { visibleCounts[uri] = 0; });
+            currentSlots.forEach((uri) => {
               if (visibleCounts[uri] !== undefined) visibleCounts[uri] += 1;
             });
 
-            let options = pool.filter(uri => uri !== currentUri);
+            let options = pool.filter((uri) => uri !== currentUri);
             if (options.length === 0) {
               options = pool;
             } else {
-              const minAppearances = Math.min(...options.map(uri => visibleCounts[uri] ?? 0));
-              options = options.filter(uri => (visibleCounts[uri] ?? 0) === minAppearances);
+              const minAppearances = Math.min(...options.map((uri) => visibleCounts[uri] ?? 0));
+              options = options.filter((uri) => (visibleCounts[uri] ?? 0) === minAppearances);
             }
 
             const nextUri = options[Math.floor(Math.random() * options.length)] || currentUri;
@@ -100,7 +100,7 @@ export default function SobrePsisScreen() {
             }).start(({ finished }) => {
               if (!isMounted || !finished) return;
               visibleSlotsRef.current[slotIdx] = nextUri;
-              setPhotos(prev => {
+              setPhotos((prev) => {
                 const next = [...prev];
                 next[slotIdx] = nextUri;
                 return next;
@@ -130,180 +130,300 @@ export default function SobrePsisScreen() {
     return () => {
       isMounted = false;
       timers.forEach(clearTimeout);
-      opacitiesRef.current.forEach(anim => anim.stopAnimation());
+      opacitiesRef.current.forEach((anim) => anim.stopAnimation());
     };
   }, []);
+
   return (
-    <View style={{ flex: 1, backgroundColor: '#ffffff' }}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: '#ffffff' }} edges={['top']}>
+    <View style={{ flex: 1, backgroundColor: '#FDFAF6' }}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#FDFAF6' }} edges={['top']}>
         <PublicHeader isScrolled={isScrolled} alwaysLight={true} />
-        <YeloScrollView 
-          refreshColor="#1B4332" 
-          contentContainerStyle={{ flexGrow: 1, backgroundColor: '#ffffff' }}
+        <YeloScrollView
+          refreshColor="#1B4332"
+          contentContainerStyle={{ flexGrow: 1, backgroundColor: '#FDFAF6' }}
           onScroll={(e) => setIsScrolled(e.nativeEvent.contentOffset.y > 20)}
           scrollEventThrottle={16}
         >
-        
-        {/* ================= 1. HERO SECTION ================= */}
-        <View className="bg-[#ffffff] pt-[80px] px-[20px] pb-[120px] items-center relative -mt-[2px]">
-          <Text className="text-[#1B4332] font-title text-[40px] text-center leading-[46px] mb-[20px] max-w-[700px] z-10">
-            Quem vai caminhar com você {"\n"}nessa jornada?
-          </Text>
-          <Text className="text-[#555] font-sans text-[19px] text-center max-w-[700px] leading-[30px] z-10">
-            A tecnologia conecta, mas é o ser humano que acolhe.{'\n'}Nossa comunidade é formada por psicólogos reais, diversos e comprometidos em ouvir sua história <Text className="font-bold text-[#333]">sem julgamentos</Text>.
-          </Text>
-        </View>
+          <View className="px-[16px] pt-[18px] pb-[28px]">
 
-        {/* WAVE 1: Hero to Quality (Off-white to White) */}
-        <View className="w-full -mt-[1px] bg-white">
-          <Svg viewBox="0 0 1440 320" width="100%" height={width * (120 / 1440)} preserveAspectRatio="none" style={{ backgroundColor: '#fdfaf6' }}>
-            <Path fill="#ffffff" fillOpacity="1" d="M0,96L48,112C96,128,192,160,288,160C384,160,480,128,576,112C672,96,768,96,864,112C960,128,1056,160,1152,165.3C1248,171,1344,149,1392,138.7L1440,128L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z" />
-          </Svg>
-        </View>
-
-        {/* ================= 2. QUALITY SECTION ================= */}
-        <View className="bg-white py-[50px]">
-          <ScrollView 
-            horizontal 
-            showsHorizontalScrollIndicator={false}
-            snapToInterval={295}
-            decelerationRate="fast"
-            contentContainerStyle={{ paddingHorizontal: 20, gap: 15 }}
-          >
-            {/* Card 1 */}
-            <View className="bg-white rounded-[24px] w-[280px] py-[40px] px-[30px] border border-[#f0f0f0] shadow-[0_4px_20px_rgba(0,0,0,0.03)] justify-between">
-              <View>
-                <View className="flex-row items-center mb-[15px] gap-[15px]">
-                  <View className="w-[55px] h-[55px] bg-[#f0fdf4] rounded-[16px] items-center justify-center">
-                    <Text className="text-[32px] text-[#16a34a]">🛡️</Text>
-                  </View>
-                  <Text className="font-title text-[#1B4332] text-[21px] flex-1 leading-[25px] m-0">Segurança{'\n'}Verificada</Text>
-                </View>
-                <Text className="font-sans text-[#555] text-[16px] leading-[26px] m-0">"Sua tranquilidade vem primeiro. Todos os nossos profissionais têm registro ativo no Conselho Federal de Psicologia (CRP), validado rigorosamente por nossa equipe."</Text>
-              </View>
-            </View>
-
-            {/* Card 2 */}
-            <View className="bg-white rounded-[24px] w-[280px] py-[40px] px-[30px] border border-[#f0f0f0] shadow-[0_4px_20px_rgba(0,0,0,0.03)] justify-between">
-              <View>
-                <View className="flex-row items-center mb-[15px] gap-[15px]">
-                  <View className="w-[55px] h-[55px] bg-[#fffbeb] rounded-[16px] items-center justify-center">
-                    <Text className="text-[32px] text-[#b45309]">🌍</Text>
-                  </View>
-                  <Text className="font-title text-[#1B4332] text-[21px] flex-1 leading-[25px] m-0">Sua Identidade{'\n'}Importa</Text>
-                </View>
-                <Text className="font-sans text-[#555] text-[16px] leading-[26px] m-0">"Acreditamos na cura através da identificação. Valorizamos a pluralidade de raças, gêneros e vivências para que você encontre alguém que realmente entenda o seu mundo."</Text>
-              </View>
-            </View>
-
-            {/* Card 3 */}
-            <View className="bg-white rounded-[24px] w-[280px] py-[40px] px-[30px] border border-[#f0f0f0] shadow-[0_4px_20px_rgba(0,0,0,0.03)] justify-between">
-              <View>
-                <View className="flex-row items-center mb-[15px] gap-[15px]">
-                  <View className="w-[55px] h-[55px] bg-[#f3e8ff] rounded-[16px] items-center justify-center">
-                    <Text className="text-[32px] text-[#7e22ce]">🤝</Text>
-                  </View>
-                  <Text className="font-title text-[#1B4332] text-[21px] flex-1 leading-[25px] m-0">Espaço{'\n'}Seguro</Text>
-                </View>
-                <Text className="font-sans text-[#555] text-[16px] leading-[26px] m-0">"Aqui, sua fala é sagrada. Seguimos um código de ética rígido que garante sigilo absoluto, respeito e um ambiente livre de preconceitos."</Text>
-              </View>
-            </View>
-          </ScrollView>
-        </View>
-
-        {/* WAVE 2: Quality to Collage (White to Creme) */}
-        <View className="w-full -mt-[1px] bg-[#F8F3ED]">
-          <Svg viewBox="0 0 1440 320" width="100%" height={width * (120 / 1440)} preserveAspectRatio="none" style={{ backgroundColor: '#ffffff' }}>
-            <Path fill="#F8F3ED" fillOpacity="1" d="M0,96L48,112C96,128,192,160,288,160C384,160,480,128,576,112C672,96,768,96,864,112C960,128,1056,160,1152,165.3C1248,171,1344,149,1392,138.7L1440,128L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z" />
-          </Svg>
-        </View>
-
-        {/* ================= 3. COLLAGE SECTION ================= */}
-        <View className="bg-[#F8F3ED] pt-[60px] px-[20px] pb-[80px] items-center">
-          <View className="w-full max-w-[1200px] flex-col lg:flex-row items-center gap-[60px]">
-            
-            {/* Texto */}
-            <View className="flex-1 w-full items-center lg:items-start">
-              <Text className="font-title text-[#1B4332] text-[40px] leading-[44px] mb-[25px] text-center lg:text-left">
-                Quem vai caminhar com você?
-              </Text>
-              <Text className="font-sans text-[#555] text-[18px] leading-[30px] mb-[30px] text-center lg:text-left">
-                "A tecnologia conecta, mas é o ser humano que acolhe. Acreditamos que a cura nasce da identificação, por isso nossa comunidade vai muito além do currículo: reunimos pessoas apaixonadas por ouvir gente."
-              </Text>
-              <Text className="font-sans text-[#555] text-[18px] leading-[30px] mb-[30px] text-center lg:text-left">
-                "Aqui você encontra profissionais com vivências plurais e escuta ativa, prontos para entender seu mundo — seja para lidar com ansiedade, carreira ou relacionamentos — sem nenhum tipo de julgamento."
-              </Text>
-              <TouchableOpacity 
-                onPress={() => router.push('/questionario')}
-                className="bg-[#1B4332] rounded-[50px] py-[16px] px-[40px] items-center"
-              >
-                <Text className="font-sans font-extrabold text-[16px] text-white">Conhecer quem cuida</Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* Grid 3x4 de Fotos (12 items) para mobile */}
-            <View className="w-full mt-[40px] flex-row flex-wrap justify-between" style={{ gap: gap }}>
-              {Array.from({ length: 12 }).map((_, index) => {
-                const photoUri = photos[index] || `https://images.pexels.com/photos/${3184291 + index}/pexels-photo-${3184291 + index}.jpeg?auto=compress&cs=tinysrgb&w=200`;
-                return (
-                  <View 
-                    key={index} 
-                    className="rounded-[8px] overflow-hidden bg-[#e0e0e0] shadow-[0_4px_10px_rgba(0,0,0,0.05)]"
-                    style={{ width: itemWidth, height: itemWidth }}
-                  >
-                    <Animated.Image 
-                      source={{ uri: photoUri }} 
-                      style={{ width: '100%', height: '100%', opacity: opacitiesRef.current[index] }}
-                      resizeMode="cover" 
-                    />
-                  </View>
-                );
-              })}
-            </View>
-
-          </View>
-        </View>
-
-        {/* WAVE 3: Collage to Final CTA (Creme to White) */}
-        <View className="w-full -mt-[1px] bg-white">
-          <Svg viewBox="0 0 1440 320" width="100%" height={width * (120 / 1440)} preserveAspectRatio="none" style={{ backgroundColor: '#F8F3ED' }}>
-            <Path fill="#ffffff" fillOpacity="1" d="M0,64L48,80C96,96,192,128,288,128C384,128,480,96,576,90.7C672,85,768,107,864,122.7C960,139,1056,149,1152,133.3C1248,117,1344,75,1392,53.3L1440,32L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z" />
-          </Svg>
-        </View>
-
-        {/* ================= 4. CTA FINAL ================= */}
-        <View className="bg-white px-[20px] py-[80px] items-center">
-          <View className="w-full max-w-[600px] items-center">
-            <Text className="font-title text-[#1B4332] text-[35px] text-center mb-[20px]">
-              Encontre o acolhimento que você merece
-            </Text>
-            <Text className="font-sans text-[#666] text-[18px] text-center mb-[30px] leading-[28px]">
-              Nosso algoritmo conectará você aos profissionais mais compatíveis com o seu momento.
-            </Text>
-            
-            <TouchableOpacity 
-              onPress={() => router.push('/questionario')}
-              className="bg-[#1B4332] rounded-[50px] py-[15px] px-[40px] items-center shadow-[0_4px_15px_rgba(27,67,50,0.2)]"
+            {/* 1. HERO CARD VERDE YELO (SEM MOSAICO DENTRO) */}
+            <View
+              style={{
+                backgroundColor: '#1B4332',
+                borderRadius: 24,
+                padding: 22,
+                marginBottom: 24,
+              }}
             >
-              <Text className="font-sans font-bold text-[18px] text-white">Começar meu Match</Text>
-            </TouchableOpacity>
+              <View
+                style={{
+                  alignSelf: 'flex-start',
+                  backgroundColor: 'rgba(255, 238, 140, 0.18)',
+                  borderColor: 'rgba(255, 238, 140, 0.42)',
+                  borderWidth: 1,
+                  borderRadius: 999,
+                  paddingHorizontal: 12,
+                  paddingVertical: 5,
+                  marginBottom: 14,
+                }}
+              >
+                <Text className="font-sans font-bold text-[11px] text-[#FFEE8C]">
+                  Rede Verificada • 100% CRP Ativo
+                </Text>
+              </View>
 
-            <View className="mt-[60px] pt-[30px] border-t border-dashed border-[#eee] w-full items-center">
-              <Text className="text-[#888] font-sans text-[15px] mb-[15px] text-center">
-                É um(a) colega Psi e quer fazer a diferença com a gente?
+              <Text className="font-title text-white text-[31px] leading-[35px] mb-[12px]">
+                Quem vai caminhar com você nessa jornada?
               </Text>
-              <TouchableOpacity onPress={() => router.push('/psi_questionario')}>
-                <View className="border-b-[2px] border-[#FFEE8C] pb-[2px]">
-                  <Text className="text-[#1B4332] font-bold font-sans text-[16px]">Cadastrar como Profissional</Text>
-                </View>
+
+              <Text className="font-sans text-[15px] leading-[23px] mb-[16px]" style={{ color: 'rgba(255,255,255,0.9)' }}>
+                A tecnologia aproxima, mas é o ser humano que acolhe. Nossa rede reúne psicólogos reais, diversos e comprometidos em ouvir sua história{' '}
+                <Text className="font-bold text-[#FFEE8C]">sem julgamentos</Text>.
+              </Text>
+
+              <View className="flex-row flex-wrap mb-[18px]" style={{ gap: 8 }}>
+                {['100% CRP Verificado', 'Match em menos de 1 min', 'Online e Presencial'].map((label) => (
+                  <View
+                    key={label}
+                    style={{
+                      backgroundColor: 'rgba(255,255,255,0.12)',
+                      borderColor: 'rgba(255,255,255,0.22)',
+                      borderWidth: 1,
+                      borderRadius: 999,
+                      paddingHorizontal: 11,
+                      paddingVertical: 5,
+                    }}
+                  >
+                    <Text className="font-sans font-semibold text-[11px] text-white">{label}</Text>
+                  </View>
+                ))}
+              </View>
+
+              <TouchableOpacity
+                activeOpacity={0.88}
+                onPress={() => router.push('/questionario')}
+                style={{
+                  backgroundColor: '#FFEE8C',
+                  borderRadius: 999,
+                  paddingVertical: 14,
+                  paddingHorizontal: 20,
+                  alignItems: 'center',
+                }}
+              >
+                <Text className="font-sans font-extrabold text-[15px] text-[#1B4332]">
+                  Começar meu Match →
+                </Text>
               </TouchableOpacity>
             </View>
-          </View>
-        </View>
 
-        <Footer />
-      </YeloScrollView>
-      <PublicBottomNav />
+            {/* 2. PILARES DE QUALIDADE E ACOLHIMENTO */}
+            <View className="mb-[24px]">
+              <Text className="font-sans font-extrabold text-[11px] uppercase tracking-[0.8px] text-[#2D6A4F] mb-[4px] px-[2px]">
+                Curadoria e cuidado
+              </Text>
+              <Text className="font-title text-[#1B4332] text-[24px] leading-[29px] mb-[14px] px-[2px]">
+                O que garante uma escolha segura na Yelo
+              </Text>
+
+              <View style={{ gap: 14 }}>
+                <View className="bg-white rounded-[20px] p-[20px] border border-[#E5E7EB]">
+                  <View className="flex-row items-center mb-[10px]" style={{ gap: 12 }}>
+                    <View className="w-[46px] h-[46px] rounded-[13px] bg-[#E8F5EE] items-center justify-center">
+                      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="#1B4332" strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round">
+                        <Path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                        <Path d="m9 12 2 2 4-4" />
+                      </Svg>
+                    </View>
+                    <Text className="font-title text-[#1B4332] text-[19px] flex-1">CRP Verificado</Text>
+                  </View>
+                  <Text className="font-sans text-[#475569] text-[14px] leading-[22px]">
+                    Todos os profissionais possuem registro ativo no Conselho Federal de Psicologia (CRP), conferido individualmente antes de entrar na rede.
+                  </Text>
+                </View>
+
+                <View className="bg-white rounded-[20px] p-[20px] border border-[#E5E7EB]">
+                  <View className="flex-row items-center mb-[10px]" style={{ gap: 12 }}>
+                    <View className="w-[46px] h-[46px] rounded-[13px] bg-[#FEF3C7] items-center justify-center">
+                      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="#92400E" strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round">
+                        <Path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                        <Circle cx={9} cy={7} r={4} />
+                        <Path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                        <Path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                      </Svg>
+                    </View>
+                    <Text className="font-title text-[#1B4332] text-[19px] flex-1">Diversidade e Identificação</Text>
+                  </View>
+                  <Text className="font-sans text-[#475569] text-[14px] leading-[22px]">
+                    Acreditamos que o vínculo começa quando você se sente compreendido. Reunimos profissionais de diferentes vivências, identidades e abordagens clínicas.
+                  </Text>
+                </View>
+
+                <View className="bg-white rounded-[20px] p-[20px] border border-[#E5E7EB]">
+                  <View className="flex-row items-center mb-[10px]" style={{ gap: 12 }}>
+                    <View className="w-[46px] h-[46px] rounded-[13px] bg-[#E6F4F1] items-center justify-center">
+                      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="#0F5132" strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round">
+                        <Rect x={3} y={11} width={18} height={11} rx={2} ry={2} />
+                        <Path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                      </Svg>
+                    </View>
+                    <Text className="font-title text-[#1B4332] text-[19px] flex-1">Sigilo e Ética Clínica</Text>
+                  </View>
+                  <Text className="font-sans text-[#475569] text-[14px] leading-[22px]">
+                    Seguimos rigorosamente o Código de Ética Profissional do Psicólogo, garantindo privacidade, respeito e um espaço livre de julgamentos.
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            {/* 3. CARD PRÓPRIO DO MOSAICO 3x4 (FORA DO HERO) */}
+            <View className="bg-[#F8F3ED] border border-[#ECE4D8] rounded-[24px] p-[20px] mb-[24px]">
+              <Text className="font-sans font-extrabold text-[11px] uppercase tracking-[0.8px] text-[#2D6A4F] mb-[4px]">
+                Nossa Comunidade
+              </Text>
+              <Text className="font-title text-[#1B4332] text-[23px] leading-[28px] mb-[10px]">
+                Psicólogos reais, diversos e verificados pelo CRP
+              </Text>
+              <Text className="font-sans text-[#475569] text-[14px] leading-[22px] mb-[16px]">
+                Aqui você encontra escuta ativa e acolhimento profissional para lidar com ansiedade, carreira, relacionamentos, autoestima e tantos outros desafios do dia a dia, no formato online ou presencial.
+              </Text>
+
+              <View className="flex-row flex-wrap justify-between" style={{ gap }}>
+                {Array.from({ length: 12 }).map((_, index) => {
+                  const photoUri = photos[index];
+                  return (
+                    <View
+                      key={index}
+                      style={{
+                        width: itemWidth,
+                        height: itemWidth,
+                        borderRadius: 10,
+                        overflow: 'hidden',
+                        backgroundColor: '#E8E1D7',
+                      }}
+                    >
+                      {photoUri ? (
+                        <Animated.Image
+                          source={{ uri: photoUri }}
+                          style={{ width: '100%', height: '100%', opacity: opacitiesRef.current[index] }}
+                          resizeMode="cover"
+                        />
+                      ) : null}
+                    </View>
+                  );
+                })}
+              </View>
+
+              <Text className="font-sans text-[12px] font-semibold text-[#64748B] text-center mt-[12px]">
+                Psicólogos reais com CRP verificado atendendo em todo o Brasil
+              </Text>
+            </View>
+
+            {/* 4. COMO FUNCIONA PARA VOCÊ */}
+            <View className="bg-white rounded-[22px] p-[20px] border border-[#DCEBE4] mb-[24px]">
+              <Text className="font-sans font-extrabold text-[11px] uppercase tracking-[0.8px] text-[#2D6A4F] mb-[4px]">
+                Simples e transparente
+              </Text>
+              <Text className="font-title text-[#1B4332] text-[22px] leading-[27px] mb-[12px]">
+                Do primeiro passo à sessão, sem burocracia
+              </Text>
+
+              <View className="flex-row flex-wrap mb-[16px]" style={{ gap: 7 }}>
+                {['Individual', 'Casal', 'Adolescentes', 'Online ou Presencial'].map((chip) => (
+                  <View key={chip} className="bg-[#F4F9F6] border border-[#DCEBE4] rounded-full px-[11px] py-[4px]">
+                    <Text className="font-sans font-bold text-[11px] text-[#1B4332]">{chip}</Text>
+                  </View>
+                ))}
+              </View>
+
+              <View style={{ gap: 12 }}>
+                {[
+                  {
+                    num: '01',
+                    title: 'Questionário em menos de 1 minuto',
+                    desc: 'Conte o que você está vivendo, suas preferências e a faixa de valor que cabe na sua rotina.',
+                  },
+                  {
+                    num: '02',
+                    title: 'Match com especialistas compatíveis',
+                    desc: 'Nosso algoritmo cruza suas necessidades com psicólogos verificados que realmente atendem o seu perfil.',
+                  },
+                  {
+                    num: '03',
+                    title: 'Contato direto no WhatsApp',
+                    desc: 'Você escolhe com quem quer conversar e combina horários e valores diretamente com o profissional.',
+                  },
+                ].map((step) => (
+                  <View key={step.num} className="bg-[#FDFAF6] border border-[#ECE6DC] rounded-[16px] p-[16px]">
+                    <View className="flex-row items-center mb-[6px]" style={{ gap: 10 }}>
+                      <View className="w-[30px] h-[30px] rounded-[9px] bg-[#1B4332] items-center justify-center">
+                        <Text className="font-sans font-extrabold text-[12px] text-[#FFEE8C]">{step.num}</Text>
+                      </View>
+                      <Text className="font-title text-[#1B4332] text-[16px] flex-1 leading-[21px]">{step.title}</Text>
+                    </View>
+                    <Text className="font-sans text-[#475569] text-[13px] leading-[20px]">{step.desc}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+
+            {/* 5. CTA DUPLO (PACIENTE + PSICÓLOGO) */}
+            <View style={{ gap: 14, marginBottom: 20 }}>
+              <View style={{ backgroundColor: '#1B4332', borderRadius: 22, padding: 22 }}>
+                <Text className="font-title text-white text-[22px] leading-[27px] mb-[8px]">
+                  Encontre o acolhimento que você merece
+                </Text>
+                <Text className="font-sans text-[14px] leading-[21px] mb-[16px]" style={{ color: 'rgba(255,255,255,0.9)' }}>
+                  O match é gratuito, sigiloso e leva menos de 1 minuto. Descubra profissionais compatíveis com o seu momento.
+                </Text>
+                <TouchableOpacity
+                  activeOpacity={0.88}
+                  onPress={() => router.push('/questionario')}
+                  className="bg-[#FFEE8C] rounded-full py-[13px] px-[22px] items-center"
+                >
+                  <Text className="font-sans font-extrabold text-[15px] text-[#1B4332]">Começar meu Match →</Text>
+                </TouchableOpacity>
+              </View>
+
+              <View className="bg-[#F0F7F4] border border-[#C9E0D5] rounded-[22px] p-[22px]">
+                <View className="self-start bg-white border border-[#C9E0D5] rounded-full px-[11px] py-[4px] mb-[10px]">
+                  <Text className="font-sans font-extrabold text-[10px] uppercase tracking-[0.6px] text-[#1B4332]">
+                    Para Psicólogos
+                  </Text>
+                </View>
+                <Text className="font-title text-[#1B4332] text-[20px] leading-[25px] mb-[8px]">
+                  É psicólogo(a) e quer fazer parte da Yelo?
+                </Text>
+                <Text className="font-sans text-[#334155] text-[14px] leading-[21px] mb-[16px]">
+                  Receba pacientes alinhados à sua abordagem, sem comissão por sessão e com total autonomia na sua agenda.
+                </Text>
+                <TouchableOpacity
+                  activeOpacity={0.88}
+                  onPress={() => router.push('/psi_questionario')}
+                  className="bg-[#1B4332] rounded-full py-[13px] px-[22px] items-center"
+                >
+                  <Text className="font-sans font-bold text-[14px] text-white">Cadastrar como Profissional →</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* 6. AVISO DE CRISE */}
+            <View className="bg-[#FEF2F2] border border-[#FECACA] rounded-[16px] p-[14px] items-center">
+              <Text className="font-sans text-[12px] leading-[18px] text-[#7F1D1D] text-center">
+                Se você está em crise, <Text className="font-bold">não</Text> use este app.{' '}
+                <Text
+                  className="font-bold underline"
+                  onPress={() => Linking.openURL('https://www.yelopsi.com.br/ajuda').catch(() => {})}
+                >
+                  Estes recursos
+                </Text>{' '}
+                podem fornecer ajuda imediata.
+              </Text>
+            </View>
+          </View>
+
+          <Footer />
+        </YeloScrollView>
+        <PublicBottomNav />
       </SafeAreaView>
     </View>
   );

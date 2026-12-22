@@ -1,4 +1,3 @@
-<!-- c:\Users\Anderson\Desktop\Yelo\views\sobre_psis.ejs -->
 <!DOCTYPE html>
 <html lang="pt-br">
 <head>
@@ -7,275 +6,732 @@
     <link rel="canonical" href="https://www.yelopsi.com.br/sobre_psis" />
     <%- include('partials/head') %>
     <style>
-        /* --- ESTÉTICA ORGÂNICA (Baseada na Home) --- */
-        
-        /* Doodles de Fundo */
-        .doodle-bg {
-            position: absolute;
-            opacity: 0.6;
-            pointer-events: none;
-            z-index: 1;
-            color: #e0e0e0;
+        body {
+            background-color: #FDFAF6;
+            color: #1E293B;
+            font-family: var(--font-principal);
         }
-        .doodle-bg.left { top: 5%; left: -50px; width: 300px; transform: rotate(45deg); }
-        .doodle-bg.right { bottom: 5%; right: -50px; width: 250px; transform: rotate(-45deg); }
-        .doodle-bg.top-right { top: 10%; right: -30px; width: 180px; transform: rotate(120deg); opacity: 0.4; }
 
-        /* Hero */
-        .hero-psis {
-            padding: 80px 20px 120px; /* Mais espaço embaixo para a wave */
-            text-align: center;
-            background-color: #fdfaf6;
+        .ysp-main {
+            padding-top: 124px;
+            padding-bottom: 68px;
+            min-height: 100vh;
+            background: #FDFAF6;
+        }
+
+        .ysp-shell {
+            max-width: 1380px;
+            margin: 0 auto;
+            padding: 0 28px;
+            box-sizing: border-box;
+        }
+
+        /* SEÇÃO 1: HERO CARD VERDE YELO (SEM MOSAICO DENTRO) */
+        .ysp-hero {
             position: relative;
             overflow: hidden;
-            margin-top: -2px;
+            border-radius: 26px;
+            background: linear-gradient(135deg, #1B4332 0%, #245741 55%, #2D6A4F 100%);
+            color: #FFFFFF;
+            padding: 42px 46px;
+            box-shadow: 0 20px 42px -16px rgba(27, 67, 50, 0.34);
+            margin-bottom: 36px;
         }
 
-        .hero-psis h1 {
-            color: #1B4332;
-            margin-bottom: 20px;
-            font-family: var(--font-titulos);
-            font-size: 3rem;
+        .ysp-hero::after {
+            content: '';
+            position: absolute;
+            right: -80px;
+            top: -80px;
+            width: 320px;
+            height: 320px;
+            border-radius: 50%;
+            background: rgba(255, 238, 140, 0.06);
+            pointer-events: none;
+        }
+
+        .ysp-hero-grid {
             position: relative;
             z-index: 2;
-        }
-
-        .hero-psis p {
-            max-width: 700px;
-            margin: 0 auto;
-            font-size: 1.2rem;
-            color: #555;
-            line-height: 1.6;
-            position: relative;
-            z-index: 2;
-        }
-
-        /* Seção de Qualidade (Cards Orgânicos) */
-        .quality-section {
-            padding: 50px 20px;
-            background: #fff;
-            position: relative;
-        }
-
-        .quality-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 40px;
-            max-width: 1100px;
-            margin: 0 auto;
-            position: relative;
-            z-index: 2;
+            grid-template-columns: minmax(0, 1.35fr) minmax(290px, 0.65fr);
+            gap: 36px;
+            align-items: center;
         }
 
-        .quality-card {
-            background: #fff;
-            padding: 40px 30px;
-            border-radius: 24px;
-            transition: transform 0.3s ease, box-shadow 0.3s ease;
-            border: 1px solid #f0f0f0;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.03);
+        .ysp-hero-info {
             display: flex;
             flex-direction: column;
-            height: 100%;
+            align-items: flex-start;
         }
 
-        .quality-card:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 10px 30px rgba(0,0,0,0.06);
-            border-color: var(--verde-escuro);
+        .ysp-eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(255, 238, 140, 0.18);
+            color: #FFEE8C;
+            border: 1px solid rgba(255, 238, 140, 0.42);
+            padding: 6px 14px;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            margin-bottom: 18px;
         }
 
-        /* Header do Card (Ícone + Título) */
-        .card-header-flex {
+        .ysp-hero h1 {
+            margin: 0 0 14px 0;
+            font-family: var(--font-titulos);
+            font-size: clamp(2.15rem, 3.6vw, 3.15rem);
+            line-height: 1.08;
+            font-weight: 700;
+            color: #FFFFFF;
+            letter-spacing: -0.02em;
+        }
+
+        .ysp-hero-sub {
+            margin: 0 0 26px 0;
+            font-size: 1.08rem;
+            line-height: 1.62;
+            color: rgba(255, 255, 255, 0.92);
+            max-width: 600px;
+        }
+
+        .ysp-hero-sub strong {
+            color: #FFEE8C;
+        }
+
+        .ysp-hero-actions {
             display: flex;
             align-items: center;
-            gap: 15px;
-            margin-bottom: 15px;
+            flex-wrap: wrap;
+            gap: 12px;
         }
 
-        .quality-icon {
-            font-size: 2rem;
+        .ysp-btn-yellow {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            width: 55px;
-            height: 55px;
-            background: #f0fdf4;
-            color: #16a34a;
-            border-radius: 16px;
+            gap: 8px;
+            padding: 14px 26px;
+            border-radius: 999px;
+            background: #FFEE8C;
+            color: #1B4332 !important;
+            text-decoration: none;
+            font-size: 0.97rem;
+            font-weight: 800;
+            box-shadow: 0 10px 22px -10px rgba(0, 0, 0, 0.35);
+            transition: transform 0.16s ease, background 0.16s ease;
+        }
+
+        .ysp-btn-yellow:hover {
+            background: #FFF3AA;
+            transform: translateY(-1px);
+        }
+
+        .ysp-btn-ghost {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 13px 20px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            color: #FFFFFF !important;
+            text-decoration: none;
+            font-size: 0.92rem;
+            font-weight: 700;
+            transition: background 0.16s ease, border-color 0.16s ease;
+        }
+
+        .ysp-btn-ghost:hover {
+            background: rgba(255, 255, 255, 0.18);
+            border-color: rgba(255, 238, 140, 0.6);
+        }
+
+        /* CARD DE PROVA SOCIAL + MINI-BADGES À DIREITA DO HERO */
+        .ysp-hero-side {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            background: rgba(255, 255, 255, 0.11);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            border-radius: 22px;
+            padding: 24px 22px;
+            backdrop-filter: blur(6px);
+        }
+
+        .ysp-rating-row {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+        }
+
+        .ysp-avatar-stack {
+            display: flex;
+            align-items: center;
             flex-shrink: 0;
         }
-        .quality-card:nth-child(2) .quality-icon { background: #fffbeb; color: #b45309; }
-        .quality-card:nth-child(3) .quality-icon { background: #f3e8ff; color: #7e22ce; }
 
-        .quality-card h3 {
-            color: #1B4332;
-            margin: 0;
-            font-family: var(--font-titulos);
-            font-size: 1.3rem;
-            line-height: 1.2;
-        }
-        
-        .quality-card p {
-            font-family: var(--font-principal);
-            font-size: 1rem;
-            color: #555;
-            line-height: 1.6;
-            margin: 0;
-        }
-
-        /* --- SEÇÃO COLLAGE (Nova - Estilo Index) --- */
-        .collage-section {
-            padding: 60px 20px 80px;
-            background-color: #F8F3ED; /* Creme suave */
-            position: relative;
-            overflow: hidden;
-        }
-        
-        .container-collage {
-            max-width: 1200px;
-            margin: 0 auto;
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 60px;
+        .ysp-avatar-initial {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            border: 2px solid #1B4332;
+            display: inline-flex;
             align-items: center;
-            position: relative;
-            z-index: 2;
-        }
-
-        .collage-text h2 {
-            font-family: var(--font-titulos);
-            font-size: 2.8rem;
+            justify-content: center;
+            font-size: 0.9rem;
+            font-weight: 800;
             color: #1B4332;
-            line-height: 1.1;
-            margin-bottom: 25px;
-        }
-        
-        .collage-text p {
-            font-size: 1.15rem;
-            line-height: 1.7;
-            color: #555;
-            margin-bottom: 30px;
+            margin-left: -10px;
         }
 
-        .collage-wrapper {
-            position: relative;
-            width: 100%;
-            height: auto;
+        .ysp-avatar-initial:first-child {
+            margin-left: 0;
+            background: #FFEE8C;
+            z-index: 3;
         }
 
-
-        /* --- CTA FINAL --- */
-        .cta-final-psi {
-            padding: 80px 20px;
-            text-align: center;
-            background: #fff;
-        }
-        .cta-final-psi h2 {
-            font-family: var(--font-titulos);
-            color: var(--verde-escuro);
-            font-size: 2.2rem;
-            margin-bottom: 20px;
-        }
-        .cta-final-psi p {
-            font-size: 1.1rem;
-            color: #666;
-            margin-bottom: 30px;
-            line-height: 1.6;
-        }
-
-        /* Wave Dividers */
-        .wave-divider {
-            position: absolute;
-            bottom: -1px;
-            left: 0;
-            width: 100%;
-            line-height: 0;
+        .ysp-avatar-initial:nth-child(2) {
+            background: #E6F4F1;
             z-index: 2;
         }
-        .wave-top {
-            position: absolute;
-            top: -1px;
-            left: 0;
-            width: 100%;
-            line-height: 0;
-            transform: rotate(180deg);
+
+        .ysp-avatar-initial:nth-child(3) {
+            background: #DCFCE7;
             z-index: 1;
         }
 
-        .mobile-scroll-hint {
-            display: none;
+        .ysp-rating-text {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 0;
+        }
+
+        .ysp-stars {
+            color: #FBBF24;
+            font-size: 1rem;
+            letter-spacing: 2px;
+            line-height: 1;
+        }
+
+        .ysp-rating-copy {
+            font-size: 0.89rem;
+            color: rgba(255, 255, 255, 0.95);
+            line-height: 1.38;
+        }
+
+        .ysp-rating-copy strong {
+            color: #FFEE8C;
+        }
+
+        .ysp-hero-badges {
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+        }
+
+        .ysp-hero-badge {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 12px;
+            padding: 9px 13px;
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: #FFFFFF;
+        }
+
+        .ysp-hero-badge-dot {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: rgba(255, 238, 140, 0.22);
+            color: #FFEE8C;
+            font-size: 0.72rem;
+            font-weight: 900;
+            flex-shrink: 0;
+        }
+
+        /* SEÇÃO 2: PILARES DE QUALIDADE E ACOLHIMENTO */
+        .ysp-pillars-section {
+            margin-bottom: 38px;
+        }
+
+        .ysp-section-head {
+            margin-bottom: 22px;
+            padding: 0 4px;
+        }
+
+        .ysp-section-eyebrow {
+            display: inline-block;
+            font-size: 0.78rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: #2D6A4F;
+            margin-bottom: 8px;
+        }
+
+        .ysp-section-head h2 {
+            margin: 0;
+            font-family: var(--font-titulos);
+            font-size: clamp(1.7rem, 2.6vw, 2.25rem);
+            line-height: 1.18;
+            color: #1B4332;
+            font-weight: 700;
+        }
+
+        .ysp-pillars-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 22px;
+        }
+
+        .ysp-pillar-card {
+            background: #FFFFFF;
+            border: 1px solid #E5E7EB;
+            border-radius: 22px;
+            padding: 28px 28px 30px;
+            box-shadow: 0 12px 28px -20px rgba(27, 67, 50, 0.22);
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .ysp-pillar-card:hover {
+            transform: translateY(-3px);
+            border-color: #B7CFC3;
+            box-shadow: 0 16px 34px -20px rgba(27, 67, 50, 0.28);
+        }
+
+        .ysp-pillar-head {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .ysp-pillar-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 14px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .ysp-pillar-icon.is-green {
+            background: #E8F5EE;
+            color: #1B4332;
+        }
+
+        .ysp-pillar-icon.is-amber {
+            background: #FEF3C7;
+            color: #92400E;
+        }
+
+        .ysp-pillar-icon.is-sage {
+            background: #E6F4F1;
+            color: #0F5132;
+        }
+
+        .ysp-pillar-card h3 {
+            margin: 0;
+            font-family: var(--font-titulos);
+            font-size: 1.28rem;
+            line-height: 1.24;
+            color: #1B4332;
+            font-weight: 700;
+        }
+
+        .ysp-pillar-card p {
+            margin: 0;
+            font-size: 0.98rem;
+            line-height: 1.66;
+            color: #475569;
+        }
+
+        /* SEÇÃO 3: MOSAICO DE PSICÓLOGOS REAIS EM CARD PRÓPRIO (FORA DO HERO) */
+        .ysp-mosaic-section {
+            background: #F8F3ED;
+            border: 1px solid #ECE4D8;
+            border-radius: 26px;
+            padding: 36px 40px;
+            margin-bottom: 38px;
+        }
+
+        .ysp-mosaic-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+            gap: 40px;
+            align-items: center;
+        }
+
+        .ysp-mosaic-text h2 {
+            margin: 0 0 14px 0;
+            font-family: var(--font-titulos);
+            font-size: clamp(1.7rem, 2.6vw, 2.3rem);
+            line-height: 1.18;
+            color: #1B4332;
+            font-weight: 700;
+        }
+
+        .ysp-mosaic-text p {
+            margin: 0 0 22px 0;
+            font-size: 1rem;
+            line-height: 1.68;
+            color: #475569;
+        }
+
+        .ysp-trust-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 24px;
+        }
+
+        .ysp-trust-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #FFFFFF;
+            padding: 8px 15px;
+            border-radius: 999px;
+            border: 1px solid #DCEBE4;
+            font-size: 0.86rem;
+            font-weight: 700;
+            color: #1B4332;
+        }
+
+        .ysp-trust-pill-dot {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #1B4332;
+            color: #FFEE8C;
+            font-size: 0.68rem;
+            font-weight: 900;
+            flex-shrink: 0;
+        }
+
+        .ysp-mosaic-frame .therapist-collage {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            width: 100%;
+        }
+
+        .ysp-mosaic-frame .collage-item {
+            display: block;
+            overflow: hidden;
+            border-radius: 14px;
+            background: #E8E1D7;
+            aspect-ratio: 1 / 1;
+            box-shadow: 0 8px 20px -10px rgba(27, 67, 50, 0.22);
+        }
+
+        .ysp-mosaic-frame .collage-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            transition: opacity 2s ease-in-out;
+            will-change: opacity;
+        }
+
+        .ysp-mosaic-loading {
+            grid-column: 1 / -1;
+            text-align: center;
+            color: #64748B;
+            font-size: 0.94rem;
+            padding: 48px 16px;
+            margin: 0;
+        }
+
+        .ysp-mosaic-caption {
+            margin: 12px 0 0 0;
+            text-align: center;
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: #64748B;
+        }
+
+        /* SEÇÃO 4: COMO FUNCIONA PARA VOCÊ */
+        .ysp-steps-section {
+            background: #FFFFFF;
+            border: 1px solid #DCEBE4;
+            border-radius: 24px;
+            padding: 36px 40px;
+            margin-bottom: 38px;
+            box-shadow: 0 12px 30px -22px rgba(27, 67, 50, 0.18);
+        }
+
+        .ysp-steps-top {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 18px;
+            margin-bottom: 28px;
+        }
+
+        .ysp-steps-top h2 {
+            margin: 0;
+            font-family: var(--font-titulos);
+            font-size: clamp(1.65rem, 2.5vw, 2.15rem);
+            line-height: 1.2;
+            color: #1B4332;
+        }
+
+        .ysp-mode-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .ysp-mode-chip {
+            display: inline-flex;
+            align-items: center;
+            padding: 6px 13px;
+            border-radius: 999px;
+            background: #F4F9F6;
+            border: 1px solid #DCEBE4;
+            color: #1B4332;
+            font-size: 0.8rem;
+            font-weight: 700;
+        }
+
+        .ysp-steps-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 20px;
+        }
+
+        .ysp-step-item {
+            background: #FDFAF6;
+            border: 1px solid #ECE6DC;
+            border-radius: 18px;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .ysp-step-num {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: #1B4332;
+            color: #FFEE8C;
+            font-size: 0.88rem;
+            font-weight: 800;
+            letter-spacing: 0.03em;
+        }
+
+        .ysp-step-item h3 {
+            margin: 4px 0 0 0;
+            font-family: var(--font-titulos);
+            font-size: 1.16rem;
+            line-height: 1.28;
+            color: #1B4332;
+        }
+
+        .ysp-step-item p {
+            margin: 0;
+            font-size: 0.94rem;
+            line-height: 1.62;
+            color: #475569;
+        }
+
+        /* SEÇÃO 5: CTA DUPLO HORIZONTAL */
+        .ysp-dual-cta {
+            display: grid;
+            grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+            gap: 22px;
+        }
+
+        .ysp-cta-patient {
+            background: linear-gradient(135deg, #1B4332 0%, #245741 58%, #2D6A4F 100%);
+            color: #FFFFFF;
+            border-radius: 24px;
+            padding: 36px 38px;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 18px;
+            box-shadow: 0 18px 36px -18px rgba(27, 67, 50, 0.36);
+        }
+
+        .ysp-cta-patient h2 {
+            margin: 0;
+            font-family: var(--font-titulos);
+            font-size: clamp(1.55rem, 2.3vw, 2rem);
+            line-height: 1.2;
+            color: #FFFFFF;
+        }
+
+        .ysp-cta-patient p {
+            margin: 10px 0 0 0;
+            font-size: 1rem;
+            line-height: 1.6;
+            color: rgba(255, 255, 255, 0.9);
+            max-width: 540px;
+        }
+
+        .ysp-cta-psi {
+            background: #F0F7F4;
+            border: 1px solid #C9E0D5;
+            border-radius: 24px;
+            padding: 36px 34px;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 18px;
+        }
+
+        .ysp-cta-psi-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 5px 12px;
+            border-radius: 999px;
+            background: #FFFFFF;
+            border: 1px solid #C9E0D5;
+            color: #1B4332;
+            font-size: 0.76rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .ysp-cta-psi h2 {
+            margin: 12px 0 0 0;
+            font-family: var(--font-titulos);
+            font-size: clamp(1.45rem, 2.1vw, 1.82rem);
+            line-height: 1.24;
+            color: #1B4332;
+        }
+
+        .ysp-cta-psi p {
+            margin: 10px 0 0 0;
+            font-size: 0.96rem;
+            line-height: 1.62;
+            color: #334155;
+        }
+
+        .ysp-btn-green {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 13px 26px;
+            border-radius: 999px;
+            background: #1B4332;
+            color: #FFFFFF !important;
+            text-decoration: none;
+            font-size: 0.95rem;
+            font-weight: 700;
+            box-shadow: 0 8px 20px -10px rgba(27, 67, 50, 0.45);
+            transition: background 0.16s ease, transform 0.16s ease;
+        }
+
+        .ysp-btn-green:hover {
+            background: #245741;
+            transform: translateY(-1px);
+        }
+
+        /* RESPONSIVIDADE */
+        @media (max-width: 960px) {
+            .ysp-hero-grid,
+            .ysp-mosaic-grid {
+                grid-template-columns: 1fr;
+                gap: 28px;
+            }
+
+            .ysp-pillars-grid,
+            .ysp-steps-grid,
+            .ysp-dual-cta {
+                grid-template-columns: 1fr;
+            }
         }
 
         @media (max-width: 768px) {
-            .container-collage { grid-template-columns: 1fr; text-align: center; }
-            .collage-wrapper { height: auto; margin-top: 40px; }
-            .hero-psis h1 { font-size: 2.5rem; }
+            .ysp-mosaic-frame .therapist-collage {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 8px;
+            }
 
-            /* Grid 3 horizontal x 4 vertical (12 fotos) no Mobile */
-            .therapist-collage {
-                grid-template-columns: repeat(3, 1fr) !important;
-                gap: 8px !important;
+            .ysp-mosaic-frame .collage-item {
+                border-radius: 10px;
             }
-            .therapist-collage .collage-item {
-                border-radius: 8px !important;
-            }
-            .therapist-collage .collage-item:nth-child(n+13) {
+
+            .ysp-mosaic-frame .collage-item:nth-child(n+13) {
                 display: none !important;
             }
+        }
 
-            /* Scroll Snap Horizontal para Cards no Mobile */
-            .quality-grid {
-                display: flex;
-                overflow-x: auto;
-                scroll-snap-type: x mandatory;
-                gap: 15px;
-                padding-bottom: 20px; /* Espaço para scroll */
-                /* Remove grid layout */
-                grid-template-columns: none;
-                -webkit-overflow-scrolling: touch;
-                scrollbar-width: none; /* Firefox */
-            }
-            .quality-grid::-webkit-scrollbar { display: none; } /* Chrome/Safari */
-            
-            .quality-card {
-                flex: 0 0 85%; /* Mostra 85% do card para incentivar scroll */
-                scroll-snap-align: center;
-                min-width: 280px;
+        @media (max-width: 640px) {
+            .ysp-main {
+                padding-top: 96px;
+                padding-bottom: 48px;
             }
 
-            /* Dica de Scroll Mobile */
-            .mobile-scroll-hint {
-                display: flex;
-                align-items: center;
+            .ysp-shell {
+                padding: 0 16px;
+            }
+
+            .ysp-hero {
+                padding: 28px 20px;
+                border-radius: 22px;
+                margin-bottom: 28px;
+            }
+
+            .ysp-hero-actions {
+                width: 100%;
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .ysp-btn-yellow,
+            .ysp-btn-ghost,
+            .ysp-btn-green {
+                width: 100%;
+                box-sizing: border-box;
                 justify-content: center;
-                margin-top: 15px;                
             }
-            .mobile-scroll-hint .mouse {
-                width: 26px;
-                height: 42px;
-                border: 2px solid #1B4332;
+
+            .ysp-pillar-card,
+            .ysp-mosaic-section,
+            .ysp-steps-section,
+            .ysp-cta-patient,
+            .ysp-cta-psi {
+                padding: 24px 20px;
                 border-radius: 20px;
-                display: block;
-                position: relative;
-                transform: rotate(90deg);
             }
-            
-            .mobile-scroll-hint .wheel {
-                width: 4px;
-                height: 4px;
-                background: #1B4332;
-                border-radius: 50%;
-                position: absolute;
-                top: 8px;
-                left: 50%;
-                transform: translateX(-50%);
-                animation: scrollWheel 1.5s infinite;
-            }
-            
-            @keyframes scrollWheel {
-                0% { top: 8px; opacity: 1; }
-                100% { top: 25px; opacity: 0; }
+
+            .ysp-pillars-section,
+            .ysp-mosaic-section,
+            .ysp-steps-section {
+                margin-bottom: 28px;
             }
         }
     </style>
@@ -284,121 +740,200 @@
 
     <%- include('partials/header') %>
 
-    <main>
-        <!-- HERO -->
-        <section class="hero-psis">
-            <!-- Doodles -->
-            <svg class="doodle-bg left" viewBox="0 0 200 200" fill="currentColor"><path d="M45.7,-76.3C58.9,-69.3,69.1,-55.6,76.3,-41.2C83.5,-26.8,87.7,-11.7,85.6,2.6C83.5,16.9,75.1,30.4,65.6,42.2C56.1,54,45.5,64.1,33.3,70.3C21.1,76.5,7.3,78.8,-5.3,76.9C-17.9,75,-34.7,68.9,-48.6,59.6C-62.5,50.3,-73.5,37.8,-79.6,23.3C-85.7,8.8,-86.9,-7.7,-80.7,-21.8C-74.5,-35.9,-60.9,-47.6,-46.8,-54.3C-32.7,-61,-18.1,-62.7,-2.9,-62.2C12.3,-61.7,24.6,-59,32.5,-83.3L45.7,-76.3Z" transform="translate(100 100)" /></svg>
-            <svg class="doodle-bg right" viewBox="0 0 200 200" fill="currentColor"><path d="M38.1,-63.8C49.3,-54.6,58.3,-43.3,65.5,-30.8C72.7,-18.3,78.1,-4.6,76.3,8.3C74.5,21.2,65.5,33.3,55.3,43.4C45.1,53.5,33.7,61.6,21.1,66.1C8.5,70.6,-5.3,71.5,-18.4,67.8C-31.5,64.1,-43.9,55.8,-53.4,45.2C-62.9,34.6,-69.5,21.7,-70.8,8.2C-72.1,-5.3,-68.1,-19.4,-59.6,-31.1C-51.1,-42.8,-38.1,-52.1,-25.3,-60.1C-12.5,-68.1,0.1,-74.8,12.7,-74.8C25.3,-74.8,38.1,-68.1,38.1,-63.8Z" transform="translate(100 100)" /></svg>
+    <%
+      const safeIniciais = (typeof iniciais !== 'undefined' && Array.isArray(iniciais) && iniciais.length >= 3)
+        ? iniciais
+        : ['M', 'C', 'F'];
+      const safeMedia = typeof mediaAvaliacoes !== 'undefined' ? mediaAvaliacoes : '0.0';
+      const safeTotal = typeof totalAvaliacoes !== 'undefined' ? totalAvaliacoes : 0;
+    %>
 
-            <div class="container">
-                <h1>Quem vai caminhar com você <br> nessa jornada?</h1>
-                <p>A tecnologia conecta, mas é o ser humano que acolhe.<br> Nossa comunidade é formada por psicólogos reais, diversos e comprometidos em ouvir sua história <strong>sem julgamentos</strong>.</p>
-            </div>
+    <main class="ysp-main">
+        <div class="ysp-shell">
 
-            <div class="wave-divider">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320" preserveAspectRatio="none">
-                    <path fill="#ffffff" fill-opacity="1" d="M0,96L48,112C96,128,192,160,288,160C384,160,480,128,576,112C672,96,768,96,864,112C960,128,1056,160,1152,165.3C1248,171,1344,149,1392,138.7L1440,128L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z"></path>
-                </svg>
-            </div>
-        </section>
+            <!-- SEÇÃO 1: HERO CARD VERDE YELO (SEM MOSAICO DENTRO) -->
+            <section class="ysp-hero">
+                <div class="ysp-hero-grid">
+                    <div class="ysp-hero-info">
+                        <span class="ysp-eyebrow">Rede Verificada • 100% CRP Ativo • Online e Presencial</span>
+                        <h1>Quem vai caminhar com você nessa jornada?</h1>
+                        <p class="ysp-hero-sub">
+                            A tecnologia aproxima, mas é o ser humano que acolhe. Nossa rede reúne psicólogos reais, diversos e comprometidos em ouvir sua história <strong>sem julgamentos</strong>.
+                        </p>
 
-        <!-- SEÇÃO DE QUALIDADE (TEXTO PARA PACIENTES) -->
-        <section class="quality-section">
-            <div class="quality-grid">
-                <div class="quality-card">
-                    <div class="card-header-flex">
-                        <span class="quality-icon" style="display: flex; align-items: center; justify-content: center; width: 50px; height: 50px;">
-                            <img src="/assets/images/seguranca_verificada.jpg" alt="Ícone de Segurança" style="width: 100%; height: auto; mix-blend-mode: multiply; border-radius: 8px;">
-                        </span>
-                        <h3>Segurança Verificada</h3>
-                    </div>
-                    <p>"Sua tranquilidade vem primeiro. Todos os nossos profissionais têm registro ativo no Conselho Federal de Psicologia (CRP), validado rigorosamente por nossa equipe."</p>
-                </div>
-                <div class="quality-card">
-                    <div class="card-header-flex">
-                        <span class="quality-icon" style="display: flex; align-items: center; justify-content: center; width: 50px; height: 50px;">
-                            <img src="/assets/images/identidade.jpg" alt="Ícone de Identidade" style="width: 100%; height: auto; mix-blend-mode: multiply; border-radius: 8px;">
-                        </span>
-                        <h3>Sua Identidade Importa</h3>
-                    </div>
-                    <p>"Acreditamos na cura através da identificação. Valorizamos a pluralidade de raças, gêneros e vivências para que você encontre alguém que realmente entenda o seu mundo."</p>
-                </div>
-                <div class="quality-card">
-                    <div class="card-header-flex">
-                        <span class="quality-icon" style="display: flex; align-items: center; justify-content: center; width: 50px; height: 50px;">
-                            <img src="/assets/images/espaco_seguro.jpg" alt="Ícone de Espaço Seguro" style="width: 100%; height: auto; mix-blend-mode: multiply; border-radius: 8px;">
-                        </span>
-                        <h3>Espaço Seguro</h3>
-                    </div>
-                    <p>"Aqui, sua fala é sagrada. Seguimos um código de ética rígido que garante sigilo absoluto, respeito e um ambiente livre de preconceitos."</p>
-                </div>
-            </div>
-            <div class="mobile-scroll-hint">
-                <div class="scroll-indicator-step">
-                    <span class="mouse dark"><span class="wheel"></span></span>
-                </div>
-            </div>
-        </section>
-
-        <!-- SEÇÃO COLLAGE (Humanidade) -->
-        <section class="collage-section">
-            <div class="wave-top">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320" preserveAspectRatio="none">
-                    <path fill="#ffffff" fill-opacity="1" d="M0,96L48,112C96,128,192,160,288,160C384,160,480,128,576,112C672,96,768,96,864,112C960,128,1056,160,1152,165.3C1248,171,1344,149,1392,138.7L1440,128L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z"></path>
-                </svg>
-            </div>
-
-            <div class="container-collage">
-                <div class="collage-text">
-                    <h2>Quem vai caminhar com você?</h2>
-                    <p style="margin-bottom: 20px;">"A tecnologia conecta, mas é o ser humano que acolhe. Acreditamos que a cura nasce da identificação, por isso reunimos pessoas apaixonadas por ouvir gente."</p>
-                    
-                    <div style="background: rgba(255, 255, 255, 0.5); border: 1px solid rgba(27, 67, 50, 0.08); padding: 20px 25px; border-radius: 16px; margin-bottom: 25px;">
-                        <p style="font-size: 1rem; color: #1B4332; font-weight: 600; margin-bottom: 12px; font-style: normal;">Profissionais validados pelas vidas que já transformaram:</p>
-                        <div style="display: flex; align-items: center; gap: 12px; position: relative; z-index: 2;">
-                            <div style="display: flex; margin-right: -5px;">
-                                <div style="width: 35px; height: 35px; border-radius: 50%; border: 2px solid #fff; margin-right: -12px; z-index: 3; background: #FFF8E1; color: #1B4332; display: flex; align-items: center; justify-content: center; font-size: 0.9rem; font-weight: bold;"><%= typeof iniciais !== 'undefined' ? iniciais[0] : 'M' %></div>
-                                <div style="width: 35px; height: 35px; border-radius: 50%; border: 2px solid #fff; margin-right: -12px; z-index: 2; background: #E6F4F1; color: #1B4332; display: flex; align-items: center; justify-content: center; font-size: 0.9rem; font-weight: bold;"><%= typeof iniciais !== 'undefined' ? iniciais[1] : 'C' %></div>
-                                <div style="width: 35px; height: 35px; border-radius: 50%; border: 2px solid #fff; z-index: 1; background: #dcfce7; color: #1B4332; display: flex; align-items: center; justify-content: center; font-size: 0.9rem; font-weight: bold;"><%= typeof iniciais !== 'undefined' ? iniciais[2] : 'F' %></div>
-                            </div>
-                            <div style="display: flex; flex-direction: column; align-items: flex-start;">
-                                <span style="color: #F59E0B; font-size: 1.1rem; letter-spacing: 2px; line-height: 1;">★★★★★</span>
-                                <span style="color: #555; font-size: 0.85rem; margin-top: 4px;">Nota <strong><%= typeof mediaAvaliacoes !== 'undefined' ? mediaAvaliacoes : '0.0' %></strong> de um total de <%= typeof totalAvaliacoes !== 'undefined' ? totalAvaliacoes : '0' %> avaliações.</span>
-                            </div>
+                        <div class="ysp-hero-actions">
+                            <a href="/questionario" class="ysp-btn-yellow">Começar meu Match em menos de 1 minuto →</a>
+                            <a href="/profissionais" class="ysp-btn-ghost">Sou psicólogo(a)</a>
                         </div>
                     </div>
 
-                    <p style="margin-bottom: 30px;">Aqui você encontra escuta ativa, pronta para entender seu mundo — seja para lidar com ansiedade, carreira ou relacionamentos — sem nenhum julgamento.</p>
+                    <div class="ysp-hero-side">
+                        <div class="ysp-rating-row">
+                            <div class="ysp-avatar-stack" aria-hidden="true">
+                                <span class="ysp-avatar-initial"><%= safeIniciais[0] %></span>
+                                <span class="ysp-avatar-initial"><%= safeIniciais[1] %></span>
+                                <span class="ysp-avatar-initial"><%= safeIniciais[2] %></span>
+                            </div>
+                            <div class="ysp-rating-text">
+                                <span class="ysp-stars" aria-label="Cinco estrelas">★★★★★</span>
+                                <span class="ysp-rating-copy">Nota <strong><%= safeMedia %></strong> em <%= safeTotal %> avaliações de pacientes.</span>
+                            </div>
+                        </div>
 
-                    <a href="/questionario" class="btn-cta-principal">Conhecer quem cuida</a>
-                </div>
-                
-                <div class="collage-wrapper">
-                    <!-- Grid populado dinamicamente via JS com profissionais reais -->
-                    <div class="therapist-collage" id="dynamic-therapist-grid">
-                        <p style="text-align: center; color: #888; grid-column: 1 / -1;">Carregando profissionais...</p>
+                        <div class="ysp-hero-badges">
+                            <div class="ysp-hero-badge">
+                                <span class="ysp-hero-badge-dot" aria-hidden="true">✓</span>
+                                <span>100% CRP Verificado</span>
+                            </div>
+                            <div class="ysp-hero-badge">
+                                <span class="ysp-hero-badge-dot" aria-hidden="true">✓</span>
+                                <span>Match em menos de 1 min</span>
+                            </div>
+                            <div class="ysp-hero-badge">
+                                <span class="ysp-hero-badge-dot" aria-hidden="true">✓</span>
+                                <span>Online e Presencial</span>
+                            </div>
+                        </div>
                     </div>
                 </div>
-            </div>
+            </section>
 
-            <div class="wave-divider">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320" preserveAspectRatio="none">
-                    <path fill="#ffffff" fill-opacity="1" d="M0,64L48,80C96,96,192,128,288,128C384,128,480,96,576,90.7C672,85,768,107,864,122.7C960,139,1056,149,1152,133.3C1248,117,1344,75,1392,53.3L1440,32L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z"></path>
-                </svg>
-            </div>
-        </section>
+            <!-- SEÇÃO 2: PILARES DE QUALIDADE E ACOLHIMENTO -->
+            <section class="ysp-pillars-section" aria-labelledby="ysp-pillars-title">
+                <div class="ysp-section-head">
+                    <span class="ysp-section-eyebrow">Curadoria e cuidado</span>
+                    <h2 id="ysp-pillars-title">O que garante uma escolha segura na Yelo</h2>
+                </div>
 
-        <!-- NOVO CTA FINAL -->
-        <section class="cta-final-psi">
-            <div style="max-width: 600px; margin: 0 auto;">
-                <h2>Encontre o acolhimento que você merece</h2>
-                <p>Nosso algoritmo conectará você aos profissionais mais compatíveis com o seu momento.</p>
-                <a href="/questionario" class="btn-cta-principal" style="border-radius: 50px; padding: 15px 40px; font-size: 1.1rem; box-shadow: 0 4px 15px rgba(27,67,50,0.2);">Começar meu Match</a>
-                
-                <div style="margin-top: 60px; padding: 35px 30px; border-radius: 16px; background: #E6F4F1; display: inline-block;">
-                    <p style="color: #1B4332; font-size: 1.05rem; font-weight: 600; margin-bottom: 20px;">É um(a) colega Psi e quer fazer a diferença com a gente?</p>
-                    <a href="/profissionais" style="display: inline-block; color: #ffffff; background-color: #1B4332; padding: 12px 30px; border-radius: 50px; font-weight: 600; text-decoration: none; transition: 0.3s; box-shadow: 0 4px 15px rgba(27,67,50,0.15);">Cadastrar como Profissional</a>
+                <div class="ysp-pillars-grid">
+                    <article class="ysp-pillar-card">
+                        <div class="ysp-pillar-head">
+                            <span class="ysp-pillar-icon is-green" aria-hidden="true">
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="m9 12 2 2 4-4"></path></svg>
+                            </span>
+                            <h3>CRP Verificado</h3>
+                        </div>
+                        <p>Todos os profissionais possuem registro ativo no Conselho Federal de Psicologia (CRP), conferido individualmente antes de entrar na rede.</p>
+                    </article>
+
+                    <article class="ysp-pillar-card">
+                        <div class="ysp-pillar-head">
+                            <span class="ysp-pillar-icon is-amber" aria-hidden="true">
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                            </span>
+                            <h3>Diversidade e Identificação</h3>
+                        </div>
+                        <p>Acreditamos que o vínculo começa quando você se sente compreendido. Reunimos profissionais de diferentes vivências, identidades e abordagens clínicas.</p>
+                    </article>
+
+                    <article class="ysp-pillar-card">
+                        <div class="ysp-pillar-head">
+                            <span class="ysp-pillar-icon is-sage" aria-hidden="true">
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                            </span>
+                            <h3>Sigilo e Ética Clínica</h3>
+                        </div>
+                        <p>Seguimos rigorosamente o Código de Ética Profissional do Psicólogo, garantindo privacidade, respeito e um espaço livre de julgamentos.</p>
+                    </article>
+                </div>
+            </section>
+
+            <!-- SEÇÃO 3: MOSAICO DE PSICÓLOGOS REAIS EM CARD PRÓPRIO -->
+            <section class="ysp-mosaic-section" aria-labelledby="ysp-mosaic-title">
+                <div class="ysp-mosaic-grid">
+                    <div class="ysp-mosaic-text">
+                        <span class="ysp-section-eyebrow">Nossa Comunidade</span>
+                        <h2 id="ysp-mosaic-title">Psicólogos reais, diversos e verificados pelo CRP</h2>
+                        <p>
+                            Aqui você encontra escuta ativa e acolhimento profissional para lidar com ansiedade, carreira, relacionamentos, autoestima e tantos outros desafios do dia a dia, no formato online ou presencial.
+                        </p>
+
+                        <div class="ysp-trust-pills">
+                            <span class="ysp-trust-pill">
+                                <span class="ysp-trust-pill-dot" aria-hidden="true">✓</span>
+                                <span>CRP Ativo</span>
+                            </span>
+                            <span class="ysp-trust-pill">
+                                <span class="ysp-trust-pill-dot" aria-hidden="true">✓</span>
+                                <span>Profissionais Verificados</span>
+                            </span>
+                        </div>
+
+                        <a href="/questionario" class="ysp-btn-green">Encontrar meu psicólogo →</a>
+                    </div>
+
+                    <div class="ysp-mosaic-frame">
+                        <div class="therapist-collage" id="dynamic-therapist-grid">
+                            <p class="ysp-mosaic-loading">Carregando profissionais verificados...</p>
+                        </div>
+                        <p class="ysp-mosaic-caption">Psicólogos reais com CRP verificado atendendo em todo o Brasil</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SEÇÃO 4: COMO FUNCIONA PARA VOCÊ -->
+            <section class="ysp-steps-section" aria-labelledby="ysp-steps-title">
+                <div class="ysp-steps-top">
+                    <div>
+                        <span class="ysp-section-eyebrow">Simples e transparente</span>
+                        <h2 id="ysp-steps-title">Do primeiro passo à sessão, sem burocracia</h2>
+                    </div>
+                    <div class="ysp-mode-chips">
+                        <span class="ysp-mode-chip">Terapia Individual</span>
+                        <span class="ysp-mode-chip">Casal</span>
+                        <span class="ysp-mode-chip">Adolescentes</span>
+                        <span class="ysp-mode-chip">Online ou Presencial</span>
+                        <span class="ysp-mode-chip">Sem comissão por sessão</span>
+                    </div>
+                </div>
+
+                <div class="ysp-steps-grid">
+                    <article class="ysp-step-item">
+                        <span class="ysp-step-num">01</span>
+                        <h3>Questionário em menos de 1 minuto</h3>
+                        <p>Conte o que você está vivendo, suas preferências e a faixa de valor que cabe na sua rotina.</p>
+                    </article>
+
+                    <article class="ysp-step-item">
+                        <span class="ysp-step-num">02</span>
+                        <h3>Match com especialistas compatíveis</h3>
+                        <p>Nosso algoritmo cruza suas necessidades com psicólogos verificados que realmente atendem o seu perfil.</p>
+                    </article>
+
+                    <article class="ysp-step-item">
+                        <span class="ysp-step-num">03</span>
+                        <h3>Contato direto no WhatsApp</h3>
+                        <p>Você escolhe com quem quer conversar e combina horários e valores diretamente com o profissional.</p>
+                    </article>
+                </div>
+            </section>
+
+            <!-- SEÇÃO 5: CTA DUPLO HORIZONTAL -->
+            <section class="ysp-dual-cta">
+                <div class="ysp-cta-patient">
+                    <div>
+                        <h2>Encontre o acolhimento que você merece</h2>
+                        <p>O match é gratuito, sigiloso e leva menos de 1 minuto. Descubra profissionais compatíveis com o seu momento.</p>
+                    </div>
+                    <a href="/questionario" class="ysp-btn-yellow">Começar meu Match →</a>
+                </div>
+
+                <div class="ysp-cta-psi">
+                    <div>
+                        <span class="ysp-cta-psi-badge">Para Psicólogos</span>
+                        <h2>É psicólogo(a) e quer fazer parte da Yelo?</h2>
+                        <p>Receba pacientes alinhados à sua abordagem, sem comissão por sessão e com total autonomia na sua agenda.</p>
+                    </div>
+                    <a href="/profissionais" class="ysp-btn-green">Cadastrar como Profissional →</a>
+                </div>
+            </section>
+
+        </div>
+
+        <section class="aviso-crise ruido" style="margin-top: 56px;">
+            <div class="aviso-conteudo">
+                <div class="aviso-texto">
+                    <p>Se você está em crise, <strong>não</strong> use este site. <a href="/ajuda">Estes recursos</a> podem fornecer ajuda imediata.</p>
                 </div>
             </div>
         </section>
@@ -410,260 +945,144 @@
         document.addEventListener('DOMContentLoaded', async () => {
             const grid = document.getElementById('dynamic-therapist-grid');
             if (!grid) return;
-            
+
+            const showMessage = (text) => {
+                while (grid.firstChild) grid.removeChild(grid.firstChild);
+                const msg = document.createElement('p');
+                msg.className = 'ysp-mosaic-loading';
+                msg.textContent = text;
+                grid.appendChild(msg);
+            };
+
             try {
-                // Busca os profissionais da vitrine pública
                 const res = await fetch('/api/psychologists/showcase?limit=1000');
-                let psis = await res.json();
-                
-                if (psis && psis.length > 0) {
-                    // Filtra exclusivamente psicólogos reais que fizeram upload da foto (armazenada no Cloudinary)
-                    let reais = psis.filter(p => 
-                        p.id !== 0 && 
-                        p.id !== 232 &&
-                        p.fotoUrl && 
-                        p.fotoUrl !== 'null' &&
-                        p.fotoUrl.trim() !== '' &&
-                        !p.fotoUrl.includes('googleusercontent') &&
-                        !p.fotoUrl.includes('placehold') &&
-                        !p.fotoUrl.includes('placeholder') &&
-                        !p.fotoUrl.includes('default-avatar') &&
-                        !p.fotoUrl.includes('profile-232') &&
-                        (p.fotoUrl.includes('cloudinary') || window.location.hostname === 'localhost')
-                    );
-                    
-                    if (reais.length === 0) {
-                        reais = psis.filter(p => p.fotoUrl && p.id !== 232 && !p.fotoUrl.includes('profile-232') && !p.fotoUrl.includes('googleusercontent') && !p.fotoUrl.includes('placehold') && !p.fotoUrl.includes('placeholder'));
-                    }
+                const psis = await res.json();
 
-                    if (reais.length === 0) {
-                        grid.innerHTML = '<p style="text-align: center; color: #888; grid-column: 1 / -1;">Nenhum profissional com foto cadastrada no momento.</p>';
-                        return;
-                    }
-                    
-                    // Embaralha todos para ter variação inicial
-                    reais = reais.sort(() => 0.5 - Math.random());
-                    
-                    // Preenche os 16 slots distribuindo os profissionais de forma igualitária (no mobile o CSS exibe 3x4 = 12)
-                    let displayPsis = [];
-                    let pIndex = 0;
-                    while (displayPsis.length < 16) { 
-                        displayPsis.push(reais[pIndex % reais.length]);
-                        pIndex++;
-                    }
-
-                    // Embaralha as 16 posições para espalhar os repetidos
-                    displayPsis = displayPsis.sort(() => 0.5 - Math.random());
-
-                    grid.innerHTML = '';
-                    displayPsis.forEach(psi => {
-                        grid.innerHTML += `
-                            <div class="collage-item" title="${psi.nome}">
-                                <img src="${psi.fotoUrl}" alt="${psi.nome}" loading="lazy" onerror="this.onerror=null; const repl = reais[Math.floor(Math.random() * reais.length)]; if(repl) { this.src = repl.fotoUrl; this.alt = repl.nome; }">
-                            </div>
-                        `;
-                    });
-
-                    const items = Array.from(grid.querySelectorAll('img'));
-                    const shuffledItems = items.sort(() => 0.5 - Math.random());
-                    
-                    shuffledItems.forEach((img, index) => {
-                        const runCycle = () => {
-                            // Não processa animação para itens ocultos (ex: slots 13 a 16 no mobile)
-                            const parentCard = img.closest('.collage-item');
-                            if (parentCard && (window.getComputedStyle(parentCard).display === 'none' || parentCard.offsetParent === null)) {
-                                const nextWait = Math.random() * 15000 + 15000;
-                                setTimeout(runCycle, nextWait);
-                                return;
-                            }
-
-                            // 1. Desaparece (Fade out)
-                            img.style.opacity = '0';
-                            
-                            setTimeout(() => {
-                                // Conta quantas vezes cada psi está aparecendo na tela AGORA
-                                const currentImgs = Array.from(grid.querySelectorAll('img'));
-                                const visibleCounts = {};
-
-                                // Inicializa todos com 0
-                                reais.forEach(p => visibleCounts[p.nome] = 0);
-
-                                // Soma as aparições atuais
-                                currentImgs.forEach(el => {
-                                    if (visibleCounts[el.alt] !== undefined) {
-                                        visibleCounts[el.alt]++;
-                                    }
-                                });
-
-                                // Filtra as opções tirando quem já está neste exato quadrado
-                                let options = reais.filter(p => p.nome !== img.alt);
-
-                                if (options.length === 0) {
-                                    options = reais; // Fallback se só existir 1 pessoa cadastrada
-                                } else {
-                                    // Descobre o menor número de aparições
-                                    let minAppearances = Math.min(...options.map(p => visibleCounts[p.nome]));
-                                    
-                                    // Deixa na lista só quem está aparecendo menos
-                                    options = options.filter(p => visibleCounts[p.nome] === minAppearances);
-                                }
-                                
-                                // Escolhe aleatoriamente entre os que estão sumidos ou aparecendo pouco
-                                let randomPsi = options[Math.floor(Math.random() * options.length)];
-                                
-                                // 4. Troca a foto e o título
-                                img.src = randomPsi.fotoUrl;
-                                img.alt = randomPsi.nome;
-                                if (img.parentElement) {
-                                    img.parentElement.title = randomPsi.nome;
-                                }
-                                
-                                // 5. Reaparece (Fade in)
-                                img.style.opacity = '1';
-                                
-                                // 6. Agenda a PRÓXIMA troca
-                                const nextWait = Math.random() * 15000 + 15000;
-                                setTimeout(runCycle, nextWait);
-                            }, 2000); // 2s do fade-out do CSS
-                        };
-                        
-                        // Pontapé inicial escalonado: o 1º muda em 0.5s. Os demais entram na fila com ~3s de diferença.
-                        const initialDelay = index === 0 ? 500 : (index * 3000) + (Math.random() * 1000);
-                        setTimeout(runCycle, initialDelay);
-                    });
-                }
-            } catch (err) {
-                grid.innerHTML = '<p style="text-align: center; color: #888; grid-column: 1 / -1;">Não foi possível carregar os profissionais.</p>';
-            }
-        });
-
-    // --- GESTOS MOBILE: PULL TO REFRESH E SWIPE NAVIGATION ---
-    document.addEventListener("DOMContentLoaded", function() {
-        if (window.innerWidth > 992) return;
-        
-        const mainContent = document.querySelector('main');
-        if (!mainContent) return;
-
-        // Pull to Refresh
-        let ptrEl = document.querySelector('.ptr-element');
-        if (!ptrEl) {
-            ptrEl = document.createElement('div');
-            ptrEl.className = 'ptr-element';
-            ptrEl.innerHTML = '<div class="ptr-spinner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg></div>';
-            document.body.appendChild(ptrEl);
-        }
-        let startY = 0, startX_ptr = 0, currentY = 0, isPulling = false;
-        const ptrThreshold = 70;
-
-        // Swipe Navigation
-        let startX = 0, currentX = 0, isSwiping = false, swipeDirection = null;
-        const edgeThreshold = 30;
-        const swipeThreshold = 80;
-
-        document.addEventListener('touchstart', (e) => {
-            if (e.touches.length > 1) return;
-            const touch = e.touches[0];
-            startX = touch.clientX;
-            startY = touch.clientY;
-
-            // PTR
-            if (window.scrollY <= 1) {
-                startX_ptr = touch.clientX;
-                isPulling = true;
-                ptrEl.style.transition = 'none';
-                ptrEl.classList.remove('ptr-refreshing');
-            }
-
-            // Swipe
-            const target = e.target;
-            if (!target.closest('input, textarea, select, .scrollable-x, .quality-grid, .therapist-collage')) {
-                if (startX <= edgeThreshold) {
-                    isSwiping = true; swipeDirection = 'back';
-                    mainContent.style.transition = 'none';
-                } else if (startX >= window.innerWidth - edgeThreshold) {
-                    isSwiping = true; swipeDirection = 'forward';
-                    mainContent.style.transition = 'none';
-                }
-            }
-        }, { passive: true });
-
-        document.addEventListener('touchmove', (e) => {
-            currentX = e.touches[0].clientX;
-            currentY = e.touches[0].clientY;
-            const deltaX = currentX - startX;
-            const deltaY = currentY - startY;
-
-            // PTR
-            if (isPulling) {
-                const pullDistanceX = Math.abs(currentX - startX_ptr);
-                if (pullDistanceX > Math.abs(deltaY)) {
-                    isPulling = false;
-                    ptrEl.style.transform = 'translateY(-150%)';
-                } else if (deltaY > 0 && window.scrollY <= 1) {
-                    if (e.cancelable) e.preventDefault();
-                    const resistance = deltaY * 0.45;
-                    ptrEl.style.transform = `translateY(${Math.min(resistance, ptrThreshold + 20)}px)`;
-                    const svg = ptrEl.querySelector('svg');
-                    if (svg) svg.style.transform = `rotate(${deltaY}deg)`;
-                } else {
-                    isPulling = false;
-                }
-            }
-
-            // Swipe
-            if (isSwiping) {
-                if (Math.abs(deltaY) > Math.abs(deltaX) && Math.abs(deltaY) > 15) {
-                    isSwiping = false;
-                    mainContent.style.transition = 'transform 0.3s ease, opacity 0.3s ease';
-                    mainContent.style.transform = 'translateX(0)';
-                    mainContent.style.opacity = '1';
+                if (!Array.isArray(psis) || psis.length === 0) {
+                    showMessage('Nenhum profissional disponível no momento.');
                     return;
                 }
-                if (e.cancelable) e.preventDefault();
-                if (swipeDirection === 'back' && deltaX > 0) {
-                    mainContent.style.transform = `translateX(${deltaX}px)`;
-                    mainContent.style.opacity = 1 - (deltaX / window.innerWidth) * 0.4;
-                } else if (swipeDirection === 'forward' && deltaX < 0) {
-                    mainContent.style.transform = `translateX(${deltaX}px)`;
-                    mainContent.style.opacity = 1 - (Math.abs(deltaX) / window.innerWidth) * 0.4;
-                }
-            }
-        }, { passive: false });
 
-        document.addEventListener('touchend', () => {
-            // PTR
-            if (isPulling) {
-                isPulling = false;
-                ptrEl.style.transition = 'transform 0.3s cubic-bezier(0.16, 1, 0.3, 1)';
-                if ((currentY - startY) * 0.45 > ptrThreshold) {
-                    ptrEl.classList.add('ptr-refreshing');
-                    ptrEl.style.transform = `translateY(${ptrThreshold / 1.5}px)`;
-                    window.location.reload();
-                } else {
-                    ptrEl.style.transform = 'translateY(-150%)';
-                }
-            }
+                // Filtra exclusivamente psicólogos reais que fizeram upload da foto
+                let reais = psis.filter((p) =>
+                    p &&
+                    p.id !== 0 &&
+                    p.id !== 232 &&
+                    p.fotoUrl &&
+                    p.fotoUrl !== 'null' &&
+                    String(p.fotoUrl).trim() !== '' &&
+                    !p.fotoUrl.includes('googleusercontent') &&
+                    !p.fotoUrl.includes('placehold') &&
+                    !p.fotoUrl.includes('placeholder') &&
+                    !p.fotoUrl.includes('default-avatar') &&
+                    !p.fotoUrl.includes('profile-232') &&
+                    (p.fotoUrl.includes('cloudinary') || window.location.hostname === 'localhost')
+                );
 
-            // Swipe
-            if (isSwiping) {
-                const deltaX = swipeDirection === 'back' ? currentX - startX : startX - currentX;
-                if (deltaX >= swipeThreshold) {
-                    mainContent.style.transition = 'transform 0.3s ease, opacity 0.3s ease';
-                    mainContent.style.transform = swipeDirection === 'back' ? `translateX(${window.innerWidth}px)` : `translateX(-${window.innerWidth}px)`;
-                    mainContent.style.opacity = '0';
-                    setTimeout(() => {
-                        swipeDirection === 'back' ? window.history.back() : window.history.forward();
-                        setTimeout(() => { mainContent.style.transition = 'none'; mainContent.style.transform = 'translateX(0)'; mainContent.style.opacity = '1'; }, 300);
-                    }, 300);
-                } else {
-                    mainContent.style.transition = 'transform 0.3s ease, opacity 0.3s ease';
-                    mainContent.style.transform = 'translateX(0)';
-                    mainContent.style.opacity = '1';
+                if (reais.length === 0) {
+                    reais = psis.filter((p) =>
+                        p &&
+                        p.fotoUrl &&
+                        p.id !== 232 &&
+                        !p.fotoUrl.includes('profile-232') &&
+                        !p.fotoUrl.includes('googleusercontent') &&
+                        !p.fotoUrl.includes('placehold') &&
+                        !p.fotoUrl.includes('placeholder')
+                    );
                 }
-                isSwiping = false;
+
+                if (reais.length === 0) {
+                    showMessage('Nenhum profissional com foto cadastrada no momento.');
+                    return;
+                }
+
+                reais = reais.sort(() => 0.5 - Math.random());
+
+                // Preenche 16 slots no desktop (4x4); no mobile o CSS exibe 12 (3x4)
+                let displayPsis = [];
+                let pIndex = 0;
+                while (displayPsis.length < 16) {
+                    displayPsis.push(reais[pIndex % reais.length]);
+                    pIndex++;
+                }
+                displayPsis = displayPsis.sort(() => 0.5 - Math.random());
+
+                while (grid.firstChild) grid.removeChild(grid.firstChild);
+
+                const imgs = [];
+                displayPsis.forEach((psi) => {
+                    const card = document.createElement('div');
+                    card.className = 'collage-item';
+                    card.title = psi.nome || 'Psicólogo verificado';
+
+                    const img = document.createElement('img');
+                    img.src = psi.fotoUrl;
+                    img.alt = psi.nome || 'Psicólogo verificado';
+                    img.loading = 'lazy';
+                    img.addEventListener('error', () => {
+                        const fallback = reais[Math.floor(Math.random() * reais.length)];
+                        if (fallback && fallback.fotoUrl && img.src !== fallback.fotoUrl) {
+                            img.src = fallback.fotoUrl;
+                            img.alt = fallback.nome || 'Psicólogo verificado';
+                            card.title = fallback.nome || 'Psicólogo verificado';
+                        }
+                    }, { once: true });
+
+                    card.appendChild(img);
+                    grid.appendChild(card);
+                    imgs.push(img);
+                });
+
+                const shuffledItems = imgs.slice().sort(() => 0.5 - Math.random());
+                shuffledItems.forEach((img, index) => {
+                    const runCycle = () => {
+                        const parentCard = img.closest('.collage-item');
+                        if (parentCard && (window.getComputedStyle(parentCard).display === 'none' || parentCard.offsetParent === null)) {
+                            const nextWait = Math.random() * 15000 + 15000;
+                            setTimeout(runCycle, nextWait);
+                            return;
+                        }
+
+                        img.style.opacity = '0';
+
+                        setTimeout(() => {
+                            const currentImgs = Array.from(grid.querySelectorAll('img'));
+                            const visibleCounts = {};
+                            reais.forEach((p) => { visibleCounts[p.nome] = 0; });
+                            currentImgs.forEach((el) => {
+                                if (visibleCounts[el.alt] !== undefined) visibleCounts[el.alt]++;
+                            });
+
+                            let options = reais.filter((p) => p.nome !== img.alt);
+                            if (options.length === 0) {
+                                options = reais;
+                            } else {
+                                const minAppearances = Math.min(...options.map((p) => visibleCounts[p.nome]));
+                                options = options.filter((p) => visibleCounts[p.nome] === minAppearances);
+                            }
+
+                            const randomPsi = options[Math.floor(Math.random() * options.length)];
+                            if (randomPsi) {
+                                img.src = randomPsi.fotoUrl;
+                                img.alt = randomPsi.nome || 'Psicólogo verificado';
+                                if (img.parentElement) {
+                                    img.parentElement.title = randomPsi.nome || 'Psicólogo verificado';
+                                }
+                            }
+
+                            img.style.opacity = '1';
+                            const nextWait = Math.random() * 15000 + 15000;
+                            setTimeout(runCycle, nextWait);
+                        }, 2000);
+                    };
+
+                    const initialDelay = index === 0 ? 500 : (index * 3000) + (Math.random() * 1000);
+                    setTimeout(runCycle, initialDelay);
+                });
+            } catch (err) {
+                showMessage('Não foi possível carregar os profissionais no momento.');
             }
         });
-    });
     </script>
 </body>
 </html>
