@@ -511,10 +511,10 @@
                 statusEl.textContent = '';
 
                 try {
-                    const res = await fetch('/api/banco-talentos', {
+                    const res = await fetch('/api/public/banco-talentos', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ nome, email, telefone, area, perfilUrl, resumo, consent })
+                        body: JSON.stringify({ nome, email, telefone, area, perfilUrl, resumo, consent, source: 'web' })
                     });
                     const data = await res.json().catch(() => ({}));
                     if (res.ok && data.success) {

@@ -102,6 +102,7 @@ export default function BancoDeTalentosScreen() {
         perfilUrl: url,
         resumo: resText,
         consent: true,
+        source: 'app',
       });
 
       if (response.data?.success) {

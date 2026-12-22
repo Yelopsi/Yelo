@@ -13,6 +13,7 @@ const settingsController = require('../controllers/settingsController');
 const adminPerformanceController = require('../controllers/adminPerformanceController');
 const adminCopilotController = require('../controllers/adminCopilotController');
 const adminAdjustmentController = require('../controllers/adminAdjustmentController');
+const talentPoolController = require('../controllers/talentPoolController');
 const { protect, admin } = require('../middlewares/authMiddleware'); // Corrigido para importar ambos
 const { uploadProfilePhoto, magicBytesValidator } = require('../middlewares/upload'); // Importa o Multer unificado
 const { adminLimiter } = require('../middlewares/rateLimiters');
@@ -302,6 +303,11 @@ router.delete('/leads/:id', adminController.excluirLead);
 router.post('/leads/scrape', adminController.runScraper);
 router.post('/whatsapp/test', adminController.testWhatsAppMessage);
 router.post('/whatsapp/test-batch', adminController.testOutboundBatch);
+
+// --- ROTAS DO BANCO DE TALENTOS ---
+router.get('/banco-talentos', talentPoolController.listEntries);
+router.put('/banco-talentos/:id', talentPoolController.updateEntry);
+router.delete('/banco-talentos/:id', talentPoolController.deleteEntry);
 
 // --- ROTAS DE EDIÇÃO DA COMUNIDADE (Apenas Admin pode alterar) ---
 router.put('/community-event', adminCommunityController.updateCommunityEvent);

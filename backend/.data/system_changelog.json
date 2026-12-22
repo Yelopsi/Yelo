@@ -1,5 +1,37 @@
 [
   {
+    "id": "change-git-48ec3952",
+    "date": "2026-12-22T20:15:59.000Z",
+    "commit": "48ec3952",
+    "author": "Anderson",
+    "title": "Novo: Refatorar comunidade, pergunta individual e sobre_psis no design system Yelo e padronizar match em 1 min (public,mobile)",
+    "category": "Motor de Match",
+    "badgeColor": "#3b82f6",
+    "status": "Em Produção",
+    "summary": "refatorar comunidade, pergunta individual e sobre_psis no design system Yelo e padronizar match em 1 min",
+    "description": "Commit registrado no repositório: \"feat(public,mobile): refatorar comunidade, pergunta individual e sobre_psis no design system Yelo e padronizar match em 1 min\". Arquivos modificados: backend/.data/system_changelog.json, backend/data/system_changelog.json, mobile/src/app/(paciente)/index.tsx, mobile/src/app/perguntas.tsx, mobile/src/app/sobre_psis.tsx (+5 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #48ec3952"
+    },
+    "after": {
+      "nova_versao": "refatorar comunidade, pergunta individual e sobre_psis no design system Yelo e padronizar match em 1 min"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/data/system_changelog.json",
+      "mobile/src/app/(paciente)/index.tsx",
+      "mobile/src/app/perguntas.tsx",
+      "mobile/src/app/sobre_psis.tsx",
+      "public/js/perguntas.js",
+      "security/reports/gate_report.json",
+      "views/pergunta_unica.ejs",
+      "views/perguntas.ejs",
+      "views/sobre_psis.ejs"
+    ]
+  },
+  {
     "id": "change-git-c623211d",
     "date": "2026-12-22T18:57:07.000Z",
     "commit": "c623211d",

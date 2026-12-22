@@ -180,6 +180,20 @@ export default function AdminCRMHubScreen() {
           borderColor="#10b981"
           onPress={() => handleNavigate('/(admin)/crm-modulo/pacientes')}
         />
+
+        {/* 5. Recrutamento: Banco de Talentos */}
+        <CrmCard
+          title="Banco de Talentos"
+          description="Candidatos cadastrados para futuras oportunidades na Yelo."
+          badge="Recrutamento"
+          badgeBg="#e8f5ee"
+          badgeColor="#1B4332"
+          icon="briefcase"
+          iconColor="#1B4332"
+          iconBg="#e8f5ee"
+          borderColor="#1B4332"
+          onPress={() => handleNavigate('/(admin)/crm-modulo/banco-talentos')}
+        />
       </View>
 
       {/* 3. SEÇÃO: INTELIGÊNCIA FINANCEIRA E ANALYTICS (MACRO -> MICRO EM ORDEM LÓGICA) */}

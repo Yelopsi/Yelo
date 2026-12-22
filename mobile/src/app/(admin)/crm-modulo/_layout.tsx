@@ -36,6 +36,7 @@ export default function CRMLayout() {
       <ExpoStack.Screen name="detalhes-psicologo" options={{ headerShown: false, title: "Dossiê do Psicólogo" }} />
       <ExpoStack.Screen name="leads" options={{ headerShown: false, title: "Pipeline de Leads" }} />
       <ExpoStack.Screen name="espera" options={{ headerShown: false, title: "Leads Inbound (Espera)" }} />
+      <ExpoStack.Screen name="banco-talentos" options={{ headerShown: false, title: "Banco de Talentos" }} />
       <ExpoStack.Screen name="pacientes" options={{ title: "Visão 360° Pacientes" }} />
       <ExpoStack.Screen name="analytics-crescimento" options={{ headerShown: false, title: "Growth 📈" }} />
       <ExpoStack.Screen name="cmo-metrics" options={{ headerShown: false, title: "Painel do CMO 🧠" }} />

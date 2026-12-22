@@ -167,6 +167,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 'admin_crm_psicologos.html',
                 'admin_detalhes_psicologo.html',
                 'admin_lista_espera.html',
+                'admin_banco_talentos.html',
                 'admin_avaliacoes.html',
                 'admin_avaliacoes_psi.html',
                 'admin_caixa_entrada.html',
