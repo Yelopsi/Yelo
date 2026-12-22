@@ -232,7 +232,12 @@
 
     <!-- FAQ Rápida -->
     <div class="faq-container">
-        <h3 class="titulo-secao-menor">Dúvidas Frequentes</h3>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:20px; border-bottom:1px solid #eee; padding-bottom:14px;">
+            <h3 class="titulo-secao-menor" style="margin:0; border:none; padding:0; text-align:left;">Dúvidas Frequentes</h3>
+            <button type="button" onclick="if(window.loadPage) window.loadPage('psi_faq.html')" style="background:#f0fdf4; color:#166534; border:1px solid #bbf7d0; border-radius:999px; padding:7px 14px; font-size:0.84rem; font-weight:700; cursor:pointer;">
+                Explorar Central de Ajuda completa (FAQ) →
+            </button>
+        </div>
         <div class="accordion">
             <div class="accordion-item">
                 <button class="accordion-header">Como começar a receber pacientes?</button>

@@ -133,30 +133,37 @@ exports.getRatings = async (req, res) => {
         /// a sintaxe (searchParams->>'rating') extrai o valor como texto
         
         const nonPatientFilter = `COALESCE("searchParams"->>'respondent_type', 'patient') NOT IN ('psychologist', 'psychologist_logged', 'psychologist_unlogged', 'psi', 'internal', 'admin', 'admin_logged', 'admin_unlogged', 'team')`;
+        const ratingExpr = `COALESCE("searchParams"->>'rating', "searchParams"->'avaliacao_ux'->>'rating')`;
+        const feedbackExpr = `COALESCE("searchParams"->>'feedback', "searchParams"->'avaliacao_ux'->>'feedback')`;
 
         const [stats] = await db.sequelize.query(`
             SELECT 
-                AVG(CAST("searchParams"->>'rating' AS FLOAT))::numeric(10,1) as media, 
+                AVG(CAST(${ratingExpr} AS FLOAT))::numeric(10,1) as media, 
                 COUNT(*) as total 
             FROM "DemandSearches" 
-            WHERE "searchParams"->>'rating' IS NOT NULL
+            WHERE "deletedAt" IS NULL
+              AND ${ratingExpr} IS NOT NULL
               AND ${nonPatientFilter}
         `);
 
         const [reviews] = await db.sequelize.query(`
             SELECT 
-                "searchParams"->>'rating' as rating, 
-                "searchParams"->>'feedback' as feedback, 
+                ${ratingExpr} as rating, 
+                ${feedbackExpr} as feedback, 
                 "createdAt"
             FROM "DemandSearches"
-            WHERE "searchParams"->>'rating' IS NOT NULL
+            WHERE "deletedAt" IS NULL
+              AND ${ratingExpr} IS NOT NULL
               AND ${nonPatientFilter}
             ORDER BY "createdAt" DESC
             LIMIT 50
         `);
 
         res.json({
-            stats: stats[0] || { media: 0, total: 0 },
+            stats: {
+                total: parseInt(stats[0]?.total || 0, 10),
+                media: stats[0]?.media !== null && stats[0]?.media !== undefined ? Number(stats[0].media) : 0
+            },
             reviews: reviews || []
         });
 

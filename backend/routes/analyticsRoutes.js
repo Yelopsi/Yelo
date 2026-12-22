@@ -92,27 +92,8 @@ router.get('/admin/stats/pwa', verifyTokenLocal, async (req, res) => {
 });
 
 // =============================================================
-// FEEDBACKS E EXIT SURVEYS (ADMIN)
+// FEEDBACKS (ADMIN)
 // =============================================================
 router.get('/admin/feedbacks', verifyTokenLocal, demandController.getRatings);
-router.get('/admin/exit-surveys', verifyTokenLocal, async (req, res) => {
-    try {
-        if (req.userDecoded.role !== 'admin' && req.userDecoded.type !== 'admin') {
-            return res.status(403).json({ error: 'Acesso negado' });
-        }
-        
-        const { motivo, nota, startDate, endDate } = req.query;
-        let whereClause = 'WHERE 1=1'; const replacements = {};
-        if (motivo) { whereClause += ' AND "motivo" ILIKE :motivo'; replacements.motivo = `%${motivo}%`; }
-        if (nota) { whereClause += ' AND "avaliacao" = :nota'; replacements.nota = parseInt(nota); }
-        if (startDate) { whereClause += ' AND "createdAt" >= :startDate'; replacements.startDate = startDate; }
-        if (endDate) { whereClause += ' AND "createdAt" <= :endDate'; replacements.endDate = new Date(endDate + 'T23:59:59.999Z').toISOString(); }
-        const statsQuery = `SELECT COUNT(*) as total, AVG(avaliacao)::numeric(10,1) as media, COALESCE(MODE() WITHIN GROUP (ORDER BY motivo), 'Sem dados') as "topReason" FROM "ExitSurveys" ${whereClause}`;
-        const listQuery = `SELECT * FROM "ExitSurveys" ${whereClause} ORDER BY "createdAt" DESC LIMIT 100`;
-        const [stats] = await db.sequelize.query(statsQuery, { replacements });
-        const [list] = await db.sequelize.query(listQuery, { replacements });
-        res.json({ stats: stats[0], list });
-    } catch (error) { res.status(500).json({ error: "Erro interno" }); }
-});
 
 module.exports = router;

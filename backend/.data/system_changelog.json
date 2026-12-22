@@ -1,5 +1,139 @@
 [
   {
+    "id": "change-git-9bcf496d",
+    "date": "2026-12-18T00:25:51.000Z",
+    "commit": "9bcf496d",
+    "author": "Anderson",
+    "title": "Novo: Refatorar /ferramentas e subpáginas para views EJS e shell canônico do app (ferramentas,mobile)",
+    "category": "Melhorias do Sistema",
+    "badgeColor": "#1B4332",
+    "status": "Em Produção",
+    "summary": "refatorar /ferramentas e subpáginas para views EJS e shell canônico do app",
+    "description": "Commit registrado no repositório: \"feat(ferramentas,mobile): refatorar /ferramentas e subpáginas para views EJS e shell canônico do app\". Arquivos modificados: backend/routes/viewRoutes.js, mobile/src/app/ferramentas/calculadora-psi.tsx, mobile/src/app/ferramentas/gerador-bio.tsx, mobile/src/app/ferramentas/index.tsx, mobile/src/app/ferramentas/roda-da-vida.tsx (+17 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #9bcf496d"
+    },
+    "after": {
+      "nova_versao": "refatorar /ferramentas e subpáginas para views EJS e shell canônico do app"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/routes/viewRoutes.js",
+      "mobile/src/app/ferramentas/calculadora-psi.tsx",
+      "mobile/src/app/ferramentas/gerador-bio.tsx",
+      "mobile/src/app/ferramentas/index.tsx",
+      "mobile/src/app/ferramentas/roda-da-vida.tsx",
+      "mobile/src/app/ferramentas/sos-ansiedade.tsx",
+      "mobile/src/app/ferramentas/teste-terapia.tsx",
+      "mobile/src/components/Footer.tsx",
+      "public/calculadora-psi.html",
+      "public/css/ferramentas.css",
+      "public/ferramentas.html",
+      "public/gerador-bio.html",
+      "public/roda-da-vida.html",
+      "public/sos-ansiedade.html",
+      "public/teste-terapia.html",
+      "views/calculadora_psi.ejs",
+      "views/ferramentas.ejs",
+      "views/gerador_bio.ejs",
+      "views/partials/footer.ejs",
+      "views/roda_da_vida.ejs",
+      "views/sos_ansiedade.ejs",
+      "views/teste_terapia.ejs"
+    ]
+  },
+  {
+    "id": "change-git-24ef2e31",
+    "date": "2026-12-16T23:49:50.000Z",
+    "commit": "24ef2e31",
+    "author": "Anderson",
+    "title": "Manutenção: Manter fila IA em modo 100% aprovação manual no Admin (ia,qna,mobile)",
+    "category": "CRM & Mensageria",
+    "badgeColor": "#8b5cf6",
+    "status": "Em Produção",
+    "summary": "manter fila IA em modo 100% aprovação manual no Admin",
+    "description": "Commit registrado no repositório: \"chore(ia,qna,mobile): manter fila IA em modo 100% aprovação manual no Admin\". Arquivos modificados: admin/admin_crm_psicologos.html, backend/jobs/cronScheduler.js, mobile/src/app/(admin)/crm-modulo/psicologos.tsx.",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #24ef2e31"
+    },
+    "after": {
+      "nova_versao": "manter fila IA em modo 100% aprovação manual no Admin"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "admin/admin_crm_psicologos.html",
+      "backend/jobs/cronScheduler.js",
+      "mobile/src/app/(admin)/crm-modulo/psicologos.tsx"
+    ]
+  },
+  {
+    "id": "change-git-3813b11c",
+    "date": "2026-12-16T23:46:43.000Z",
+    "commit": "3813b11c",
+    "author": "Anderson",
+    "title": "Novo: Reativar geração de perguntas IA alinhada às LPs e fila de moderação web/app (ia,qna,mobile)",
+    "category": "CRM & Mensageria",
+    "badgeColor": "#8b5cf6",
+    "status": "Em Produção",
+    "summary": "reativar geração de perguntas IA alinhada às LPs e fila de moderação web/app",
+    "description": "Commit registrado no repositório: \"feat(ia,qna,mobile): reativar geração de perguntas IA alinhada às LPs e fila de moderação web/app\". Arquivos modificados: admin/admin_crm_psicologos.html, admin/admin_crm_psicologos.js, backend/controllers/aiQnaController.js, backend/jobs/cronScheduler.js, backend/jobs/generateAiQuestionV2.js (+2 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #3813b11c"
+    },
+    "after": {
+      "nova_versao": "reativar geração de perguntas IA alinhada às LPs e fila de moderação web/app"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "admin/admin_crm_psicologos.html",
+      "admin/admin_crm_psicologos.js",
+      "backend/controllers/aiQnaController.js",
+      "backend/jobs/cronScheduler.js",
+      "backend/jobs/generateAiQuestionV2.js",
+      "backend/jobs/releaseAiDraft.js",
+      "mobile/src/app/(admin)/crm-modulo/psicologos.tsx"
+    ]
+  },
+  {
+    "id": "change-git-3295564a",
+    "date": "2026-12-16T23:31:15.000Z",
+    "commit": "3295564a",
+    "author": "Anderson",
+    "title": "Novo: Add contextual Blog/QnA links to specialty LPs and schedule 14/01 SEO review (seo,admin)",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "add contextual Blog/QnA links to specialty LPs and schedule 14/01 SEO review",
+    "description": "Commit registrado no repositório: \"feat(seo,admin): add contextual Blog/QnA links to specialty LPs and schedule 14/01 SEO review\". Arquivos modificados: admin/admin_roadmap_reavaliacoes.html, admin/admin_roadmap_reavaliacoes.js, admin/admin_visao_geral.html, admin/admin_visao_geral.js, backend/.data/system_changelog.json (+9 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #3295564a"
+    },
+    "after": {
+      "nova_versao": "add contextual Blog/QnA links to specialty LPs and schedule 14/01 SEO review"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "admin/admin_roadmap_reavaliacoes.html",
+      "admin/admin_roadmap_reavaliacoes.js",
+      "admin/admin_visao_geral.html",
+      "admin/admin_visao_geral.js",
+      "backend/.data/system_changelog.json",
+      "backend/controllers/blogController.js",
+      "backend/controllers/qnaController.js",
+      "backend/data/system_changelog.json",
+      "backend/utils/specialtyLinkMatcher.js",
+      "mobile/src/app/(admin)/index.tsx",
+      "mobile/src/app/(admin)/roadmap-reavaliacoes.tsx",
+      "security/reports/gate_report.json",
+      "views/pergunta_unica.ejs",
+      "views/post_completo.ejs"
+    ]
+  },
+  {
     "id": "change-git-7df84f91",
     "date": "2026-12-13T21:22:48.000Z",
     "commit": "7df84f91",

@@ -1,15 +1,54 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Alert, ActivityIndicator, RefreshControl } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Alert, ActivityIndicator, RefreshControl, Linking } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import api from '../../../services/api';
 import NativeSelectMenu from '../../../components/NativeSelectMenu';
 
+const REASON_LABELS: Record<string, string> = {
+  financeiro: 'Preço / Financeiro',
+  custo: 'Valor da Assinatura / Custo',
+  demanda: 'Baixa Demanda',
+  pouco_retorno: 'Pouco Retorno de Pacientes',
+  plataforma: 'Dificuldade com a Plataforma',
+  plataforma_dificil: 'Plataforma Difícil de Usar',
+  suporte: 'Suporte Insuficiente',
+  pausa: 'Pausa nos Atendimentos',
+  migracao: 'Migração para outra Plataforma',
+  outro: 'Outro Motivo',
+};
+
+const FILTER_OPTIONS = [
+  { label: 'Todos os Motivos', value: 'Todos' },
+  { label: 'Baixa Demanda / Pouco Retorno', value: 'demanda' },
+  { label: 'Preço / Custo da Assinatura', value: 'financeiro' },
+  { label: 'Dificuldade com a Plataforma', value: 'plataforma' },
+  { label: 'Pausa nos Atendimentos', value: 'pausa' },
+  { label: 'Migração para outra Plataforma', value: 'migracao' },
+  { label: 'Suporte Insuficiente', value: 'suporte' },
+  { label: 'Outro Motivo', value: 'outro' },
+];
+
+const RATING_PILLS: Array<{ label: string; value: '' | '5' | '4' | '3' | '2' | '1' }> = [
+  { label: 'Todas', value: '' },
+  { label: '5★', value: '5' },
+  { label: '4★', value: '4' },
+  { label: '3★', value: '3' },
+  { label: '2★', value: '2' },
+  { label: '1★', value: '1' },
+];
+
 export default function CancelamentosScreen() {
   const router = useRouter();
   const [filterReason, setFilterReason] = useState('Todos');
+  const [filterRating, setFilterRating] = useState<'' | '5' | '4' | '3' | '2' | '1'>('');
   const [surveys, setSurveys] = useState<any[]>([]);
-  const [stats, setStats] = useState<any>({ total: 0, media: 0, topReason: '-' });
+  const [stats, setStats] = useState<{
+    total: number;
+    ratedCount: number;
+    media: number | null;
+    topReason: string | null;
+  }>({ total: 0, ratedCount: 0, media: null, topReason: null });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [offlineMode, setOfflineMode] = useState(false);
@@ -17,19 +56,28 @@ export default function CancelamentosScreen() {
   const fetchSurveys = async () => {
     try {
       setLoading(true);
-      const params: any = {};
+      const params: Record<string, string> = {};
       if (filterReason !== 'Todos') {
         params.motivo = filterReason;
       }
-      
+      if (filterRating) {
+        params.nota = filterRating;
+      }
+
       const response = await api.get('/api/admin/exit-surveys', { params });
-      setSurveys(response.data.list || []);
-      setStats(response.data.stats || { total: 0, media: 0, topReason: '-' });
+      setSurveys(Array.isArray(response.data?.list) ? response.data.list : []);
+      const rawStats = response.data?.stats || {};
+      setStats({
+        total: Number(rawStats.total || 0),
+        ratedCount: Number(rawStats.ratedCount || 0),
+        media: rawStats.media !== null && rawStats.media !== undefined ? Number(rawStats.media) : null,
+        topReason: rawStats.topReason || null,
+      });
       setOfflineMode(false);
     } catch (error) {
       setOfflineMode(true);
       setSurveys([]);
-      setStats({ total: 0, media: 0, topReason: '-' });
+      setStats({ total: 0, ratedCount: 0, media: null, topReason: null });
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -41,11 +89,41 @@ export default function CancelamentosScreen() {
       fetchSurveys();
     }, 200);
     return () => clearTimeout(delay);
-  }, [filterReason]);
+  }, [filterReason, filterRating]);
 
   const handleRefresh = async () => {
     setRefreshing(true);
     await fetchSurveys();
+  };
+
+  const handleOpenWhatsApp = async (survey: any) => {
+    let digits = String(survey.psychologistPhone || '').replace(/\D/g, '');
+    if (!digits) {
+      Alert.alert('Sem telefone', 'Telefone não cadastrado para este profissional.');
+      return;
+    }
+    if (digits.length === 10 || digits.length === 11) {
+      digits = `55${digits}`;
+    }
+    const firstName = survey.psychologistName ? String(survey.psychologistName).trim().split(/\s+/)[0] : '';
+    const greeting = firstName
+      ? `Olá, ${firstName}! Tudo bem? Vi seu feedback ao encerrar na Yelo e gostaria de conversar para ver como podemos ajudar.`
+      : 'Olá! Tudo bem? Vi seu feedback ao encerrar na Yelo e gostaria de conversar para ver como podemos ajudar.';
+    const url = `https://wa.me/${digits}?text=${encodeURIComponent(greeting)}`;
+    try {
+      await Linking.openURL(url);
+    } catch {
+      Alert.alert('Erro', 'Não foi possível abrir o WhatsApp.');
+    }
+  };
+
+  const selectedFilterLabel =
+    FILTER_OPTIONS.find((opt) => opt.value === filterReason)?.label || 'Todos os Motivos';
+
+  const getRatingColor = (rating: number) => {
+    if (rating >= 4) return '#16a34a';
+    if (rating === 3) return '#d97706';
+    return '#dc2626';
   };
 
   return (
@@ -163,7 +241,16 @@ export default function CancelamentosScreen() {
                 <Feather name="star" size={14} color="#ef4444" />
               </View>
             </View>
-            <Text style={{ fontFamily: 'Fraunces_700Bold', color: '#ef4444', fontSize: 24 }}>{stats.media}</Text>
+            <Text style={{ fontFamily: 'Fraunces_700Bold', color: '#ef4444', fontSize: 24 }}>
+              {stats.ratedCount > 0 && stats.media !== null && stats.media !== undefined
+                ? Number(stats.media).toFixed(1)
+                : '--'}
+            </Text>
+            {stats.total > 0 ? (
+              <Text style={{ fontFamily: 'Inter_400Regular', color: '#64748b', fontSize: 10, marginTop: 2 }}>
+                {stats.ratedCount > 0 ? `Base: ${stats.ratedCount} de ${stats.total} com nota` : 'Sem notas registradas'}
+              </Text>
+            ) : null}
           </View>
 
           <View
@@ -183,8 +270,8 @@ export default function CancelamentosScreen() {
               <Text style={{ fontFamily: 'Inter_600SemiBold', color: '#64748b', fontSize: 11, textTransform: 'uppercase', marginBottom: 4 }}>
                 Principal Motivo
               </Text>
-              <Text style={{ fontFamily: 'Fraunces_700Bold', color: '#1B4332', fontSize: 20, textTransform: 'capitalize' }}>
-                {stats.topReason || 'N/A'}
+              <Text style={{ fontFamily: 'Fraunces_700Bold', color: '#1B4332', fontSize: 20 }}>
+                {stats.topReason ? (REASON_LABELS[stats.topReason] || stats.topReason) : 'Aguardando dados'}
               </Text>
             </View>
             <View style={{ width: 36, height: 36, borderRadius: 999, backgroundColor: '#e8f5e9', alignItems: 'center', justifyContent: 'center' }}>
@@ -198,16 +285,10 @@ export default function CancelamentosScreen() {
         </Text>
 
         {/* Filtro via Dropdown Nativo */}
-        <View style={{ marginBottom: 16 }}>
+        <View style={{ marginBottom: 12 }}>
           <NativeSelectMenu
             title="Filtrar Motivo de Cancelamento"
-            options={[
-              { label: 'Todos os Motivos', value: 'Todos' },
-              { label: 'Motivo Financeiro', value: 'Financeiro' },
-              { label: 'Dificuldades na Plataforma', value: 'Plataforma' },
-              { label: 'Atendimento / Suporte', value: 'Suporte' },
-              { label: 'Baixa Demanda de Pacientes', value: 'Baixa Demanda' },
-            ]}
+            options={FILTER_OPTIONS}
             selectedValue={filterReason}
             onSelect={(val) => setFilterReason(val)}
             style={{ width: '100%' }}
@@ -244,13 +325,36 @@ export default function CancelamentosScreen() {
                   }}
                   numberOfLines={1}
                 >
-                  {filterReason === 'Todos' ? 'Todos os Motivos' : filterReason}
+                  {selectedFilterLabel}
                 </Text>
               </View>
               <Feather name="chevron-down" size={16} color="#1B4332" />
             </View>
           </NativeSelectMenu>
         </View>
+
+        {/* Filtro Rápido por Nota */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }} contentContainerStyle={{ gap: 8 }}>
+          {RATING_PILLS.map((pill) => (
+            <TouchableOpacity
+              key={pill.label}
+              onPress={() => setFilterRating(pill.value)}
+              style={{
+                paddingHorizontal: 14,
+                paddingVertical: 7,
+                borderRadius: 999,
+                borderWidth: 1,
+                backgroundColor: filterRating === pill.value ? '#1B4332' : '#ffffff',
+                borderColor: filterRating === pill.value ? '#1B4332' : '#e2e8f0',
+              }}
+              activeOpacity={0.8}
+            >
+              <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 12, color: filterRating === pill.value ? '#ffffff' : '#64748b' }}>
+                {pill.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
 
         {/* Lista de Saídas */}
         <View style={{ gap: 12 }}>
@@ -265,7 +369,17 @@ export default function CancelamentosScreen() {
               </Text>
             </View>
           ) : (
-            surveys.map((survey, index) => (
+            surveys.map((survey, index) => {
+              const hasRating =
+                survey.avaliacao !== null && survey.avaliacao !== undefined && Number(survey.avaliacao) > 0;
+              const ratingVal = hasRating ? Math.max(1, Math.min(5, Math.round(Number(survey.avaliacao)))) : null;
+              const psiId = survey.psychologistId || survey.PsychologistId;
+              const psiName = survey.psychologistName || `Psicólogo #${psiId || '?'}`;
+              const rawSugestao = survey.sugestao ? String(survey.sugestao).trim() : '';
+              const hasSugestao = rawSugestao !== '' && rawSugestao !== 'Não informado';
+              const reasonLabel = REASON_LABELS[survey.motivo] || survey.motivo || 'Sem motivo';
+
+              return (
               <View
                 key={survey.id || index}
                 style={{
@@ -281,7 +395,7 @@ export default function CancelamentosScreen() {
                 }}
               >
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, paddingRight: 8 }}>
                     <View
                       style={{
                         width: 36,
@@ -296,37 +410,62 @@ export default function CancelamentosScreen() {
                     >
                       <Feather name="user-x" size={16} color="#ef4444" />
                     </View>
-                    <View>
-                      <Text style={{ fontFamily: 'Fraunces_700Bold', color: '#1e293b', fontSize: 15 }}>
-                        Psicólogo #{survey.psychologistId || survey.PsychologistId || '?'}
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontFamily: 'Fraunces_700Bold', color: '#1e293b', fontSize: 15 }} numberOfLines={1}>
+                        {psiName}
                       </Text>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
-                        <Feather name="star" size={13} color="#f59e0b" style={{ marginRight: 2 }} />
-                        <Text style={{ fontFamily: 'Inter_700Bold', color: '#f59e0b', fontSize: 12 }}>
-                          {survey.avaliacao || 0}
-                        </Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2, flexWrap: 'wrap' }}>
+                        {hasRating && ratingVal !== null ? (
+                          <>
+                            <Feather name="star" size={13} color={getRatingColor(ratingVal)} style={{ marginRight: 2 }} />
+                            <Text style={{ fontFamily: 'Inter_700Bold', color: getRatingColor(ratingVal), fontSize: 12 }}>
+                              {ratingVal}
+                            </Text>
+                          </>
+                        ) : (
+                          <Text style={{ fontFamily: 'Inter_600SemiBold', color: '#94a3b8', fontSize: 11.5 }}>
+                            Sem nota
+                          </Text>
+                        )}
                         <Text style={{ fontFamily: 'Inter_400Regular', color: '#cbd5e1', marginHorizontal: 6 }}>•</Text>
                         <Text style={{ fontFamily: 'Inter_400Regular', color: '#94a3b8', fontSize: 11 }}>
                           {survey.createdAt ? new Date(survey.createdAt).toLocaleDateString('pt-BR') : ''}
                         </Text>
+                        {survey.psychologistName && psiId ? (
+                          <>
+                            <Text style={{ fontFamily: 'Inter_400Regular', color: '#cbd5e1', marginHorizontal: 6 }}>•</Text>
+                            <Text style={{ fontFamily: 'Inter_400Regular', color: '#94a3b8', fontSize: 11 }}>
+                              #{psiId}
+                            </Text>
+                          </>
+                        ) : null}
                       </View>
                     </View>
                   </View>
 
-                  <View style={{ backgroundColor: '#fee2e2', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
-                    <Text style={{ fontFamily: 'Inter_700Bold', color: '#ef4444', fontSize: 10, textTransform: 'uppercase' }}>
-                      {survey.motivo || 'N/A'}
+                  <View style={{ backgroundColor: '#fee2e2', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, maxWidth: '44%' }}>
+                    <Text style={{ fontFamily: 'Inter_700Bold', color: '#b91c1c', fontSize: 10 }} numberOfLines={1}>
+                      {reasonLabel}
                     </Text>
                   </View>
                 </View>
 
-                <Text style={{ fontFamily: 'Inter_400Regular', color: '#475569', fontSize: 13, lineHeight: 19, fontStyle: 'italic', marginBottom: 14 }}>
-                  "{survey.detalhe || 'Sem detalhes fornecidos.'}"
+                <Text
+                  style={{
+                    fontFamily: 'Inter_400Regular',
+                    color: hasSugestao ? '#475569' : '#94a3b8',
+                    fontSize: 13,
+                    lineHeight: 19,
+                    fontStyle: 'italic',
+                    marginBottom: 14,
+                  }}
+                >
+                  {hasSugestao ? `"${rawSugestao}"` : 'Sem comentários adicionais.'}
                 </Text>
 
                 <View style={{ paddingTop: 12, borderTopWidth: 1, borderTopColor: '#f1f5f9' }}>
                   <TouchableOpacity
-                    onPress={() => Alert.alert('WhatsApp', 'Iniciando contato para acolhimento e retenção...')}
+                    onPress={() => handleOpenWhatsApp(survey)}
                     style={{
                       backgroundColor: '#f0fdf4',
                       borderWidth: 1,
@@ -347,7 +486,8 @@ export default function CancelamentosScreen() {
                   </TouchableOpacity>
                 </View>
               </View>
-            ))
+              );
+            })
           )}
         </View>
       </ScrollView>

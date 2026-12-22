@@ -1,0 +1,2742 @@
+<!-- PÁGINA: CENTRAL DE AJUDA / PORTAL DE FAQ DA YELO (WEB) -->
+<div class="yhc-page fade-in-up" id="psi-faq-root">
+
+    <!-- CABEÇALHO DO PORTAL (PADRÃO VERDE YELO + ESTRUTURA EDITORIAL) -->
+    <div id="psi-faq-portal-header"></div>
+
+    <!-- CONTEÚDO PRINCIPAL (HOME DE TODAS AS CATEGORIAS / CATEGORIA / BUSCA / ARTIGO) -->
+    <div id="psi-faq-content" class="yhc-body-shell"></div>
+
+    <!-- RODAPÉ DE SUPORTE (VISÍVEL EM HOME/CATEGORIA/BUSCA) -->
+    <footer class="yhc-footer" id="psi-faq-footer">
+        <div class="yhc-footer-inner">
+            <div>
+                <h3>Ainda ficou com alguma dúvida?</h3>
+                <p>Nossa equipe atende diretamente no WhatsApp sem fila de chamados, ou troque ideias com colegas no Fórum.</p>
+            </div>
+            <div class="yhc-footer-actions">
+                <button type="button" onclick="if(window.loadPage) window.loadPage('psi_caixa_de_entrada.html')" class="yhc-btn-primary">
+                    💬 Fale com a Yelo
+                </button>
+                <button type="button" onclick="if(window.loadPage) window.loadPage('psi_forum.html')" class="yhc-btn-secondary">
+                    🗣️ Abrir Fórum
+                </button>
+            </div>
+        </div>
+    </footer>
+</div>
+
+<style>
+    .yhc-page {
+        width: 100%;
+        max-width: 100%;
+        margin: 0;
+        padding-bottom: 48px;
+        color: #0f172a;
+    }
+
+    /* CABEÇALHO INSTITUCIONAL VERDE YELO (IGUAL ÀS DEMAIS PÁGINAS DO PAINEL) */
+    .yhc-hero-bg {
+        background: linear-gradient(135deg, #1B4332 0%, #2D6A4F 100%);
+        border-radius: 20px;
+        margin-bottom: 24px;
+        overflow: hidden;
+        position: relative;
+        color: #ffffff;
+        box-shadow: 0 10px 25px -5px rgba(27, 67, 50, 0.22);
+    }
+    .yhc-hero-bg::after {
+        content: '?';
+        position: absolute;
+        right: 24px;
+        top: -28px;
+        font-size: 9.5rem;
+        font-weight: 800;
+        font-family: var(--font-titulos);
+        color: #ffffff;
+        opacity: 0.06;
+        pointer-events: none;
+        user-select: none;
+        line-height: 1;
+    }
+    .yhc-hero-inner {
+        position: relative;
+        z-index: 2;
+        padding: 28px 32px;
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+
+    .yhc-hero-eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: rgba(255, 238, 140, 0.2);
+        color: #FFEE8C;
+        border: 1px solid rgba(255, 238, 140, 0.35);
+        padding: 4px 12px;
+        border-radius: 999px;
+        font-size: 0.76rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        margin-bottom: 10px;
+    }
+    .yhc-hero-title-row {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 24px;
+        flex-wrap: wrap;
+        margin-bottom: 18px;
+    }
+    .yhc-hero-title {
+        margin: 0;
+        font-family: var(--font-titulos);
+        font-size: 2.1rem;
+        font-weight: 800;
+        line-height: 1.18;
+        color: #ffffff;
+        letter-spacing: -0.02em;
+    }
+    .yhc-hero-sub {
+        margin: 6px 0 0 0;
+        font-size: 1.02rem;
+        color: rgba(255, 255, 255, 0.9);
+        line-height: 1.5;
+        max-width: 720px;
+        text-align: justify;
+        text-justify: inter-word;
+    }
+    .yhc-total-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: rgba(255, 255, 255, 0.16);
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        color: #ffffff;
+        padding: 6px 14px;
+        border-radius: 999px;
+        font-size: 0.85rem;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    /* BUSCA AMPLA DE ALTO CONTRASTE */
+    .yhc-search-wrap {
+        position: relative;
+        display: flex;
+        align-items: center;
+        width: 100%;
+    }
+    .yhc-search-icon {
+        position: absolute;
+        left: 16px;
+        color: #334155;
+        pointer-events: none;
+    }
+    #psi-faq-search-input {
+        width: 100%;
+        height: 52px;
+        padding: 0 96px 0 46px;
+        border: 1.5px solid rgba(255, 255, 255, 0.45);
+        border-radius: 14px;
+        background: #ffffff;
+        color: #0f172a;
+        font-size: 1rem;
+        font-weight: 500;
+        outline: none;
+        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.14);
+        box-sizing: border-box;
+        transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    #psi-faq-search-input::placeholder {
+        color: #475569;
+    }
+    #psi-faq-search-input:focus {
+        border-color: #FFEE8C;
+        box-shadow: 0 0 0 3px rgba(255, 238, 140, 0.35), 0 8px 22px rgba(0, 0, 0, 0.16);
+    }
+    .yhc-search-clear {
+        position: absolute;
+        right: 9px;
+        background: #e2e8f0;
+        color: #0f172a;
+        border: 1px solid #cbd5e1;
+        border-radius: 9px;
+        padding: 6px 11px;
+        font-size: 0.82rem;
+        font-weight: 700;
+        cursor: pointer;
+    }
+    .yhc-search-clear:hover {
+        background: #cbd5e1;
+    }
+
+    /* ATALHOS RÁPIDOS (DESKTOP) */
+    .yhc-quick-row {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 7px;
+        margin-top: 14px;
+    }
+    .yhc-quick-label {
+        font-size: 0.83rem;
+        font-weight: 700;
+        color: rgba(255, 255, 255, 0.82);
+        margin-right: 3px;
+    }
+    .yhc-chip {
+        background: rgba(255, 255, 255, 0.14);
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        color: #ffffff;
+        padding: 5px 12px;
+        border-radius: 999px;
+        font-size: 0.84rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.14s ease;
+    }
+    .yhc-chip:hover {
+        background: rgba(255, 255, 255, 0.24);
+        border-color: rgba(255, 255, 255, 0.5);
+    }
+    .yhc-chip.active {
+        background: #FFEE8C;
+        border-color: #FFEE8C;
+        color: #1B4332;
+        font-weight: 800;
+    }
+    .yhc-results-head .yhc-chip {
+        background: #f1f5f9;
+        border: 1px solid #cbd5e1;
+        color: #0f172a;
+    }
+    .yhc-results-head .yhc-chip:hover {
+        background: #e2e8f0;
+        border-color: #1B4332;
+    }
+
+    /* DROPDOWNS NATIVOS (EXCLUSIVO MOBILE/TABLET) */
+    .yhc-mobile-selects {
+        display: none;
+        gap: 10px;
+        margin-top: 14px;
+    }
+    .yhc-select-group {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+    .yhc-select-label {
+        font-size: 0.72rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: rgba(255, 255, 255, 0.85);
+    }
+    .yhc-native-select {
+        width: 100%;
+        height: 44px;
+        padding: 8px 12px;
+        border: 1.5px solid rgba(255, 255, 255, 0.35);
+        border-radius: 11px;
+        background: #ffffff;
+        color: #0f172a;
+        font-family: inherit;
+        font-size: 0.94rem;
+        font-weight: 700;
+        box-sizing: border-box;
+    }
+
+    /* BREADCRUMB NO HEADER VERDE */
+    .yhc-breadcrumb {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 4px;
+        margin-bottom: 12px;
+        font-size: 0.9rem;
+    }
+    .yhc-breadcrumb-link {
+        background: transparent;
+        border: none;
+        padding: 2px 0;
+        color: #FFEE8C;
+        font-size: 0.9rem;
+        font-weight: 700;
+        cursor: pointer;
+    }
+    .yhc-breadcrumb-link:hover {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+    .yhc-breadcrumb-sep {
+        color: rgba(255, 255, 255, 0.65);
+        display: inline-flex;
+        align-items: center;
+    }
+    .yhc-breadcrumb-current {
+        color: rgba(255, 255, 255, 0.9);
+        font-weight: 600;
+    }
+
+    .yhc-body-shell {
+        width: 100%;
+        max-width: 100%;
+        margin: 0;
+    }
+
+    /* GRADE 3x3 SIMÉTRICA (CARDS DE ALTURA IGUAL NO DESKTOP) */
+    .yhc-portal-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 18px;
+        align-items: stretch;
+    }
+    .yhc-category-card {
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        border-radius: 18px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+    }
+    .yhc-category-card:hover {
+        border-color: #1B4332;
+        box-shadow: 0 10px 24px -10px rgba(27, 67, 50, 0.18);
+        transform: translateY(-2px);
+    }
+    .yhc-category-head {
+        width: 100%;
+        min-height: 98px;
+        background: #f8fafc;
+        border: none;
+        border-bottom: 1px solid #e2e8f0;
+        padding: 18px 20px;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        text-align: left;
+        cursor: pointer;
+        transition: background 0.14s ease;
+    }
+    .yhc-category-head:hover {
+        background: #edf6f0;
+    }
+    .yhc-category-head-left {
+        display: flex;
+        align-items: flex-start;
+        gap: 11px;
+        min-width: 0;
+    }
+    .yhc-cat-icon {
+        width: 38px;
+        height: 38px;
+        border-radius: 11px;
+        background: #edf6f0;
+        border: 1px solid #b7dcc6;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.15rem;
+        flex-shrink: 0;
+    }
+    .yhc-cat-title {
+        margin: 0;
+        font-family: var(--font-titulos);
+        font-size: 1.14rem;
+        font-weight: 800;
+        color: #1B4332;
+        line-height: 1.24;
+    }
+    .yhc-cat-sub {
+        margin: 4px 0 0 0;
+        font-size: 0.85rem;
+        color: #334155;
+        line-height: 1.38;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+    .yhc-cat-count {
+        font-size: 0.75rem;
+        font-weight: 800;
+        color: #1B4332;
+        background: #e6f4ec;
+        border: 1px solid #b7dcc6;
+        padding: 3px 9px;
+        border-radius: 999px;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+
+    .yhc-question-list {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+    }
+    .yhc-q-link {
+        width: 100%;
+        background: #ffffff;
+        border: none;
+        border-bottom: 1px solid #eef2f6;
+        padding: 13px 20px;
+        text-align: left;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        color: #0f172a;
+        font-size: 0.94rem;
+        font-weight: 600;
+        line-height: 1.38;
+        cursor: pointer;
+        flex: 1;
+        transition: background 0.14s ease, color 0.14s ease;
+    }
+    .yhc-q-link:hover {
+        background: #f0fdf4;
+        color: #1B4332;
+    }
+    .yhc-q-link-text {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+    .yhc-q-arrow {
+        font-size: 1.15rem;
+        font-weight: 700;
+        color: #64748b;
+        flex-shrink: 0;
+        transition: transform 0.14s ease, color 0.14s ease;
+    }
+    .yhc-q-link:hover .yhc-q-arrow {
+        color: #1B4332;
+        transform: translateX(3px);
+    }
+    .yhc-card-footer-btn {
+        width: 100%;
+        margin-top: auto;
+        background: #f8fafc;
+        border: none;
+        border-top: 1px solid #e2e8f0;
+        padding: 12px 20px;
+        text-align: left;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        color: #1B4332;
+        font-size: 0.87rem;
+        font-weight: 800;
+        cursor: pointer;
+        transition: background 0.14s ease;
+    }
+    .yhc-card-footer-btn:hover {
+        background: #e6f4ec;
+    }
+
+    /* VISÃO DE CATEGORIA / BUSCA */
+    .yhc-results-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 14px;
+        flex-wrap: wrap;
+    }
+    .yhc-results-count {
+        font-size: 0.96rem;
+        font-weight: 700;
+        color: #1e293b;
+    }
+    .yhc-list-panel {
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        border-radius: 18px;
+        overflow: hidden;
+    }
+    .yhc-article-row {
+        width: 100%;
+        background: #ffffff;
+        border: none;
+        border-bottom: 1px solid #e2e8f0;
+        padding: 20px 24px;
+        text-align: left;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 18px;
+        cursor: pointer;
+        transition: background 0.14s ease;
+    }
+    .yhc-article-row:last-child {
+        border-bottom: none;
+    }
+    .yhc-article-row:hover {
+        background: #f0fdf4;
+    }
+    .yhc-article-row-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        background: #e6f4ec;
+        color: #14532d;
+        border: 1px solid #b7dcc6;
+        border-radius: 999px;
+        padding: 2px 9px;
+        font-size: 0.76rem;
+        font-weight: 800;
+        margin-bottom: 6px;
+    }
+    .yhc-article-row-title {
+        display: block;
+        font-size: 1.08rem;
+        font-weight: 800;
+        color: #0f172a;
+        line-height: 1.35;
+        margin-bottom: 4px;
+    }
+    .yhc-article-row:hover .yhc-article-row-title {
+        color: #1B4332;
+    }
+    .yhc-article-row-excerpt {
+        display: block;
+        font-size: 0.94rem;
+        color: #334155;
+        line-height: 1.5;
+        text-align: justify;
+        text-justify: inter-word;
+    }
+    .yhc-article-row-cta {
+        font-size: 0.88rem;
+        font-weight: 800;
+        color: #1B4332;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+
+    /* VISÃO DE ARTIGO (EXATA REFERÊNCIA CHATWOOT: ARTIGO AMPLO + TOC À DIREITA) */
+    .yhc-article-meta {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 14px;
+        font-size: 0.9rem;
+        color: rgba(255, 255, 255, 0.88);
+        font-weight: 600;
+    }
+    .yhc-meta-cat {
+        background: rgba(255, 238, 140, 0.2);
+        color: #FFEE8C;
+        border: 1px solid rgba(255, 238, 140, 0.35);
+        font-size: 0.78rem;
+        font-weight: 800;
+        padding: 4px 12px;
+        border-radius: 999px;
+    }
+    .yhc-article-layout {
+        display: flex;
+        align-items: flex-start;
+        gap: 32px;
+    }
+    .yhc-article-main {
+        flex: 1;
+        min-width: 0;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        border-radius: 18px;
+        padding: 32px 36px;
+        color: #1e293b;
+        font-size: 1.07rem;
+        line-height: 1.78;
+    }
+    .yhc-answer-badge {
+        display: inline-block;
+        background: #f1f5f9;
+        border: 1px solid #cbd5e1;
+        color: #0f172a;
+        font-size: 0.72rem;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        padding: 3px 9px;
+        border-radius: 6px;
+        margin-bottom: 16px;
+    }
+    .yhc-article-main p {
+        margin: 0 0 15px 0;
+        color: #1e293b;
+        text-align: justify;
+        text-justify: inter-word;
+    }
+    .yhc-article-main p:last-child {
+        margin-bottom: 0;
+    }
+    .yhc-bullets {
+        margin: 10px 0 18px 0;
+        padding-left: 0;
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+    .yhc-bullets li {
+        position: relative;
+        padding-left: 19px;
+        color: #1e293b;
+        line-height: 1.65;
+        text-align: justify;
+        text-justify: inter-word;
+    }
+    .yhc-bullets li::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 0.65em;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #1B4332;
+    }
+    .yhc-bullets strong {
+        color: #0f172a;
+        font-weight: 800;
+    }
+    .yhc-tip-box {
+        background: #fffbeb;
+        border: 1px solid #fde68a;
+        border-left: 4px solid #d97706;
+        border-radius: 10px;
+        padding: 14px 18px;
+        margin-top: 18px;
+        color: #78350f;
+        font-size: 0.98rem;
+        line-height: 1.6;
+        text-align: justify;
+        text-justify: inter-word;
+    }
+    .yhc-tip-box strong {
+        color: #78350f;
+        font-weight: 800;
+    }
+    .yhc-actions-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 22px;
+        padding-top: 18px;
+        border-top: 1px solid #e2e8f0;
+    }
+    .yhc-action-btn {
+        border-radius: 999px;
+        padding: 10px 18px;
+        font-size: 0.92rem;
+        font-weight: 700;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        transition: all 0.14s ease;
+    }
+    .yhc-action-btn--primary {
+        background: #1B4332;
+        color: #FFEE8C;
+        border: 1.5px solid #1B4332;
+    }
+    .yhc-action-btn--primary:hover {
+        background: #143326;
+    }
+    .yhc-action-btn--secondary {
+        background: #f0fdf4;
+        color: #1B4332;
+        border: 1.5px solid #1B4332;
+    }
+    .yhc-action-btn--secondary:hover {
+        background: #dcfce7;
+    }
+
+    .yhc-article-pager {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-top: 28px;
+        padding-top: 20px;
+        border-top: 1px solid #e2e8f0;
+        flex-wrap: wrap;
+    }
+    .yhc-pager-btn {
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        color: #0f172a;
+        padding: 9px 16px;
+        border-radius: 999px;
+        font-size: 0.88rem;
+        font-weight: 700;
+        cursor: pointer;
+    }
+    .yhc-pager-btn:hover:not(:disabled) {
+        border-color: #1B4332;
+        background: #edf6f0;
+        color: #1B4332;
+    }
+    .yhc-pager-btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+    }
+
+    /* COLUNA DIREITA: "NESTA CATEGORIA" (TOC ESTILO #cw-hc-toc) */
+    .yhc-toc {
+        width: 290px;
+        flex-shrink: 0;
+        position: sticky;
+        top: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+    }
+    .yhc-toc-card {
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        border-radius: 16px;
+        padding: 18px 16px;
+    }
+    .yhc-toc-title {
+        font-size: 0.78rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: #334155;
+        margin: 0 0 10px 6px;
+    }
+    .yhc-toc-list {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+    }
+    .yhc-toc-link {
+        width: 100%;
+        background: transparent;
+        border: none;
+        border-left: 3px solid transparent;
+        padding: 8px 10px;
+        text-align: left;
+        font-size: 0.89rem;
+        font-weight: 500;
+        line-height: 1.38;
+        color: #334155;
+        border-radius: 0 8px 8px 0;
+        cursor: pointer;
+        transition: all 0.14s ease;
+    }
+    .yhc-toc-link:hover {
+        background: #f1f5f9;
+        color: #0f172a;
+    }
+    .yhc-toc-link.active {
+        border-left-color: #1B4332;
+        background: #edf6f0;
+        color: #1B4332;
+        font-weight: 800;
+    }
+    .yhc-toc-support {
+        background: #edf6f0;
+        border: 1px solid #b7dcc6;
+        border-radius: 16px;
+        padding: 16px;
+    }
+    .yhc-toc-support h4 {
+        margin: 0 0 5px 0;
+        font-size: 0.94rem;
+        font-weight: 800;
+        color: #1B4332;
+    }
+    .yhc-toc-support p {
+        margin: 0 0 12px 0;
+        font-size: 0.84rem;
+        color: #1e293b;
+        line-height: 1.48;
+        text-align: justify;
+        text-justify: inter-word;
+    }
+    .yhc-toc-support-btns {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .yhc-mark {
+        background: #fef08a;
+        color: #0f172a;
+        border-radius: 4px;
+        padding: 0 2px;
+        font-weight: 700;
+    }
+
+    /* ESTADO VAZIO */
+    .yhc-empty {
+        background: #ffffff;
+        border: 1.5px dashed #94a3b8;
+        border-radius: 18px;
+        padding: 46px 20px;
+        text-align: center;
+    }
+    .yhc-empty h3 {
+        margin: 0 0 6px 0;
+        font-family: var(--font-titulos);
+        color: #0f172a;
+    }
+    .yhc-empty p {
+        margin: 0 auto 18px;
+        max-width: 460px;
+        color: #334155;
+        font-size: 0.95rem;
+    }
+
+    /* RODAPÉ DE SUPORTE */
+    .yhc-footer {
+        width: 100%;
+        max-width: 100%;
+        margin: 28px 0 0 0;
+    }
+    .yhc-footer-inner {
+        background: #edf6f0;
+        border: 1px solid #b7dcc6;
+        border-radius: 18px;
+        padding: 22px 26px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 16px;
+    }
+    .yhc-footer h3 {
+        margin: 0;
+        font-size: 1.1rem;
+        font-weight: 800;
+        color: #1B4332;
+    }
+    .yhc-footer p {
+        margin: 4px 0 0 0;
+        font-size: 0.93rem;
+        color: #1e293b;
+        text-align: justify;
+        text-justify: inter-word;
+    }
+    .yhc-footer-actions {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+    .yhc-btn-primary {
+        background: #1B4332;
+        color: #FFEE8C;
+        border: 1.5px solid #1B4332;
+        padding: 10px 20px;
+        border-radius: 999px;
+        font-size: 0.9rem;
+        font-weight: 700;
+        cursor: pointer;
+        text-align: center;
+    }
+    .yhc-btn-secondary {
+        background: #ffffff;
+        color: #1B4332;
+        border: 1.5px solid #1B4332;
+        padding: 10px 18px;
+        border-radius: 999px;
+        font-size: 0.9rem;
+        font-weight: 700;
+        cursor: pointer;
+        text-align: center;
+    }
+
+    @media (max-width: 1179px) {
+        .yhc-portal-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @media (max-width: 1023px) {
+        .yhc-page {
+            padding-bottom: 92px;
+        }
+        .yhc-hero-inner {
+            padding: 22px 20px;
+        }
+        .yhc-hero-title {
+            font-size: 1.6rem;
+        }
+        .yhc-hero-sub {
+            font-size: 0.93rem;
+        }
+        .yhc-quick-row {
+            display: none;
+        }
+        .yhc-mobile-selects {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .yhc-article-layout {
+            flex-direction: column;
+            gap: 18px;
+        }
+        .yhc-article-main {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 22px 18px;
+            font-size: 0.98rem;
+        }
+        .yhc-toc {
+            width: 100%;
+            position: static;
+        }
+        .yhc-action-btn {
+            width: 100%;
+            justify-content: space-between;
+        }
+        .yhc-footer-actions {
+            width: 100%;
+        }
+        .yhc-btn-primary,
+        .yhc-btn-secondary {
+            flex: 1 1 100%;
+        }
+    }
+
+    @media (max-width: 899px) {
+        .yhc-portal-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @media (max-width: 639px) {
+        .yhc-mobile-selects {
+            grid-template-columns: 1fr;
+        }
+        .yhc-article-row {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 8px;
+            padding: 16px 18px;
+        }
+    }
+</style>
+
+<script>
+(function() {
+    function escapeHtml(value) {
+        return String(value || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function normalizeText(value) {
+        return String(value || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .trim();
+    }
+
+    function isNewPricingEffective() {
+        if (typeof window.isYeloNewPricingActive === 'function') {
+            return Boolean(window.isYeloNewPricingActive(window.psychologistData));
+        }
+        return Date.now() >= Date.parse('2027-01-01T00:00:00-03:00');
+    }
+
+        function buildFaqCategories(isNewPricing) {
+        const commissionItem = isNewPricing
+            ? {
+                id: 'comissao-por-sessao',
+                q: 'Preciso pagar alguma comissão por paciente fechado?',
+                keywords: 'comissao porcentagem repasse taxa sessao ganho intermediacao valor liquido',
+                paragraphs: [
+                    'Não. A Yelo não cobra nenhum percentual nem taxa sobre as sessões que você realiza. Você pode usar o Plano Comunidade gratuitamente (para ferramentas internas de consultório e Fórum) ou assinar o Plano Essencial por valor fixo (para aparecer nos matches e receber pacientes).',
+                    'Todo o valor combinado com o paciente fica 100% com você, pago diretamente na forma que você preferir.'
+                ],
+                bullets: [
+                    'Sem intermediação financeira: o paciente paga direto para você (Pix, cartão, transferência ou recibo), fora da plataforma.',
+                    'Investimento previsível: como o valor da assinatura é fixo, quanto mais pacientes você fecha no mês, menor fica o custo proporcional por paciente.',
+                    'Autonomia na sua prática: você define livremente pacotes mensais, frequência semanal, condições sociais e política de faltas ou cancelamentos.'
+                ],
+                tip: 'Em muitos casos, apenas um paciente recorrente fechado já cobre o investimento da assinatura por vários meses seguidos.',
+                actions: [
+                    { label: 'Ver Assinatura & Planos', page: 'psi_assinatura.html' }
+                ]
+            }
+            : {
+                id: 'comissao-por-sessao',
+                q: 'Preciso pagar alguma comissão por paciente fechado?',
+                keywords: 'comissao porcentagem repasse taxa sessao ganho intermediacao valor liquido',
+                paragraphs: [
+                    'Não. A Yelo cobra apenas a assinatura mensal fixa da plataforma, sem nenhuma comissão por paciente fechado ou taxa por sessão.',
+                    'Todo o valor combinado com o paciente fica 100% com você, pago diretamente na forma que você preferir.'
+                ],
+                bullets: [
+                    'Sem intermediação financeira: o paciente paga direto para você (Pix, cartão, transferência ou recibo), fora da plataforma.',
+                    'Investimento previsível: como o valor da assinatura é fixo, quanto mais pacientes você fecha no mês, menor fica o custo proporcional por paciente.',
+                    'Autonomia na sua prática: você define livremente pacotes mensais, frequência semanal, condições sociais e política de faltas ou cancelamentos.'
+                ],
+                tip: 'Em muitos casos, apenas um paciente recorrente fechado já cobre o investimento da assinatura por vários meses seguidos.',
+                actions: [
+                    { label: 'Ver Assinatura & Planos', page: 'psi_assinatura.html' }
+                ]
+            };
+
+        const trialItem = isNewPricing
+            ? {
+                id: 'teste-gratis-7-dias',
+                q: 'Como funciona o período de testes gratuito de 7 dias?',
+                keywords: 'trial teste gratis 7 dias cartao credito gratuito experiencia liberacao',
+                paragraphs: [
+                    'Na estrutura atual da Yelo, você escolhe entre o Plano Comunidade (gratuito e sem cartão, com agenda, financeiro, calculadora e Fórum) e o Plano Essencial (que libera sua página pública nas recomendações do Matching, métricas avançadas e Blog).',
+                    'Ao ativar o teste de 7 dias do Plano Essencial com cartão de crédito, seu perfil fica 100% ativo nos matches desde o primeiro dia, sem nenhuma cobrança durante a semana de experiência.'
+                ],
+                bullets: [
+                    'Acesso imediato ao Matching: seu perfil já é exibido para pacientes compatíveis enquanto o algoritmo calibra sua entrega.',
+                    'Sem limite de cliques: você pode receber quantos contatos no WhatsApp forem gerados durante o teste, sem cobrança extra.',
+                    'Liberdade antes da primeira fatura: a cobrança só ocorre após o término do 7º dia caso você mantenha a assinatura ativa.'
+                ],
+                tip: 'Para aproveitar melhor os 7 dias, complete foto, bio, valor da sessão e tags logo no primeiro dia. Assim o algoritmo já começa a recomendar seu perfil com máxima força.',
+                actions: [
+                    { label: 'Ir para Assinatura & Planos', page: 'psi_assinatura.html' },
+                    { label: 'Completar Meu Perfil', page: 'psi_meu_perfil.html' }
+                ]
+            }
+            : {
+                id: 'teste-gratis-7-dias',
+                q: 'Como funciona o período de testes gratuito de 7 dias?',
+                keywords: 'trial teste gratis 7 dias cartao credito gratuito experiencia liberacao',
+                paragraphs: [
+                    'Você tem 7 dias grátis para experimentar todas as funcionalidades da Yelo sem precisar cadastrar cartão de crédito e sem compromisso financeiro.',
+                    'Durante toda a semana de teste, seu perfil participa normalmente das recomendações do Matching e sua página pública fica acessível para receber cliques diretos no WhatsApp.'
+                ],
+                bullets: [
+                    'Sem cartão de crédito: basta completar o cadastro para liberar o período de avaliação gratuita.',
+                    'Acesso completo: além do Matching, você testa agenda pública, financeiro, calculadora de honorários, Blog, Fórum e métricas.',
+                    'Sem limite de contatos: todos os cliques no WhatsApp durante os 7 dias chegam normalmente para você.'
+                ],
+                tip: 'Para aproveitar melhor os 7 dias, complete foto, bio, valor da sessão e tags logo no primeiro dia. Assim o algoritmo já começa a recomendar seu perfil com máxima força.',
+                actions: [
+                    { label: 'Ir para Assinatura & Planos', page: 'psi_assinatura.html' },
+                    { label: 'Completar Meu Perfil', page: 'psi_meu_perfil.html' }
+                ]
+            };
+
+        const cancelAfterTrialItem = isNewPricing
+            ? {
+                id: 'cancelar-apos-teste',
+                q: 'Tenho que fazer algo para cancelar se não quiser continuar após os 7 dias grátis?',
+                keywords: 'cancelar trial vencimento cobranca automatica expiracao renovar encerrar',
+                paragraphs: [
+                    'No Plano Comunidade gratuito você nunca precisa cancelar nada, pois não existe cobrança alguma.',
+                    'Se você ativou o teste de 7 dias do Plano Essencial com cartão de crédito e decidir não continuar, basta cancelar a renovação antes do 7º dia em Ajustes > Assinatura & Planos.'
+                ],
+                bullets: [
+                    'Cancelamento direto no painel: feito em poucos cliques em Ajustes > Assinatura & Planos, sem precisar ligar ou enviar e-mail.',
+                    'Dados preservados: mesmo após encerrar o teste do Plano Essencial, sua conta retorna ao Plano Comunidade gratuito com agenda, financeiro, Fórum e avaliações salvos.',
+                    'Sem multa ou taxa: não existe nenhuma penalidade ao cancelar antes do término da experiência.'
+                ],
+                tip: 'Se quiser testar com tranquilidade, anote a data de término que aparece em Ajustes > Assinatura & Planos para decidir no melhor momento.',
+                actions: [
+                    { label: 'Conferir Status em Assinatura', page: 'psi_assinatura.html' }
+                ]
+            }
+            : {
+                id: 'cancelar-apos-teste',
+                q: 'Tenho que fazer algo para cancelar se não quiser continuar após os 7 dias grátis?',
+                keywords: 'cancelar trial vencimento cobranca automatica expiracao renovar encerrar',
+                paragraphs: [
+                    'Não precisa fazer absolutamente nada. Se você decidir não continuar após o período gratuito de 7 dias, seu acesso ao teste expira sozinho sem nenhuma cobrança automática.',
+                    'Não geramos boleto, fatura em aberto, pendência financeira nem necessidade de entrar em contato com o suporte para encerrar o teste.'
+                ],
+                bullets: [
+                    'Expiração automática: ao final do 7º dia, sua página pública apenas deixa de aparecer nas recomendações de match.',
+                    'Sem cobrança surpresa: como nenhum cartão é exigido no teste, nada será debitado.',
+                    'Cadastro preservado: suas informações, bio e avaliações continuam salvas caso decida ativar a assinatura mais tarde.'
+                ],
+                tip: 'Se quiser testar com tranquilidade, anote a data de término que aparece em Ajustes > Assinatura & Planos para decidir no melhor momento.',
+                actions: [
+                    { label: 'Conferir Status em Assinatura', page: 'psi_assinatura.html' }
+                ]
+            };
+
+        const paymentItem = isNewPricing
+            ? {
+                id: 'formas-pagamento-assinatura',
+                q: 'Como realizo o pagamento da assinatura e quais são as formas aceitas?',
+                keywords: 'pix cartao credito pagar assinatura boleto valor mensalidade ciclo trimestral semestral',
+                paragraphs: [
+                    'Acesse Ajustes > Assinatura & Planos para ativar ou gerenciar o Plano Essencial. Você pode escolher o ciclo que faz mais sentido para o momento do seu consultório, sempre sem comissão por sessão fechada.',
+                    'Os pagamentos são processados em ambiente seguro, com confirmação rápida e liberação imediata do seu perfil nas recomendações do Matching.'
+                ],
+                bullets: [
+                    'Ciclo Mensal (R$ 159/mês): renovação mês a mês para quem prefere flexibilidade máxima.',
+                    'Ciclo Trimestral (R$ 129/mês): economia mensal mantendo compromisso curto de 3 meses.',
+                    'Ciclo Semestral (R$ 99/mês): melhor custo mensal para quem busca fluxo contínuo de pacientes.',
+                    'Formas aceitas: Pix ou Cartão de Crédito recorrente (assinantes ativos antes de 01/01/2027 mantêm a condição original garantida enquanto a assinatura permanecer ativa).'
+                ],
+                tip: 'No cartão recorrente você evita que sua página pública fique pausada por esquecimento de renovação, mantendo o ritmo de recomendações do algoritmo.',
+                actions: [
+                    { label: 'Abrir Assinatura & Planos', page: 'psi_assinatura.html' }
+                ]
+            }
+            : {
+                id: 'formas-pagamento-assinatura',
+                q: 'Como realizo o pagamento da assinatura e quais são as formas aceitas?',
+                keywords: 'pix cartao credito pagar assinatura boleto valor mensalidade ciclo trimestral semestral',
+                paragraphs: [
+                    'Acesse Ajustes > Assinatura & Planos para ativar ou gerenciar sua assinatura (atualmente R$ 99/mês, valor de lançamento sem comissão por sessão).',
+                    'O pagamento é processado em ambiente seguro e a liberação do seu perfil nas recomendações do Matching acontece assim que a confirmação é concluída.'
+                ],
+                bullets: [
+                    'Pix mensal: confirmação rápida, ideal para quem prefere controlar manualmente cada renovação.',
+                    'Cartão de Crédito recorrente: renovação automática para não interromper sua exibição nos matches.',
+                    'Nota fiscal e comprovantes: todo o histórico da assinatura fica organizado diretamente no seu painel.'
+                ],
+                tip: 'No cartão recorrente você evita que sua página pública fique pausada por esquecimento de renovação, mantendo o ritmo de recomendações do algoritmo.',
+                actions: [
+                    { label: 'Abrir Assinatura & Planos', page: 'psi_assinatura.html' }
+                ]
+            };
+
+        const subscribeBeforeTrialEndItem = isNewPricing
+            ? {
+                id: 'assinar-antes-do-fim-trial',
+                q: 'Posso assinar antes do fim dos 7 dias grátis ou devo esperar acabar?',
+                keywords: 'assinar antes trial renovar antecipado dias restantes vigencia',
+                paragraphs: [
+                    'Você pode fazer a escolha que for mais confortável. Durante os 7 dias grátis do Plano Essencial com cartão de crédito, sua página pública já aparece normalmente nos matches e a primeira cobrança só ocorre automaticamente ao final do 7º dia.',
+                    'Se quiser mudar o ciclo de cobrança (Mensal, Trimestral ou Semestral) ou optar pelo pagamento via Pix antes do término, basta ajustar diretamente em Ajustes > Assinatura & Planos.'
+                ],
+                bullets: [
+                    'Continuidade sem pausas: ativar antes do vencimento evita que seu perfil fique fora das recomendações mesmo por algumas horas.',
+                    'Dias restantes aproveitados: antecipar a ativação não desperdiça o período gratuito que ainda estava disponível.',
+                    'Liberdade para aguardar: se preferir observar o desempenho até o último dia, também é perfeitamente tranquilo esperar mais perto do vencimento.'
+                ],
+                tip: 'Acompanhe os números de visitas e aparições em Clínica > Métricas & Mercado durante o teste para decidir com base em dados reais do seu perfil.',
+                actions: [
+                    { label: 'Ver Meu Plano Atual', page: 'psi_assinatura.html' },
+                    { label: 'Acompanhar Métricas', page: 'psi_analytics.html' }
+                ]
+            }
+            : {
+                id: 'assinar-antes-do-fim-trial',
+                q: 'Posso assinar antes do fim dos 7 dias grátis ou devo esperar acabar?',
+                keywords: 'assinar antes trial renovar antecipado dias restantes vigencia',
+                paragraphs: [
+                    'Você escolhe o momento que preferir. Enquanto o teste gratuito estiver ativo, sua página pública já aparece normalmente para pacientes compatíveis.',
+                    'Se você já validou a plataforma e decidiu continuar, pode assinar antes do vencimento sem perder os dias restantes, pois eles são considerados no cálculo da vigência.'
+                ],
+                bullets: [
+                    'Continuidade sem pausas: ativar antes do vencimento evita que seu perfil fique fora das recomendações mesmo por algumas horas.',
+                    'Dias restantes aproveitados: antecipar a ativação não desperdiça o período gratuito que ainda estava disponível.',
+                    'Liberdade para aguardar: se preferir observar o desempenho até o último dia, também é perfeitamente tranquilo esperar mais perto do vencimento.'
+                ],
+                tip: 'Acompanhe os números de visitas e aparições em Clínica > Métricas & Mercado durante o teste para decidir com base em dados reais do seu perfil.',
+                actions: [
+                    { label: 'Ver Meu Plano Atual', page: 'psi_assinatura.html' },
+                    { label: 'Acompanhar Métricas', page: 'psi_analytics.html' }
+                ]
+            };
+
+        const fidelityItem = isNewPricing
+            ? {
+                id: 'fidelidade-multa',
+                q: 'Existe fidelidade, carência ou multa de cancelamento?',
+                keywords: 'fidelidade carencia multa contrato cancelamento burocracia sair',
+                paragraphs: [
+                    'Não existe multa de cancelamento, carência nem burocracia. Você tem autonomia total para cancelar a renovação diretamente pelo painel em Ajustes > Assinatura & Planos, sem precisar ligar, justificar ou falar com atendente.',
+                    'Ao cancelar a renovação do Plano Essencial (seja mensal, trimestral ou semestral), seu perfil público continua visível nos matches até o último dia do período já pago.'
+                ],
+                bullets: [
+                    'Sem multa rescisória: o cancelamento apenas interrompe a próxima renovação automática.',
+                    'Exibição garantida até o fim do ciclo: você usa tudo o que já pagou normalmente até o vencimento.',
+                    'Transição automática para o gratuito: após o período pago, sua conta retorna ao Plano Comunidade (gratuito), mantendo agenda, financeiro, calculadora e Fórum.'
+                ],
+                tip: 'Se você vai apenas viajar ou reduzir atendimentos por um período, cancelar a renovação e retornar depois é simples e mantém todo o seu histórico intacto.',
+                actions: [
+                    { label: 'Gerenciar Assinatura', page: 'psi_assinatura.html' }
+                ]
+            }
+            : {
+                id: 'fidelidade-multa',
+                q: 'Existe fidelidade, carência ou multa de cancelamento?',
+                keywords: 'fidelidade carencia multa contrato cancelamento burocracia sair',
+                paragraphs: [
+                    'Não existe fidelidade, carência nem multa de cancelamento. A assinatura é mensal e você tem liberdade total para cancelar a renovação diretamente pelo painel em Ajustes > Assinatura & Planos.',
+                    'Ao cancelar, não há nenhuma cobrança adicional e seu perfil continua visível até o último dia do período já pago.'
+                ],
+                bullets: [
+                    'Zero burocracia: o cancelamento é feito diretamente na tela de Assinatura & Planos.',
+                    'Vigência respeitada: você aproveita todos os dias restantes do mês já pago normalmente.',
+                    'Sem letras miúdas: não exigimos aviso prévio de 30 dias nem taxa de saída.'
+                ],
+                tip: 'Se você vai apenas viajar ou reduzir atendimentos por um período, cancelar a renovação e retornar depois é simples e mantém todo o seu histórico intacto.',
+                actions: [
+                    { label: 'Gerenciar Assinatura', page: 'psi_assinatura.html' }
+                ]
+            };
+
+        const returnAfterCancelItem = isNewPricing
+            ? {
+                id: 'voltar-depois-de-cancelar',
+                q: 'Se eu cancelar e decidir voltar meses depois, perco meu perfil e minhas avaliações?',
+                keywords: 'reativar voltar historico avaliacoes perdidos conta inativa dados salvos',
+                paragraphs: [
+                    'Não perde nada. Ao encerrar o Plano Essencial, sua conta passa automaticamente para o Plano Comunidade (gratuito). Você continua entrando normalmente com o mesmo login e mantendo todo o seu histórico organizado.',
+                    'Apenas a exibição pública do seu perfil nas recomendações do Matching fica pausada até você decidir reativar.'
+                ],
+                bullets: [
+                    'O que permanece salvo: foto, biografia, tags, vídeo de apresentação, artigos publicados no Blog, avaliações recebidas, XP, nível e medalhas.',
+                    'Ferramentas que seguem liberadas: agenda clínica, gestão de pacientes, controle financeiro, calculadora de honorários e participação no Fórum.',
+                    'Reativação imediata: assim que você reativa o plano, sua vitrine volta a participar das recomendações com toda a autoridade já construída.'
+                ],
+                tip: 'Atenção: para quem era assinante antes de 01/01/2027, cancelar e reativar meses depois aplica os valores vigentes do Plano Essencial na data do retorno.',
+                actions: [
+                    { label: 'Ver Assinatura & Planos', page: 'psi_assinatura.html' }
+                ]
+            }
+            : {
+                id: 'voltar-depois-de-cancelar',
+                q: 'Se eu cancelar e decidir voltar meses depois, perco meu perfil e minhas avaliações?',
+                keywords: 'reativar voltar historico avaliacoes perdidos conta inativa dados salvos',
+                paragraphs: [
+                    'Não perde nada. Todo o seu histórico construído na plataforma fica salvo com segurança na sua conta para quando fizer sentido retomar a captação de pacientes.',
+                    'Enquanto estiver sem assinatura ativa, apenas a exibição da sua página pública nas recomendações do Matching fica pausada.'
+                ],
+                bullets: [
+                    'O que permanece salvo: foto, biografia, tags, vídeo de apresentação, artigos publicados no Blog, avaliações recebidas, XP, nível e medalhas.',
+                    'Retorno rápido: basta fazer login com o mesmo e-mail e senha e reativar em Ajustes > Assinatura & Planos.',
+                    'Reativação imediata: assim que você reativa o plano, sua vitrine volta a participar das recomendações com toda a autoridade já construída.'
+                ],
+                tip: 'Mesmo se precisar pausar por agenda cheia, suas avaliações e artigos continuam preservados, evitando ter que recomeçar do zero.',
+                actions: [
+                    { label: 'Ver Assinatura & Planos', page: 'psi_assinatura.html' }
+                ]
+            };
+
+        const extra2027Items = isNewPricing
+            ? [
+                {
+                    id: 'diferenca-comunidade-essencial',
+                    q: 'Qual a diferença entre o Plano Comunidade (Gratuito) e o Plano Essencial?',
+                    keywords: 'plano comunidade gratuito essencial diferenca comparacao recursos freemium',
+                    paragraphs: [
+                        'A Yelo oferece dois planos pensados para momentos diferentes do consultório, e em ambos não existe nenhuma comissão por sessão fechada.',
+                        'Você pode começar organizando sua rotina clínica gratuitamente e ativar a captação de pacientes quando quiser expandir sua agenda:'
+                    ],
+                    bullets: [
+                        'Plano Comunidade (Gratuito): inclui agenda clínica, gestão de pacientes, controle financeiro, calculadora de honorários e participação no Fórum de Discussão sem custo mensal e sem cartão. O perfil público não é exibido nos matches.',
+                        'Plano Essencial: inclui tudo do Plano Comunidade mais exibição no algoritmo de Matching Inteligente, página pública personalizada com botão direto de WhatsApp, métricas de mercado, análise de favoritos e publicação no Blog.',
+                        'Ciclos do Plano Essencial: Mensal (R$ 159/mês), Trimestral (R$ 129/mês) ou Semestral (R$ 99/mês), com liberdade para trocar ou cancelar a renovação pelo painel.'
+                    ],
+                    tip: 'Mesmo no Plano Comunidade, você já pode deixar seu perfil completo e pronto. Assim, quando ativar o Plano Essencial, sua página entra nos matches imediatamente.',
+                    actions: [
+                        { label: 'Comparar em Assinatura & Planos', page: 'psi_assinatura.html' }
+                    ]
+                },
+                {
+                    id: 'assinante-antigo-valor-legado',
+                    q: 'Sou assinante anterior a 2027. O valor da minha assinatura vai mudar?',
+                    keywords: 'assinante antigo legado 2027 reajuste aumento preco garantido 99 fundador',
+                    paragraphs: [
+                        'Não. Quem já estava com a assinatura ativa antes de 01/01/2027 mantém automaticamente a condição original garantida, sem reajuste surpresa pela mudança de tabela.',
+                        'Esse benefício é uma forma de reconhecer os profissionais que acreditaram e construíram a Yelo desde o início.'
+                    ],
+                    bullets: [
+                        'Manutenção automática: não é necessário preencher nenhum pedido ou ativar cupom para manter o valor antigo.',
+                        'Requisito único: basta manter a assinatura ativa e com o pagamento em dia.',
+                        'Em caso de cancelamento e retorno futuro: se a assinatura for encerrada e reativada meses depois, valem os ciclos vigentes do Plano Essencial no momento da reativação.'
+                    ],
+                    tip: 'Se você utiliza Pix mensal, fique atento à data de vencimento em Ajustes > Assinatura & Planos para não interromper acidentalmente sua condição garantida.',
+                    actions: [
+                        { label: 'Conferir Meu Plano', page: 'psi_assinatura.html' }
+                    ]
+                }
+                ]
+            : [];
+
+        return [
+            {
+                id: 'primeiros-passos',
+                title: 'Primeiros Passos',
+                icon: '🧭',
+                subtitle: 'Acesso ao painel, fluxo de pacientes e visão geral',
+                items: [
+                    {
+                        id: 'como-funciona-encaminhamento',
+                        q: 'Como funciona o encaminhamento de pacientes na Yelo?',
+                        keywords: 'match questionario whatsapp encaminhamento fluxo pacientes google seo blog perguntas link instagram favoritos busca organica',
+                        paragraphs: [
+                            'Na Yelo, o caminho principal é o Matching Inteligente, mas o paciente pode encontrar você e clicar no seu WhatsApp por vários canais integrados:'
+                        ],
+                        bullets: [
+                            'Questionário de Matching: o paciente responde a um breve questionário (temas, abordagem, modalidade e faixa de valor) e o algoritmo recomenda os psicólogos mais compatíveis.',
+                            'Buscas no Google e em IAs (SEO orgânico): sua página pública e nossas páginas de especialidades (como terapia online, ansiedade, casal e abordagens) são indexadas para atrair pacientes que pesquisam por ajuda fora da plataforma.',
+                            'Artigos no Blog da Yelo: cada texto publicado leva sua assinatura com link direto para o seu perfil, permitindo que leitores que se identifiquem com sua escrita chamem você no WhatsApp.',
+                            'Perguntas da Comunidade: ao responder dúvidas reais enviadas por pacientes, seu perfil aparece vinculado à resposta tanto na página de Perguntas quanto nas buscas do Google.',
+                            'Favoritos e Conta do Paciente: pacientes cadastrados podem salvar seu perfil nos favoritos para comparar com calma e retomar o contato depois pelo site ou aplicativo.',
+                            'Link direto da sua Página Pública: você pode usar o link do seu perfil na bio do Instagram, no cartão de visita ou em indicações como sua vitrine profissional completa (com foto, bio, vídeo, avaliações e próximo horário).'
+                        ],
+                        tip: 'Sem intermediários e sem comissão: em qualquer um desses canais, toda a conversa, agendamento e pagamento das sessões acontecem diretamente entre você e o paciente.',
+                        actions: [
+                            { label: 'Revisar Meu Perfil', page: 'psi_meu_perfil.html' },
+                            { label: 'Ver Visão Geral', page: 'psi_visao_geral.html' }
+                        ]
+                    },
+                    {
+                        id: 'nao-encontro-menus',
+                        q: 'Não encontro os menus "Clínica", "Evolução" ou "Ajustes". O que fazer?',
+                        keywords: 'menu login site oficial entrar dashboard navegacao app celular',
+                        paragraphs: [
+                            'Confira primeiro se você acessou pelo endereço oficial https://www.yelopsi.com.br e clicou em Entrar usando o mesmo e-mail e senha do cadastro, pois alguns profissionais acabam entrando em plataformas com nomes parecidos.',
+                            'No computador, os hubs aparecem na barra lateral esquerda. No celular e no aplicativo, a navegação fica concentrada nos ícones da barra inferior, e ao tocar em um hub você vê todos os atalhos daquela área:'
+                        ],
+                        bullets: [
+                            'Início: visão geral de métricas, comparativo com colegas e tarefas rápidas do dia.',
+                            'Clínica: Meus Pacientes (Agenda), Financeiro, Manual de Conversão, Segurança na Clínica, Análise de Favoritos, Métricas & Mercado e Calculadora de Honorários.',
+                            'Evolução: Histórico de Contatos, Fórum de Discussão, Meus Posts (Blog), Perguntas da Comunidade, Comunidade Yelo e Minha Jornada (XP).',
+                            'Ajustes: Meu Perfil, Meu Perfil Público, Assinatura & Planos, Central de Ajuda, Fale com a Yelo e Melhorias da Plataforma.'
+                        ],
+                        tip: 'Se ainda assim algum menu parecer diferente ou travado, faça logout e entre novamente. Persistindo a dúvida, envie um print pela aba Ajustes > Fale com a Yelo.',
+                        actions: [
+                            { label: 'Ir para Visão Geral', page: 'psi_visao_geral.html' },
+                            { label: 'Falar com o Suporte', page: 'psi_caixa_de_entrada.html' }
+                        ]
+                    },
+                    {
+                        id: 'ver-pagina-como-paciente',
+                        q: 'Como posso ver minha página exatamente como o paciente enxerga?',
+                        keywords: 'perfil publico pagina publica link visualizar visitante vitrine',
+                        paragraphs: [
+                            'Vá em Ajustes > Meu Perfil Público para abrir sua vitrine exatamente do mesmo jeito que um paciente vê quando chega pelo Matching, pelo Google ou por um link compartilhado.',
+                            'Antes de divulgar seu link, vale fazer uma leitura crítica se colocando no lugar de quem está buscando ajuda pela primeira vez:'
+                        ],
+                        bullets: [
+                            'Foto e primeira impressão: verifique se o rosto está nítido, bem iluminado e com expressão acolhedora.',
+                            'As 2 primeiras linhas da bio: avalie se o texto começa falando da demanda do paciente ou apenas do seu currículo.',
+                            'Valor e clareza: confira se o valor de referência está visível e se a primeira conversa gratuita aparece destacada (caso ofereça).',
+                            'Prova social e disponibilidade: observe suas avaliações, vídeo de apresentação e o selo de "Próximo horário" da Agenda Pública.'
+                        ],
+                        tip: 'Sempre que atualizar sua bio, foto ou tags em Ajustes > Meu Perfil, abra novamente o Perfil Público no celular, pois a maioria dos pacientes acessa pelo smartphone.',
+                        actions: [
+                            { label: 'Abrir Meu Perfil Público', externalAction: 'public_profile' },
+                            { label: 'Editar em Meu Perfil', page: 'psi_meu_perfil.html' }
+                        ]
+                    },
+                    commissionItem
+                ]
+            },
+            {
+                id: 'assinatura',
+                title: 'Assinatura e Cancelamento',
+                icon: '⭐',
+                subtitle: 'Teste grátis, pagamentos no Pix ou Cartão, fidelidade e retorno',
+                items: [
+                    trialItem,
+                    cancelAfterTrialItem,
+                    paymentItem,
+                    subscribeBeforeTrialEndItem,
+                    fidelityItem,
+                    returnAfterCancelItem,
+                    ...extra2027Items
+                ]
+            },
+            {
+                id: 'avaliacoes',
+                title: 'Avaliações e Depoimentos',
+                icon: '🌟',
+                subtitle: 'Como pedir, importar do Google e aumentar sua conversão',
+                items: [
+                    {
+                        id: 'avaliacoes-obrigatorias',
+                        q: 'Ter avaliações no perfil é obrigatório para aparecer nos matches?',
+                        keywords: 'estrelas avaliacao obrigatorio aparecer match conversao prova social',
+                        paragraphs: [
+                            'Não é obrigatório. Você já aparece normalmente nas recomendações do Matching e pode receber contatos no WhatsApp mesmo com zero avaliações.',
+                            'No entanto, na hora de decidir para qual psicólogo mandar mensagem, as avaliações funcionam como prova social poderosa e ajudam o paciente a dar o primeiro passo com mais segurança:'
+                        ],
+                        bullets: [
+                            'Mais confiança imediata: quem busca terapia pela primeira vez costuma priorizar perfis com pelo menos 1 ou 2 relatos visíveis.',
+                            'Impacto na conversão: avaliações aumentam a taxa de clique no botão do WhatsApp entre as pessoas que abrem sua página.',
+                            'Pontuação na Força do Perfil: o pilar Avaliações soma até 10 pontos e evolui progressivamente até 5 avaliações reais.'
+                        ],
+                        tip: 'Comece com uma meta simples: conseguir suas primeiras 2 avaliações nesta semana. Esse primeiro passo já muda bastante a percepção da sua página pública.',
+                        actions: [
+                            { label: 'Gerenciar Avaliações em Meu Perfil', page: 'psi_meu_perfil.html' },
+                            { label: 'Ver Força do Perfil', page: 'psi_analytics.html' }
+                        ]
+                    },
+                    {
+                        id: 'link-pedir-avaliacoes',
+                        q: 'Onde encontro o link para pedir avaliações se atendo apenas online (sem consultório físico)?',
+                        keywords: 'link avaliacao pedir depoimento online google meu negocio endereco copiar',
+                        paragraphs: [
+                            'Você não precisa ter consultório físico, endereço público nem ficha no Google Meu Negócio. A Yelo possui um sistema próprio de avaliações integrado diretamente à sua página pública.',
+                            'Para compartilhar com quem você deseja convidar a avaliar seu trabalho, siga este passo a passo:'
+                        ],
+                        bullets: [
+                            '1. Acesse Ajustes > Meu Perfil no painel.',
+                            '2. Toque no botão Copiar Link no topo da página.',
+                            '3. Envie o link pelo WhatsApp com uma mensagem breve e sem pressão, explicando que basta entrar com a conta Google para deixar a avaliação.'
+                        ],
+                        tip: 'Se quiser facilitar ainda mais, mande algo simples como: "Se você se sentir confortável em deixar uma breve avaliação sobre como tem sido nosso trabalho, isso ajuda outras pessoas a encontrarem meu atendimento com mais segurança."',
+                        actions: [
+                            { label: 'Abrir Meu Perfil e Copiar Link', page: 'psi_meu_perfil.html' }
+                        ]
+                    },
+                    {
+                        id: 'avaliacoes-fora-da-yelo',
+                        q: 'As avaliações precisam ser apenas de pacientes que vieram pela Yelo?',
+                        keywords: 'pacientes antigos fora da plataforma depoimentos externos particular',
+                        paragraphs: [
+                            'Não. Qualquer paciente atual ou antigo que você atende ou já atendeu fora da plataforma pode deixar um relato normalmente pelo link da sua página pública.',
+                            'Isso permite trazer para a Yelo a reputação clínica que você já construiu ao longo da sua trajetória, sem depender apenas dos primeiros atendimentos vindos da plataforma.'
+                        ],
+                        bullets: [
+                            'Pacientes particulares atuais ou antigos: podem avaliar normalmente, desde que façam login com a conta Google.',
+                            'Respeito à voluntariedade: o pedido deve ser sempre opcional, preservando o vínculo terapêutico e a ética profissional.',
+                            'Sigilo clínico garantido: o paciente pode comentar apenas sobre acolhimento, pontualidade e clareza do atendimento, sem expor detalhes pessoais ou diagnósticos.'
+                        ],
+                        tip: 'Uma boa prática é lembrar que o avaliador não precisa relatar o motivo da terapia; um comentário curto sobre a experiência já gera muita confiança.',
+                        actions: [
+                            { label: 'Copiar Link em Meu Perfil', page: 'psi_meu_perfil.html' }
+                        ]
+                    },
+                    {
+                        id: 'recem-formado-primeiras-avaliacoes',
+                        q: 'Sou recém-formado e só atendi na clínica-escola. Como consigo minhas primeiras avaliações?',
+                        keywords: 'recem formado clinica escola iniciante primeiras avaliacoes colegas supervisor',
+                        paragraphs: [
+                            'Se você está começando agora na clínica particular e ainda não quer pedir relatos a pacientes da clínica-escola, é possível construir suas primeiras referências de forma ética usando sua rede acadêmica e profissional.',
+                            'Convidar 1 ou 2 pessoas que conhecem de perto sua postura e dedicação ajuda a eliminar a barreira do perfil em branco até chegarem os primeiros pacientes da Yelo:'
+                        ],
+                        bullets: [
+                            'Supervisores clínicos: podem relatar sua responsabilidade ética, escuta qualificada e compromisso com os casos acompanhados.',
+                            'Colegas de profissão ou formação: podem compartilhar percepções sobre sua dedicação, estudo contínuo e condução profissional.',
+                            'Parceiros de estágio ou projetos: trazem credibilidade inicial sobre sua organização, acolhimento e seriedade.'
+                        ],
+                        tip: 'Mantenha sempre o sigilo profissional previsto no Código de Ética do CFP: toda avaliação deve ser voluntária e livre de qualquer exposição de casos clínicos ou dados sensíveis.',
+                        actions: [
+                            { label: 'Ir para Meu Perfil', page: 'psi_meu_perfil.html' }
+                        ]
+                    },
+                    {
+                        id: 'importar-google-meu-negocio',
+                        q: 'Consigo importar as avaliações que já tenho no Google Meu Negócio?',
+                        keywords: 'google meu negocio gmb importar sincronizar reviews nota estrelas',
+                        paragraphs: [
+                            'Sim. Se você já possui uma ficha no Google Meu Negócio (Perfil da Empresa no Google) com avaliações de pacientes, não precisa pedir tudo de novo do zero.',
+                            'A Yelo permite sincronizar essas avaliações diretamente para sua página pública e somá-las ao desempenho do seu perfil:'
+                        ],
+                        bullets: [
+                            'Como ativar: acesse Ajustes > Meu Perfil e procure a seção de integração com o Google Meu Negócio.',
+                            'Exibição unificada: as avaliações importadas reforçam a credibilidade da sua vitrine logo abaixo da sua apresentação.',
+                            'Peso na Força do Perfil: tanto as avaliações nativas da Yelo quanto as sincronizadas do Google contam pontos no pilar Avaliações (até 10 pontos).'
+                        ],
+                        tip: 'Mesmo com a integração do Google ativa, vale continuar compartilhando seu link nativo da Yelo para acumular avaliações nos dois canais.',
+                        actions: [
+                            { label: 'Sincronizar em Meu Perfil', page: 'psi_meu_perfil.html' }
+                        ]
+                    },
+                    {
+                        id: 'seguranca-controle-avaliacoes',
+                        q: 'Como funciona o controle, edição e segurança das avaliações na página?',
+                        keywords: 'google login spam editar avaliacao autenticidade seguranca denuncia',
+                        paragraphs: [
+                            'Qualquer pessoa com o link da sua página pública pode registrar uma avaliação, mas a Yelo aplica camadas de autenticação para proteger sua reputação contra spam, relatos automatizados ou perfis falsos.',
+                            'Veja como o processo funciona tanto para quem avalia quanto para você:'
+                        ],
+                        bullets: [
+                            'Autenticação obrigatória com Google: só quem está conectado a uma conta Google real consegue publicar uma avaliação.',
+                            'Edição pelo próprio avaliador: se a pessoa quiser complementar ou atualizar o depoimento depois, pode editar a própria avaliação sem criar comentários duplicados.',
+                            'Proteção contra abusos: se identificar qualquer relato ofensivo, falso ou que viole o respeito profissional, acione nossa equipe com os prints para análise imediata.'
+                        ],
+                        tip: 'Você também pode usar a Central de Ajuda ou o WhatsApp do suporte sempre que precisar tirar dúvidas sobre uma avaliação recebida.',
+                        actions: [
+                            { label: 'Falar com a Equipe Yelo', page: 'psi_caixa_de_entrada.html' }
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 'matching-metricas',
+                title: 'Matching, Métricas e Algoritmo',
+                icon: '📊',
+                subtitle: 'Como o algoritmo escolhe os perfis, Força do Perfil e indicadores',
+                items: [
+                    {
+                        id: 'como-funciona-algoritmo-match',
+                        q: 'Como funciona o algoritmo de Matching da Yelo?',
+                        keywords: 'algoritmo match pontuacao tags sinonimos densidade rotatividade evolucao feedback fechamento sinais relevancia trafego pago anuncios captacao qualificacao investimento',
+                        paragraphs: [
+                            'O algoritmo de Matching da Yelo não é um filtro estático: ele está em constante evolução. A cada novo paciente que chega e a cada feedback que os psicólogos registram sobre os contatos recebidos (se a mensagem chegou, se o paciente iniciou a terapia ou por que não fechou), o sistema aprende o que gera conexões reais e calibra continuamente tanto as recomendações quanto as campanhas de captação.',
+                            'O trabalho de encontrar um bom paciente começa antes mesmo do questionário e cruza diversos sinais ao longo de toda a jornada para aumentar a chance de sugerir o psicólogo certo para cada pessoa:'
+                        ],
+                        bullets: [
+                            'Qualificação desde a captação (tráfego pago e buscas): já nos anúncios e canais de aquisição utilizamos critérios de segmentação, intenção de busca e perfil de investimento para atrair pessoas mais preparadas para iniciar terapia e com maior aderência financeira às faixas de valor praticadas na plataforma.',
+                            'Temas de atuação e sinônimos: cruzamos o que o paciente relata no questionário com suas tags e termos relacionados. Marcar temas em excesso dilui a densidade de especialidade; por isso, priorize as demandas em que você realmente mais atua.',
+                            'Compatibilidade clínica, logística e financeira: analisamos abordagem terapêutica, modalidade (online ou presencial por cidade e bairro), faixa de valor compatível com a capacidade de investimento do paciente, preferências de gênero e práticas afirmativas.',
+                            'Qualidade e sinais do perfil: informações complementares como preenchimento completo do cadastro, clareza da biografia, avaliações visíveis, vídeo de apresentação, horários cadastrados na Agenda Pública e participação ativa na plataforma (Blog, Fórum e Perguntas da Comunidade) fortalecem a relevância do seu perfil nas sugestões.',
+                            'Aprendizado com feedbacks reais: quanto mais os psicólogos informam o retorno dos contatos recebidos, mais inteligente o motor fica para direcionar pacientes com maior probabilidade de aderência e fechamento e para refinar o público alcançado pelos anúncios.',
+                            'Equilíbrio de exposição: aplicamos regras de distribuição justa para evitar que apenas os mesmos perfis concentrem todas as recomendações e para dar tração também a profissionais recém-chegados ou com perfil bem estruturado.'
+                        ],
+                        tip: 'Responder aos links de feedback e manter seu perfil atualizado ajuda diretamente o algoritmo a entender qual é o seu paciente ideal e a recomendar você nos momentos certos.',
+                        actions: [
+                            { label: 'Ajustar Tags e Abordagem', page: 'psi_meu_perfil.html' },
+                            { label: 'Ver Métricas & Mercado', page: 'psi_analytics.html' }
+                        ]
+                    },
+                    {
+                        id: 'diferenca-aparicoes-visitas-cliques',
+                        q: 'Qual a diferença entre "Aparições em Matches", "Visitas na Página" e "Cliques no WhatsApp"?',
+                        keywords: 'metricas aparicoes matches visibilidade busca visitas acesso direto cliques taxa conversao analytics',
+                        paragraphs: [
+                            'Na Yelo não existe uma busca aberta genérica de catálogo: os pacientes chegam até você pelas recomendações do Matching Inteligente ou por acesso direto à sua página pública (via Google, Blog, Perguntas da Comunidade, favoritos ou link compartilhado). Os três indicadores mostram essa jornada até o contato:'
+                        ],
+                        bullets: [
+                            'Aparições em Matches (exibido como "Visibilidade na Busca" em Métricas & Mercado): quantas vezes o algoritmo selecionou e apresentou o seu perfil entre as recomendações para pacientes que concluíram o questionário de match.',
+                            'Visitas na Página: quantas vezes sua página pública foi aberta para leitura da biografia completa, valores, vídeo de apresentação e avaliações. Esse número soma tanto pacientes vindos do match quanto acessos diretos (Google, artigos no Blog, Perguntas da Comunidade, favoritos ou seu link compartilhado).',
+                            'Cliques no WhatsApp: intenção direta de contato, mostrando quantas pessoas clicaram no botão do WhatsApp na sua página para iniciar conversa com você.'
+                        ],
+                        tip: 'Como as visitas também contabilizam acessos diretos além dos matches, é perfeitamente normal ter mais visitas na página do que aparições em matches quando você divulga seu link, publica no Blog ou responde em Perguntas da Comunidade.',
+                        actions: [
+                            { label: 'Abrir Métricas & Mercado', page: 'psi_analytics.html' }
+                        ]
+                    },
+                    {
+                        id: 'forca-do-perfil-formula',
+                        q: 'O que é a "Força do Perfil" (0% a 100%) e como atingir nota máxima?',
+                        keywords: 'forca do perfil radar porcentagem comparativo pilares nota pontuacao',
+                        paragraphs: [
+                            'A Força do Perfil é um indicador prático de competitividade da sua vitrine. Ela aparece no gráfico radar em Clínica > Métricas & Mercado e também no comparativo com colegas na Visão Geral.',
+                            'A nota vai de 0% a 100% somando 5 pilares independentes (até 10 pontos em cada um, totalizando 50 pontos):'
+                        ],
+                        bullets: [
+                            '1. Perfil Completo (0 a 10 pts): preenchimento dos 14 dados essenciais (foto, nome, CRP, telefone, CEP/cidade/UF, gênero, bio, valor, temas, abordagens, modalidade e turnos).',
+                            '2. Avaliações (0 a 10 pts): média e volume das avaliações nativas da Yelo e sincronizadas do Google Meu Negócio (atinge força progressiva até 5 avaliações).',
+                            '3. Engajamento / Comunidade (0 a 10 pts): combina seu XP acumulado na plataforma e suas respostas em Perguntas da Comunidade.',
+                            '4. Artigos no Blog (0 a 10 pts): evolui conforme você publica textos no Blog da Yelo (pontuação máxima a partir de 5 artigos).',
+                            '5. Recursos de Atração (0 a 10 pts): Vídeo de Apresentação (+4 pts), Agenda Pública com horários futuros (+4 pts), Redes Sociais (+1 pt) e 1ª Conversa Gratuita ativa (+1 pt).'
+                        ],
+                        tip: 'Não tente melhorar os 5 pilares de uma só vez. Olhe o gráfico radar, escolha o pilar com a menor nota hoje e faça um ajuste focado nele.',
+                        actions: [
+                            { label: 'Ver Meu Radar em Métricas', page: 'psi_analytics.html' },
+                            { label: 'Completar Meu Perfil', page: 'psi_meu_perfil.html' }
+                        ]
+                    },
+                    {
+                        id: 'sem-mensagens-primeira-semana',
+                        q: 'Não recebi mensagens na primeira semana. A plataforma não funcionou para mim?',
+                        keywords: 'primeira semana sem contato paciencia aprendizado algoritmo 30 dias diagnostico',
+                        paragraphs: [
+                            'Não necessariamente. Os primeiros 7 dias correspondem à fase inicial de aprendizado do algoritmo e de coleta das primeiras impressões do seu perfil frente às demandas que chegam.',
+                            'Para fazer um diagnóstico justo, vale separar duas etapas bem diferentes da jornada do paciente:'
+                        ],
+                        bullets: [
+                            'Alcance (aparições em matches e visitas): se ainda está baixo, revise suas tags, faixa de valor, modalidade e horários atendidos para verificar se não estão restritivos demais.',
+                            'Conversão (visitas sem clique no WhatsApp): se as pessoas já abrem seu perfil mas não chamam, o ajuste costuma estar na foto, nas 2 primeiras linhas da bio, no valor "A combinar", na falta de avaliações ou na ausência de vídeo e agenda.',
+                            'Janela ideal de leitura: um ciclo completo de 30 dias com o perfil bem estruturado oferece uma base muito mais real do potencial da sua região, abordagem e valor de sessão.'
+                        ],
+                        tip: 'Se quiser ajuda para diagnosticar seus primeiros números, envie uma mensagem em Ajustes > Fale com a Yelo que nossa equipe revisa seu perfil com você.',
+                        actions: [
+                            { label: 'Checar Visitas vs. Cliques', page: 'psi_analytics.html' },
+                            { label: 'Revisar Meu Perfil', page: 'psi_meu_perfil.html' }
+                        ]
+                    },
+                    {
+                        id: 'muitas-visitas-poucos-cliques',
+                        q: 'Meu perfil tem bastante visita, mas poucos cliques no WhatsApp. O que pode estar travando?',
+                        keywords: 'visitas sem clique conversao trava bio foto preco avaliacao ajustar melhorar destravar o que fazer',
+                        paragraphs: [
+                            'Quando o paciente abre sua página e sai sem clicar no WhatsApp, o bloqueio quase sempre acontece na etapa de confiança ou de clareza. Veja os 6 principais travamentos e o que ajustar na prática em cada um:'
+                        ],
+                        bullets: [
+                            'Foto de perfil distante, escura ou muito formal: troque por uma foto bem iluminada, enquadrada do peito para cima, olhando para a câmera com expressão acolhedora e fundo limpo.',
+                            'As 2 primeiras linhas da bio focam em currículo e diplomas: reescreva a abertura acolhendo diretamente a dor ou o alívio que o paciente busca (e cite a primeira conversa gratuita, se oferecer). Deixe títulos, pós-graduações e instituições para o final do texto.',
+                            'Valor configurado como "A combinar": defina um valor de referência visível em Ajustes > Meu Perfil. O preço transparente reduz o constrangimento de perguntar e aumenta a taxa de clique qualificado (você continua livre para negociar pacotes ou descontos no WhatsApp).',
+                            'Nenhuma avaliação visível na página: copie o link do seu perfil em Ajustes > Meu Perfil e peça 1 ou 2 relatos breves para pacientes atuais, ex-pacientes ou colegas que conhecem sua ética, ou sincronize suas avaliações do Google Meu Negócio.',
+                            'Ausência de Vídeo de Apresentação: grave um vídeo curto de 30 a 60 segundos com o próprio celular, em boa luz, explicando com naturalidade como você conduz a primeira sessão. Ver e ouvir você reduz muito o receio de mandar a primeira mensagem.',
+                            'Agenda Pública sem horários futuros: cadastre seus próximos horários disponíveis em Clínica > Meus Pacientes (Agenda) para ativar a pílula de "Próximo horário" na sua página pública, passando senso imediato de disponibilidade.'
+                        ],
+                        tip: 'Faça os ajustes na ordem acima e acompanhe a evolução em Clínica > Métricas & Mercado nas semanas seguintes. Pequenas melhorias na foto, nas 2 primeiras linhas da bio e na transparência do valor costumam destravar a conversão rapidamente.',
+                        actions: [
+                            { label: 'Otimizar em Meu Perfil', page: 'psi_meu_perfil.html' },
+                            { label: 'Adicionar Horários na Agenda', page: 'psi_pacientes.html' }
+                        ]
+                    },
+                    {
+                        id: 'links-feedback-historico-contatos',
+                        q: 'O que são os links de feedback (confirmação de contato) e o Histórico de Contatos?',
+                        keywords: 'feedback modal confirmacao contato historico pacientes fechados mensagens reais taxa fechamento status pendente negociando nao iniciou preco horario fantasma colega',
+                        paragraphs: [
+                            'Como a conversa acontece diretamente no seu WhatsApp e sem intermediação da plataforma, a Yelo não tem acesso às suas mensagens. Por isso, sempre que alguém clica no botão do seu WhatsApp, o sistema registra o clique automaticamente em Evolução > Histórico de Contatos e solicita um retorno rápido por meio do modal de feedback no painel (além dos links e avisos de confirmação).',
+                            'Entenda em detalhes como funciona cada etapa e por que esse registro ajuda diretamente a sua captação:'
+                        ],
+                        bullets: [
+                            'Modal de feedback no painel: ao entrar na sua conta (Web ou App) com cliques pendentes, um modal de confirmação aparece automaticamente listando cada contato com data e identificação. Em poucos toques, você escolhe entre "Sim, conversamos", "Ainda não" ou "Outro psicólogo (dúvida sobre a Yelo)". No aplicativo, você também pode receber notificações de lembrete quando houver confirmações pendentes.',
+                            'Opções de desfecho e motivos: quando houve conversa, você pode indicar no próprio modal se o paciente já iniciou a terapia, se vocês ainda estão negociando, se ele parou de responder, se decidiu não iniciar (informando o motivo principal, como preço incompatível, horário incompatível ou outro) ou selecionar "Era outro psicólogo (dúvida sobre a Yelo)", inclusive nas atualizações de negociações em andamento.',
+                            'Links e avisos de confirmação: além do modal no dashboard, a Yelo também pode enviar lembretes com link direto para você registrar o retorno em segundos, sem precisar procurar o contato manualmente.',
+                            'Painel completo no Histórico de Contatos: em Evolução > Histórico de Contatos, você acompanha 4 indicadores reais da sua jornada de contatos (Cliques Totais, Mensagens Reais, Negócios Fechados e Taxa de Fechamento). Se um contato ficou "Em negociação" ou sem retorno e a pessoa fechar terapia dias depois, basta clicar sobre o status na lista para atualizar para fechado.',
+                            'Evolução do Matching e das campanhas de tráfego pago: cada feedback informado ensina o algoritmo qual perfil de paciente realmente fecha com você e ajuda a Yelo a calibrar os anúncios de captação para atrair pessoas mais alinhadas ao seu valor, horário e especialidade.',
+                            'Proteção das suas métricas: diferenciar cliques em que a pessoa não chegou a mandar mensagem ("Paciente Fantasma") ou cliques de colegas psicólogos impede distorções na sua taxa real de conversão.'
+                        ],
+                        tip: 'Sempre que o modal de feedback aparecer ou quando receber um aviso de confirmação, responda em poucos segundos. Esse hábito dá clareza real sobre quantos pacientes você está fechando na Yelo e melhora continuamente a qualidade dos próximos encaminhamentos.',
+                        actions: [
+                            { label: 'Abrir Histórico de Contatos', page: 'psi_historico_contatos.html' }
+                        ]
+                    },
+                    {
+                        id: 'cliques-outros-psicologos',
+                        q: 'Outros psicólogos clicaram no meu WhatsApp para perguntar sobre a Yelo. Isso prejudica minha taxa de conversão?',
+                        keywords: 'outros psicologos cliques curiosos taxa conversao feedback colega',
+                        paragraphs: [
+                            'Não precisa se preocupar. Sabemos que eventualmente outros psicólogos chegam ao seu perfil para conhecer como a Yelo funciona e mandam uma mensagem pelo WhatsApp.',
+                            'A plataforma já trabalha para não deixar esses acessos distorcerem a leitura real da sua performance:'
+                        ],
+                        bullets: [
+                            'Tratamento nas análises internas: a Yelo busca desconsiderar cliques identificados como sendo de colegas psicólogos para manter sua taxa de conversão fiel.',
+                            'Como sinalizar quando acontecer: selecione a opção "Outro psicólogo (dúvida sobre a Yelo)" diretamente no modal de feedback (Web ou App), no link de confirmação ou clicando no status em Evolução > Histórico de Contatos. Esse registro é automaticamente desconsiderado dos seus indicadores de conversão.',
+                            'Atendimento tranquilo: você pode responder com cordialidade ou apenas indicar o site oficial https://www.yelopsi.com.br caso o colega queira saber mais.'
+                        ],
+                        tip: 'Registrar corretamente esses casos no feedback ajuda tanto a proteger suas métricas quanto a melhorar o filtro de contatos reais da plataforma.',
+                        actions: [
+                            { label: 'Abrir Histórico de Contatos', page: 'psi_historico_contatos.html' }
+                        ]
+                    },
+                    {
+                        id: 'destacar-perfil-mais-rapido',
+                        q: 'Como faço para o algoritmo destacar meu perfil mais rápido?',
+                        keywords: 'rankear topo destaque visibilidade dicas melhorar forca do perfil tags avaliacoes video agenda blog forum feedback acelerar',
+                        paragraphs: [
+                            'O algoritmo da Yelo dá mais visibilidade a perfis que transmitem confiança para o paciente e geram sinais claros de compatibilidade e atividade. Em vez de tentar fazer tudo de uma vez, siga este plano de ação em ordem de maior impacto:'
+                        ],
+                        bullets: [
+                            '1. Deixe o cadastro 100% completo e com tags bem escolhidas: preencha todos os 14 campos essenciais em Ajustes > Meu Perfil e marque apenas os temas em que você realmente mais atua. Selecionar dezenas de tags genéricas dilui sua relevância nas demandas prioritárias.',
+                            '2. Exiba o valor da sessão com transparência (e avalie a 1ª conversa gratuita): colocar o valor de referência permite que o algoritmo cruze seu perfil com precisão nas faixas de investimento dos pacientes e aumenta a taxa de clique no WhatsApp. Ativar a primeira conversa gratuita também pontua em Recursos de Atração e reduz a barreira de quem busca terapia pela primeira vez.',
+                            '3. Conquiste de 2 a 5 avaliações reais rapidamente: o pilar Avaliações cresce progressivamente até 5 depoimentos e é um dos maiores aceleradores de clique. Copie o link do seu perfil em Ajustes > Meu Perfil para pedir relatos breves a pacientes atuais, ex-pacientes ou colegas, ou sincronize suas avaliações do Google Meu Negócio.',
+                            '4. Grave um Vídeo de Apresentação (30 a 60s) e preencha a Agenda Pública: juntos, esses dois recursos somam 8 dos 10 pontos do pilar Recursos de Atração. O vídeo humaniza o primeiro contato e a agenda ativa o selo de "Próximo horário" na sua vitrine.',
+                            '5. Responda sempre ao modal de feedback dos contatos: confirmar se a mensagem chegou e se o atendimento avançou ensina o algoritmo qual é o seu perfil ideal de paciente e acelera a calibragem das próximas recomendações.',
+                            '6. Mantenha constância no Blog, em Perguntas da Comunidade e no Fórum: publicar artigos (até 5 textos para nota máxima no pilar Blog), responder dúvidas reais de pacientes e trocar experiências no Fórum eleva seu XP, reforça sua Força do Perfil e gera acessos diretos vindos do Google.',
+                            '7. Acompanhe o gráfico radar da Força do Perfil: acesse Clínica > Métricas & Mercado para ver exatamente qual dos 5 pilares ainda está abaixo de 10 pontos e focar no ajuste que traz o maior salto imediato.'
+                        ],
+                        tip: 'Os passos 1 a 4 podem ser concluídos em menos de 30 minutos e já costumam elevar sua Força do Perfil acima de 80%, acelerando tanto o volume de aparições em matches quanto a conversão de visitas em mensagens no WhatsApp.',
+                        actions: [
+                            { label: 'Otimizar em Meu Perfil', page: 'psi_meu_perfil.html' },
+                            { label: 'Ver Força do Perfil (Métricas)', page: 'psi_analytics.html' }
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 'valores',
+                title: 'Valores e Honorários',
+                icon: '💰',
+                subtitle: 'Preço visível vs. a combinar, faixas procuradas e calculadora',
+                items: [
+                    {
+                        id: 'valor-visivel-ou-a-combinar',
+                        q: 'É melhor colocar o valor da sessão visível ou deixar como "A combinar"?',
+                        keywords: 'preco visivel a combinar valor sessao transparencia qualificacao',
+                        paragraphs: [
+                            'Em quase todos os casos, colocar o valor da sessão visível gera mais contatos qualificados e muito menos desgaste no WhatsApp do que deixar como "A combinar".',
+                            'Entenda os 3 motivos práticos que explicam essa diferença:'
+                        ],
+                        bullets: [
+                            'Reduz a desistência silenciosa: muitos pacientes têm receio ou constrangimento de perguntar o preço e acabam saindo da página sem clicar.',
+                            'Melhora a precisão do Matching: o valor visível permite que o algoritmo recomende seu perfil exatamente para pessoas cuja capacidade de investimento está alinhada à sua sessão.',
+                            'Evita desalinhamento de expectativa: você economiza tempo no WhatsApp evitando conversas com quem procura uma faixa muito distante da sua.'
+                        ],
+                        tip: 'Se você ainda tem dúvidas sobre qual valor exibir, use primeiro a Calculadora de Honorários para definir seu preço com segurança financeira.',
+                        actions: [
+                            { label: 'Configurar Valor em Meu Perfil', page: 'psi_meu_perfil.html' },
+                            { label: 'Abrir Calculadora', page: 'psi_calculadora_honorarios.html' }
+                        ]
+                    },
+                    {
+                        id: 'preso-ao-preco-fixo',
+                        q: 'Se eu colocar um preço fixo no perfil, fico preso a ele?',
+                        keywords: 'negociar pacote desconto valor social referencia autonomia',
+                        paragraphs: [
+                            'Não. O valor exibido na sua página pública funciona como uma referência inicial de sessão avulsa para orientar o algoritmo e dar previsibilidade ao paciente.',
+                            'Depois que o paciente entra em contato no WhatsApp, você tem 100% de autonomia clínica e financeira para combinar as condições:'
+                        ],
+                        bullets: [
+                            'Pacotes mensais: você pode oferecer um valor diferenciado para quem fecha 4 sessões por mês ou acompanhamento contínuo.',
+                            'Frequência personalizada: ajustes para sessões quinzenais, de casal ou com maior duração ficam totalmente a seu critério.',
+                            'Valor social: se reservar algumas vagas para valor social, pode aplicar livremente conforme sua disponibilidade.'
+                        ],
+                        tip: 'Colocar o valor de referência transparente e citar no WhatsApp a possibilidade de pacote mensal costuma aumentar bastante a taxa de fechamento.',
+                        actions: [
+                            { label: 'Ajustar Valor em Meu Perfil', page: 'psi_meu_perfil.html' }
+                        ]
+                    },
+                    {
+                        id: 'faixas-mais-buscadas',
+                        q: 'Qual a faixa de valor mais procurada na Yelo?',
+                        keywords: 'faixa preco media mercado ticket pacientes demanda',
+                        paragraphs: [
+                            'O volume de pacientes varia conforme especialidade, abordagem e região, mas na média da plataforma observamos dois comportamentos bem claros de procura:',
+                            'Conhecer essas faixas ajuda você a posicionar seu perfil com realismo e estratégia:'
+                        ],
+                        bullets: [
+                            'R$ 70 a R$ 100 por sessão: concentra o maior volume de demanda e costuma gerar respostas mais rápidas logo nas primeiras semanas.',
+                            'R$ 100 a R$ 130 por sessão: apresenta ótima conversão quando o perfil reforça prova social (avaliações reais, vídeo de apresentação e foco clínico claro).',
+                            'Acima de R$ 150 por sessão: exige menor volume de contatos para gerar alto retorno financeiro, beneficiando-se ainda mais de bio forte, avaliações, vídeo e artigos no Blog.'
+                        ],
+                        tip: 'Não escolha um valor abaixo do que sustenta seu consultório apenas para atrair volume. Equilibre procura de mercado com sustentabilidade da sua agenda.',
+                        actions: [
+                            { label: 'Ver Calculadora de Honorários', page: 'psi_calculadora_honorarios.html' },
+                            { label: 'Ver Métricas & Mercado', page: 'psi_analytics.html' }
+                        ]
+                    },
+                    {
+                        id: 'atendo-valor-mais-alto',
+                        q: 'Atendo com valor mais alto (ex: R$ 200 ou R$ 250+). Vale a pena estar na plataforma?',
+                        keywords: 'valor alto 200 250 ticket alto vale a pena retorno roi autoridade',
+                        paragraphs: [
+                            'Sim, desde que o posicionamento do perfil acompanhe o nível do investimento. A maior parte do volume está abaixo de R$ 250, mas em valores de sessão mais altos a conta fecha com muito menos pacientes.',
+                            'Na prática, 1 único paciente recorrente de R$ 200 ou R$ 250 por sessão já paga vários meses de assinatura com folga. Para converter melhor nesse perfil, siga estas recomendações:'
+                        ],
+                        bullets: [
+                            'Nunca use "A combinar": exibir o valor real logo na vitrine filtra automaticamente quem já está disposto a investir nessa faixa.',
+                            'Reforce autoridade visual: combine avaliações reais (nativas ou do Google), Vídeo de Apresentação bem gravado e artigos publicados no Blog.',
+                            'Reduza o atrito inicial: se fizer sentido para sua abordagem, ative a primeira conversa gratuita de 15 a 30 minutos para gerar confiança antes da contratação.',
+                            'Defina foco clínico específico: quanto mais claro for o público e a demanda que você resolve, mais fácil fica sustentar um honorário mais elevado.'
+                        ],
+                        tip: 'Em valores mais altos, avalie o retorno em horizonte trimestral: poucos fechamentos de alta qualidade já entregam excelente retorno financeiro.',
+                        actions: [
+                            { label: 'Reforçar Autoridade no Perfil', page: 'psi_meu_perfil.html' },
+                            { label: 'Publicar no Blog', page: 'psi_blog.html' }
+                        ]
+                    },
+                    {
+                        id: 'primeira-conversa-gratuita',
+                        q: 'Devo ativar a "Primeira conversa gratuita"? Como configuro?',
+                        keywords: 'primeira sessao conversa gratuita acolhimento 15 minutos 30 minutos selo',
+                        paragraphs: [
+                            'Oferecer uma conversa inicial gratuita e breve (geralmente de 15 a 30 minutos) é uma estratégia opcional que costuma aumentar bastante o número de pessoas dispostas a chamar no WhatsApp.',
+                            'Ela é especialmente eficaz para quem faz terapia online pela primeira vez ou para profissionais com valor de sessão acima da média.'
+                        ],
+                        bullets: [
+                            'Como configurar: acesse Ajustes > Meu Perfil e ative a opção de Primeira Conversa Gratuita.',
+                            'Destaque visual na vitrine: um selo específico passa a aparecer na sua página pública comunicando a facilidade com clareza.',
+                            'Bônus na Força do Perfil: ativar esse recurso também soma +1 ponto no pilar Recursos de Atração.',
+                            'Como conduzir: use esse momento apenas para acolher a demanda, alinhar expectativas, horários e formato de trabalho, sem transformar em sessão completa.'
+                        ],
+                        tip: 'Mencione a conversa inicial gratuita já nas 2 primeiras linhas da sua bio para maximizar o efeito de quebra de gelo.',
+                        actions: [
+                            { label: 'Ativar em Meu Perfil', page: 'psi_meu_perfil.html' }
+                        ]
+                    },
+                    {
+                        id: 'calculadora-honorarios',
+                        q: 'Para que serve a Calculadora de Honorários?',
+                        keywords: 'calculadora honorarios custo consultorio meta hora clinica precificacao',
+                        paragraphs: [
+                            'Muitos psicólogos definem o valor da sessão apenas olhando o que colegas cobram, sem saber se aquele preço cobre os custos reais do consultório e garante uma renda sustentável.',
+                            'Em Clínica > Calculadora de Honorários, você faz essa conta em poucos minutos com base na sua realidade:'
+                        ],
+                        bullets: [
+                            'Custos fixos mensais: considera aluguel ou sublocação, internet, anuidade do CRP, impostos, supervisão, terapia pessoal e plataformas.',
+                            'Tempo e descanso: leva em conta quantas horas clínicas você deseja atender por semana e quantas semanas de férias ou recesso pretende tirar no ano.',
+                            'Meta de renda líquida: mostra exatamente qual valor médio de sessão você precisa cobrar para atingir sua meta sem sobrecarga.'
+                        ],
+                        tip: 'Refaça esse cálculo a cada 6 ou 12 meses ou sempre que seus custos fixos ou sua meta de agenda mudarem.',
+                        actions: [
+                            { label: 'Abrir Calculadora de Honorários', page: 'psi_calculadora_honorarios.html' }
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 'perfil-servicos',
+                title: 'Perfil e Serviços',
+                icon: '✨',
+                subtitle: 'Bio que converte, vídeo, agenda pública e outros formatos',
+                items: [
+                    {
+                        id: 'estruturar-bio-converte',
+                        q: 'Como estruturar uma biografia que realmente converte pacientes?',
+                        keywords: 'biografia bio sobre mim escrever texto primeiras linhas copy acolhimento',
+                        paragraphs: [
+                            'A abertura da sua biografia é o trecho mais lido da sua página. Quando um paciente chega até você, ele quer sentir primeiro que foi compreendido antes de ler sua lista de certificados.',
+                            'Use a estrutura em 4 blocos simples para escrever uma bio clara, acolhedora e conectada com quem lê:'
+                        ],
+                        bullets: [
+                            '1. Abertura (2 primeiras linhas): fale diretamente com a dor, dúvida ou alívio que o paciente busca. Se oferecer primeira conversa gratuita, cite logo aqui.',
+                            '2. Como você trabalha: explique em linguagem simples e sem jargão técnico como são as sessões e o que a pessoa pode esperar do processo.',
+                            '3. Para quem é indicado: destaque demandas ou fases de vida em que você tem mais experiência (ex: ansiedade, esgotamento no trabalho, relacionamentos, luto).',
+                            '4. Formação e credenciais (final do texto): deixe graduação, pós-graduações, cursos e instituições para encerrar transmitindo autoridade sem afastar quem está sensível.'
+                        ],
+                        tip: 'Exemplo de abertura: "Se a ansiedade ou o excesso de cobrança têm tirado seu sono, podemos construir juntos um espaço seguro para retomar sua clareza no dia a dia."',
+                        actions: [
+                            { label: 'Editar Minha Bio', page: 'psi_meu_perfil.html' }
+                        ]
+                    },
+                    {
+                        id: 'gravar-subir-video',
+                        q: 'Como gravar e subir o Vídeo de Apresentação?',
+                        keywords: 'video apresentacao youtube vimeo gravar perfil camera audio pontos',
+                        paragraphs: [
+                            'O Vídeo de Apresentação é um dos maiores diferenciais para transformar visitantes em mensagens reais no WhatsApp. Quando o paciente vê seu rosto e ouve sua voz antes do contato, a barreira do desconhecido cai imediatamente.',
+                            'Você não precisa de equipamento caro nem de edição profissional para gravar um ótimo vídeo:'
+                        ],
+                        bullets: [
+                            'Duração ideal: entre 30 e 60 segundos, direto ao ponto e com linguagem natural.',
+                            'Gravação simples: posicione o celular na altura dos olhos, de frente para uma janela ou boa luz frontal, em um ambiente silencioso e com fundo organizado.',
+                            'Roteiro sugerido: diga seu nome, conte brevemente quem você costuma acolher, explique como funciona a primeira sessão e convide a pessoa a mandar uma mensagem.',
+                            'Como adicionar: acesse Ajustes > Meu Perfil, vá até Vídeo de Apresentação e envie ou vincule seu vídeo.'
+                        ],
+                        tip: 'Além de aumentar muito a confiança de quem visita sua página, o Vídeo de Apresentação soma +4 pontos no pilar Recursos de Atração da Força do Perfil.',
+                        actions: [
+                            { label: 'Adicionar Vídeo em Meu Perfil', page: 'psi_meu_perfil.html' }
+                        ]
+                    },
+                    {
+                        id: 'agenda-publica-proximo-horario',
+                        q: 'Para que serve a Agenda Pública e o selo de "Próximo horário"?',
+                        keywords: 'agenda publica proximo horario disponibilidade sessoes pacientes conversao',
+                        paragraphs: [
+                            'Quem busca psicoterapia online geralmente está em um momento em que deseja começar logo. Mostrar quando você tem disponibilidade real reduz a ansiedade do paciente e acelera o clique no WhatsApp.',
+                            'Funciona de forma integrada com o controle que você já faz no painel:'
+                        ],
+                        bullets: [
+                            'Onde configurar: acesse Clínica > Meus Pacientes (aba Agenda) e cadastre seus próximos horários disponíveis.',
+                            'Selo automático na vitrine: enquanto houver horários futuros cadastrados, sua página pública exibe a pílula de "Próximo horário disponível".',
+                            'Menos vai e volta no WhatsApp: o paciente já chega sabendo que existe abertura próxima na sua rotina.',
+                            'Peso no algoritmo: manter horários futuros ativos soma +4 pontos no pilar Recursos de Atração da Força do Perfil.'
+                        ],
+                        tip: 'Reserve 5 minutos toda semana para manter pelo menos 2 ou 3 horários futuros atualizados na agenda e garantir que o selo continue aparecendo.',
+                        actions: [
+                            { label: 'Abrir Minha Agenda', page: 'psi_pacientes.html' }
+                        ]
+                    },
+                    {
+                        id: 'divulgar-outros-servicos',
+                        q: 'Como divulgar serviços além da sessão individual (ex: grupos terapêuticos, oficinas, manejo do estresse)?',
+                        keywords: 'grupos terapeuticos oficinas casal adolescente servicos extras formatos',
+                        paragraphs: [
+                            'Se você também oferece grupos terapêuticos, oficinas temáticas, orientação parental, atendimento de casal ou programas de manejo do estresse, pode usar os próprios recursos da Yelo para dar visibilidade a esses formatos.',
+                            'Combine estes 3 canais dentro da plataforma:'
+                        ],
+                        bullets: [
+                            'Bio estratégica: adicione um parágrafo curto e claro na sua biografia explicando como o formato complementar funciona, frequência e para quem é indicado.',
+                            'Tags específicas: marque em Ajustes > Meu Perfil as demandas relacionadas (ex: Estresse, Relacionamentos, Adolescente, Burnout) sem exagerar em tags que você não atende.',
+                            'Artigos no Blog: publique textos educativos sobre o tema específico em Evolução > Meus Posts para atrair leitores diretamente do Google e apresentar seu trabalho com profundidade.'
+                        ],
+                        tip: 'Um artigo focado no problema que o seu grupo ou oficina resolve continua trazendo leitores qualificados por meses pelo Google.',
+                        actions: [
+                            { label: 'Ajustar Bio e Tags', page: 'psi_meu_perfil.html' },
+                            { label: 'Escrever no Blog', page: 'psi_blog.html' }
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 'clinica-seguranca',
+                title: 'Clínica e Segurança',
+                icon: '🛡️',
+                subtitle: 'Atendimento no WhatsApp, recusa ética, segurança e gestão',
+                items: [
+                    {
+                        id: 'paciente-perguntou-valor-sumiu',
+                        q: 'O paciente me chamou no WhatsApp, perguntou o valor e sumiu. O que fazer?',
+                        keywords: 'whatsapp sumiu nao respondeu preco script mensagem conversao follow up',
+                        paragraphs: [
+                            'Essa é uma das situações mais comuns na clínica online. Enviar apenas o número seco na primeira resposta aumenta muito a chance de abandono, pois o paciente ainda não percebeu acolhimento nem valor no seu trabalho.',
+                            'Aplique esta sequência simples para melhorar sua conversão no WhatsApp:'
+                        ],
+                        bullets: [
+                            '1. Acolha antes de precificar: valide brevemente a mensagem da pessoa e mostre que você entendeu o que ela procura.',
+                            '2. Explique o formato rapidamente: diga a duração da sessão, como funciona o encontro online (ou presencial) e se você oferece conversa inicial gratuita.',
+                            '3. Apresente o valor com clareza: informe o honorário de referência e, se fizer sentido, mencione a opção de pacote mensal.',
+                            '4. Faça uma retomada leve: se não houver resposta em 24 a 48 horas, envie uma mensagem educada deixando a porta aberta, sem insistência.'
+                        ],
+                        tip: 'Em Clínica > Manual de Conversão você encontra roteiros prontos e humanizados para adaptar ao seu estilo na hora de responder o primeiro contato.',
+                        actions: [
+                            { label: 'Abrir Manual de Conversão', page: 'psi_manual_conversao.html' }
+                        ]
+                    },
+                    {
+                        id: 'recusar-contato-fora-perfil',
+                        q: 'Recebi um contato que não é para o meu perfil de atendimento. Posso recusar?',
+                        keywords: 'recusar paciente encaminhar demanda fora especialidade cfp etica autonomia',
+                        paragraphs: [
+                            'Com certeza. Você tem total autonomia clínica e ética para declinar casos que não se encaixam na sua área de atuação, na sua disponibilidade de horários ou no formato do seu consultório.',
+                            'Recusar com transparência e cuidado protege tanto o paciente quanto a qualidade do seu trabalho:'
+                        ],
+                        bullets: [
+                            'Quando recusar: demandas fora da sua especialidade, situações de urgência ou crise que exijam suporte presencial imediato, ou faixas fora da sua disponibilidade.',
+                            'Como responder: agradeça o contato com acolhimento, explique de forma gentil que não é a sua área de atuação e evite deixar a pessoa sem retorno.',
+                            'Orientação ética: sempre que possível, sugira que a pessoa refaça o questionário na Yelo ou busque um profissional especializado naquela demanda.'
+                        ],
+                        tip: 'Lembre-se de registrar o desfecho no modal de feedback para que o algoritmo continue entendendo melhor qual perfil de paciente mais combina com você.',
+                        actions: [
+                            { label: 'Revisar Tags do Meu Perfil', page: 'psi_meu_perfil.html' },
+                            { label: 'Ver Segurança na Clínica', page: 'psi_seguranca_clinica.html' }
+                        ]
+                    },
+                    {
+                        id: 'contatos-suspeitos-assedio-seguranca',
+                        q: 'O que fazer em casos de contatos suspeitos, assédio ou comportamentos inadequados?',
+                        keywords: 'assedio golpe suspeito seguranca denuncia ebook guia cfp protecao',
+                        paragraphs: [
+                            'Sua segurança e sua integridade vêm sempre em primeiro lugar. Nunca se sinta obrigado(a) a manter conversa ou atendimento diante de desrespeito, tentativa de golpe, pedido estranho ou conduta inadequada.',
+                            'Em qualquer situação desconfortável, siga este protocolo imediato:'
+                        ],
+                        bullets: [
+                            '1. Interrompa o contato: não estenda a conversa nem tente argumentar diante de desrespeito ou comportamento invasivo.',
+                            '2. Registre evidências: salve prints das mensagens, número de telefone e horário antes de apagar qualquer coisa.',
+                            '3. Bloqueie e proteja seus dados: bloqueie o número no WhatsApp e evite compartilhar informações pessoais ou endereço sem confirmação prévia.',
+                            '4. Consulte o guia e avise a Yelo: em Clínica > Segurança na Clínica você encontra orientações de proteção, respaldo ético do CFP e o nosso e-book completo de segurança.'
+                        ],
+                        tip: 'Se o contato veio pela Yelo, avise nossa equipe em Ajustes > Fale com a Yelo enviando o máximo de detalhes para analisarmos o episódio rapidamente.',
+                        actions: [
+                            { label: 'Abrir Segurança na Clínica', page: 'psi_seguranca_clinica.html' },
+                            { label: 'Avisar Equipe Yelo', page: 'psi_caixa_de_entrada.html' }
+                        ]
+                    },
+                    {
+                        id: 'ferramentas-gestao-clinica',
+                        q: 'Quais ferramentas de gestão da clínica estão disponíveis no painel?',
+                        keywords: 'pacientes financeiro favoritos analytics ferramentas gestao consultorio prontuario',
+                        paragraphs: [
+                            'Além de conectar você a novos pacientes, a Yelo reúne dentro do hub Clínica um conjunto de ferramentas pensadas para simplificar a rotina do seu consultório sem depender de várias planilhas soltas.',
+                            'Conheça o que você já pode usar no dia a dia:'
+                        ],
+                        bullets: [
+                            'Meus Pacientes & Agenda: organize sua carteira de pacientes, sessões e horários públicos disponíveis.',
+                            'Financeiro: acompanhe entradas, despesas e a saúde financeira do consultório em um único lugar.',
+                            'Análise de Favoritos: entenda o perfil e os temas de quem salvou sua página nos favoritos para comparar com calma.',
+                            'Métricas & Mercado: acompanhe toda a jornada do paciente (aparições em matches, visitas na página e cliques no WhatsApp), motivos dos seus matches e o gráfico radar da Força do Perfil.',
+                            'Manual de Conversão, Segurança na Clínica e Calculadora de Honorários: materiais práticos para acolher melhor, se proteger e precificar suas sessões.'
+                        ],
+                        tip: 'Centralizar agenda, financeiro e métricas no mesmo painel ajuda você a enxergar claramente quais ações estão trazendo mais retorno.',
+                        actions: [
+                            { label: 'Ir para Financeiro', page: 'psi_financeiro.html' },
+                            { label: 'Ver Análise de Favoritos', page: 'psi_favoritos_analytics.html' }
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 'gamificacao',
+                title: 'Gamificação e XP',
+                icon: '🏆',
+                subtitle: 'Como ganhar XP, subir de nível e conquistar medalhas',
+                items: [
+                    {
+                        id: 'como-funciona-xp',
+                        q: 'Como funciona o sistema de XP (Pontos de Experiência) da Yelo?',
+                        keywords: 'xp pontos experiencia gamificacao jornada pontuacao limite diario',
+                        paragraphs: [
+                            'O sistema de XP (Pontos de Experiência) reconhece sua consistência e suas contribuições dentro da Yelo. Todos os pontos são somados automaticamente e podem ser acompanhados em Evolução > Minha Jornada.',
+                            'Para manter a disputa justa, algumas ações têm limite diário de pontuação:'
+                        ],
+                        bullets: [
+                            'Completar 100% do perfil: +500 XP (bônus único de boas-vindas).',
+                            'Publicar artigo no Blog: +50 XP por publicação (até 1x por dia).',
+                            'Criar tópico no Fórum: +25 XP por tópico (até 2x por dia).',
+                            'Responder colegas no Fórum: +20 XP por resposta (até 5x por dia).',
+                            'Responder dúvida em Perguntas da Comunidade: +15 XP por resposta (até 5x por dia).',
+                            'Receber clique de paciente no WhatsApp: +10 XP (sem limite diário).',
+                            'Receber curtida no Blog ou Fórum: +5 XP (sem limite diário).',
+                            'Acesso diário ao painel: +1 XP (1x por dia).'
+                        ],
+                        tip: 'Uma rotina leve (1 artigo por semana e algumas respostas no Fórum ou em Perguntas da Comunidade) já faz seu XP crescer de forma constante e natural.',
+                        actions: [
+                            { label: 'Abrir Minha Jornada', page: 'psi_jornada.html' }
+                        ]
+                    },
+                    {
+                        id: 'niveis-de-autoridade',
+                        q: 'Quais são os 5 níveis de autoridade da jornada?',
+                        keywords: 'niveis membro iniciante verificado ativo especialista mentor top voice xp',
+                        paragraphs: [
+                            'Conforme seu XP acumulado aumenta em Evolução > Minha Jornada, seu selo de autoridade avança automaticamente por 5 níveis que refletem sua presença na plataforma.',
+                            'Confira a pontuação necessária para alcançar cada patamar:'
+                        ],
+                        bullets: [
+                            'Membro Iniciante: a partir de 0 XP (ponto de partida ao criar sua conta).',
+                            'Psicólogo Verificado: 500 XP (pode ser atingido rapidamente completando 100% do perfil).',
+                            'Perfil Ativo: 1.500 XP (para quem já participa da comunidade e publica com regularidade).',
+                            'Especialista Yelo: 5.000 XP (autoridade consolidada no Blog, Fórum e Perguntas).',
+                            'Mentor // Top Voice: 15.000 XP (patamar máximo de destaque e referência na rede).'
+                        ],
+                        tip: 'Completar todos os 14 campos essenciais do perfil já libera +500 XP e leva você diretamente ao nível Psicólogo Verificado.',
+                        actions: [
+                            { label: 'Ver Meu Nível Atual', page: 'psi_jornada.html' },
+                            { label: 'Completar Meu Perfil', page: 'psi_meu_perfil.html' }
+                        ]
+                    },
+                    {
+                        id: 'desbloquear-medalhas',
+                        q: 'Como desbloquear as medalhas (Autêntico, Semeador, Voz Ativa, Conselheiro e Pioneiro)?',
+                        keywords: 'medalhas badges autentico semeador voz ativa conselheiro pioneiro bronze prata ouro',
+                        paragraphs: [
+                            'Existem 5 medalhas oficiais na Yelo que celebram diferentes formas de contribuição. Duas delas são únicas e três evoluem nos níveis Bronze, Prata e Ouro:',
+                            'Veja exatamente o que desbloqueia cada uma:'
+                        ],
+                        bullets: [
+                            'Autêntico (única): completar todos os 14 campos essenciais do seu perfil.',
+                            'Semeador (Blog): publicar 1 artigo (Bronze), 5 artigos (Prata) e 15 artigos no Blog (Ouro).',
+                            'Voz Ativa (Fórum): somar 10 interações (Bronze), 50 interações (Prata) e 200 interações entre tópicos e respostas no Fórum (Ouro).',
+                            'Conselheiro (Perguntas da Comunidade): enviar 10 respostas (Bronze), 50 respostas (Prata) e 150 respostas a dúvidas de pacientes (Ouro).',
+                            'Pioneiro (única): concedida aos primeiros profissionais que ingressaram e ajudaram a construir a Yelo desde o início.'
+                        ],
+                        tip: 'As medalhas mais rápidas de conquistar logo no começo são Autêntico (preenchendo o perfil) e Semeador Bronze (publicando seu primeiro artigo no Blog).',
+                        actions: [
+                            { label: 'Conferir Minhas Medalhas', page: 'psi_jornada.html' }
+                        ]
+                    },
+                    {
+                        id: 'xp-medalhas-influenciam-visibilidade',
+                        q: 'O XP e as medalhas realmente influenciam na visibilidade do meu perfil?',
+                        keywords: 'xp ajuda no match ranking visibilidade medalha badge autoridade',
+                        paragraphs: [
+                            'Sim, de duas maneiras complementares e transparentes: tanto na pontuação real da sua Força do Perfil quanto na confiança percebida por quem lê seus conteúdos.',
+                            'Veja onde esse efeito aparece na prática:'
+                        ],
+                        bullets: [
+                            'Peso direto na Força do Perfil: seu XP acumulado e suas respostas em Perguntas da Comunidade alimentam o pilar Engajamento / Comunidade (0 a 10 pts), que compõe seu índice comparativo no painel.',
+                            'Mais pontos de entrada orgânicos: para ganhar XP com Blog e Perguntas, você cria páginas indexadas no Google que trazem visitas diretas para sua vitrine.',
+                            'Autoridade percebida: medalhas como Semeador, Voz Ativa e Conselheiro reforçam sua credibilidade diante de colegas no Fórum e de pacientes que acompanham suas publicações.'
+                        ],
+                        tip: 'Trate XP e medalhas como consequência de boas práticas que já atraem pacientes: perfil completo, presença no Blog e participação genuína na comunidade.',
+                        actions: [
+                            { label: 'Ver Força do Perfil', page: 'psi_analytics.html' },
+                            { label: 'Abrir Minha Jornada', page: 'psi_jornada.html' }
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 'blog-forum-comunidade',
+                title: 'Blog, Fórum e Comunidade',
+                icon: '✍️',
+                subtitle: 'Artigos, intervisão entre colegas, perguntas de pacientes e suporte',
+                items: [
+                    {
+                        id: 'vantagem-publicar-blog',
+                        q: 'Qual a vantagem de publicar no Blog e como funciona o agendamento de artigos?',
+                        keywords: 'blog artigos seo google escrever posts agendamento constancia',
+                        paragraphs: [
+                            'Publicar em Evolução > Meus Posts é uma das formas mais eficientes de atrair pacientes fora do questionário de match. Cada artigo vai ao ar assinado com sua foto, bio resumida e botão direto para o seu perfil e WhatsApp.',
+                            'Além de fortalecer sua autoridade, o Blog oferece recursos pensados para facilitar a rotina corrida de consultório:'
+                        ],
+                        bullets: [
+                            'Captação contínua pelo Google e por IAs: seus textos ficam indexados e podem trazer leitores interessados justamente no tema que você atende por vários meses.',
+                            'Agendamento de publicações: você pode escrever mais de um texto em um dia tranquilo e agendar datas futuras para manter constância automática.',
+                            'Impacto duplo no painel: cada publicação rende +50 XP (até 1x por dia) e eleva o pilar Artigos no Blog na sua Força do Perfil (nota máxima a partir de 5 artigos).',
+                            'Reaproveitamento no WhatsApp e Instagram: você pode compartilhar o link dos seus próprios artigos para educar pacientes e reforçar confiança.'
+                        ],
+                        tip: 'Escreva respondendo dúvidas reais que seus pacientes já trazem na primeira sessão. Textos simples, claros e acolhedores costumam performar melhor do que artigos acadêmicos.',
+                        actions: [
+                            { label: 'Ir para Meus Posts (Blog)', page: 'psi_blog.html' }
+                        ]
+                    },
+                    {
+                        id: 'como-funciona-forum',
+                        q: 'Como funciona o Fórum de Discussão entre psicólogos?',
+                        keywords: 'forum colegas intervisao moderacao lembrete 48h topicos comunidade',
+                        paragraphs: [
+                            'Em Evolução > Fórum de Discussão você encontra um espaço exclusivo para psicólogos cadastrados na Yelo (totalmente invisível para pacientes), criado para diminuir o isolamento da clínica e fortalecer trocas reais.',
+                            'Veja como tirar o máximo proveito desse espaço:'
+                        ],
+                        bullets: [
+                            'O que compartilhar: dúvidas de manejo clínico (sempre preservando o sigilo), gestão de consultório, ferramentas digitais, indicações e sugestões para a plataforma.',
+                            'Lembrete inteligente de 48 horas: para evitar excesso de e-mails durante os atendimentos, quando colegas comentam no seu tópico e você ainda não respondeu de volta, enviamos um único lembrete após 48 horas convidando você a continuar a conversa.',
+                            'XP e medalha Voz Ativa: criar tópicos rende +25 XP (até 2x/dia) e responder colegas rende +20 XP (até 5x/dia), evoluindo sua medalha Voz Ativa.'
+                        ],
+                        tip: 'Sempre que postar uma dúvida, volte para responder quem dedicou tempo para comentar. A troca genuína é o que torna a comunidade valiosa para todos.',
+                        actions: [
+                            { label: 'Acessar o Fórum', page: 'psi_forum.html' }
+                        ]
+                    },
+                    {
+                        id: 'perguntas-comunidade-vs-hub',
+                        q: 'Qual a diferença entre "Perguntas da Comunidade" e "Comunidade Yelo"?',
+                        keywords: 'perguntas comunidade qna pacientes workshops biblioteca eventos hub',
+                        paragraphs: [
+                            'Os nomes são parecidos, mas os dois espaços dentro da aba Evolução cumprem papéis bem diferentes e complementares na sua jornada.'
+                        ],
+                        bullets: [
+                            'Perguntas da Comunidade: reúne dúvidas reais enviadas por pacientes e publicadas na área pública (/perguntas). Responder com cuidado gera vínculo com leitores que procuram ajuda, atrai visitas pelo Google, rende +15 XP por resposta (até 5x/dia) e conta pontos em Engajamento e na medalha Conselheiro.',
+                            'Comunidade Yelo: é o hub interno voltado exclusivamente aos psicólogos, onde ficam workshops, eventos ao vivo, materiais de apoio e biblioteca compartilhada.'
+                        ],
+                        tip: 'Se o seu foco agora é atrair mais pacientes orgânicos, comece por Perguntas da Comunidade. Se busca atualização clínica e troca entre pares, explore a Comunidade Yelo.',
+                        actions: [
+                            { label: 'Responder Perguntas de Pacientes', page: 'psi_comunidade.html' },
+                            { label: 'Abrir Comunidade Yelo', page: 'psi_hub.html' }
+                        ]
+                    },
+                    {
+                        id: 'atualizacoes-e-avisos',
+                        q: 'Onde acompanho as atualizações e avisos da Yelo?',
+                        keywords: 'melhorias plataforma novidades segunda feira avisos sino notificacoes changelog',
+                        paragraphs: [
+                            'A Yelo evolui toda semana com melhorias de desempenho, novas ferramentas para o consultório e ajustes sugeridos pelos próprios psicólogos.',
+                            'Você pode acompanhar tudo em dois lugares simples dentro do painel:'
+                        ],
+                        bullets: [
+                            'Ajustes > Melhorias da Plataforma: toda segunda-feira publicamos um compilado claro com os recursos novos, otimizações e correções colocadas no ar.',
+                            'Ícone de sino (Avisos): mostra alertas importantes da sua conta, interações, lembretes e comunicados diretos para você não perder nada.'
+                        ],
+                        tip: 'Sentiu falta de algum recurso ou teve uma ideia de melhoria? Compartilhe no Fórum ou em Ajustes > Fale com a Yelo; muitas novidades nascem diretamente de sugestões de psicólogos.',
+                        actions: [
+                            { label: 'Ver Melhorias da Plataforma', page: 'psi_novidades.html' },
+                            { label: 'Abrir Avisos', page: 'psi_avisos.html' }
+                        ]
+                    },
+                    {
+                        id: 'como-yelo-divulga-plataforma',
+                        q: 'Como a Yelo divulga a plataforma para trazer mais pacientes e colegas psicólogos?',
+                        keywords: 'marketing trafego pago seo ia google divulgacao pacientes crescimento',
+                        paragraphs: [
+                            'O crescimento de demanda na Yelo não depende de um único canal. Trabalhamos continuamente em três frentes integradas para aumentar tanto o volume quanto a qualidade dos pacientes que chegam até você:'
+                        ],
+                        bullets: [
+                            'Tráfego pago segmentado: campanhas contínuas direcionadas a pessoas que demonstram demandas emocionais reais e aderência às faixas de investimento da plataforma.',
+                            'SEO e recomendações orgânicas de IA: páginas de especialidades, perfis públicos, artigos do Blog e respostas de Perguntas otimizados para aparecer no Google e em respostas de ferramentas de IA.',
+                            'Fortalecimento orgânico da rede: à medida que mais psicólogos publicam conteúdos, respondem dúvidas públicas e indicam colegas éticos, toda a plataforma ganha mais autoridade e alcance.'
+                        ],
+                        tip: 'Publicar no Blog e responder em Perguntas da Comunidade multiplica a visibilidade do seu próprio perfil dentro dessas mesmas frentes de crescimento.',
+                        actions: [
+                            { label: 'Publicar no Blog', page: 'psi_blog.html' },
+                            { label: 'Responder Perguntas', page: 'psi_comunidade.html' }
+                        ]
+                    },
+                    {
+                        id: 'falar-com-suporte',
+                        q: 'Como falar com o suporte se eu tiver alguma dúvida específica ou problema técnico?',
+                        keywords: 'suporte whatsapp email print erro ajuda atendimento humano contato',
+                        paragraphs: [
+                            'Se você não encontrou a resposta aqui na Central de Ajuda ou percebeu qualquer comportamento inesperado na sua conta, o atendimento da Yelo é humano e direto, sem fila de chamados burocráticos.',
+                            'Escolha o canal mais prático para você:'
+                        ],
+                        bullets: [
+                            'WhatsApp oficial: (11) 98888-7723, ideal para dúvidas rápidas, ajustes de conta ou envio de prints.',
+                            'Formulário interno: acesse Ajustes > Fale com a Yelo para registrar sua dúvida ou sugestão diretamente pelo painel.',
+                            'Como agilizar o diagnóstico: sempre que possível, envie um print da tela e informe o dispositivo/navegador usado e em qual menu o problema aconteceu.'
+                        ],
+                        tip: 'Se a dúvida envolver seu perfil ou resultados, já informe seu nome completo de cadastro ou e-mail para acelerarmos a análise.',
+                        actions: [
+                            { label: 'Abrir Fale com a Yelo', page: 'psi_caixa_de_entrada.html' },
+                            { label: 'Chamar no WhatsApp agora', externalAction: 'whatsapp_support' }
+                        ]
+                    }
+                ]
+            }
+        ];
+    }
+
+    window.inicializarFaq = function() {
+        const root = document.getElementById('psi-faq-root');
+        if (!root || root.dataset.faqInit === '1') return;
+        root.dataset.faqInit = '1';
+
+        const headerEl = document.getElementById('psi-faq-portal-header');
+        const contentEl = document.getElementById('psi-faq-content');
+        const footerEl = document.getElementById('psi-faq-footer');
+
+        let categories = buildFaqCategories(isNewPricingEffective());
+        let viewMode = 'home'; // 'home' | 'category' | 'article'
+        let activeCategoryId = 'all';
+        let activeItemId = null;
+        let searchQuery = '';
+
+        const QUICK_TERMS = [
+            { label: 'Preço', query: 'preço' },
+            { label: 'Cancelar', query: 'cancelar' },
+            { label: 'Pix', query: 'Pix' },
+            { label: 'Avaliações', query: 'avaliações' },
+            { label: 'Vídeo', query: 'vídeo' },
+            { label: 'Matching', query: 'matching' },
+            { label: 'Força do Perfil', query: 'Força do Perfil' },
+            { label: 'XP e Medalhas', query: 'XP' },
+            { label: 'Agenda', query: 'agenda' },
+            { label: 'Fórum', query: 'fórum' }
+        ];
+
+        function getTotalCount() {
+            return categories.reduce((acc, c) => acc + c.items.length, 0);
+        }
+
+        function scrollTopPanel() {
+            const dMain = document.querySelector('.dashboard-main');
+            if (dMain) dMain.scrollTo({ top: 0, behavior: 'smooth' });
+            if (window.innerWidth <= 992) window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function highlightText(rawText, rawQuery) {
+            const raw = String(rawText || '');
+            const normQ = normalizeText(rawQuery);
+            if (!normQ) return escapeHtml(raw);
+            const tokens = Array.from(new Set(normQ.split(/\s+/).filter(t => t.length >= 2)));
+            if (!tokens.length) return escapeHtml(raw);
+
+            const chars = Array.from(raw);
+            let normStr = '';
+            const normToCharIdx = [];
+            chars.forEach((ch, idx) => {
+                const n = ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+                for (let k = 0; k < n.length; k++) {
+                    normStr += n[k];
+                    normToCharIdx.push(idx);
+                }
+            });
+
+            const ranges = [];
+            tokens.forEach(token => {
+                let from = 0;
+                while (from <= normStr.length - token.length) {
+                    const pos = normStr.indexOf(token, from);
+                    if (pos === -1) break;
+                    ranges.push([normToCharIdx[pos], normToCharIdx[pos + token.length - 1] + 1]);
+                    from = pos + token.length;
+                }
+            });
+
+            if (!ranges.length) return escapeHtml(raw);
+            ranges.sort((a, b) => a[0] - b[0]);
+            const merged = [ranges[0]];
+            for (let i = 1; i < ranges.length; i++) {
+                const last = merged[merged.length - 1];
+                if (ranges[i][0] <= last[1]) last[1] = Math.max(last[1], ranges[i][1]);
+                else merged.push(ranges[i]);
+            }
+
+            let out = '';
+            let cursor = 0;
+            merged.forEach(([s, e]) => {
+                if (s > cursor) out += escapeHtml(chars.slice(cursor, s).join(''));
+                out += `<mark class="yhc-mark">${escapeHtml(chars.slice(s, e).join(''))}</mark>`;
+                cursor = e;
+            });
+            if (cursor < chars.length) out += escapeHtml(chars.slice(cursor).join(''));
+            return out;
+        }
+
+        function formatBullet(text, rawQuery) {
+            const raw = String(text || '');
+            const colonIdx = raw.indexOf(':');
+            if (colonIdx > 0 && colonIdx <= 48 && !raw.slice(0, colonIdx).includes('http')) {
+                const fmt = t => (rawQuery ? highlightText(t, rawQuery) : escapeHtml(t));
+                return `<strong>${fmt(raw.slice(0, colonIdx + 1))}</strong>${fmt(raw.slice(colonIdx + 1))}`;
+            }
+            return rawQuery ? highlightText(raw, rawQuery) : escapeHtml(raw);
+        }
+
+        function itemMatches(item, catTitle, normQuery) {
+            if (!normQuery) return true;
+            const tokens = normQuery.split(/\s+/).filter(Boolean);
+            const haystack = normalizeText([
+                catTitle,
+                item.q,
+                item.keywords || '',
+                ...(item.paragraphs || []),
+                ...(item.bullets || []),
+                item.tip || ''
+            ].join(' '));
+            return tokens.every(t => haystack.includes(t));
+        }
+
+        function findByItemId(itemId) {
+            for (const cat of categories) {
+                const item = cat.items.find(it => it.id === itemId);
+                if (item) return { cat, item };
+            }
+            return null;
+        }
+
+        function breadcrumbChevron() {
+            return `<span class="yhc-breadcrumb-sep" aria-hidden="true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M8.47 4.22a.75.75 0 0 0 0 1.06L15.19 12l-6.72 6.72a.75.75 0 1 0 1.06 1.06l7.25-7.25a.75.75 0 0 0 0-1.06L9.53 4.22a.75.75 0 0 0-1.06 0Z"/></svg>
+            </span>`;
+        }
+
+        function renderSearchControls() {
+            const normQ = normalizeText(searchQuery);
+            const totalItems = getTotalCount();
+            const chipsHtml = QUICK_TERMS.map(t => {
+                const active = Boolean(normQ && normQ === normalizeText(t.query));
+                return `<button type="button" class="yhc-chip ${active ? 'active' : ''}" data-quick-query="${escapeHtml(t.query)}">${escapeHtml(t.label)}</button>`;
+            }).join('');
+
+            const catOptions = [
+                `<option value="all" ${activeCategoryId === 'all' ? 'selected' : ''}>📚 Todas as categorias (${totalItems})</option>`,
+                ...categories.map(c => `<option value="${escapeHtml(c.id)}" ${activeCategoryId === c.id ? 'selected' : ''}>${escapeHtml(c.icon)} ${escapeHtml(c.title)} (${c.items.length})</option>`)
+            ].join('');
+
+            let matchedQuick = '';
+            QUICK_TERMS.forEach(t => {
+                if (normalizeText(t.query) === normQ) matchedQuick = t.query;
+            });
+            const quickOptions = [
+                `<option value="" ${!matchedQuick ? 'selected' : ''}>Todos os assuntos</option>`,
+                ...QUICK_TERMS.map(t => `<option value="${escapeHtml(t.query)}" ${matchedQuick === t.query ? 'selected' : ''}>${escapeHtml(t.label)}</option>`)
+            ].join('');
+
+            return `
+                <div class="yhc-search-wrap">
+                    <svg class="yhc-search-icon" xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                    <input
+                        type="text"
+                        id="psi-faq-search-input"
+                        value="${escapeHtml(searchQuery)}"
+                        placeholder="Pesquisar por pergunta ou palavra-chave (ex: preço, Pix, vídeo, XP...)"
+                        autocomplete="off"
+                        aria-label="Pesquisar na Central de Ajuda"
+                    >
+                    <button type="button" id="psi-faq-search-clear" class="yhc-search-clear" style="display: ${normQ ? 'inline-block' : 'none'};">Limpar ✕</button>
+                </div>
+                <div class="yhc-quick-row">
+                    <span class="yhc-quick-label">Mais buscados:</span>
+                    ${chipsHtml}
+                </div>
+                <div class="yhc-mobile-selects">
+                    <div class="yhc-select-group">
+                        <label for="psi-faq-category-select" class="yhc-select-label">Categoria</label>
+                        <select id="psi-faq-category-select" class="yhc-native-select">${catOptions}</select>
+                    </div>
+                    <div class="yhc-select-group">
+                        <label for="psi-faq-quick-select" class="yhc-select-label">Mais buscados</label>
+                        <select id="psi-faq-quick-select" class="yhc-native-select">${quickOptions}</select>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderHeader() {
+            const totalItems = getTotalCount();
+            if (viewMode === 'article') {
+                const found = findByItemId(activeItemId);
+                if (!found) {
+                    viewMode = 'home';
+                    return renderHeader();
+                }
+                headerEl.innerHTML = `
+                    <div class="yhc-hero-bg">
+                        <div class="yhc-hero-inner">
+                            <nav class="yhc-breadcrumb" aria-label="Caminho">
+                                <button type="button" class="yhc-breadcrumb-link" data-go-home="1">Principal</button>
+                                ${breadcrumbChevron()}
+                                <button type="button" class="yhc-breadcrumb-link" data-open-cat="${escapeHtml(found.cat.id)}">${escapeHtml(found.cat.title)}</button>
+                                ${breadcrumbChevron()}
+                                <span class="yhc-breadcrumb-current">${escapeHtml(found.item.q)}</span>
+                            </nav>
+                            <h1 class="yhc-hero-title">${escapeHtml(found.item.q)}</h1>
+                            <div class="yhc-article-meta">
+                                <span class="yhc-meta-cat">${escapeHtml(found.cat.icon)} ${escapeHtml(found.cat.title)}</span>
+                                <span>Guia do Painel do Psicólogo • Yelo</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            if (viewMode === 'category' && activeCategoryId !== 'all') {
+                const cat = categories.find(c => c.id === activeCategoryId);
+                if (cat) {
+                    headerEl.innerHTML = `
+                        <div class="yhc-hero-bg">
+                            <div class="yhc-hero-inner">
+                                <nav class="yhc-breadcrumb" aria-label="Caminho">
+                                    <button type="button" class="yhc-breadcrumb-link" data-go-home="1">Principal</button>
+                                    ${breadcrumbChevron()}
+                                    <span class="yhc-breadcrumb-current">${escapeHtml(cat.title)}</span>
+                                </nav>
+                                <div class="yhc-hero-title-row">
+                                    <div>
+                                        <h1 class="yhc-hero-title">${escapeHtml(cat.icon)} ${escapeHtml(cat.title)}</h1>
+                                        <p class="yhc-hero-sub">${escapeHtml(cat.subtitle)}</p>
+                                    </div>
+                                    <span class="yhc-total-pill">${cat.items.length} ${cat.items.length === 1 ? 'pergunta' : 'perguntas'}</span>
+                                </div>
+                                ${renderSearchControls()}
+                            </div>
+                        </div>
+                    `;
+                    return;
+                }
+            }
+
+            headerEl.innerHTML = `
+                <div class="yhc-hero-bg">
+                    <div class="yhc-hero-inner">
+                        <span class="yhc-hero-eyebrow">💡 Central de Ajuda</span>
+                        <div class="yhc-hero-title-row">
+                            <div>
+                                <h1 class="yhc-hero-title">Central de Ajuda da Yelo</h1>
+                                <p class="yhc-hero-sub">Todas as dúvidas sobre matching, planos, avaliações, gamificação e ferramentas do consultório em um só lugar.</p>
+                            </div>
+                            <span class="yhc-total-pill">📚 ${categories.length} categorias • ${totalItems} perguntas</span>
+                        </div>
+                        ${renderSearchControls()}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderActionButton(action, idx) {
+            const variant = idx === 0 ? 'yhc-action-btn--primary' : 'yhc-action-btn--secondary';
+            const attrs = action.page
+                ? `data-nav-page="${escapeHtml(action.page)}"`
+                : `data-ext-action="${escapeHtml(action.externalAction || '')}"`;
+            return `<button type="button" class="yhc-action-btn ${variant}" ${attrs}>
+                <span>${escapeHtml(action.label)}</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+            </button>`;
+        }
+
+        function renderBodyOnly() {
+            const normQ = normalizeText(searchQuery);
+
+            if (viewMode === 'article') {
+                const found = findByItemId(activeItemId);
+                if (!found) return;
+                const { cat, item } = found;
+                const idx = cat.items.findIndex(it => it.id === item.id);
+                const prevItem = idx > 0 ? cat.items[idx - 1] : null;
+                const nextItem = idx < cat.items.length - 1 ? cat.items[idx + 1] : null;
+                const fmt = t => (normQ ? highlightText(t, searchQuery) : escapeHtml(t));
+
+                const paragraphsHtml = (item.paragraphs || []).map(p => `<p>${fmt(p)}</p>`).join('');
+                const bulletsHtml = item.bullets && item.bullets.length
+                    ? `<ul class="yhc-bullets">${item.bullets.map(b => `<li>${formatBullet(b, normQ ? searchQuery : '')}</li>`).join('')}</ul>`
+                    : '';
+                const tipHtml = item.tip
+                    ? `<div class="yhc-tip-box"><strong>💡 Dica prática:</strong> ${fmt(item.tip)}</div>`
+                    : '';
+                const actionsHtml = item.actions && item.actions.length
+                    ? `<div class="yhc-actions-row">${item.actions.map((a, i) => renderActionButton(a, i)).join('')}</div>`
+                    : '';
+
+                const tocHtml = cat.items.map(it => `
+                    <button type="button" class="yhc-toc-link ${it.id === item.id ? 'active' : ''}" data-open-article="${escapeHtml(it.id)}">
+                        ${escapeHtml(it.q)}
+                    </button>
+                `).join('');
+
+                if (footerEl) footerEl.style.display = 'none';
+                contentEl.innerHTML = `
+                    <div class="yhc-article-layout">
+                        <article class="yhc-article-main">
+                            <span class="yhc-answer-badge">Resposta</span>
+                            ${paragraphsHtml}
+                            ${bulletsHtml}
+                            ${tipHtml}
+                            ${actionsHtml}
+
+                            <div class="yhc-article-pager">
+                                <button type="button" class="yhc-pager-btn" ${prevItem ? `data-open-article="${escapeHtml(prevItem.id)}"` : 'disabled'}>
+                                    ← Anterior
+                                </button>
+                                <button type="button" class="yhc-pager-btn" data-go-home="1">
+                                    Ver todas as perguntas
+                                </button>
+                                <button type="button" class="yhc-pager-btn" ${nextItem ? `data-open-article="${escapeHtml(nextItem.id)}"` : 'disabled'}>
+                                    Próxima →
+                                </button>
+                            </div>
+                        </article>
+
+                        <aside class="yhc-toc" aria-label="Nesta categoria">
+                            <div class="yhc-toc-card">
+                                <div class="yhc-toc-title">Nesta categoria (${cat.items.length})</div>
+                                <div class="yhc-toc-list">${tocHtml}</div>
+                            </div>
+                            <div class="yhc-toc-support">
+                                <h4>🎧 Precisa de ajuda direta?</h4>
+                                <p>Nossa equipe responde rápido pelo WhatsApp sem fila de chamados.</p>
+                                <div class="yhc-toc-support-btns">
+                                    <button type="button" class="yhc-btn-primary" data-nav-page="psi_caixa_de_entrada.html">Fale com a Yelo</button>
+                                    <button type="button" class="yhc-btn-secondary" data-nav-page="psi_forum.html">Abrir Fórum</button>
+                                </div>
+                            </div>
+                        </aside>
+                    </div>
+                `;
+                return;
+            }
+
+            if (footerEl) footerEl.style.display = 'block';
+
+            // Busca ativa: exibe lista editorial com destaque <mark>
+            if (normQ) {
+                const matches = [];
+                categories
+                    .filter(c => activeCategoryId === 'all' || c.id === activeCategoryId)
+                    .forEach(cat => {
+                        cat.items.forEach(item => {
+                            if (itemMatches(item, cat.title, normQ)) matches.push({ cat, item });
+                        });
+                    });
+
+                if (!matches.length) {
+                    contentEl.innerHTML = `
+                        <div class="yhc-empty">
+                            <span style="font-size: 2.3rem; display: block; margin-bottom: 8px;">🔍</span>
+                            <h3>Nenhuma pergunta encontrada</h3>
+                            <p>Não encontramos resultados para <strong>“${escapeHtml(searchQuery)}”</strong>. Tente termos mais curtos ou limpe a busca.</p>
+                            <button type="button" class="yhc-btn-primary" data-clear-search="1">Ver todas as categorias</button>
+                        </div>
+                    `;
+                    return;
+                }
+
+                const rowsHtml = matches.map(({ cat, item }) => {
+                    const excerpt = (item.paragraphs && item.paragraphs[0]) ? item.paragraphs[0] : (item.bullets && item.bullets[0] ? item.bullets[0] : '');
+                    return `
+                        <button type="button" class="yhc-article-row" data-open-article="${escapeHtml(item.id)}">
+                            <div style="min-width: 0; flex: 1;">
+                                <span class="yhc-article-row-badge">${escapeHtml(cat.icon)} ${escapeHtml(cat.title)}</span>
+                                <span class="yhc-article-row-title">${highlightText(item.q, searchQuery)}</span>
+                                <span class="yhc-article-row-excerpt">${highlightText(excerpt, searchQuery)}</span>
+                            </div>
+                            <span class="yhc-article-row-cta">Ver resposta →</span>
+                        </button>
+                    `;
+                }).join('');
+
+                contentEl.innerHTML = `
+                    <div class="yhc-results-head">
+                        <span class="yhc-results-count">${matches.length} ${matches.length === 1 ? 'resultado encontrado' : 'resultados encontrados'} para “${escapeHtml(searchQuery)}”</span>
+                        <button type="button" class="yhc-chip" data-clear-search="1">Limpar busca</button>
+                    </div>
+                    <div class="yhc-list-panel">${rowsHtml}</div>
+                `;
+                return;
+            }
+
+            // Visão de categoria única
+            if (viewMode === 'category' && activeCategoryId !== 'all') {
+                const cat = categories.find(c => c.id === activeCategoryId);
+                if (cat) {
+                    const rowsHtml = cat.items.map(item => {
+                        const excerpt = (item.paragraphs && item.paragraphs[0]) ? item.paragraphs[0] : (item.bullets && item.bullets[0] ? item.bullets[0] : '');
+                        return `
+                            <button type="button" class="yhc-article-row" data-open-article="${escapeHtml(item.id)}">
+                                <div style="min-width: 0; flex: 1;">
+                                    <span class="yhc-article-row-title">${escapeHtml(item.q)}</span>
+                                    <span class="yhc-article-row-excerpt">${escapeHtml(excerpt)}</span>
+                                </div>
+                                <span class="yhc-article-row-cta">Ver resposta →</span>
+                            </button>
+                        `;
+                    }).join('');
+                    contentEl.innerHTML = `<div class="yhc-list-panel">${rowsHtml}</div>`;
+                    return;
+                }
+            }
+
+            // Visão Principal (HOME): Grade 3x3 simétrica (4 perguntas por card + rodapé "Ver todos")
+            const PREVIEW_LIMIT = 4;
+            const gridHtml = categories.map(cat => {
+                const previewItems = cat.items.slice(0, PREVIEW_LIMIT);
+                const remaining = Math.max(0, cat.items.length - previewItems.length);
+                const linksHtml = previewItems.map(it => `
+                    <button type="button" class="yhc-q-link" data-open-article="${escapeHtml(it.id)}">
+                        <span class="yhc-q-link-text">${escapeHtml(it.q)}</span>
+                        <span class="yhc-q-arrow" aria-hidden="true">›</span>
+                    </button>
+                `).join('');
+
+                const footerLabel = remaining > 0
+                    ? `Ver todas as ${cat.items.length} perguntas (+${remaining})`
+                    : `Ver categoria completa (${cat.items.length} perguntas)`;
+
+                return `
+                    <section class="yhc-category-card">
+                        <button type="button" class="yhc-category-head" data-open-cat="${escapeHtml(cat.id)}">
+                            <span class="yhc-category-head-left">
+                                <span class="yhc-cat-icon">${escapeHtml(cat.icon)}</span>
+                                <span style="min-width:0;">
+                                    <h2 class="yhc-cat-title">${escapeHtml(cat.title)}</h2>
+                                    <p class="yhc-cat-sub">${escapeHtml(cat.subtitle)}</p>
+                                </span>
+                            </span>
+                            <span class="yhc-cat-count">${cat.items.length} ${cat.items.length === 1 ? 'pergunta' : 'perguntas'}</span>
+                        </button>
+                        <div class="yhc-question-list">${linksHtml}</div>
+                        <button type="button" class="yhc-card-footer-btn" data-open-cat="${escapeHtml(cat.id)}">
+                            <span>${escapeHtml(footerLabel)}</span>
+                            <span aria-hidden="true">→</span>
+                        </button>
+                    </section>
+                `;
+            }).join('');
+
+            contentEl.innerHTML = `<div class="yhc-portal-grid">${gridHtml}</div>`;
+        }
+
+        function renderAll() {
+            renderHeader();
+            renderBodyOnly();
+        }
+
+        function handleExternalAction(actionName) {
+            if (actionName === 'whatsapp_support') {
+                const numeroYelo = '5511988887723';
+                const mensagem = encodeURIComponent('Olá! Sou psicólogo cadastrado na Yelo e tenho uma dúvida:');
+                window.open(`https://wa.me/${numeroYelo}?text=${mensagem}`, '_blank');
+                return;
+            }
+            if (actionName === 'public_profile') {
+                const slug = window.psychologistData && window.psychologistData.slug;
+                const status = window.psychologistData && window.psychologistData.status;
+                if (slug && status === 'active' && !window.psychologistData.profile_paused) {
+                    window.open(`/${encodeURIComponent(slug)}`, '_blank');
+                } else {
+                    if (typeof window.showToast === 'function') {
+                        window.showToast('Complete ou ative seu perfil para abrir sua página pública.', 'info');
+                    }
+                    if (typeof window.loadPage === 'function') {
+                        window.loadPage('psi_meu_perfil.html');
+                    }
+                }
+            }
+        }
+
+        // Mantém o foco do input ao digitar na busca (re-renderiza só o corpo!)
+        headerEl.addEventListener('input', function(e) {
+            if (e.target && e.target.id === 'psi-faq-search-input') {
+                searchQuery = e.target.value || '';
+                const clearBtn = document.getElementById('psi-faq-search-clear');
+                if (clearBtn) clearBtn.style.display = normalizeText(searchQuery) ? 'inline-block' : 'none';
+                headerEl.querySelectorAll('.yhc-chip').forEach(btn => {
+                    const qVal = normalizeText(btn.getAttribute('data-quick-query'));
+                    btn.classList.toggle('active', Boolean(normalizeText(searchQuery) && normalizeText(searchQuery) === qVal));
+                });
+                const quickSel = document.getElementById('psi-faq-quick-select');
+                if (quickSel) {
+                    const normQ = normalizeText(searchQuery);
+                    let matched = '';
+                    QUICK_TERMS.forEach(t => { if (normalizeText(t.query) === normQ) matched = t.query; });
+                    quickSel.value = matched;
+                }
+                renderBodyOnly();
+            }
+        });
+
+        headerEl.addEventListener('change', function(e) {
+            if (!e.target) return;
+            if (e.target.id === 'psi-faq-category-select') {
+                const val = e.target.value || 'all';
+                activeCategoryId = val;
+                viewMode = val === 'all' ? 'home' : 'category';
+                renderAll();
+                return;
+            }
+            if (e.target.id === 'psi-faq-quick-select') {
+                const val = e.target.value || '';
+                searchQuery = val;
+                if (val) activeCategoryId = 'all';
+                viewMode = 'home';
+                renderAll();
+            }
+        });
+
+        root.addEventListener('click', function(e) {
+            const navBtn = e.target.closest('[data-nav-page]');
+            if (navBtn) {
+                const page = navBtn.getAttribute('data-nav-page');
+                if (page && typeof window.loadPage === 'function') window.loadPage(page);
+                return;
+            }
+
+            const extBtn = e.target.closest('[data-ext-action]');
+            if (extBtn) {
+                handleExternalAction(extBtn.getAttribute('data-ext-action'));
+                return;
+            }
+
+            if (e.target.closest('#psi-faq-search-clear') || e.target.closest('[data-clear-search]')) {
+                searchQuery = '';
+                activeCategoryId = 'all';
+                viewMode = 'home';
+                renderAll();
+                return;
+            }
+
+            const chip = e.target.closest('[data-quick-query]');
+            if (chip) {
+                const q = chip.getAttribute('data-quick-query') || '';
+                searchQuery = normalizeText(searchQuery) === normalizeText(q) ? '' : q;
+                activeCategoryId = 'all';
+                viewMode = 'home';
+                renderAll();
+                return;
+            }
+
+            if (e.target.closest('[data-go-home]')) {
+                viewMode = 'home';
+                activeCategoryId = 'all';
+                activeItemId = null;
+                searchQuery = '';
+                renderAll();
+                scrollTopPanel();
+                return;
+            }
+
+            const catBtn = e.target.closest('[data-open-cat]');
+            if (catBtn) {
+                const catId = catBtn.getAttribute('data-open-cat');
+                if (catId) {
+                    activeCategoryId = catId;
+                    viewMode = 'category';
+                    activeItemId = null;
+                    searchQuery = '';
+                    renderAll();
+                    scrollTopPanel();
+                }
+                return;
+            }
+
+            const artBtn = e.target.closest('[data-open-article]');
+            if (artBtn) {
+                const itemId = artBtn.getAttribute('data-open-article');
+                if (itemId) {
+                    activeItemId = itemId;
+                    viewMode = 'article';
+                    renderAll();
+                    scrollTopPanel();
+                }
+            }
+        });
+
+        renderAll();
+
+        if (typeof window.fetch === 'function' && (!window.psychologistData || typeof window.psychologistData.isNewPricingActive !== 'boolean')) {
+            fetch('/api/public/pricing-status')
+                .then(r => (r.ok ? r.json() : null))
+                .then(data => {
+                    if (data && typeof data.newPricingActive === 'boolean') {
+                        categories = buildFaqCategories(data.newPricingActive);
+                        renderAll();
+                    }
+                })
+                .catch(() => {});
+        }
+    };
+
+    window.inicializarFaq();
+})();
+</script>

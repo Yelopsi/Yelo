@@ -595,6 +595,28 @@ async function checkFeedbackReminders(now) {
             if (log.psychologist && log.psychologist.email) {
                 let nameToUse = log.guestName && log.guestName !== 'Visitante' ? log.guestName : 'um paciente';
                 await emailService.sendFeedbackRequestEmail(log.psychologist, nameToUse);
+                try {
+                    if (db.Aviso) {
+                        const marker = `data-wpp-feedback-log="${log.id}"`;
+                        const existingAviso = await db.Aviso.findOne({
+                            where: {
+                                psychologistId: log.psychologistId,
+                                content: { [Op.like]: `%${marker}%` }
+                            }
+                        });
+                        if (!existingAviso) {
+                            await db.Aviso.create({
+                                title: '💬 Confirme o retorno do seu contato no WhatsApp',
+                                content: `Olá, [nome]! Há mais de 24 horas ${nameToUse} clicou para conversar com você no WhatsApp. Confirme em segundos se a conversa aconteceu e qual foi o desfecho.\n\n<button type="button" class="aviso-link-direto" data-page="psi_historico_contatos.html" ${marker} onclick="if(window.loadPage) window.loadPage('psi_historico_contatos.html')" style="background: #1B4332; color: #FFEE8C; font-weight: 700; border: none; padding: 8px 18px; border-radius: 50px; cursor: pointer; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 6px;">Confirmar Retorno do Contato ➔</button>`,
+                                status: 'published',
+                                author: 'Equipe Yelo',
+                                psychologistId: log.psychologistId
+                            });
+                        }
+                    }
+                } catch (avisoErr) {
+                    console.warn('⚠️ [CRON] Falha ao criar aviso in-app de feedback:', avisoErr.message);
+                }
                 log.reminderEmailSent = true;
                 await log.save();
             }

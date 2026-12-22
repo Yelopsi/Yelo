@@ -841,7 +841,9 @@ function renderWhatsappLogItem(log) {
     let badges = '';
     
     if (log.feedbackGiven) {
-        if (['yes', 'started'].includes(log.dealClosed)) {
+        if (log.dealClosed === 'colleague_inquiry') {
+            badges += `<span style="background: #eef2ff; color: #4338ca; padding: 2px 8px; border-radius: 12px; font-size: 0.7rem; font-weight: bold; margin-left: 5px;">🩺 Outro Psi (Yelo)</span>`;
+        } else if (['yes', 'started'].includes(log.dealClosed)) {
             badges += `<span style="background: #dcfce7; color: #166534; padding: 2px 8px; border-radius: 12px; font-size: 0.7rem; font-weight: bold; margin-left: 5px;">✅ Agendou</span>`;
         } else if (log.dealClosed === 'talking') {
             badges += `<span style="background: #ffedd5; color: #c2410c; padding: 2px 8px; border-radius: 12px; font-size: 0.7rem; font-weight: bold; margin-left: 5px;">⏳ Em negociação</span>`;

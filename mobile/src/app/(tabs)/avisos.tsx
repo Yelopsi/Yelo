@@ -21,6 +21,7 @@ import {
   refreshUnreadAnnouncementsCount,
   setUnreadAnnouncementsCount,
 } from '../../utils/announcementsBadge';
+import { requestOpenWhatsappFeedbackModal } from '../../utils/whatsappFeedbackEvents';
 
 const BOTTOM_NAV_CLEARANCE = Platform.OS === 'ios' ? 102 : 96;
 const AVISOS_UPDATE_PILL_EXPIRES_MS = new Date('2026-12-15T23:59:59-03:00').getTime();
@@ -41,7 +42,7 @@ interface Announcement {
 }
 
 interface ParsedAvisoTarget {
-  type: 'forum' | 'novidades' | 'meu_perfil' | 'pacientes' | 'assinatura' | 'none';
+  type: 'forum' | 'novidades' | 'meu_perfil' | 'pacientes' | 'assinatura' | 'historico_contatos' | 'none';
   forumPostId?: number;
   commentId?: number;
   linkLabel?: string;
@@ -384,6 +385,17 @@ export default function AvisosScreen() {
       };
     }
 
+    if (
+      content.includes('psi_historico_contatos.html') ||
+      lowerTitle.includes('confirme o retorno')
+    ) {
+      return {
+        type: 'historico_contatos',
+        linkLabel: 'Confirmar Retorno do Contato ➔',
+        isButton: true,
+      };
+    }
+
     if (catCfg.isBilling) {
       return {
         type: 'assinatura',
@@ -500,6 +512,14 @@ export default function AvisosScreen() {
 
     if (target.type === 'pacientes') {
       router.navigate('/(tabs)/pacientes' as any);
+      return true;
+    }
+
+    if (target.type === 'historico_contatos') {
+      router.navigate('/(tabs)/historico_contatos' as any);
+      setTimeout(() => {
+        requestOpenWhatsappFeedbackModal({ force: true });
+      }, 250);
       return true;
     }
 

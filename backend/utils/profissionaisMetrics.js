@@ -33,6 +33,7 @@ async function getProfissionaisHeroMetrics() {
                     COUNT(*) FILTER (WHERE "feedbackGiven" = true AND "contactReceived" = false)::int AS fantasmas
                 FROM "WhatsAppClickLogs"
                 WHERE "createdAt" >= NOW() - INTERVAL '30 days'
+                  AND COALESCE("dealClosed", '') <> 'colleague_inquiry'
             `, { type: db.sequelize.QueryTypes.SELECT })
         ]);
 
@@ -53,6 +54,7 @@ async function getProfissionaisHeroMetrics() {
                     COUNT(*) FILTER (WHERE "feedbackGiven" = true AND "contactReceived" = true)::int AS recebidas,
                     COUNT(*) FILTER (WHERE "feedbackGiven" = true AND "contactReceived" = false)::int AS fantasmas
                 FROM "WhatsAppClickLogs"
+                WHERE COALESCE("dealClosed", '') <> 'colleague_inquiry'
             `, { type: db.sequelize.QueryTypes.SELECT });
             rec = parseInt(wppAllRows?.recebidas || 0, 10);
             fant = parseInt(wppAllRows?.fantasmas || 0, 10);

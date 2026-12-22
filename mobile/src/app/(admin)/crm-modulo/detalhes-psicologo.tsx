@@ -1358,15 +1358,16 @@ export default function AdminDetalhesPsicologoScreen() {
                 <View style={{ gap: 10 }}>
                   {whatsappLogs.map((log: any, idx: number) => {
                     const hasFeedback = Boolean(log.feedbackGiven);
-                    const isClosed = hasFeedback && (log.dealClosed === 'yes' || log.dealClosed === 'started');
-                    const isTalking = hasFeedback && log.dealClosed === 'talking';
-                    const isNoContact = hasFeedback && (
+                    const isColleague = hasFeedback && log.dealClosed === 'colleague_inquiry';
+                    const isClosed = hasFeedback && !isColleague && (log.dealClosed === 'yes' || log.dealClosed === 'started');
+                    const isTalking = hasFeedback && !isColleague && log.dealClosed === 'talking';
+                    const isNoContact = hasFeedback && !isColleague && (
                       log.contactReceived === false ||
                       log.dealClosed === 'no_contact' ||
                       log.dealClosed === 'wpp_issue' ||
                       log.dealClosed === 'unknown'
                     );
-                    const isNotClosed = hasFeedback && (
+                    const isNotClosed = hasFeedback && !isColleague && (
                       ['no', 'not_started', 'ghosted'].includes(log.dealClosed) ||
                       (typeof log.dealClosed === 'string' && log.dealClosed.startsWith('not_started_')) ||
                       (Boolean(log.dealClosed) && Boolean(log.contactReceived))
@@ -1377,7 +1378,11 @@ export default function AdminDetalhesPsicologoScreen() {
                     let badgeLabel = '⏳ Sem feedback';
 
                     if (hasFeedback) {
-                      if (isClosed) {
+                      if (isColleague) {
+                        badgeColor = '#4338ca';
+                        badgeBg = '#eef2ff';
+                        badgeLabel = '🩺 Outro Psi (Yelo)';
+                      } else if (isClosed) {
                         badgeColor = '#166534';
                         badgeBg = '#dcfce7';
                         badgeLabel = '✅ Agendou';

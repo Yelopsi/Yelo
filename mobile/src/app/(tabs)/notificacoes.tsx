@@ -26,6 +26,8 @@ import {
   syncSessionNotifications,
   sendTestNotification,
   cancelAllSessionReminders,
+  syncWhatsappFeedbackNotifications,
+  cancelWhatsappFeedbackReminders,
 } from '../../services/sessionNotifications';
 import api from '../../services/api';
 
@@ -226,6 +228,13 @@ export default function NotificacoesScreen() {
     setIsSaving(true);
     try {
       await saveNotificationPreferences(updated, true);
+      if (key === 'whatsapp_feedback') {
+        if (newValue) {
+          await syncWhatsappFeedbackNotifications();
+        } else {
+          await cancelWhatsappFeedbackReminders();
+        }
+      }
     } finally {
       setIsSaving(false);
     }
@@ -554,7 +563,7 @@ export default function NotificacoesScreen() {
             style={{ borderRadius: 18 }}
           >
             {/* Novo post no blog */}
-            <View className="flex-row items-center justify-between">
+            <View className="flex-row items-center justify-between pb-4 border-b border-[#f3f4f6]">
               <View className="flex-row items-center flex-1 mr-3">
                 <View className="w-10 h-10 rounded-full bg-[#f0fdf4] items-center justify-center mr-3">
                   <Feather name="book-open" size={18} color="#1B4332" />
@@ -571,6 +580,30 @@ export default function NotificacoesScreen() {
               <Switch
                 value={preferences.new_blog_post}
                 onValueChange={(val) => handleTogglePreference('new_blog_post', val)}
+                trackColor={{ false: '#e5e7eb', true: '#1B4332' }}
+                thumbColor="#ffffff"
+                ios_backgroundColor="#e5e7eb"
+              />
+            </View>
+
+            {/* Confirmação de contatos do WhatsApp */}
+            <View className="flex-row items-center justify-between pt-4">
+              <View className="flex-row items-center flex-1 mr-3">
+                <View className="w-10 h-10 rounded-full bg-[#f0fdf4] items-center justify-center mr-3">
+                  <Feather name="check-circle" size={18} color="#1B4332" />
+                </View>
+                <View className="flex-1">
+                  <Text className="font-sans font-bold text-[15px] text-[#1B4332]">
+                    Confirmação de contatos (WhatsApp)
+                  </Text>
+                  <Text className="font-sans text-[12px] text-[#6b7280]">
+                    Lembretes para confirmar retornos de pacientes que clicaram no seu WhatsApp
+                  </Text>
+                </View>
+              </View>
+              <Switch
+                value={preferences.whatsapp_feedback}
+                onValueChange={(val) => handleTogglePreference('whatsapp_feedback', val)}
                 trackColor={{ false: '#e5e7eb', true: '#1B4332' }}
                 thumbColor="#ffffff"
                 ios_backgroundColor="#e5e7eb"

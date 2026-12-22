@@ -7,6 +7,7 @@ import { expandAppointmentsInLocalRange } from '../utils/recurrenceExpander';
 const REMINDER_KEY = 'yelo_app_reminder_minutes_before';
 const NOTIF_PREFS_KEY = 'yelo_notification_preferences';
 const CHANNEL_ID = 'lembretes-sessoes';
+const FEEDBACK_CHANNEL_ID = 'feedback-contatos';
 
 export interface AppNotificationPreferences {
   new_blog_post: boolean;
@@ -14,6 +15,7 @@ export interface AppNotificationPreferences {
   post_comment: boolean;
   comment_reply: boolean;
   community_questions: boolean;
+  whatsapp_feedback: boolean;
 }
 
 export const DEFAULT_NOTIFICATION_PREFERENCES: AppNotificationPreferences = {
@@ -22,6 +24,7 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: AppNotificationPreferences = {
   post_comment: true,
   comment_reply: true,
   community_questions: true,
+  whatsapp_feedback: true,
 };
 
 // Configura o comportamento quando uma notificação chega com o app aberto em primeiro plano
@@ -112,6 +115,7 @@ export async function getNotificationPreferences(): Promise<AppNotificationPrefe
         post_comment: parsed?.post_comment !== false,
         comment_reply: parsed?.comment_reply !== false,
         community_questions: parsed?.community_questions !== false,
+        whatsapp_feedback: parsed?.whatsapp_feedback !== false,
       };
     }
   } catch {
@@ -182,15 +186,119 @@ export async function requestNotificationPermission(): Promise<boolean> {
   }
 }
 
+async function cancelScheduledNotificationsByType(targetType: string): Promise<void> {
+  if (Platform.OS === 'web') return;
+  try {
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    for (const item of scheduled) {
+      const dataType = (item.content?.data as any)?.type;
+      const shouldCancel =
+        targetType === 'session_reminder'
+          ? !dataType || dataType === 'session_reminder'
+          : dataType === targetType;
+      if (shouldCancel) {
+        await Notifications.cancelScheduledNotificationAsync(item.identifier);
+      }
+    }
+  } catch (e) {
+    console.warn(`Erro ao cancelar notificações do tipo ${targetType}:`, e);
+  }
+}
+
 /**
  * Cancela todos os lembretes de sessões agendados localmente.
  */
 export async function cancelAllSessionReminders(): Promise<void> {
-  if (Platform.OS === 'web') return;
+  await cancelScheduledNotificationsByType('session_reminder');
+}
+
+/**
+ * Cancela lembretes locais de confirmação de contatos do WhatsApp.
+ */
+export async function cancelWhatsappFeedbackReminders(): Promise<void> {
+  await cancelScheduledNotificationsByType('whatsapp_feedback_reminder');
+}
+
+/**
+ * Agenda uma notificação local única caso existam cliques no WhatsApp ou negociações
+ * aguardando confirmação do psicólogo.
+ */
+export async function syncWhatsappFeedbackNotifications(
+  options?: { delaySeconds?: number }
+): Promise<{ pendingCount: number; scheduled: boolean }> {
+  if (Platform.OS === 'web') {
+    return { pendingCount: 0, scheduled: false };
+  }
+
+  const prefs = await getNotificationPreferences();
+  if (prefs.whatsapp_feedback === false) {
+    await cancelWhatsappFeedbackReminders();
+    return { pendingCount: 0, scheduled: false };
+  }
+
+  const permission = await getNotificationPermissionStatus();
+  if (permission !== 'granted') {
+    return { pendingCount: 0, scheduled: false };
+  }
+
   try {
-    await Notifications.cancelAllScheduledNotificationsAsync();
-  } catch (e) {
-    console.warn('Erro ao cancelar notificações:', e);
+    const [wppRes, negRes] = await Promise.all([
+      api.get('/api/psychologists/me/pending-whatsapp-feedback').catch(() => null),
+      api.get('/api/psychologists/me/pending-negotiation-feedback').catch(() => null),
+    ]);
+
+    const wppPending = Array.isArray(wppRes?.data?.pending) ? wppRes.data.pending : [];
+    const negPending = Array.isArray(negRes?.data?.pending) ? negRes.data.pending : [];
+    const totalPending = wppPending.length + negPending.length;
+
+    await cancelWhatsappFeedbackReminders();
+
+    if (totalPending === 0) {
+      return { pendingCount: 0, scheduled: false };
+    }
+
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync(FEEDBACK_CHANNEL_ID, {
+        name: 'Confirmação de Contatos',
+        importance: Notifications.AndroidImportance.HIGH,
+        sound: 'default',
+        vibrationPattern: [0, 250, 250, 250],
+        lightColor: '#1B4332',
+      });
+    }
+
+    const delaySeconds = Math.max(60, options?.delaySeconds ?? 4 * 60 * 60);
+    const title =
+      wppPending.length > 0
+        ? '💬 Confirme seu contato no WhatsApp • Yelo'
+        : '⏳ Atualize suas negociações • Yelo';
+    const body =
+      totalPending === 1
+        ? 'Você tem 1 contato aguardando confirmação. Toque para responder em segundos e melhorar suas indicações.'
+        : `Você tem ${totalPending} contatos aguardando confirmação. Toque para responder em segundos e melhorar suas indicações.`;
+
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title,
+        body,
+        data: {
+          type: 'whatsapp_feedback_reminder',
+          pendingCount: totalPending,
+        },
+        sound: true,
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+        seconds: delaySeconds,
+        repeats: false,
+        channelId: FEEDBACK_CHANNEL_ID,
+      },
+    });
+
+    return { pendingCount: totalPending, scheduled: true };
+  } catch (error) {
+    console.warn('Erro ao sincronizar lembretes de feedback de WhatsApp:', error);
+    return { pendingCount: 0, scheduled: false };
   }
 }
 
@@ -291,8 +399,8 @@ export async function syncSessionNotifications(): Promise<{
       });
     }
 
-    // Limpa a fila prévia para evitar duplicidades
-    await Notifications.cancelAllScheduledNotificationsAsync();
+    // Limpa apenas a fila prévia de sessões para não apagar lembretes de feedback
+    await cancelScheduledNotificationsByType('session_reminder');
 
     // Busca as regras e agendamentos reais da conta
     const res = await api.get('/api/appointments?mode=rules');

@@ -334,6 +334,26 @@ export default function AjustesScreen() {
               />
             </View>
 
+            {/* 5b. AJUDA: Central de Ajuda (FAQ) */}
+            <TouchableOpacity 
+              onPress={() => navigateTo('faq')} 
+              className="bg-white border border-[#e5e7eb] rounded-[16px] p-[25px] flex-row items-center shadow-[0_4px_20px_rgba(0,0,0,0.03)] mb-5"
+              activeOpacity={0.8}
+            >
+              <View className="w-[55px] h-[55px] rounded-[16px] bg-[#f0fdf4] items-center justify-center mr-5">
+                <Text className="text-[24px]">❓</Text>
+              </View>
+              <View className="flex-1">
+                <View className="flex-row items-center justify-between flex-wrap gap-1 mb-1">
+                  <Text className="font-title text-[#1B4332] text-[19px]">Central de Ajuda (FAQ)</Text>
+                  <View className="bg-[#dcfce7] px-2.5 py-0.5 rounded-full border border-[#bbf7d0]">
+                    <Text className="text-[#15803d] text-[11px] font-bold">Guia Completo</Text>
+                  </View>
+                </View>
+                <Text className="font-sans text-[14px] text-[#888] leading-snug">Dúvidas sobre matching, planos, avaliações, XP e ferramentas.</Text>
+              </View>
+            </TouchableOpacity>
+
             {/* 6. SUPORTE: Fale com a Yelo */}
             <TouchableOpacity 
               onPress={() => navigateTo('fale_com_a_yelo')} 

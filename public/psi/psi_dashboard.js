@@ -530,7 +530,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!psychologistData) return;
 
         // Páginas permitidas mesmo com o status inativo (para assinar, ajustar perfil, suporte ou exclusão)
-        const paginasPermitidas = ['psi_assinatura.html', 'psi_ajustes_hub.html', 'psi_caixa_de_entrada.html', 'psi_excluir_conta.html', 'psi_novidades.html'];
+        const paginasPermitidas = ['psi_assinatura.html', 'psi_ajustes_hub.html', 'psi_caixa_de_entrada.html', 'psi_excluir_conta.html', 'psi_novidades.html', 'psi_faq.html'];
 
         // O Paywall de fim de teste é acionado quando o status muda para inactive
         const estaInativo = psychologistData.status === 'inactive';
@@ -768,7 +768,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 hubPage = 'psi_clinica_hub.html';
             } else if (['psi_historico_contatos.html', 'psi_jornada.html', 'psi_blog.html', 'psi_forum.html', 'psi_forum_modern.html', 'psi_comunidade.html', 'psi_hub.html', 'psi_lista_espera.html'].includes(cleanUrl)) {
                 hubPage = 'psi_evolucao_hub.html';
-            } else if (['psi_meu_perfil.html', 'psi_assinatura.html', 'psi_caixa_de_entrada.html', 'psi_excluir_conta.html', 'psi_novidades.html'].includes(cleanUrl)) {
+            } else if (['psi_meu_perfil.html', 'psi_assinatura.html', 'psi_caixa_de_entrada.html', 'psi_excluir_conta.html', 'psi_novidades.html', 'psi_faq.html'].includes(cleanUrl)) {
                 hubPage = 'psi_ajustes_hub.html';
             }
 
@@ -845,6 +845,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     /// a página se auto-inicializa, mas garantimos que o cleanup de outras páginas rode.
                 }
                 else if (url.includes('psi_novidades')) { if (window.inicializarNovidades) window.inicializarNovidades(); }
+                else if (url.includes('psi_faq')) { if (window.inicializarFaq) window.inicializarFaq(); }
                 else if (url.includes('psi_manual_conversao')) { if (window.inicializarManualConversao) window.inicializarManualConversao(); }
                 else if (url.includes('psi_seguranca_clinica')) { if (window.inicializarSegurancaClinica) window.inicializarSegurancaClinica(); }
                 // Adicione outras inicializações de página aqui
@@ -1361,6 +1362,7 @@ document.addEventListener('DOMContentLoaded', function () {
                                             <div style="display: flex; flex-direction: column; gap: 8px;">
                                                 <button onclick="window.goToStep2Wpp('${item.id}', true)" style="padding: 12px; border-radius: 50px; border:none; background: var(--verde-escuro); color: white; cursor: pointer; font-weight: bold; font-size: 0.95rem;">💬 Sim, conversamos</button>
                                                 <button onclick="window.submitListFeedback('${item.id}', false, 'no_contact')" style="padding: 12px; border-radius: 50px; border: 1px solid #ccc; background: white; color: #555; cursor: pointer; font-weight: bold; font-size: 0.95rem;">⏳ Ainda não</button>
+                                                <button onclick="window.submitListFeedback('${item.id}', false, 'colleague_inquiry')" style="padding: 12px; border-radius: 50px; border: 1px solid #c7d2fe; background: #eef2ff; color: #3730a3; cursor: pointer; font-weight: bold; font-size: 0.92rem;">🩺 Outro psicólogo (dúvida sobre a Yelo)</button>
                                             </div>
                                         </div>
 
@@ -1371,6 +1373,7 @@ document.addEventListener('DOMContentLoaded', function () {
                                                 <button onclick="window.submitListFeedback('${item.id}', true, 'talking')" class="btn-list-opt" style="background:transparent; border:1px solid #ddd; padding:12px; border-radius:50px; text-align:left; cursor:pointer; color:#333;">🤝 Estamos negociando</button>
                                                 <button onclick="window.goToStep3Wpp('${item.id}')" class="btn-list-opt" style="background:transparent; border:1px solid #ddd; padding:12px; border-radius:50px; text-align:left; cursor:pointer; color:#333;">❌ Decidiu não iniciar</button>
                                                 <button onclick="window.submitListFeedback('${item.id}', true, 'ghosted')" class="btn-list-opt" style="background:transparent; border:1px solid #ddd; padding:12px; border-radius:50px; text-align:left; cursor:pointer; color:#333;">👻 Parou de responder</button>
+                                                <button onclick="window.submitListFeedback('${item.id}', false, 'colleague_inquiry')" class="btn-list-opt" style="background:#eef2ff; border:1px solid #c7d2fe; padding:12px; border-radius:50px; text-align:left; cursor:pointer; color:#3730a3; font-weight:600;">🩺 Era outro psicólogo (dúvida sobre a Yelo)</button>
                                             </div>
                                             <div style="text-align: center;"><button onclick="window.backToStep1Wpp('${item.id}')" style="margin-top: 10px; background: transparent; border: none; color: #888; font-size:0.85rem; cursor:pointer; font-weight: 500;">⬅ Voltar</button></div>
                                         </div>
@@ -1580,6 +1583,7 @@ document.addEventListener('DOMContentLoaded', function () {
                                                             <button onclick="window.postponeNegotiation('${item.id}')" class="btn-list-opt" style="background:transparent; border:1px solid #ddd; padding:10px; border-radius:50px; text-align:left; cursor:pointer; color:#333;">🤝 Estamos negociando</button>
                                                             <button onclick="window.showNegStep3('${item.id}')" class="btn-list-opt" style="background:transparent; border:1px solid #ddd; padding:10px; border-radius:50px; text-align:left; cursor:pointer; color:#333;">❌ Decidiu não iniciar</button>
                                                             <button onclick="window.submitNegotiationFeedback('${item.id}', true, 'ghosted')" class="btn-list-opt" style="background:transparent; border:1px solid #ddd; padding:10px; border-radius:50px; text-align:left; cursor:pointer; color:#333;">👻 Parou de responder</button>
+                                                            <button onclick="window.submitNegotiationFeedback('${item.id}', false, 'colleague_inquiry')" class="btn-list-opt" style="background:#eef2ff; border:1px solid #c7d2fe; padding:10px; border-radius:50px; text-align:left; cursor:pointer; color:#3730a3; font-weight:600;">🩺 Era outro psicólogo (dúvida sobre a Yelo)</button>
                                                         </div>
                                                         <div style="display:none; flex-direction:column; gap:8px;" id="neg-step3-${item.id}">
                                                             <p style="margin: 0 0 5px 0; font-size: 0.9rem; color: #444; font-weight: bold; text-align: center;">Qual o motivo?</p>

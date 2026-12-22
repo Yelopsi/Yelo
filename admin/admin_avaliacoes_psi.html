@@ -13,11 +13,13 @@
         <div style="display: flex; gap: 15px; flex-wrap: wrap; align-items: center;">
             <select id="filtro-motivo" class="filtro-select" style="flex: 1; min-width: 200px;">
                 <option value="">Todos os Motivos</option>
-                <option value="financeiro">Preço // Financeiro</option>
+                <option value="demanda">Baixa Demanda / Pouco Retorno</option>
+                <option value="financeiro">Preço / Custo da Assinatura</option>
                 <option value="plataforma">Dificuldade com a Plataforma</option>
+                <option value="pausa">Pausa nos Atendimentos</option>
+                <option value="migracao">Migração para outra Plataforma</option>
                 <option value="suporte">Suporte Insuficiente</option>
-                <option value="demanda">Baixa Demanda</option>
-                <option value="outro">Outro</option>
+                <option value="outro">Outro Motivo</option>
             </select>
             <select id="filtro-nota" class="filtro-select" style="flex: 1; min-width: 150px;">
                 <option value="">Todas as Notas</option>
@@ -41,6 +43,7 @@
         <div class="card" style="text-align: center;">
             <h4 style="margin:0; color:#666;">Nota Média</h4>
             <div id="exit-media" style="font-size: 2.5rem; font-weight: bold; color: #E63946;">--</div>
+            <p id="exit-media-sub" style="font-size: 0.8rem; color: #888; margin: 6px 0 0;"></p>
         </div>
         <div class="card" style="text-align: center;">
             <h4 style="margin:0; color:#666;">Principal Motivo</h4>

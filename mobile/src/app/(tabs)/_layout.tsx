@@ -19,7 +19,9 @@ import { Feather } from '@expo/vector-icons';
 import MobileHeader from '../../components/MobileHeader';
 import * as Notifications from 'expo-notifications';
 import { APP_TAB_BAR_TRANSITION } from '../../utils/transitions';
-import { syncSessionNotifications } from '../../services/sessionNotifications';
+import { syncSessionNotifications, syncWhatsappFeedbackNotifications } from '../../services/sessionNotifications';
+import WhatsappFeedbackModal from '../../components/WhatsappFeedbackModal';
+import { requestOpenWhatsappFeedbackModal } from '../../utils/whatsappFeedbackEvents';
 import { clearExplicitLogoutFlag, isExplicitLogoutInProgress, logoutToHome, navigateToRootHome } from '../../utils/navigation';
 
 const ICON_SIZE = 20;
@@ -125,6 +127,7 @@ const AJUSTES_HUB_ROUTES = new Set([
   'notificacoes',
   'fale_com_a_yelo',
   'novidades',
+  'faq',
   'sair',
 ]);
 
@@ -202,18 +205,28 @@ export default function TabLayout() {
   useEffect(() => {
     if (!user) return;
     syncSessionNotifications();
+    syncWhatsappFeedbackNotifications();
 
     const subAppState = AppState.addEventListener('change', (nextAppState) => {
       if (nextAppState === 'active') {
         syncSessionNotifications();
+        syncWhatsappFeedbackNotifications();
       }
     });
 
     let subNotification: any = null;
     if (Platform.OS !== 'web') {
-      subNotification = Notifications.addNotificationResponseReceivedListener(() => {
+      subNotification = Notifications.addNotificationResponseReceivedListener((response) => {
         try {
-          router.navigate('/(tabs)/pacientes');
+          const notifType = (response?.notification?.request?.content?.data as any)?.type;
+          if (notifType === 'whatsapp_feedback_reminder') {
+            router.navigate('/(tabs)/historico_contatos' as any);
+            setTimeout(() => {
+              requestOpenWhatsappFeedbackModal({ force: true });
+            }, 250);
+          } else {
+            router.navigate('/(tabs)/pacientes');
+          }
         } catch {
           // Fallback silencioso
         }
@@ -404,6 +417,7 @@ export default function TabLayout() {
         <Tabs.Screen name="avisos" options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} />
         <Tabs.Screen name="fale_com_a_yelo" options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} />
         <Tabs.Screen name="novidades" options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} />
+        <Tabs.Screen name="faq" options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} />
       </Tabs>
 
       {/* MODAL DE CONFIRMAÇÃO DE SAIR (ESTILO BOTTOM SHEET DE BAIXO PRA CIMA) */}
@@ -556,6 +570,8 @@ export default function TabLayout() {
           </View>
         </View>
       </Modal>
+
+      <WhatsappFeedbackModal />
     </View>
   );
 }

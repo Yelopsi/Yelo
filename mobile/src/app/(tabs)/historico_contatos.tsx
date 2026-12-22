@@ -17,6 +17,10 @@ import api from '../../services/api';
 import YeloScrollView from '../../components/YeloScrollView';
 import YeloToast from '../../components/YeloToast';
 import YeloMetricTipModal, { MetricTipData, YeloMetricTipButton } from '../../components/YeloMetricTipModal';
+import {
+  requestOpenWhatsappFeedbackModal,
+  subscribeWhatsappFeedbackSubmitted,
+} from '../../utils/whatsappFeedbackEvents';
 
 interface ContactLog {
   id: string | number;
@@ -57,13 +61,14 @@ export default function HistoricoContatosScreen() {
     setToastMessage(message);
   };
 
-  // Recalcula KPIs a partir dos logs
+  // Recalcula KPIs a partir dos logs (excluindo contatos de colegas psicólogos)
   const calculateKPIs = (data: ContactLog[]) => {
-    const totalCliques = data.length;
+    const patientLogs = data.filter((log) => log.dealClosed !== 'colleague_inquiry');
+    const totalCliques = patientLogs.length;
     let mensagensRecebidas = 0;
     let negociosFechados = 0;
 
-    data.forEach((log) => {
+    patientLogs.forEach((log) => {
       if (log.contactReceived === true) mensagensRecebidas++;
       if (log.dealClosed === 'yes' || log.dealClosed === 'started') {
         negociosFechados++;
@@ -96,6 +101,10 @@ export default function HistoricoContatosScreen() {
 
   useEffect(() => {
     fetchContactHistory();
+    const unsub = subscribeWhatsappFeedbackSubmitted(() => {
+      fetchContactHistory();
+    });
+    return unsub;
   }, [fetchContactHistory]);
 
   const onRefresh = useCallback(() => {
@@ -131,8 +140,12 @@ export default function HistoricoContatosScreen() {
     setActiveMetricTip({ title, body });
   };
 
-  // Abre Modal de Status para o item clicado
+  // Abre Modal de Status para o item clicado (ou modal automático se ainda estiver pendente)
   const handleOpenStatusModal = (log: ContactLog) => {
+    if (!log.feedbackGiven) {
+      requestOpenWhatsappFeedbackModal({ force: true });
+      return;
+    }
     setSelectedLog(log);
     setShowReasonStep(false);
     setModalVisible(true);
@@ -169,10 +182,15 @@ export default function HistoricoContatosScreen() {
     let badgeStyle = styles.badgePendente;
     let textStyle = styles.badgeTextPendente;
     let badgeText = 'Pendente de Feedback';
-    let isClickable = false;
+    let isClickable = !log.feedbackGiven;
 
     if (log.feedbackGiven) {
-      if (log.dealClosed === 'yes' || log.dealClosed === 'started') {
+      if (log.dealClosed === 'colleague_inquiry') {
+        badgeStyle = styles.badgeColega;
+        textStyle = styles.badgeTextColega;
+        badgeText = '🩺 Outro Psicólogo (Yelo)';
+        isClickable = true;
+      } else if (log.dealClosed === 'yes' || log.dealClosed === 'started') {
         badgeStyle = styles.badgeFechado;
         textStyle = styles.badgeTextFechado;
         badgeText = '✅ Fechou Negócio';
@@ -287,6 +305,53 @@ export default function HistoricoContatosScreen() {
           </View>
           <Text style={{ color: '#166534', fontWeight: '700', fontSize: 13 }}>Ver →</Text>
         </TouchableOpacity>
+
+        {/* BANNER DE FEEDBACK PENDENTE */}
+        {(() => {
+          const pendingCount = logs.filter((l) => !l.feedbackGiven).length;
+          if (pendingCount === 0) return null;
+          return (
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => requestOpenWhatsappFeedbackModal({ force: true })}
+              style={{
+                backgroundColor: '#FFFBEB',
+                borderRadius: 16,
+                padding: 14,
+                marginBottom: 14,
+                borderWidth: 1,
+                borderColor: '#FDE68A',
+                borderLeftWidth: 4,
+                borderLeftColor: '#D97706',
+                flexDirection: 'row',
+                alignItems: 'center',
+              }}
+            >
+              <View style={{ flex: 1, marginRight: 10 }}>
+                <Text style={{ fontWeight: '800', color: '#92400E', fontSize: 13.5, marginBottom: 2 }}>
+                  💬 {pendingCount === 1
+                    ? 'Você tem 1 contato aguardando confirmação'
+                    : `Você tem ${pendingCount} contatos aguardando confirmação`}
+                </Text>
+                <Text style={{ color: '#78350F', fontSize: 12, lineHeight: 16 }}>
+                  Responda em segundos para melhorar suas indicações e métricas.
+                </Text>
+              </View>
+              <View
+                style={{
+                  backgroundColor: '#1B4332',
+                  paddingHorizontal: 12,
+                  paddingVertical: 8,
+                  borderRadius: 999,
+                }}
+              >
+                <Text style={{ color: '#FFEE8C', fontWeight: '700', fontSize: 12 }}>
+                  Responder →
+                </Text>
+              </View>
+            </TouchableOpacity>
+          );
+        })()}
 
         {/* GRID DE KPIS (kpi-grid) */}
         <View style={styles.kpiGrid}>
@@ -541,11 +606,23 @@ export default function HistoricoContatosScreen() {
               </View>
             ) : selectedLog ? (
               <View style={styles.modalOptionsContainer}>
+                {/* 0. Cenário: Outro Psicólogo */}
+                {selectedLog.dealClosed === 'colleague_inquiry' && (
+                  <TouchableOpacity
+                    activeOpacity={0.75}
+                    onPress={() => handleUpdateStatus(true, 'talking')}
+                    style={styles.modalOptionBtn}
+                  >
+                    <Text style={styles.modalOptionBtnText}>💬 Na verdade, era um paciente</Text>
+                  </TouchableOpacity>
+                )}
+
                 {/* 1. Cenário: Paciente Fantasma */}
-                {(!selectedLog.contactReceived ||
-                  selectedLog.dealClosed === 'no_contact' ||
-                  selectedLog.dealClosed === 'wpp_issue' ||
-                  selectedLog.dealClosed === 'unknown') && (
+                {selectedLog.dealClosed !== 'colleague_inquiry' &&
+                  (!selectedLog.contactReceived ||
+                    selectedLog.dealClosed === 'no_contact' ||
+                    selectedLog.dealClosed === 'wpp_issue' ||
+                    selectedLog.dealClosed === 'unknown') && (
                   <TouchableOpacity
                     activeOpacity={0.75}
                     onPress={() => handleUpdateStatus(true, 'talking')}
@@ -617,6 +694,18 @@ export default function HistoricoContatosScreen() {
                       </View>
                     )}
                   </>
+                )}
+
+                {selectedLog.dealClosed !== 'colleague_inquiry' && !showReasonStep && (
+                  <TouchableOpacity
+                    activeOpacity={0.75}
+                    onPress={() => handleUpdateStatus(false, 'colleague_inquiry')}
+                    style={[styles.modalOptionBtn, { backgroundColor: '#EEF2FF', borderColor: '#C7D2FE' }]}
+                  >
+                    <Text style={[styles.modalOptionBtnText, { color: '#3730A3' }]}>
+                      🩺 Era outro psicólogo (dúvida sobre a Yelo)
+                    </Text>
+                  </TouchableOpacity>
                 )}
               </View>
             ) : null}
@@ -857,6 +946,12 @@ const styles = StyleSheet.create({
   },
   badgeTextFantasma: {
     color: '#475569',
+  },
+  badgeColega: {
+    backgroundColor: '#EEF2FF',
+  },
+  badgeTextColega: {
+    color: '#4338CA',
   },
 
   // Paginação

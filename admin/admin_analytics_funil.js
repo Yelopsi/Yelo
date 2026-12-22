@@ -826,7 +826,8 @@ window.initializePage = function () {
 
                 // Mapeia fechou granularmente
                 let fechou = 'Pendente';
-                if (l.dealClosed === 'yes' || l.dealClosed === 'started') fechou = 'Sim';
+                if (l.dealClosed === 'colleague_inquiry') fechou = 'Outro Psicólogo (Dúvida sobre a Yelo)';
+                else if (l.dealClosed === 'yes' || l.dealClosed === 'started') fechou = 'Sim';
                 else if (l.dealClosed === 'no' || l.dealClosed === 'not_started' || l.dealClosed === 'ghosted' || (l.dealClosed && l.dealClosed.startsWith('not_started_'))) {
                     if (l.dealClosed === 'not_started_price') fechou = 'Não (Motivo: Valor)';
                     else if (l.dealClosed === 'not_started_schedule') fechou = 'Não (Motivo: Horário)';
@@ -1085,7 +1086,10 @@ window.initializePage = function () {
 
                 if (f.feedbackGiven) {
                     status = '<span class="status status-ativo" style="background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; font-size: 0.75rem;">Respondido</span>';
-                    if (f.contactReceived) {
+                    if (f.dealClosed === 'colleague_inquiry') {
+                        contato = '<span class="status status-neutro" style="background: #eef2ff; color: #4338ca; border: 1px solid #c7d2fe; font-size: 0.75rem;">🩺 Outro Psi</span>';
+                        fechou = '<span class="status status-neutro" style="background: #eef2ff; color: #4338ca; border: 1px solid #c7d2fe; font-size: 0.75rem;">Dúvida sobre a Yelo</span>';
+                    } else if (f.contactReceived) {
                         contato = '<span class="status status-ativo" style="background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; font-size: 0.75rem;">✅ Sim</span>';
                         if (f.dealClosed === 'yes' || f.dealClosed === 'started') fechou = '<span class="status status-ativo" style="background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; font-size: 0.75rem;">✅ Iniciou</span>';
                         else if (f.dealClosed === 'talking') fechou = '<span class="status status-pendente" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a; font-size: 0.75rem;">🤝 Em negociação</span>';
@@ -1222,24 +1226,28 @@ window.initializePage = function () {
         };
         const prevDiscardedProCount = typeof proMeta.prevDiscardedProCount === 'number' ? proMeta.prevDiscardedProCount : null;
 
-        // Tabela exibe pacientes + cliques de psicólogos (destacados), mas todos os KPIs gerais usam APENAS patientFeedbacks
+        // Tabela exibe pacientes + cliques de psicólogos (destacados), mas todos os KPIs gerais excluem testes descartados e dúvidas de colegas
         window.wppDataState.allFeedbacks = [...patientFeedbacks, ...discardedProClicks];
+        const patientKpiFeedbacks = patientFeedbacks.filter(f => f.dealClosed !== 'colleague_inquiry');
+        const prevPatientKpiFeedbacks = Array.isArray(prevFeedbacks)
+            ? prevFeedbacks.filter(f => !f.isDiscardedProClick && f.dealClosed !== 'colleague_inquiry')
+            : null;
 
         const days = Math.max(1, parseInt(daysCount) || 30);
         const effectiveDays = Math.max(1 / 24, parseFloat(daysExact) || days);
 
         // --- DADOS ATUAIS (APENAS PACIENTES) ---
-        const total = patientFeedbacks.length;
+        const total = patientKpiFeedbacks.length;
         const mediaDia = (total / effectiveDays).toFixed(1);
 
-        const respondidos = patientFeedbacks.filter(f => f.feedbackGiven).length;
+        const respondidos = patientKpiFeedbacks.filter(f => f.feedbackGiven).length;
         const taxaResposta = total > 0 ? ((respondidos / total) * 100).toFixed(1) : 0;
         const taxaNaoResposta = total > 0 ? (100 - parseFloat(taxaResposta)).toFixed(1) : 0;
 
         // Janela madura (>= 48h): evita atribuir ao atendimento cliques recentes que ainda nem venceram o prazo de cobrança
         const cutoff48h = Date.now() - 48 * 60 * 60 * 1000;
-        const matureFeedbacks = patientFeedbacks.filter(f => f.createdAt && new Date(f.createdAt).getTime() <= cutoff48h);
-        const pendingRecent48h = patientFeedbacks.filter(f => !f.feedbackGiven && f.createdAt && new Date(f.createdAt).getTime() > cutoff48h).length;
+        const matureFeedbacks = patientKpiFeedbacks.filter(f => f.createdAt && new Date(f.createdAt).getTime() <= cutoff48h);
+        const pendingRecent48h = patientKpiFeedbacks.filter(f => !f.feedbackGiven && f.createdAt && new Date(f.createdAt).getTime() > cutoff48h).length;
         const matureRespondidos = matureFeedbacks.filter(f => f.feedbackGiven).length;
         const matureRespPct = matureFeedbacks.length > 0 ? ((matureRespondidos / matureFeedbacks.length) * 100).toFixed(1) : null;
 
@@ -1252,20 +1260,20 @@ window.initializePage = function () {
             f.dealClosed === 'not_started_other'
         );
 
-        const recebidas = patientFeedbacks.filter(f => f.feedbackGiven && f.contactReceived).length;
-        const fechados = patientFeedbacks.filter(f => f.feedbackGiven && f.contactReceived && (f.dealClosed === 'yes' || f.dealClosed === 'started')).length;
-        const negociacao = patientFeedbacks.filter(f => f.feedbackGiven && f.contactReceived && f.dealClosed === 'talking').length;
-        const perdidos = patientFeedbacks.filter(isLostDeal).length;
+        const recebidas = patientKpiFeedbacks.filter(f => f.feedbackGiven && f.contactReceived).length;
+        const fechados = patientKpiFeedbacks.filter(f => f.feedbackGiven && f.contactReceived && (f.dealClosed === 'yes' || f.dealClosed === 'started')).length;
+        const negociacao = patientKpiFeedbacks.filter(f => f.feedbackGiven && f.contactReceived && f.dealClosed === 'talking').length;
+        const perdidos = patientKpiFeedbacks.filter(isLostDeal).length;
 
-        const fantasmas = patientFeedbacks.filter(f => f.feedbackGiven && !f.contactReceived).length;
+        const fantasmas = patientKpiFeedbacks.filter(f => f.feedbackGiven && !f.contactReceived).length;
         const totalValidados = recebidas + fantasmas;
         const taxaContato = totalValidados > 0 ? ((recebidas / totalValidados) * 100).toFixed(1) : 0;
         const taxaFechamento = recebidas > 0 ? ((fechados / recebidas) * 100).toFixed(1) : 0;
         const taxaNaoFechamento = recebidas > 0 ? ((perdidos / recebidas) * 100).toFixed(1) : 0;
 
         // --- DADOS ANTERIORES (COMPARAÇÃO) ---
-        const hasPrev = Array.isArray(prevFeedbacks);
-        const prevTotal = hasPrev ? prevFeedbacks.length : null;
+        const hasPrev = Array.isArray(prevPatientKpiFeedbacks);
+        const prevTotal = hasPrev ? prevPatientKpiFeedbacks.length : null;
         const prevMediaDia = hasPrev ? (prevTotal / effectiveDays).toFixed(1) : null;
 
         const prevRespondidos = hasPrev ? prevFeedbacks.filter(f => f.feedbackGiven).length : 0;

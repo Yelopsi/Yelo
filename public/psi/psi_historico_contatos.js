@@ -28,11 +28,12 @@ window.calculateKPIs = function(logs) {
     const kpiFechados = document.getElementById('kpi-fechados');
     const kpiConversao = document.getElementById('kpi-conversao');
     
-    let totalCliques = logs.length;
+    const patientLogs = logs.filter(log => log.dealClosed !== 'colleague_inquiry');
+    let totalCliques = patientLogs.length;
     let mensagensRecebidas = 0;
     let negociosFechados = 0;
 
-    logs.forEach(log => {
+    patientLogs.forEach(log => {
         if (log.contactReceived === true) mensagensRecebidas++;
         if (log.dealClosed === 'yes' || log.dealClosed === 'started') negociosFechados++;
     });
@@ -90,7 +91,10 @@ window.renderHistoryPage = function(page) {
         let badgeText = 'Pendente de Feedback';
 
         if (log.feedbackGiven) {
-            if (log.dealClosed === 'yes' || log.dealClosed === 'started') {
+            if (log.dealClosed === 'colleague_inquiry') {
+                badgeClass = 'colega';
+                badgeText = '🩺 Outro Psicólogo (Yelo)';
+            } else if (log.dealClosed === 'yes' || log.dealClosed === 'started') {
                 badgeClass = 'fechado';
                 badgeText = '✅ Fechou Negócio';
             } else if (log.dealClosed === 'talking') {
@@ -157,9 +161,14 @@ window.abrirModalStatus = function(id, contact_received, deal_closed) {
     const container = document.getElementById('yelo-modal-options-container');
     container.innerHTML = '';
 
-    const isFantasma = (!contact_received || deal_closed === 'no_contact' || deal_closed === 'wpp_issue' || deal_closed === 'unknown');
+    const isColleague = (deal_closed === 'colleague_inquiry');
+    const isFantasma = !isColleague && (!contact_received || deal_closed === 'no_contact' || deal_closed === 'wpp_issue' || deal_closed === 'unknown');
     const isNaoFechou = (deal_closed === 'not_started' || deal_closed === 'ghosted' || deal_closed === 'no' || (deal_closed && deal_closed.startsWith('not_started_')));
     const isTalking = (deal_closed === 'talking');
+
+    if (isColleague) {
+        container.innerHTML += `<button class="yelo-modal-btn" onclick="window.updateStatus('${id}', true, 'talking')">💬 Na verdade, era um paciente</button>`;
+    }
 
     if (isFantasma) {
         container.innerHTML += `<button class="yelo-modal-btn" onclick="window.updateStatus('${id}', true, 'talking')">💬 Retornou o contato!</button>`;
@@ -181,6 +190,10 @@ window.abrirModalStatus = function(id, contact_received, deal_closed) {
                 <button class="yelo-modal-btn" onclick="window.updateStatus('${id}', true, 'not_started_other')">🤷‍♂️ Outro motivo</button>
             </div>
         `;
+    }
+
+    if (!isColleague) {
+        container.innerHTML += `<button class="yelo-modal-btn" style="background:#eef2ff; border-color:#c7d2fe; color:#3730a3;" onclick="window.updateStatus('${id}', false, 'colleague_inquiry')">🩺 Era outro psicólogo (dúvida sobre a Yelo)</button>`;
     }
 
     window.showHistoricoStep3 = function(logId) {

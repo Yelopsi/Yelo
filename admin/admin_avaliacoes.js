@@ -2,6 +2,15 @@ window.initializePage = async function() {
     const API_BASE_URL = (typeof window.API_BASE_URL !== 'undefined') ? window.API_BASE_URL : 'http://localhost:3001';
     const token = localStorage.getItem('Yelo_token_admin') === 'cookie_auth_active' ? 'cookie_auth_active' : localStorage.getItem('Yelo_token');
 
+    function escapeHtml(value) {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
     let allReviews = [];
     let allUxReviews = [];
 
@@ -68,22 +77,13 @@ window.initializePage = async function() {
         const uxTotalEl = document.getElementById('ux-total');
         const uxMediaEl = document.getElementById('ux-media');
 
-        // FÓRMULA ORGÂNICA (Crescimento de avaliações conforme uptime)
-        // A mesma lógica da Home: (Base Date: 2025-01-01) 1200 + (3 * dias)
-        const baseDate = new Date('2025-01-01');
-        const diasLancamento = Math.max(0, Math.floor((new Date() - baseDate) / (1000 * 60 * 60 * 24)));
-        const totalOrganico = 1200 + (diasLancamento * 3);
+        const trueTotal = stats && stats.total ? parseInt(stats.total, 10) : 0;
+        if (uxTotalEl) uxTotalEl.textContent = trueTotal.toLocaleString('pt-BR');
 
-        const trueTotal = stats && stats.total ? parseInt(stats.total) : 0;
-        const totalRealMaisOrganico = totalOrganico + trueTotal;
-
-        if (uxTotalEl) uxTotalEl.textContent = totalRealMaisOrganico.toLocaleString();
-        
-        // A média a gente simula próximo do que for a média real. Como é inicio, vamos deixar 4.9 se não tiver avaliações.
-        let mediaDisplay = '4.9';
-        if (stats && stats.media) {
-            mediaDisplay = parseFloat(stats.media).toFixed(1);
-        }
+        const mediaDisplay =
+            trueTotal > 0 && stats && stats.media !== undefined && stats.media !== null
+                ? parseFloat(stats.media).toFixed(1)
+                : '0.0';
         if (uxMediaEl) uxMediaEl.textContent = mediaDisplay;
     }
 
@@ -97,13 +97,16 @@ window.initializePage = async function() {
         }
 
         uxTbody.innerHTML = reviews.map(r => {
+            const ratingVal = Math.max(0, Math.min(5, Math.round(Number(r.rating || 0))));
             const dataRow = r.createdAt ? new Date(r.createdAt).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
-            const starsHtml = '⭐'.repeat(r.rating || 0) + '<span style="color:#e2e8f0;">' + '⭐'.repeat(5 - (r.rating || 0)) + '</span>';
-            const feedbackText = r.feedback ? `"${r.feedback}"` : '<em style="color:#aaa;">Sem comentário</em>';
+            const starsHtml = '⭐'.repeat(ratingVal) + '<span style="color:#e2e8f0;">' + '⭐'.repeat(5 - ratingVal) + '</span>';
+            const feedbackText = r.feedback && String(r.feedback).trim()
+                ? `"${escapeHtml(r.feedback)}"`
+                : '<em style="color:#aaa;">Sem comentário</em>';
             
             return `<tr>
                 <td data-label="Data" style="color: #666; font-size: 0.9rem; white-space: nowrap;">${dataRow}</td>
-                <td data-label="Nota" style="text-align: center; font-size: 1.1rem;" title="Nota ${r.rating}">${starsHtml}</td>
+                <td data-label="Nota" style="text-align: center; font-size: 1.1rem;" title="Nota ${ratingVal}">${starsHtml}</td>
                 <td data-label="Comentário" style="max-width: 400px; white-space: normal; overflow-wrap: break-word; color: #333;">${feedbackText}</td>
             </tr>`;
         }).join('');
@@ -116,13 +119,13 @@ window.initializePage = async function() {
 
         if (!reviews || !Array.isArray(reviews)) reviews = [];
 
-        if (totalEl) totalEl.textContent = reviews.length;
+        if (totalEl) totalEl.textContent = reviews.length.toLocaleString('pt-BR');
         if (mediaEl) {
             if (reviews.length > 0) {
-                const sum = reviews.reduce((acc, r) => acc + (r.rating || 0), 0);
+                const sum = reviews.reduce((acc, r) => acc + Number(r.rating || 0), 0);
                 mediaEl.textContent = (sum / reviews.length).toFixed(1);
             } else {
-                mediaEl.textContent = '--';
+                mediaEl.textContent = '0.0';
             }
         }
 
@@ -134,11 +137,14 @@ window.initializePage = async function() {
         }
 
         perfisTbody.innerHTML = reviews.map(r => {
+            const ratingVal = Math.max(0, Math.min(5, Math.round(Number(r.rating || 0))));
             const dataRow = r.createdAt ? new Date(r.createdAt).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '-';
-            const starsHtml = '⭐'.repeat(r.rating || 0) + '<span style="color:#e2e8f0;">' + '⭐'.repeat(5 - (r.rating || 0)) + '</span>';
-            const psiName = r.psychologist && r.psychologist.nome ? r.psychologist.nome : 'Desconhecido';
-            const patName = r.patient && r.patient.nome ? r.patient.nome : 'Anônimo';
-            const comment = r.comment ? `"${r.comment}"` : '<em style="color:#aaa;">Sem comentário</em>';
+            const starsHtml = '⭐'.repeat(ratingVal) + '<span style="color:#e2e8f0;">' + '⭐'.repeat(5 - ratingVal) + '</span>';
+            const psiName = (r.psychologist && r.psychologist.nome) || (r.Psychologist && r.Psychologist.nome) || 'Desconhecido';
+            const patName = (r.patient && r.patient.nome) || (r.Patient && r.Patient.nome) || 'Anônimo';
+            const comment = r.comment && String(r.comment).trim()
+                ? `"${escapeHtml(r.comment)}"`
+                : '<em style="color:#aaa;">Sem comentário</em>';
             
             let statusHtml = '';
             if (r.status === 'pending') statusHtml = '<span style="background: #fef08a; color: #854d0e; padding: 4px 8px; border-radius: 12px; font-size: 0.8rem;">Pendente</span>';
@@ -147,9 +153,9 @@ window.initializePage = async function() {
 
             return `<tr>
                 <td data-label="Data" style="color: #666; font-size: 0.9rem; white-space: nowrap;">${dataRow}</td>
-                <td data-label="Paciente"><strong>${patName}</strong></td>
-                <td data-label="Psicólogo" style="color: var(--verde-escuro); font-weight: 500;">${psiName}</td>
-                <td data-label="Nota" style="text-align: center; font-size: 1.1rem;" title="Nota ${r.rating}">${starsHtml}</td>
+                <td data-label="Paciente"><strong>${escapeHtml(patName)}</strong></td>
+                <td data-label="Psicólogo" style="color: var(--verde-escuro); font-weight: 500;">${escapeHtml(psiName)}</td>
+                <td data-label="Nota" style="text-align: center; font-size: 1.1rem;" title="Nota ${ratingVal}">${starsHtml}</td>
                 <td data-label="Comentário" style="max-width: 300px; white-space: normal; overflow-wrap: break-word;">${comment}</td>
                 <td data-label="Status" style="text-align: center;">${statusHtml}</td>
                 <td data-label="Ações" style="text-align: center;">
@@ -168,8 +174,8 @@ window.initializePage = async function() {
         }
 
         const total = data.length;
-        const sum = data.reduce((acc, curr) => acc + curr.rating, 0);
-        const aprovados = data.filter(r => r.isTestimonial).length;
+        const sum = data.reduce((acc, curr) => acc + Number(curr.rating || 0), 0);
+        const aprovados = data.filter(r => Boolean(r.isTestimonial)).length;
 
         if (totalEl) totalEl.textContent = total;
         if (mediaEl) mediaEl.textContent = (sum / total).toFixed(1);
@@ -197,16 +203,16 @@ window.initializePage = async function() {
             tr.innerHTML = `
                 <td data-label="Psicólogo">
                     <div style="display:flex; align-items:center; gap:10px;">
-                        <img src="${review.psychologistPhoto || 'https://placehold.co/40x40/1B4332/FFFFFF?text=Psi'}" alt="Avatar" style="width:30px; height:30px; border-radius:50%; object-fit:cover;">
+                        <img src="${escapeHtml(review.psychologistPhoto || 'https://placehold.co/40x40/1B4332/FFFFFF?text=Psi')}" alt="Avatar" style="width:30px; height:30px; border-radius:50%; object-fit:cover;">
                         <div style="display:flex; flex-direction:column;">
-                            <strong style="color:var(--verde-escuro);">${review.psychologistName || 'Usuário Removido'}</strong>
-                            <span style="font-size:0.75rem; color:#666;">${review.psychologistEmail || ''}</span>
+                            <strong style="color:var(--verde-escuro);">${escapeHtml(review.psychologistName || 'Usuário Removido')}</strong>
+                            <span style="font-size:0.75rem; color:#666;">${escapeHtml(review.psychologistEmail || '')}</span>
                         </div>
                     </div>
                 </td>
-                <td data-label="Nota"><span style="font-size:1.1rem;" title="${review.rating} Estrelas">${estrelas}</span></td>
+                <td data-label="Nota"><span style="font-size:1.1rem;" title="${Number(review.rating || 0)} Estrelas">${estrelas}</span></td>
                 <td data-label="Comentário" style="max-width:300px; white-space:normal; overflow-wrap:break-word;">
-                    ${review.comment ? `"${review.comment}"` : '<em style="color:#aaa;">Sem comentário</em>'}
+                    ${review.comment ? `"${escapeHtml(review.comment)}"` : '<em style="color:#aaa;">Sem comentário</em>'}
                 </td>
                 <td data-label="Data">${dataFormatada}</td>
                 <td data-label="Prova Social">
@@ -275,10 +281,10 @@ window.initializePage = async function() {
     };
 
     function applyFilters() {
-        const nota = filtroNota.value;
-        const status = filtroDepoimento.value;
+        const nota = filtroNota ? filtroNota.value : '';
+        const status = filtroDepoimento ? filtroDepoimento.value : '';
         
-        let filtered = allReviews.filter(r => (!nota || r.rating.toString() === nota) && (!status || r.isTestimonial.toString() === status));
+        let filtered = allReviews.filter(r => (!nota || String(r.rating ?? '') === nota) && (!status || Boolean(r.isTestimonial).toString() === status));
         renderTable(filtered);
     }
 

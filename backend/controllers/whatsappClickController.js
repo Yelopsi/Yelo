@@ -121,7 +121,8 @@ exports.submitFeedback = async (req, res) => {
         }
 
         // Salva as respostas vindas do frontend e marca como respondido
-        clickLog.contactReceived = contact_received;
+        const normalizedContactReceived = deal_closed === 'colleague_inquiry' ? false : contact_received;
+        clickLog.contactReceived = normalizedContactReceived;
         clickLog.dealClosed = deal_closed;
         clickLog.feedbackGiven = true;
         if (deal_closed === 'started' && !clickLog.therapyStartedReportedAt) {
@@ -223,7 +224,8 @@ exports.submitPublicFeedback = async (req, res) => {
             return res.status(404).json({ error: 'Feedback não encontrado ou link inválido.' });
         }
 
-        clickLog.contactReceived = contact_received;
+        const normalizedContactReceived = deal_closed === 'colleague_inquiry' ? false : contact_received;
+        clickLog.contactReceived = normalizedContactReceived;
         clickLog.dealClosed = deal_closed;
         clickLog.feedbackGiven = true;
         if (deal_closed === 'started' && !clickLog.therapyStartedReportedAt) {

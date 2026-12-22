@@ -101,7 +101,16 @@ export default function FaleComAYeloScreen() {
 
           {/* FAQ */}
           <View className="px-6 mb-8">
-            <Text className="font-title text-[20px] text-[#1B4332] text-center mb-5 border-b border-[#eee] pb-4">Dúvidas Frequentes</Text>
+            <Text className="font-title text-[20px] text-[#1B4332] text-center mb-3">Dúvidas Frequentes</Text>
+            <TouchableOpacity
+              onPress={() => router.navigate('/(tabs)/faq')}
+              activeOpacity={0.8}
+              className="self-center bg-[#f0fdf4] border border-[#bbf7d0] px-4 py-2 rounded-full mb-5"
+            >
+              <Text className="font-sans font-bold text-[#166534] text-[13px]">
+                Explorar Central de Ajuda completa (FAQ) →
+              </Text>
+            </TouchableOpacity>
 
             {faqs.map((faq, index) => (
               <View key={index} className="bg-white border border-[#f0f0f0] rounded-[12px] mb-3 overflow-hidden shadow-[0_4px_20px_rgba(0,0,0,0.03)]">

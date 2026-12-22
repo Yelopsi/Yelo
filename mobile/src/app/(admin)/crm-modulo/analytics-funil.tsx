@@ -461,19 +461,20 @@ export default function AdminAnalyticsFunilScreen() {
   const prevAbandonosCount = Math.max(0, prevIniciaram - prevCompletaram - prevDesqualificados);
   const prevTaxaDesistencia = prevIniciaram > 0 ? ((prevAbandonosCount / prevIniciaram) * 100).toFixed(1) : null;
 
-  // --- DADOS ATUAIS (CONVERSÕES PLG - APENAS PACIENTES REAIS) ---
-  const totalWppClicks = patientWppData.length;
+  // --- DADOS ATUAIS (CONVERSÕES PLG - APENAS PACIENTES REAIS, EXCLUINDO DÚVIDAS DE COLEGAS) ---
+  const patientKpiWppData = patientWppData.filter((f) => f.dealClosed !== 'colleague_inquiry');
+  const totalWppClicks = patientKpiWppData.length;
   const effectiveWppDays = wppDaysExact && wppDaysExact > 0 ? wppDaysExact : wppDays;
   const wppMediaDia = effectiveWppDays > 0 ? (totalWppClicks / effectiveWppDays).toFixed(1) : '0.0';
 
-  const feedbacksRespondidos = patientWppData.filter((f) => f.feedbackGiven);
+  const feedbacksRespondidos = patientKpiWppData.filter((f) => f.feedbackGiven);
   const totalRespondidos = feedbacksRespondidos.length;
   const taxaRespostaPsi = totalWppClicks > 0 ? ((totalRespondidos / totalWppClicks) * 100).toFixed(1) : '0.0';
   const taxaNaoResposta = totalWppClicks > 0 ? (100 - parseFloat(taxaRespostaPsi)).toFixed(1) : '0.0';
 
   const cutoff48h = Date.now() - 48 * 60 * 60 * 1000;
-  const matureWpp = patientWppData.filter((f) => f.createdAt && new Date(f.createdAt).getTime() <= cutoff48h);
-  const pendingRecent48h = patientWppData.filter((f) => !f.feedbackGiven && f.createdAt && new Date(f.createdAt).getTime() > cutoff48h).length;
+  const matureWpp = patientKpiWppData.filter((f) => f.createdAt && new Date(f.createdAt).getTime() <= cutoff48h);
+  const pendingRecent48h = patientKpiWppData.filter((f) => !f.feedbackGiven && f.createdAt && new Date(f.createdAt).getTime() > cutoff48h).length;
   const matureRespPct = matureWpp.length > 0 ? ((matureWpp.filter((f) => f.feedbackGiven).length / matureWpp.length) * 100).toFixed(1) : null;
 
   const contatosRealizados = feedbacksRespondidos.filter((f) => f.contactReceived === true).length;
@@ -503,7 +504,9 @@ export default function AdminAnalyticsFunilScreen() {
 
   // --- DADOS ANTERIORES (COMPARAÇÃO PLG - APENAS PACIENTES REAIS) ---
   const hasPrevWpp = Array.isArray(prevWppData);
-  const prevPatientFeedbacks = hasPrevWpp ? prevWppData.filter((f: any) => !f.isDiscardedProClick) : [];
+  const prevPatientFeedbacks = hasPrevWpp
+    ? prevWppData.filter((f: any) => !f.isDiscardedProClick && f.dealClosed !== 'colleague_inquiry')
+    : [];
   const prevTotalWppClicks = hasPrevWpp ? prevPatientFeedbacks.length : null;
   const prevWppMediaDia = (hasPrevWpp && effectiveWppDays > 0) ? (prevPatientFeedbacks.length / effectiveWppDays).toFixed(1) : null;
 
@@ -1661,9 +1664,10 @@ export default function AdminAnalyticsFunilScreen() {
                     const psiName = item.psychologist?.nome || 'Psicólogo';
                     const leadName = item.guestName || 'Paciente Anônimo';
                     const dataStr = new Date(item.createdAt).toLocaleDateString('pt-BR');
-                    const fechou = item.dealClosed === 'yes' || item.dealClosed === 'started';
-                    const negociando = item.dealClosed === 'talking';
-                    const naoFechou = item.dealClosed && item.dealClosed !== 'pending' && !fechou && !negociando;
+                    const isColleague = item.dealClosed === 'colleague_inquiry';
+                    const fechou = !isColleague && (item.dealClosed === 'yes' || item.dealClosed === 'started');
+                    const negociando = !isColleague && item.dealClosed === 'talking';
+                    const naoFechou = !isColleague && item.dealClosed && item.dealClosed !== 'pending' && !fechou && !negociando;
 
                     return (
                       <View
@@ -1779,12 +1783,40 @@ export default function AdminAnalyticsFunilScreen() {
                           </View>
                         </View>
 
+                        {isColleague ? (
+                          <View
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              gap: 6,
+                              backgroundColor: '#eef2ff',
+                              paddingHorizontal: 9,
+                              paddingVertical: 3,
+                              borderRadius: 999,
+                              alignSelf: 'flex-start',
+                              marginBottom: 8,
+                              borderWidth: 1,
+                              borderColor: '#c7d2fe',
+                            }}
+                          >
+                            <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 9.5, color: '#4338ca' }}>
+                              🩺 OUTRO PSICÓLOGO (DÚVIDA SOBRE A YELO)
+                            </Text>
+                          </View>
+                        ) : null}
+
                         <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 3 }}>
                           <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 11, color: '#64748b' }}>Recebeu Mensagem?</Text>
                           {isDiscarded ? (
                             <View style={{ backgroundColor: '#e0e7ff', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, borderWidth: 1, borderColor: '#c7d2fe' }}>
                               <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 10, color: '#4338ca' }}>
                                 🧪 Teste (Descartado)
+                              </Text>
+                            </View>
+                          ) : isColleague ? (
+                            <View style={{ backgroundColor: '#eef2ff', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, borderWidth: 1, borderColor: '#c7d2fe' }}>
+                              <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 10, color: '#4338ca' }}>
+                                🩺 Outro Psi
                               </Text>
                             </View>
                           ) : (
@@ -1796,9 +1828,9 @@ export default function AdminAnalyticsFunilScreen() {
 
                         <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 3 }}>
                           <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 11, color: '#64748b' }}>Fechou Negócio?</Text>
-                          {isDiscarded ? (
+                          {isDiscarded || isColleague ? (
                             <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 11, color: '#6366f1' }}>
-                              Não contabilizado
+                              {isColleague ? 'Dúvida sobre a Yelo' : 'Não contabilizado'}
                             </Text>
                           ) : (
                             <View style={{

@@ -636,36 +636,103 @@ exports.deleteForumPost = adminCommunityController.deleteForumPost;
 exports.getExitSurveys = async (req, res) => {
     try {
         const { motivo, nota, startDate, endDate } = req.query;
-        const whereClause = {};
+        let whereSql = 'WHERE 1=1';
+        const replacements = {};
 
-        if (motivo) whereClause.motivo = motivo;
-        if (nota) whereClause.avaliacao = parseInt(nota, 10);
-        
-        if (startDate || endDate) {
-            whereClause.createdAt = {};
-            if (startDate) whereClause.createdAt[Op.gte] = new Date(startDate);
-            if (endDate) {
-                const end = new Date(endDate);
-                end.setHours(23, 59, 59, 999);
-                whereClause.createdAt[Op.lte] = end;
+        const motivoGroups = {
+            financeiro: ['financeiro', 'custo'],
+            custo: ['financeiro', 'custo'],
+            demanda: ['demanda', 'pouco_retorno'],
+            pouco_retorno: ['demanda', 'pouco_retorno'],
+            'baixa demanda': ['demanda', 'pouco_retorno'],
+            plataforma: ['plataforma', 'plataforma_dificil'],
+            plataforma_dificil: ['plataforma', 'plataforma_dificil'],
+            suporte: ['suporte'],
+            pausa: ['pausa'],
+            migracao: ['migracao'],
+            outro: ['outro']
+        };
+
+        if (motivo && String(motivo).trim()) {
+            const normalized = String(motivo).trim().toLowerCase();
+            if (motivoGroups[normalized]) {
+                whereSql += ' AND LOWER(e.motivo) IN (:motivos)';
+                replacements.motivos = motivoGroups[normalized];
+            } else {
+                whereSql += ' AND e.motivo ILIKE :motivoLike';
+                replacements.motivoLike = `%${String(motivo).trim()}%`;
             }
         }
 
-        const surveys = await db.ExitSurvey.findAll({
-            where: whereClause,
-            order: [['createdAt', 'DESC']]
+        if (nota !== undefined && nota !== null && String(nota).trim() !== '') {
+            const notaInt = parseInt(nota, 10);
+            if (Number.isInteger(notaInt) && notaInt >= 1 && notaInt <= 5) {
+                whereSql += ' AND e.avaliacao = :nota';
+                replacements.nota = notaInt;
+            }
+        }
+
+        if (startDate && String(startDate).trim()) {
+            whereSql += ' AND e."createdAt" >= :startDate';
+            replacements.startDate = String(startDate).trim();
+        }
+
+        if (endDate && String(endDate).trim()) {
+            whereSql += ' AND e."createdAt" <= :endDate';
+            replacements.endDate = `${String(endDate).trim()}T23:59:59.999Z`;
+        }
+
+        const [rows] = await db.sequelize.query(
+            `SELECT
+                e.id,
+                e."psychologistId",
+                e.motivo,
+                e.avaliacao,
+                e.sugestao,
+                e."createdAt",
+                p.nome AS "psychologistName",
+                p.telefone AS "psychologistPhone"
+             FROM "ExitSurveys" e
+             LEFT JOIN "Psychologists" p ON p.id = e."psychologistId"
+             ${whereSql}
+             ORDER BY e."createdAt" DESC`,
+            { replacements }
+        );
+
+        const total = rows.length;
+        const ratedRows = rows.filter(
+            (r) => r.avaliacao !== null && r.avaliacao !== undefined && Number(r.avaliacao) > 0
+        );
+        const ratedCount = ratedRows.length;
+        const media =
+            ratedCount > 0
+                ? Number((ratedRows.reduce((acc, r) => acc + Number(r.avaliacao), 0) / ratedCount).toFixed(1))
+                : null;
+
+        const canonicalReason = {
+            custo: 'financeiro',
+            pouco_retorno: 'demanda',
+            plataforma_dificil: 'plataforma'
+        };
+
+        const reasonCounts = {};
+        rows.forEach((r) => {
+            if (!r.motivo) return;
+            const raw = String(r.motivo).trim().toLowerCase();
+            const key = canonicalReason[raw] || raw;
+            reasonCounts[key] = (reasonCounts[key] || 0) + 1;
         });
 
-        const total = surveys.length;
-        const media = total > 0 ? (surveys.reduce((acc, curr) => acc + (curr.avaliacao || 0), 0) / total).toFixed(1) : 0;
-        
-        const reasonCounts = {};
-        surveys.forEach(s => { if (s.motivo) reasonCounts[s.motivo] = (reasonCounts[s.motivo] || 0) + 1; });
-        
-        let topReason = null; let maxCount = 0;
-        for (const [reason, count] of Object.entries(reasonCounts)) { if (count > maxCount) { maxCount = count; topReason = reason; } }
+        let topReason = null;
+        let maxCount = 0;
+        for (const [reason, count] of Object.entries(reasonCounts)) {
+            if (count > maxCount) {
+                maxCount = count;
+                topReason = reason;
+            }
+        }
 
-        res.json({ stats: { total, media, topReason }, list: surveys });
+        res.json({ stats: { total, ratedCount, media, topReason }, list: rows });
     } catch (error) {
         console.error('Erro ao buscar exit surveys:', error);
         res.status(500).json({ error: 'Erro interno' });
