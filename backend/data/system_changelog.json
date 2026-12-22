@@ -1,5 +1,40 @@
 [
   {
+    "id": "change-git-59b3bc76",
+    "date": "2026-12-22T18:26:03.000Z",
+    "commit": "59b3bc76",
+    "author": "Anderson",
+    "title": "Novo: Corrigir botão IA exclusivo do fundador com tom de colega e atualizar prompt v2.1 do Copilot (ai,copilot)",
+    "category": "CRM & Mensageria",
+    "badgeColor": "#8b5cf6",
+    "status": "Em Produção",
+    "summary": "corrigir botão IA exclusivo do fundador com tom de colega e atualizar prompt v2.1 do Copilot",
+    "description": "Commit registrado no repositório: \"feat(ai,copilot): corrigir botão IA exclusivo do fundador com tom de colega e atualizar prompt v2.1 do Copilot\". Arquivos modificados: backend/.data/system_changelog.json, backend/controllers/forumController.js, backend/data/system_changelog.json, backend/services/adminCopilotService.js, backend/services/copilotOutputGuard.js (+8 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #59b3bc76"
+    },
+    "after": {
+      "nova_versao": "corrigir botão IA exclusivo do fundador com tom de colega e atualizar prompt v2.1 do Copilot"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/controllers/forumController.js",
+      "backend/data/system_changelog.json",
+      "backend/services/adminCopilotService.js",
+      "backend/services/copilotOutputGuard.js",
+      "backend/services/copilotPromptBuilder.js",
+      "backend/utils/whatsappFormatter.js",
+      "mobile/src/app/(tabs)/forum.tsx",
+      "mobile/src/components/forum/ForumCommentThread.tsx",
+      "public/psi/psi_comunidade.js",
+      "public/psi/psi_forum.js",
+      "security/reports/gate_report.json",
+      "security/tests/copilot_phase0.test.js"
+    ]
+  },
+  {
     "id": "change-git-2bf74a4e",
     "date": "2026-12-22T17:45:16.000Z",
     "commit": "2bf74a4e",
