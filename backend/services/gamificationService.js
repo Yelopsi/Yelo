@@ -3,6 +3,48 @@ const { Op } = require('sequelize');
 
 const PIONEER_BADGE_LIMIT = 100;
 const PIONEER_PLATFORM_LIMIT = 500;
+const FOUNDER_FULL_JOURNEY_EMAIL = 'pix@yelopsi.com.br';
+const FOUNDER_MAX_XP = 15000;
+
+function isFounderFullJourneyProfile(psi) {
+    return String(psi?.email || '').trim().toLowerCase() === FOUNDER_FULL_JOURNEY_EMAIL;
+}
+
+function applyFounderFullJourneyOverrides(psi, progress = {}) {
+    if (!isFounderFullJourneyProfile(psi)) {
+        return {
+            xp: Number(psi?.xp || 0),
+            authority_level: psi?.authority_level || 'nivel_iniciante',
+            badges: psi?.badges || {},
+            gamificationProgress: progress
+        };
+    }
+    const mergedBadges = {
+        ...(psi?.badges && typeof psi.badges === 'object' ? psi.badges : {}),
+        semeador: 'ouro',
+        voz_ativa: 'ouro',
+        conselheiro: 'ouro',
+        autentico: true,
+        pioneiro: true
+    };
+    const blog = Math.max(Number(progress.blogPostCount ?? progress.semeador ?? 0), BADGE_THRESHOLDS.SEMEADOR.OURO);
+    const forum = Math.max(Number(progress.forumActivityCount ?? progress.vozAtiva ?? 0), BADGE_THRESHOLDS.VOZ_ATIVA.OURO);
+    const answers = Math.max(Number(progress.answerCount ?? progress.conselheiro ?? 0), BADGE_THRESHOLDS.CONSELHEIRO.OURO);
+    return {
+        xp: Math.max(FOUNDER_MAX_XP, Number(psi?.xp || 0)),
+        authority_level: 'nivel_mentor',
+        badges: mergedBadges,
+        gamificationProgress: {
+            ...progress,
+            blogPostCount: blog,
+            forumActivityCount: forum,
+            answerCount: answers,
+            semeador: blog,
+            vozAtiva: forum,
+            conselheiro: answers
+        }
+    };
+}
 
 // --- Helper para saber quanto falta para o próximo nível ---
 const getNextLevelXP = (currentXP) => { const next = LEVELS.find(l => l.min > currentXP); return next ? next.min : currentXP; };
@@ -214,6 +256,20 @@ async function calculateBadges(psychologistId) {
         if (isComplete) badges.autentico = true;
         else delete badges.autentico;
 
+        if (isFounderFullJourneyProfile(psi)) {
+            badges.semeador = 'ouro';
+            badges.voz_ativa = 'ouro';
+            badges.conselheiro = 'ouro';
+            badges.autentico = true;
+            badges.pioneiro = true;
+            await psi.update({
+                badges,
+                xp: Math.max(FOUNDER_MAX_XP, Number(psi.xp || 0)),
+                authority_level: 'nivel_mentor'
+            });
+            return badges;
+        }
+
         await psi.update({ badges });
         return badges;
     } catch (error) {
@@ -251,7 +307,7 @@ async function processAction(psychologistId, actionType, metadata = null) {
         await db.GamificationLog.create(logPayload);
         const psi = await db.Psychologist.findByPk(psychologistId);
         if (!psi) return null;
-        const newXP = (psi.xp || 0) + rule.points;
+        let newXP = (psi.xp || 0) + rule.points;
 
         let newLevel = psi.authority_level;
         for (let i = LEVELS.length - 1; i >= 0; i--) {
@@ -259,6 +315,11 @@ async function processAction(psychologistId, actionType, metadata = null) {
                 newLevel = LEVELS[i].slug;
                 break;
             }
+        }
+
+        if (isFounderFullJourneyProfile(psi)) {
+            newXP = Math.max(FOUNDER_MAX_XP, newXP);
+            newLevel = 'nivel_mentor';
         }
 
         await psi.update({ xp: newXP, authority_level: newLevel });
@@ -323,7 +384,7 @@ async function rollbackAction(psychologistId, actionType, itemId = null) {
             pointsDeducted = logToDestroy.points || rule.points;
             await logToDestroy.destroy();
             
-            const newXP = Math.max(0, (psi.xp || 0) - pointsDeducted);
+            let newXP = Math.max(0, (psi.xp || 0) - pointsDeducted);
             
             let newLevel = LEVELS[0].slug;
             for (let i = LEVELS.length - 1; i >= 0; i--) {
@@ -331,6 +392,11 @@ async function rollbackAction(psychologistId, actionType, itemId = null) {
                     newLevel = LEVELS[i].slug;
                     break;
                 }
+            }
+
+            if (isFounderFullJourneyProfile(psi)) {
+                newXP = Math.max(FOUNDER_MAX_XP, newXP);
+                newLevel = 'nivel_mentor';
             }
 
             await psi.update({ xp: newXP, authority_level: newLevel });
@@ -354,6 +420,8 @@ module.exports = {
     checkProfileCompletion,
     evaluateProfileCompleteness,
     calculateProfileCompletionScore,
+    isFounderFullJourneyProfile,
+    applyFounderFullJourneyOverrides,
     REQUIRED_PROFILE_ATTRIBUTES,
     getStartOfDayBRT,
     SCORING_RULES, // Exportados para uso externo (ex: Admin Panel)

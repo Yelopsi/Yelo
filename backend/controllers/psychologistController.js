@@ -241,7 +241,7 @@ exports.getAuthenticatedPsychologistProfile = async (req, res) => {
             clicks30d: realClicks30d
         };
 
-        responseData.gamificationProgress = {
+        const baseProgress = {
             blogPostCount, // Para Semeador
             forumActivityCount: forumPostCount + forumCommentCount, // Para Voz Ativa
             answerCount, // Para Conselheiro
@@ -251,11 +251,20 @@ exports.getAuthenticatedPsychologistProfile = async (req, res) => {
             vozAtiva: forumPostCount + forumCommentCount,
             conselheiro: answerCount
         };
+        const journeyOverride = gamificationService.applyFounderFullJourneyOverrides(psychologist, baseProgress);
+        responseData.xp = journeyOverride.xp;
+        responseData.authority_level = journeyOverride.authority_level;
+        responseData.badges = journeyOverride.badges;
+        responseData.gamificationProgress = journeyOverride.gamificationProgress;
+        if (gamificationService.isFounderFullJourneyProfile(psychologist)) {
+            responseData.isProfileComplete = true;
+            responseData.profileWarning = null;
+        }
         
         // Fallback direto na raiz (se o frontend ler solto)
-        responseData.blogPostCount = blogPostCount;
-        responseData.forumActivityCount = forumPostCount + forumCommentCount;
-        responseData.answerCount = answerCount;
+        responseData.blogPostCount = journeyOverride.gamificationProgress.blogPostCount;
+        responseData.forumActivityCount = journeyOverride.gamificationProgress.forumActivityCount;
+        responseData.answerCount = journeyOverride.gamificationProgress.answerCount;
         responseData.reviewCount = reviewCount;
         
         res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');

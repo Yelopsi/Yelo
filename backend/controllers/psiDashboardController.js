@@ -614,14 +614,14 @@ exports.getStats = async (req, res) => {
                 diasDesdeUltimoArtigo: community.diasDesdeUltimoArtigo,
                 diasDesdeUltimaInteracao: community.diasDesdeUltimaInteracao,
                 lastInteractions: community.lastInteractions,
-                gamificationProgress: {
+                gamificationProgress: gamificationService.applyFounderFullJourneyOverrides(psychologist, {
                     blogPostCount: community.blogPostCount,
                     forumActivityCount: community.forumActivityCount,
                     answerCount: community.answerCount,
                     semeador: community.blogPostCount,
                     vozAtiva: community.forumActivityCount,
                     conselheiro: community.answerCount
-                },
+                }).gamificationProgress,
                 blogPostCount: community.blogPostCount,
                 forumActivityCount: community.forumActivityCount,
                 answerCount: community.answerCount,
@@ -820,7 +820,14 @@ exports.getStats = async (req, res) => {
             diasDesdeUltimoArtigo: community.diasDesdeUltimoArtigo,
             diasDesdeUltimaInteracao: community.diasDesdeUltimaInteracao,
             lastInteractions: community.lastInteractions,
-            gamificationProgress: { blogPostCount, forumActivityCount: forumPostCount + forumCommentCount, answerCount, semeador: blogPostCount, vozAtiva: forumPostCount + forumCommentCount, conselheiro: answerCount },
+            gamificationProgress: gamificationService.applyFounderFullJourneyOverrides(psychologist, {
+                blogPostCount,
+                forumActivityCount: forumPostCount + forumCommentCount,
+                answerCount,
+                semeador: blogPostCount,
+                vozAtiva: forumPostCount + forumCommentCount,
+                conselheiro: answerCount
+            }).gamificationProgress,
             blogPostCount, forumActivityCount: forumPostCount + forumCommentCount, answerCount, blogLikes, forumPosts: forumPostCount, forumComments: forumCommentCount,
             reviewCount
         });

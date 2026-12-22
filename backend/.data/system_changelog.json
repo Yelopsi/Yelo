@@ -1,5 +1,40 @@
 [
   {
+    "id": "change-git-117e6fac",
+    "date": "2026-12-22T15:30:47.000Z",
+    "commit": "117e6fac",
+    "author": "Anderson",
+    "title": "Novo: Simplificar cards de moderação com negrito/aspas da Yara e restringir Falha de Conversão a contatos recebidos (forum,crm)",
+    "category": "CRM & Mensageria",
+    "badgeColor": "#8b5cf6",
+    "status": "Em Produção",
+    "summary": "simplificar cards de moderação com negrito/aspas da Yara e restringir Falha de Conversão a contatos recebidos",
+    "description": "Commit registrado no repositório: \"feat(forum,crm): simplificar cards de moderação com negrito/aspas da Yara e restringir Falha de Conversão a contatos recebidos\". Arquivos modificados: admin/admin_crm_psicologos.js, backend/.data/system_changelog.json, backend/controllers/adminController.js, backend/controllers/adminUsersController.js, backend/data/system_changelog.json (+8 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #117e6fac"
+    },
+    "after": {
+      "nova_versao": "simplificar cards de moderação com negrito/aspas da Yara e restringir Falha de Conversão a contatos recebidos"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "admin/admin_crm_psicologos.js",
+      "backend/.data/system_changelog.json",
+      "backend/controllers/adminController.js",
+      "backend/controllers/adminUsersController.js",
+      "backend/data/system_changelog.json",
+      "backend/services/forumMediatorService.js",
+      "mobile/src/app/(admin)/crm-modulo/psicologos.tsx",
+      "mobile/src/app/(tabs)/forum.tsx",
+      "mobile/src/components/forum/forumUi.tsx",
+      "public/psi/psi_dashboard.js",
+      "public/psi/psi_forum.html",
+      "public/psi/psi_forum.js",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
     "id": "change-git-b4460925",
     "date": "2026-12-22T14:57:17.000Z",
     "commit": "b4460925",
