@@ -1,5 +1,46 @@
 [
   {
+    "id": "change-git-2bf74a4e",
+    "date": "2026-12-22T17:45:16.000Z",
+    "commit": "2bf74a4e",
+    "author": "Anderson",
+    "title": "Novo: Engajamento de autores Web/App/Emails e proibição de travessão da Yara (forum)",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "engajamento de autores Web/App/Emails e proibição de travessão da Yara",
+    "description": "Commit registrado no repositório: \"feat(forum): engajamento de autores Web/App/Emails e proibição de travessão da Yara\". Arquivos modificados: backend/.data/system_changelog.json, backend/controllers/forumController.js, backend/data/system_changelog.json, backend/jobs/cronScheduler.js, backend/routes/forumRoutes.js (+14 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #2bf74a4e"
+    },
+    "after": {
+      "nova_versao": "engajamento de autores Web/App/Emails e proibição de travessão da Yara"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/controllers/forumController.js",
+      "backend/data/system_changelog.json",
+      "backend/jobs/cronScheduler.js",
+      "backend/routes/forumRoutes.js",
+      "backend/services/emailService.js",
+      "backend/services/forumMediatorService.js",
+      "backend/services/weeklyPerformanceService.js",
+      "mobile/src/app/(tabs)/_layout.tsx",
+      "mobile/src/app/(tabs)/forum.tsx",
+      "mobile/src/components/forum/ForumCommentThread.tsx",
+      "mobile/src/components/forum/ForumMainComposer.tsx",
+      "mobile/src/services/sessionNotifications.ts",
+      "public/css/forum-community.css",
+      "public/css/psi_dashboard.css",
+      "public/psi/psi_dashboard.js",
+      "public/psi/psi_forum.html",
+      "public/psi/psi_forum.js",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
     "id": "change-git-6898324a",
     "date": "2026-12-22T15:37:50.000Z",
     "commit": "6898324a",

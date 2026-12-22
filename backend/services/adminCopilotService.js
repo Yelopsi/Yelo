@@ -664,7 +664,7 @@ class AdminCopilotService {
         }
 
         const commercialBlock = pricing.available
-            ? `CONDIÇÃO COMERCIAL VIGENTE (SystemSettings): Plano Essencial R$ ${Number(pricing.priceEssencial).toFixed(2).replace('.', ',')}/mês${pricing.priceClinico ? ` | Plano Clínico R$ ${Number(pricing.priceClinico).toFixed(2).replace('.', ',')}/mês` : ''}. Sem fidelidade e 0% de comissão sobre sessões.`
+            ? `CONDIÇÃO COMERCIAL VIGENTE (SystemSettings): Plano Essencial R$ ${Number(pricing.priceEssencial).toFixed(2).replace('.', ',')}/mês${pricing.priceClinico ? ` | Plano Clínico R$ ${Number(pricing.priceClinico).toFixed(2).replace('.', ',')}/mês` : ''}. Sem fidelidade, sem multa de cancelamento e 0% de comissão sobre sessões (100% fica com o psicólogo).\nMUDANÇA NOS PLANOS A PARTIR DE JANEIRO DE 2027:\n- Mensal: R$ 159/mês\n- Trimestral: R$ 129/mês\n- Semestral: R$ 99/mês\n- Quem entrar até o fim de dezembro de 2026 garante o mensal atual de R$ ${Number(pricing.priceEssencial).toFixed(2).replace('.', ',')}/mês, sem fidelidade e sem precisar fechar pacote.`
             : `CONDIÇÃO COMERCIAL VIGENTE: ${pricing.unavailableNote} (A Yelo não cobra comissão sobre sessões; nunca invente preços não presentes no contexto).`;
 
         let toneInstruction = 'Tom natural, parceiro e maduro (entre colegas psicólogos).';

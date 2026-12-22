@@ -141,8 +141,8 @@ function formatForWhatsApp(text, options = {}) {
             .replace(/^[ \t]*_+[ \t]*(-[ \t]+)/gm, '$1')
             // Separa bullets colados na mesma linha após pontuação (sem quebrar faixas "R$ 51 - R$ 90")
             .replace(/([:.;!?])_*[ \t]+-[ \t]+(?=[A-Za-zÀ-ÿ0-9*])/g, '$1\n- ')
-            // Converte bullets unicode (•, ▪) em "- " padrão WhatsApp
-            .replace(/^[ \t]*[•▪][ \t]+/gm, '- ')
+            // Preserva "• " (padrão WhatsApp solicitado pelo Anderson) e normaliza "▪ " para "• "
+            .replace(/^[ \t]*▪[ \t]+/gm, '• ')
             // Na Copilot, preserva "- item" e converte marcadores soltos "* item" (sem fechar negrito) em "- item"
             .replace(/^\*\s+(?!\*)(.+)$/gm, (full, itemText) => {
                 return itemText.includes('*') ? full : `- ${itemText}`;

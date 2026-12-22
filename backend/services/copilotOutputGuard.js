@@ -51,6 +51,18 @@ function addDaysBrtYmd(days = 5) {
     return getTodayBrtYmd(dt);
 }
 
+function stripEmDash(text) {
+    if (!text || typeof text !== 'string') return text;
+    return text
+        .replace(/[ \t]*([,;:.!?])[ \t]*[\u2014\u2013]+[ \t]*/g, '$1 ')
+        .replace(/[ \t]*[\u2014\u2013]+[ \t]*([,;:.!?])/g, '$1')
+        .replace(/[ \t]*[\u2014\u2013]+[ \t]*/g, ', ')
+        .replace(/,[ \t]*,+/g, ',')
+        .replace(/([.!?:;])[ \t]*,/g, '$1')
+        .replace(/[ \t]{2,}/g, ' ')
+        .trim();
+}
+
 class CopilotOutputGuard {
     static normalizeSuggestedFollowUp(rawFollowUp, context = {}) {
         if (!rawFollowUp || typeof rawFollowUp !== 'object' || !rawFollowUp.shouldCreate) {
@@ -179,7 +191,7 @@ class CopilotOutputGuard {
             const looksLikeBrokenJson = typeof rawText === 'string' && /^\s*[{[]/.test(rawText);
             const fallbackReply = looksLikeBrokenJson
                 ? null
-                : (typeof rawText === 'string' && rawText.trim() ? formatForWhatsApp(rawText.trim(), { preserveDashBullets: true }) : null);
+                : (typeof rawText === 'string' && rawText.trim() ? stripEmDash(formatForWhatsApp(rawText.trim(), { preserveDashBullets: true })) : null);
 
             const guard = fallbackReply ? this.validatePlainReplyText(fallbackReply) : { ok: false };
             const safeFallback = guard.fatalLeak ? null : fallbackReply;
@@ -215,10 +227,10 @@ class CopilotOutputGuard {
             : 'outros';
 
         let whatsappReply = (parsed.whatsappReply && typeof parsed.whatsappReply === 'string')
-            ? formatForWhatsApp(parsed.whatsappReply.trim(), { preserveDashBullets: true })
+            ? stripEmDash(formatForWhatsApp(parsed.whatsappReply.trim(), { preserveDashBullets: true }))
             : null;
         let alternativeReply = (parsed.alternativeReply && typeof parsed.alternativeReply === 'string')
-            ? formatForWhatsApp(parsed.alternativeReply.trim(), { preserveDashBullets: true })
+            ? stripEmDash(formatForWhatsApp(parsed.alternativeReply.trim(), { preserveDashBullets: true }))
             : null;
 
         const alerts = this.sanitizeReplyList(parsed.strategicAlerts, 4);

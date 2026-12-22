@@ -52,6 +52,7 @@ export interface ForumComment {
 
 export interface ThreadContextValue {
   isAdmin: boolean;
+  canUseAi: boolean;
   isPostMine: boolean;
   closed: boolean;
   userPhoto?: string | null;
@@ -453,7 +454,7 @@ export const CommentNode = React.memo(function CommentNode({ comment, depth }: {
             </ActionPill>
           )}
 
-          {ctx.isAdmin && !ctx.closed && (
+          {ctx.canUseAi && !ctx.closed && (
             <ActionPill onPress={() => ctx.onAi(comment)}>
               {ctx.aiLoadingId === comment.id ? (
                 <ActivityIndicator size="small" color="#64748B" />

@@ -177,20 +177,46 @@ const notificationService = require('../services/notificationService');
  * 5. PIRATARIA DE INSTRUMENTOS RESTRITOS (SATEPSI)
  * 6. AUTOLESÃO / INCENTIVO AO SUICÍDIO / ILEGALIDADES
  */
-async function callGeminiWithFallback(genAI, prompt, safetySettings) {
-    const candidateModels = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3.8-flash"];
+async function callGeminiWithFallback(genAI, prompt, safetySettings, options = {}) {
+    const candidateModels = Array.isArray(options.candidateModels) && options.candidateModels.length > 0
+        ? options.candidateModels
+        : ['gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-3.5-flash'];
+    const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : 9000;
+    const generationConfig = options.generationConfig || undefined;
     let lastError = null;
+
     for (const modelName of candidateModels) {
+        let timer = null;
         try {
-            const model = genAI.getGenerativeModel({ model: modelName, safetySettings });
-            const result = await model.generateContent(prompt);
-            return result.response.text();
+            const modelConfig = { model: modelName, safetySettings };
+            if (generationConfig) modelConfig.generationConfig = generationConfig;
+            const model = genAI.getGenerativeModel(modelConfig);
+            const result = await Promise.race([
+                model.generateContent(prompt),
+                new Promise((_, reject) => {
+                    timer = setTimeout(() => reject(new Error(`Timeout (${timeoutMs}ms)`)), timeoutMs);
+                })
+            ]);
+            const text = result && result.response && typeof result.response.text === 'function'
+                ? result.response.text()
+                : '';
+            if (!text || !text.trim()) {
+                throw new Error('Resposta vazia do modelo');
+            }
+            console.log(`[Gemini] Resposta OK via ${modelName}`);
+            return text;
         } catch (err) {
             lastError = err;
-            console.warn(`[Gemini] Tentativa com ${modelName} falhou: ${err.message}. Tentando próximo modelo...`);
+            const msg = String(err?.message || err);
+            console.warn(`[Gemini] Tentativa com ${modelName} falhou: ${msg}. Tentando próximo modelo...`);
+            if (/429|503|quota|rate|overload/i.test(msg)) {
+                await new Promise(resolve => setTimeout(resolve, 600));
+            }
+        } finally {
+            if (timer) clearTimeout(timer);
         }
     }
-    throw lastError;
+    throw lastError || new Error('Nenhum modelo Gemini respondeu');
 }
 
 // --- UTILITÁRIOS PARA BUSCA E DETECÇÃO DE DUPLICIDADE ---
@@ -1214,10 +1240,11 @@ exports.generateAiComment = async (req, res) => {
             return res.status(403).json({ error: 'Acesso negado. Usuário não encontrado.' });
         }
         
-        const isAuthorized = psychologist.isAdmin || psychologist.email === 'pix@yelopsi.com.br' || psychologist.email === 'pix@yeloposi.com.br';
+        const normalizedEmail = String(psychologist.email || '').trim().toLowerCase();
+        const isAuthorized = isFounderPinEmail(normalizedEmail) || normalizedEmail === 'pix@yeloposi.com.br';
         
         if (!isAuthorized) {
-            return res.status(403).json({ error: 'Acesso negado. Apenas administradores podem gerar comentários com IA.' });
+            return res.status(403).json({ error: 'Acesso negado. Recurso exclusivo da conta principal do fundador.' });
         }
 
         const { postTitle, postContent, comments, targetComment, authorName, context } = req.body;
@@ -1231,20 +1258,17 @@ exports.generateAiComment = async (req, res) => {
         }
 
         const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-        const model = genAI.getGenerativeModel({ 
-            model: "gemini-3.1-flash-lite",
-            generationConfig: {
-                temperature: 0.92,
-                topP: 0.95,
-                topK: 40
-            },
-            safetySettings: [
-                { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
-                { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_NONE },
-                { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
-                { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE }
-            ]
-        });
+        const safetySettings = [
+            { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
+            { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_NONE },
+            { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
+            { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE }
+        ];
+        const generationConfig = {
+            temperature: 0.9,
+            topP: 0.95,
+            topK: 40
+        };
 
         let prompt = "";
         const primeiroNome = (authorName && authorName !== 'Anônimo' && !authorName.toLowerCase().includes('anônimo'))
@@ -1291,19 +1315,19 @@ Retorne SOMENTE a resposta, sem aspas e sem enrolação.`;
 
         } else {
             // =========================================================================
-            // CONTEXTO: FÓRUM DE PSICÓLOGOS (Troca horizontal entre colegas)
+            // CONTEXTO: FÓRUM DE PSICÓLOGOS (Conversa real de colega para colega)
             // =========================================================================
             const stylesForum = [
-                "Abordagem: Foco em reflexão direta e acolhedora, sem rodeios.",
-                "Abordagem: Foco em devolver uma questão sutil para pensar novos caminhos no manejo clínico.",
-                "Abordagem: Foco na validação sincera da situação e simplificação do dilema do colega.",
-                "Abordagem: Foco em apontar uma perspectiva construtiva, descontraída e humanizada.",
-                "Abordagem: Foco sintético e pontual, como uma troca espontânea de corredor entre colegas."
+                "Tom desta resposta: troca prática do dia a dia, compartilhando o que costuma funcionar ou dar trabalho na rotina.",
+                "Tom desta resposta: complementar a ideia do colega puxando um detalhe ou ângulo curioso que também acontece.",
+                "Tom desta resposta: curiosidade genuína de colega, comentando o que achou e perguntando como o outro lida com um ponto específico.",
+                "Tom desta resposta: identificação real com a situação da profissão, bem pé no chão e leve.",
+                "Tom desta resposta: bate-papo curto e espontâneo, como duas pessoas tomando um café entre um atendimento e outro."
             ];
             const chosenStyleForum = stylesForum[Math.floor(Math.random() * stylesForum.length)];
 
             if (targetComment) {
-                prompt = `Você é um psicólogo clínico participando de uma discussão entre colegas no fórum profissional da Yelo. Sua comunicação é descontraída, madura, horizontal e humana. Você fala de igual para igual.
+                prompt = `Você é um psicólogo brasileiro conversando com outro colega psicólogo no fórum da Yelo. Você NÃO é orientador, supervisor, mentor, professor nem terapeuta do colega. Você está apenas batendo papo e trocando ideias de igual para igual, como quem conversa num grupo de colegas de profissão.
 
 COLEGA COM QUEM ESTÁ FALANDO: ${primeiroNome || 'colega'}
 COMENTÁRIO DO COLEGA:
@@ -1316,23 +1340,24 @@ Conteúdo: "${postContent || ''}"
 DIRETRIZ DE VARIAÇÃO:
 ${chosenStyleForum}
 
-REGRAS OBRIGATÓRIAS (ANTI-CLICHÊ, CONCISÃO E NATURALIDADE):
-1. PROIBIÇÃO TOTAL DE MULETAS: NUNCA use frases batidas como:
-   - "Na minha prática clínica..."
-   - "No meu consultório..."
-   - "Pela minha experiência..."
-   - "Pela minha vivência..."
-   - "Concordo plenamente..."
-   - "Como analista / como terapeuta..."
-2. VARIABILIDADE TOTAL: Comece direto no ponto, de forma fresca e diferente a cada interação (às vezes com uma reflexão, às vezes com uma observação sagaz, às vezes com uma pergunta).
-3. CONCISÃO: Escreva entre 2 e 3 frases curtas (máximo 50 palavras). Sem palestrinha, sem didatismo e sem tentar ensinar ninguém.
-4. ${primeiroNome ? `Pode usar o nome ${primeiroNome} de forma leve e natural.` : 'Não use saudações formais.'}
-5. Sem despedidas ("Abraço", "Colega", "Espero ter colaborado").
-6. PROIBIDO TRAVESSÃO: NUNCA use travessão (—, – ou hífen isolado com espaços " - "). Use apenas vírgula ou ponto final.
+REGRAS OBRIGATÓRIAS:
+1. NUNCA SOE COMO ORIENTADOR OU SUPERVISOR: É proibido usar frases como:
+   - "Excelente ponto para refletir" / "Vale a pena investigar" / "Convido você a pensar"
+   - "É fundamental lembrar que" / "O manejo adequado exige" / "É importante acolher"
+   - "Acolho sua angústia" / "Faz muito sentido você se sentir assim"
+   - Nada de listas didáticas, tom de aula, validação terapêutica artificial ou conselhos de cima para baixo.
+2. SEM MULETAS CLICHÊS: NUNCA use:
+   - "Na minha prática clínica..." / "No meu consultório..." / "Pela minha experiência..."
+   - "Pela minha vivência..." / "Concordo plenamente..." / "Como analista / como terapeuta..."
+3. NATURALIDADE E RITMO: Escreva como um colega real digitando no fórum. Vá direto ao ponto, podendo concordar com um pedaço, trazer um outro jeito de enxergar ou perguntar algo genuíno por curiosidade.
+4. CONCISÃO: 2 a 3 frases curtas (entre 20 e 55 palavras).
+5. ${primeiroNome ? `Pode usar o nome ${primeiroNome} de forma leve e natural, se couber.` : 'Não use saudações formais.'}
+6. Sem despedidas ("Abraço", "Colega", "Espero ter colaborado").
+7. PROIBIDO TRAVESSÃO: NUNCA use travessão (—, – ou hífen isolado com espaços " - "). Use apenas vírgula ou ponto final.
 
-Retorne SOMENTE a resposta, sem aspas e sem enrolação.`;
+Retorne SOMENTE a resposta, sem aspas externas e sem enrolação.`;
             } else {
-                prompt = `Você é um psicólogo clínico participando do fórum profissional da Yelo. Sua comunicação é descontraída, madura, horizontal e humana. Você fala com o autor do post de igual para igual.
+                prompt = `Você é um psicólogo brasileiro participando de uma conversa entre colegas no fórum da Yelo. Você NÃO é orientador, supervisor, mentor, professor nem terapeuta de quem postou. Você é só mais um colega trocando figurinhas, opiniões e ideias práticas de igual para igual.
 
 AUTOR DO TÓPICO: ${primeiroNome || 'colega'}
 TÍTULO: "${postTitle || 'Sem título'}"
@@ -1344,28 +1369,48 @@ ${comments || 'Nenhum comentário ainda.'}
 DIRETRIZ DE VARIAÇÃO:
 ${chosenStyleForum}
 
-REGRAS OBRIGATÓRIAS (ANTI-CLICHÊ, CONCISÃO E NATURALIDADE):
-1. PROIBIÇÃO TOTAL DE MULETAS: NUNCA use:
-   - "Na minha prática clínica..."
-   - "No meu consultório..."
-   - "Pela minha experiência..."
-   - "A meu ver..."
-   - "Costumo observar..."
-   - "Como psicólogo..."
-2. VARIABILIDADE: Cada comentário em posts diferentes deve soar espontâneo e imprevisível. Vá direto ao cerne da reflexão.
-3. CONCISÃO MÁXIMA: 2 a 3 frases bem formuladas (entre 25 e 60 palavras). Curto e assertivo.
-4. Sem didatismo, sem postura professoral e sem enrolação.
+REGRAS OBRIGATÓRIAS:
+1. NUNCA SOE COMO ORIENTADOR OU SUPERVISOR: É proibido usar frases como:
+   - "Excelente ponto para refletir" / "Vale a pena investigar" / "Convido você a pensar"
+   - "É fundamental lembrar que" / "O manejo adequado exige" / "É importante considerar"
+   - "Acolho sua angústia" / "Faz muito sentido você se sentir assim"
+   - Nada de listas didáticas, tom de aula, palestrinha ou conselhos de cima para baixo.
+2. SEM MULETAS CLICHÊS: NUNCA use:
+   - "Na minha prática clínica..." / "No meu consultório..." / "Pela minha experiência..."
+   - "A meu ver..." / "Costumo observar..." / "Como psicólogo..."
+3. NATURALIDADE E RITMO: Fale como colega batendo papo entre sessões. Pode compartilhar uma impressão sincera, contar rapidamente como costuma lidar ou devolver uma pergunta curiosa para puxar conversa.
+4. CONCISÃO: 2 a 3 frases curtas (entre 20 e 55 palavras).
 5. Sem saudações formais nem despedidas protocolares.
 6. PROIBIDO TRAVESSÃO: NUNCA use travessão (—, – ou hífen isolado com espaços " - "). Use apenas vírgula ou ponto final.
 
-Retorne SOMENTE a resposta, sem aspas e sem enrolação.`;
+Retorne SOMENTE a resposta, sem aspas externas e sem enrolação.`;
             }
         }
 
-        const result = await model.generateContent(prompt);
-        const responseText = stripTravessao(result.response.text());
+        let rawText = '';
+        try {
+            rawText = await callGeminiWithFallback(genAI, prompt, safetySettings, {
+                generationConfig,
+                timeoutMs: 8500
+            });
+        } catch (aiErr) {
+            console.error('Todos os modelos Gemini falharam em generateAiComment:', aiErr?.message || aiErr);
+            return res.status(503).json({
+                error: 'A IA está temporariamente instável. Tente novamente em alguns segundos.'
+            });
+        }
 
-        res.status(200).json({ generatedText: responseText.trim() });
+        const cleanedText = stripTravessao(rawText)
+            .replace(/^["“'«]+|["”'»]+$/g, '')
+            .trim();
+
+        if (!cleanedText) {
+            return res.status(503).json({
+                error: 'Não foi possível gerar uma sugestão agora. Tente novamente em alguns segundos.'
+            });
+        }
+
+        res.status(200).json({ generatedText: cleanedText });
     } catch (error) {
         console.error('Erro ao gerar comentário com IA:', error);
         res.status(500).json({ error: 'Erro interno ao gerar comentário.' });

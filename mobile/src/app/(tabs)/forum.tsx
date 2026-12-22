@@ -918,7 +918,7 @@ export default function ForumScreen() {
         payload.authorName = targetComment.authorName;
       }
 
-      const res = await api.post('/api/forum/ai/generate-comment', payload);
+      const res = await api.post('/api/forum/ai/generate-comment', payload, { timeout: 25000 });
       const generated = res.data?.generatedText;
       if (!generated) {
         Alert.alert('IA Yelo', 'Não foi possível gerar sugestão no momento.');
@@ -932,9 +932,9 @@ export default function ForumScreen() {
       }
     } catch (err: any) {
       if (err.response?.status === 403) {
-        Alert.alert('IA Yelo', 'A geração de comentários fundamentados com IA está disponível para a moderação clínica.');
+        Alert.alert('IA Yelo', 'A geração de comentários com IA está disponível para a moderação.');
       } else {
-        Alert.alert('Aviso', 'Não foi possível gerar resposta com IA no momento.');
+        Alert.alert('Aviso', err.response?.data?.error || 'Não foi possível gerar resposta com IA no momento.');
       }
     } finally {
       setAiLoadingId(null);
@@ -1068,7 +1068,7 @@ export default function ForumScreen() {
   };
 
   const isDiscussionClosed = Boolean(activePost?.isClosed || activePost?.redirectPost?.id);
-  const isMainAiAllowed = isUserAdmin && !isDiscussionClosed;
+  const isMainAiAllowed = isFounderPinUser && !isDiscussionClosed;
   const detailCat = activePost ? getCategoryStyle(activePost.category) : { bg: '#F1F5F9', text: '#475569', border: '#E2E8F0' };
   const remainingComments = activePost?.commentCount ? Math.max(0, activePost.commentCount - comments.length) : 0;
 
@@ -1090,6 +1090,7 @@ export default function ForumScreen() {
 
   const threadContext = useMemo<ThreadContextValue>(() => ({
     isAdmin: isUserAdmin,
+    canUseAi: isFounderPinUser,
     isPostMine: Boolean(activePost?.isMine),
     closed: isDiscussionClosed,
     userPhoto: user?.fotoUrl || (user as any)?.photo || null,
@@ -1113,6 +1114,7 @@ export default function ForumScreen() {
     setActiveReplyRef: (r) => { activeReplyRef.current = r; },
   }), [
     isUserAdmin,
+    isFounderPinUser,
     activePost?.isMine,
     isDiscussionClosed,
     user,

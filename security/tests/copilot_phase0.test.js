@@ -786,7 +786,7 @@ function makeRes() {
             adminInstruction: 'Diga que não teve nenhum clique ainda'
         });
 
-        assert.strictEqual(genRes.promptVersion, 'v2.0');
+        assert.strictEqual(genRes.promptVersion, 'v2.1');
         assert.strictEqual(genRes.operationMode, 'revisao');
         assert.strictEqual(genRes.text, '*Oi!*\n- Ajuste a bio\n- Revise o valor');
         assert.strictEqual(genRes.structuredOutput.interactionCategory, 'desempenho_match');

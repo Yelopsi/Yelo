@@ -479,10 +479,11 @@
 
         const form = document.getElementById('qna-answer-form');
         
-        // --- Lógica do botão de IA para Admins ---
+        // --- Lógica do botão de IA: estritamente exclusivo do perfil principal do fundador (pix@yelopsi.com.br) ---
         const btnAiQna = document.getElementById('btn-generate-ai-qna');
         const adminPsiData = typeof window.getPsychologistData === 'function' ? window.getPsychologistData() : null;
-        if (btnAiQna && adminPsiData && (adminPsiData.isAdmin || adminPsiData.email === 'pix@yelopsi.com.br' || adminPsiData.email === 'pix@yeloposi.com.br')) {
+        const aiQnaEmailLower = String(adminPsiData?.email || '').trim().toLowerCase();
+        if (btnAiQna && (aiQnaEmailLower === 'pix@yelopsi.com.br' || aiQnaEmailLower === 'pix@yeloposi.com.br')) {
             btnAiQna.classList.remove('hidden');
             btnAiQna.onclick = async () => {
                 const q = allQuestions.find(item => item.id === currentQuestionIdToAnswer);
@@ -504,18 +505,24 @@
                         })
                     });
                     if (res.ok) {
-                        const data = await res.json();
+                        const data = await res.json().catch(() => ({}));
+                        const generated = (data && data.generatedText ? String(data.generatedText) : '').trim();
+                        if (!generated) {
+                            if (typeof showToast === 'function') showToast('A IA não retornou texto. Tente novamente.', 'error');
+                            return;
+                        }
                         const textarea = document.getElementById('qna-answer-textarea');
-                        textarea.value = data.generatedText;
+                        textarea.value = generated;
                         textarea.style.height = 'auto';
                         textarea.style.height = textarea.scrollHeight + 'px';
                         if (typeof checkCharCount === 'function') checkCharCount();
                         if (typeof showToast === 'function') showToast('Resposta gerada! Revise e publique.', 'info');
                     } else {
-                        if (typeof showToast === 'function') showToast('Erro ao gerar com IA.', 'error');
+                        const errData = await res.json().catch(() => ({}));
+                        if (typeof showToast === 'function') showToast(errData.error || 'Erro ao gerar com IA. Tente novamente.', 'error');
                     }
                 } catch (err) {
-                    if (typeof showToast === 'function') showToast('Erro ao gerar com IA.', 'error');
+                    if (typeof showToast === 'function') showToast('Erro de conexão ao gerar com IA. Tente novamente.', 'error');
                 } finally {
                     btnAiQna.disabled = false;
                     btnAiQna.innerHTML = originalText;

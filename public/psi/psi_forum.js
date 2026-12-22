@@ -1417,10 +1417,11 @@
                     }
                 }
 
-                // Lógica do botão de IA: Apenas para o perfil oficial pix@yelopsi.com.br
-                const isUserAIAllowed = adminPsiData && (
-                    adminPsiData.email === 'pix@yelopsi.com.br' || 
-                    adminPsiData.email === 'pix@yeloposi.com.br'
+                // Lógica do botão de IA: estritamente exclusivo do perfil principal do fundador (pix@yelopsi.com.br)
+                const founderEmailLower = String(adminPsiData?.email || '').trim().toLowerCase();
+                const isUserAIAllowed = Boolean(
+                    isFounderPinEmail(founderEmailLower) ||
+                    founderEmailLower === 'pix@yeloposi.com.br'
                 );
                 const btnAiComment = postEl.querySelector('#btn-generate-ai-comment');
                 if (btnAiComment && isUserAIAllowed) {
@@ -1453,26 +1454,35 @@
                                 body: JSON.stringify({ postTitle, postContent, comments: commentsContext, authorName: post.authorName })
                             });
                             if (res.ok) {
-                                const data = await res.json();
+                                const data = await res.json().catch(() => ({}));
+                                const generated = (data && data.generatedText ? String(data.generatedText) : '').trim();
+                                if (!generated) {
+                                    showToast('A IA não retornou texto. Tente novamente.', 'error');
+                                    return;
+                                }
                                 if (commentInput) {
                                     const isRich = commentInput.classList.contains('rich-mention-input') || 
                                                    commentInput.getAttribute('contenteditable') === 'true' || 
                                                    commentInput.isContentEditable;
                                     if (isRich) {
-                                        commentInput.innerText = data.generatedText;
+                                        commentInput.innerText = generated;
                                         delete commentInput.dataset.empty;
+                                        commentInput.dispatchEvent(new Event('input', { bubbles: true }));
+                                        placeCaretAtEnd(commentInput);
                                     } else {
-                                        commentInput.value = data.generatedText;
+                                        commentInput.value = generated;
                                         commentInput.style.height = 'auto';
                                         commentInput.style.height = commentInput.scrollHeight + 'px';
+                                        commentInput.dispatchEvent(new Event('input', { bubbles: true }));
                                     }
                                 }
                                 showToast('Comentário gerado! Revise e publique.', 'info');
                             } else {
-                                showToast('Erro ao gerar com IA.', 'error');
+                                const errData = await res.json().catch(() => ({}));
+                                showToast(errData.error || 'Erro ao gerar com IA. Tente novamente.', 'error');
                             }
                         } catch (err) {
-                            showToast('Erro ao gerar com IA.', 'error');
+                            showToast('Erro de conexão ao gerar com IA. Tente novamente.', 'error');
                         } finally {
                             btnAiComment.disabled = false;
                             btnAiComment.innerHTML = 'IA';
@@ -1845,9 +1855,14 @@
 
             const aiReplyBtn = commentEl.querySelector('.comment-ai-reply-btn');
             const adminPsiData = typeof window.getPsychologistData === 'function' ? window.getPsychologistData() : null;
+            const aiReplyEmailLower = String(adminPsiData?.email || '').trim().toLowerCase();
+            const isAiReplyAllowed = Boolean(
+                isFounderPinEmail(aiReplyEmailLower) ||
+                aiReplyEmailLower === 'pix@yeloposi.com.br'
+            );
             if (aiReplyBtn && isCurrentDiscussionClosed()) {
                 aiReplyBtn.classList.add('hidden');
-            } else if (aiReplyBtn && adminPsiData && (adminPsiData.isAdmin || adminPsiData.email === 'pix@yelopsi.com.br' || adminPsiData.email === 'pix@yeloposi.com.br')) {
+            } else if (aiReplyBtn && isAiReplyAllowed) {
                 aiReplyBtn.classList.remove('hidden');
                 aiReplyBtn.onclick = async () => {
                     const postTitleEl = document.querySelector('.full-post-title');
@@ -1868,31 +1883,41 @@
                             body: JSON.stringify({ postTitle, postContent, targetComment, authorName: comment.authorName })
                         });
                         if (res.ok) {
-                            const data = await res.json();
+                            const data = await res.json().catch(() => ({}));
+                            const generated = (data && data.generatedText ? String(data.generatedText) : '').trim();
+                            if (!generated) {
+                                if (typeof showToast === 'function') showToast('A IA não retornou texto. Tente novamente.', 'error');
+                                return;
+                            }
                             showReplyForm(comment.id, commentEl);
                             setTimeout(() => {
-                                const replyForm = commentEl.querySelector('#reply-form-dynamic');
-                                    const replyInput = replyForm.querySelector('.rich-mention-input') || replyForm.querySelector('textarea');
-                                    if (replyInput) {
-                                        const isRich = replyInput.classList.contains('rich-mention-input') || 
-                                                       replyInput.getAttribute('contenteditable') === 'true' || 
-                                                       replyInput.isContentEditable;
-                                        if (isRich) {
-                                            replyInput.innerText = data.generatedText;
-                                            delete replyInput.dataset.empty;
-                                        } else {
-                                            replyInput.value = data.generatedText;
-                                            replyInput.style.height = 'auto';
-                                            replyInput.style.height = replyInput.scrollHeight + 'px';
-                                        }
-                                        if (typeof showToast === 'function') showToast('Resposta gerada! Revise e publique.', 'info');
+                                const replyForm = commentEl.querySelector('#reply-form-dynamic') || document.getElementById('reply-form-dynamic');
+                                if (!replyForm) return;
+                                const replyInput = replyForm.querySelector('.rich-mention-input') || replyForm.querySelector('textarea');
+                                if (replyInput) {
+                                    const isRich = replyInput.classList.contains('rich-mention-input') || 
+                                                   replyInput.getAttribute('contenteditable') === 'true' || 
+                                                   replyInput.isContentEditable;
+                                    if (isRich) {
+                                        replyInput.innerText = generated;
+                                        delete replyInput.dataset.empty;
+                                        replyInput.dispatchEvent(new Event('input', { bubbles: true }));
+                                        placeCaretAtEnd(replyInput);
+                                    } else {
+                                        replyInput.value = generated;
+                                        replyInput.style.height = 'auto';
+                                        replyInput.style.height = replyInput.scrollHeight + 'px';
+                                        replyInput.dispatchEvent(new Event('input', { bubbles: true }));
                                     }
+                                    if (typeof showToast === 'function') showToast('Resposta gerada! Revise e publique.', 'info');
+                                }
                             }, 50);
                         } else {
-                            if (typeof showToast === 'function') showToast('Erro ao gerar com IA.', 'error');
+                            const errData = await res.json().catch(() => ({}));
+                            if (typeof showToast === 'function') showToast(errData.error || 'Erro ao gerar com IA. Tente novamente.', 'error');
                         }
                     } catch (err) {
-                        if (typeof showToast === 'function') showToast('Erro ao gerar com IA.', 'error');
+                        if (typeof showToast === 'function') showToast('Erro de conexão ao gerar com IA. Tente novamente.', 'error');
                     } finally {
                         aiReplyBtn.disabled = false;
                         aiReplyBtn.innerHTML = originalText;
