@@ -309,6 +309,42 @@
             line-height: 1.45;
             cursor: pointer;
         }
+        .talentos-file-box {
+            position: relative;
+            border: 1.5px dashed #94a3b8;
+            border-radius: 14px;
+            background: #f9fafb;
+            padding: 16px;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.2s, background-color 0.2s;
+        }
+        .talentos-file-box:hover,
+        .talentos-file-box.has-file {
+            border-color: #1B4332;
+            background: #f0f7f4;
+        }
+        .talentos-file-box input[type="file"] {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            cursor: pointer;
+        }
+        .talentos-file-title {
+            display: block;
+            font-weight: 700;
+            font-size: 0.94rem;
+            color: #1B4332;
+            margin-bottom: 4px;
+            overflow-wrap: anywhere;
+        }
+        .talentos-file-hint {
+            display: block;
+            font-size: 0.8rem;
+            color: #64748b;
+        }
         .talentos-submit-btn {
             width: 100%;
             border: none;
@@ -437,8 +473,8 @@
 
                             <div class="talentos-form-row">
                                 <div class="form-group">
-                                    <label for="talento-telefone">WhatsApp (opcional)</label>
-                                    <input type="tel" id="talento-telefone" name="telefone" placeholder="(11) 99999-9999">
+                                    <label for="talento-telefone">WhatsApp *</label>
+                                    <input type="tel" id="talento-telefone" name="telefone" placeholder="(11) 99999-9999" required>
                                 </div>
                                 <div class="form-group">
                                     <label for="talento-area">Área de interesse *</label>
@@ -461,13 +497,22 @@
                             </div>
 
                             <div class="form-group">
-                                <label for="talento-resumo">Conte brevemente sobre você (opcional)</label>
-                                <textarea id="talento-resumo" name="resumo" rows="4" placeholder="Sua experiência, projetos que curte construir e por que gostaria de trabalhar com a Yelo..."></textarea>
+                                <label for="talento-resumo">Conte brevemente sobre você *</label>
+                                <textarea id="talento-resumo" name="resumo" rows="4" placeholder="Sua experiência, projetos que curte construir e por que gostaria de trabalhar com a Yelo..." required></textarea>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="talento-curriculo">Currículo em PDF *</label>
+                                <div class="talentos-file-box" id="talento-file-box">
+                                    <input type="file" id="talento-curriculo" name="curriculo" accept="application/pdf,.pdf" required>
+                                    <span class="talentos-file-title" id="talento-file-title">Clique para anexar seu currículo em PDF</span>
+                                    <span class="talentos-file-hint" id="talento-file-hint">Apenas arquivo .pdf • Máximo 5 MB</span>
+                                </div>
                             </div>
 
                             <div class="talentos-consent-row">
                                 <input type="checkbox" id="talento-consent" name="consent" required>
-                                <label for="talento-consent">Autorizo a Yelo a armazenar e consultar meus dados do Banco de Talentos para futuras oportunidades de trabalho.</label>
+                                <label for="talento-consent">Autorizo a Yelo a armazenar e consultar meus dados e currículo do Banco de Talentos para futuras oportunidades de trabalho.</label>
                             </div>
 
                             <div id="talentos-form-status" aria-live="polite" style="min-height: 1.4em; margin-bottom: 12px; font-weight: 600; font-size: 0.92rem;"></div>
@@ -487,6 +532,53 @@
             const form = document.getElementById('form-banco-talentos');
             if (!form) return;
 
+            const fileInput = document.getElementById('talento-curriculo');
+            const fileBox = document.getElementById('talento-file-box');
+            const fileTitle = document.getElementById('talento-file-title');
+            const fileHint = document.getElementById('talento-file-hint');
+            const MAX_SIZE_BYTES = 5 * 1024 * 1024;
+
+            const formatSize = (bytes) => {
+                if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+                return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+            };
+
+            const resetFileUI = () => {
+                if (fileBox) fileBox.classList.remove('has-file');
+                if (fileTitle) fileTitle.textContent = 'Clique para anexar seu currículo em PDF';
+                if (fileHint) fileHint.textContent = 'Apenas arquivo .pdf • Máximo 5 MB';
+            };
+
+            if (fileInput) {
+                fileInput.addEventListener('change', function() {
+                    const file = fileInput.files && fileInput.files[0];
+                    if (!file) {
+                        resetFileUI();
+                        return;
+                    }
+                    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+                    if (!isPdf) {
+                        fileInput.value = '';
+                        resetFileUI();
+                        const statusEl = document.getElementById('talentos-form-status');
+                        statusEl.textContent = 'Selecione apenas um arquivo em formato PDF (.pdf).';
+                        statusEl.style.color = '#b91c1c';
+                        return;
+                    }
+                    if (file.size > MAX_SIZE_BYTES) {
+                        fileInput.value = '';
+                        resetFileUI();
+                        const statusEl = document.getElementById('talentos-form-status');
+                        statusEl.textContent = 'O currículo em PDF deve ter no máximo 5 MB.';
+                        statusEl.style.color = '#b91c1c';
+                        return;
+                    }
+                    if (fileBox) fileBox.classList.add('has-file');
+                    if (fileTitle) fileTitle.textContent = file.name;
+                    if (fileHint) fileHint.textContent = formatSize(file.size) + ' • Clique para trocar';
+                });
+            }
+
             form.addEventListener('submit', async function(e) {
                 e.preventDefault();
                 const statusEl = document.getElementById('talentos-form-status');
@@ -495,16 +587,45 @@
                 const nome = form.nome.value.trim();
                 const email = form.email.value.trim();
                 const telefone = form.telefone.value.trim();
+                const phoneDigits = telefone.replace(/\D/g, '');
                 const area = form.area.value.trim();
                 const perfilUrl = form.perfilUrl.value.trim();
                 const resumo = form.resumo.value.trim();
                 const consent = form.consent.checked;
+                const curriculo = fileInput && fileInput.files ? fileInput.files[0] : null;
 
-                if (!nome || !email || !area || !perfilUrl || !consent) {
-                    statusEl.textContent = 'Preencha todos os campos obrigatórios e aceite o termo de contato.';
+                if (!nome || !email || !telefone || !area || !perfilUrl || !resumo || !consent || !curriculo) {
+                    statusEl.textContent = 'Preencha todos os campos obrigatórios, anexe seu currículo em PDF e aceite o termo de contato.';
                     statusEl.style.color = '#b91c1c';
                     return;
                 }
+                if (phoneDigits.length < 10) {
+                    statusEl.textContent = 'Informe um WhatsApp válido com DDD.';
+                    statusEl.style.color = '#b91c1c';
+                    return;
+                }
+                const isPdf = curriculo.type === 'application/pdf' || curriculo.name.toLowerCase().endsWith('.pdf');
+                if (!isPdf) {
+                    statusEl.textContent = 'O currículo deve estar em formato PDF (.pdf).';
+                    statusEl.style.color = '#b91c1c';
+                    return;
+                }
+                if (curriculo.size > MAX_SIZE_BYTES) {
+                    statusEl.textContent = 'O currículo em PDF deve ter no máximo 5 MB.';
+                    statusEl.style.color = '#b91c1c';
+                    return;
+                }
+
+                const formData = new FormData();
+                formData.append('nome', nome);
+                formData.append('email', email);
+                formData.append('telefone', telefone);
+                formData.append('area', area);
+                formData.append('perfilUrl', perfilUrl);
+                formData.append('resumo', resumo);
+                formData.append('consent', 'true');
+                formData.append('source', 'web');
+                formData.append('curriculo', curriculo);
 
                 submitBtn.disabled = true;
                 submitBtn.textContent = 'Enviando...';
@@ -513,14 +634,14 @@
                 try {
                     const res = await fetch('/api/public/banco-talentos', {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ nome, email, telefone, area, perfilUrl, resumo, consent, source: 'web' })
+                        body: formData
                     });
                     const data = await res.json().catch(() => ({}));
                     if (res.ok && data.success) {
                         statusEl.textContent = 'Perfil enviado com sucesso! Quando surgir uma oportunidade alinhada, entraremos em contato.';
                         statusEl.style.color = '#166534';
                         form.reset();
+                        resetFileUI();
                     } else {
                         statusEl.textContent = data.error || 'Não foi possível enviar seu cadastro. Tente novamente.';
                         statusEl.style.color = '#b91c1c';

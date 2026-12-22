@@ -15,7 +15,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import api from '../../../services/api';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as Sharing from 'expo-sharing';
+import * as SecureStore from 'expo-secure-store';
+import api, { getBaseUrl } from '../../../services/api';
 
 type TalentStatus = 'novo' | 'em_analise' | 'contatado' | 'arquivado';
 
@@ -30,6 +33,9 @@ interface TalentEntry {
   source?: string;
   status: TalentStatus;
   adminNotes?: string | null;
+  resumeFileName?: string | null;
+  resumeSize?: number | null;
+  hasResume?: boolean;
   createdAt?: string;
 }
 
@@ -138,6 +144,46 @@ export default function AdminBancoTalentosScreen() {
       await fetchEntries(true);
     } catch (error: any) {
       Alert.alert('Erro', error?.response?.data?.error || 'Não foi possível salvar a nota.');
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  const formatSize = (bytes?: number | null) => {
+    const n = Number(bytes) || 0;
+    if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+    if (n >= 1024) return `${Math.round(n / 1024)} KB`;
+    return '';
+  };
+
+  const handleOpenResume = async (entry: TalentEntry) => {
+    try {
+      setSavingId(entry.id);
+      const token = await SecureStore.getItemAsync('Yelo_token');
+      const safeName = String(entry.resumeFileName || `curriculo-${entry.id}.pdf`).replace(/[^a-zA-Z0-9._-]/g, '_');
+      const fileUri = `${FileSystem.cacheDirectory}${safeName}`;
+      const downloadUrl = `${getBaseUrl()}/api/admin/banco-talentos/${entry.id}/curriculo`;
+
+      const result = await FileSystem.downloadAsync(downloadUrl, fileUri, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+
+      if (result.status !== 200) {
+        throw new Error('Não foi possível baixar o currículo PDF.');
+      }
+
+      const canShare = await Sharing.isAvailableAsync();
+      if (canShare) {
+        await Sharing.shareAsync(result.uri, {
+          mimeType: 'application/pdf',
+          UTI: 'com.adobe.pdf',
+          dialogTitle: safeName,
+        });
+      } else {
+        Alert.alert('Currículo salvo', `Arquivo baixado em: ${safeName}`);
+      }
+    } catch (error: any) {
+      Alert.alert('Erro', error?.message || 'Não foi possível abrir o currículo em PDF.');
     } finally {
       setSavingId(null);
     }
@@ -365,6 +411,19 @@ export default function AdminBancoTalentosScreen() {
 
                   {/* Ações rápidas */}
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    {entry.hasResume && (
+                      <TouchableOpacity
+                        activeOpacity={0.85}
+                        disabled={isBusy}
+                        onPress={() => handleOpenResume(entry)}
+                        style={{ backgroundColor: '#fef3c7', borderColor: '#fcd34d', borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 5 }}
+                      >
+                        <Feather name="file-text" size={13} color="#92400e" />
+                        <Text className="font-sans font-bold text-[12px] text-[#92400e]">
+                          {`Currículo PDF${formatSize(entry.resumeSize) ? ` (${formatSize(entry.resumeSize)})` : ''}`}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
                     {/^https?:\/\//i.test(entry.perfilUrl || '') && (
                       <TouchableOpacity
                         activeOpacity={0.85}

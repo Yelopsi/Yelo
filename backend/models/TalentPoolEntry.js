@@ -54,6 +54,22 @@ module.exports = (sequelize, DataTypes) => {
     adminNotes: {
       type: DataTypes.TEXT,
       allowNull: true
+    },
+    resumeFileName: {
+      type: DataTypes.STRING(255),
+      allowNull: true
+    },
+    resumeMimeType: {
+      type: DataTypes.STRING(100),
+      allowNull: true
+    },
+    resumeSize: {
+      type: DataTypes.INTEGER,
+      allowNull: true
+    },
+    resumeData: {
+      type: DataTypes.BLOB,
+      allowNull: true
     }
   }, {
     sequelize,

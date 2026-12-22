@@ -250,8 +250,9 @@ router.post('/contato', emailSpamLimiter, async (req, res) => {
 });
 
 const talentPoolController = require('../controllers/talentPoolController');
+const { handleResumePdfUpload, pdfMagicBytesValidator } = require('../middlewares/upload');
 
-router.post('/banco-talentos', emailSpamLimiter, talentPoolController.createEntry);
+router.post('/banco-talentos', emailSpamLimiter, handleResumePdfUpload, pdfMagicBytesValidator, talentPoolController.createEntry);
 router.get('/pricing-status', (req, res) => {
     res.json({
         isNewPricingActive: pricingLaunch.isNewPricingActive(),

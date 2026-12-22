@@ -306,6 +306,7 @@ router.post('/whatsapp/test-batch', adminController.testOutboundBatch);
 
 // --- ROTAS DO BANCO DE TALENTOS ---
 router.get('/banco-talentos', talentPoolController.listEntries);
+router.get('/banco-talentos/:id/curriculo', talentPoolController.downloadResume);
 router.put('/banco-talentos/:id', talentPoolController.updateEntry);
 router.delete('/banco-talentos/:id', talentPoolController.deleteEntry);
 

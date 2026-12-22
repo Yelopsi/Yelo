@@ -115,8 +115,70 @@ const videoMagicBytesValidator = async (req, res, next) => {
     }
 };
 
+const resumePdfFileFilter = (req, file, cb) => {
+    const mime = (file.mimetype || '').toLowerCase();
+    const ext = path.extname(file.originalname || '').toLowerCase();
+
+    if (mime.includes('svg') || ext === '.svg') {
+        return cb(new Error('Arquivos SVG não são permitidos por segurança.'), false);
+    }
+
+    if (ext === '.pdf' && (mime === 'application/pdf' || mime === 'application/x-pdf' || mime === 'application/octet-stream')) {
+        return cb(null, true);
+    }
+
+    return cb(new Error('Apenas arquivos em formato PDF (.pdf) são permitidos.'), false);
+};
+
+const uploadResumePdf = multer({
+    storage: storage,
+    limits: { fileSize: 5 * 1024 * 1024 }, // Limite de 5MB
+    fileFilter: resumePdfFileFilter
+});
+
+const handleResumePdfUpload = (req, res, next) => {
+    uploadResumePdf.single('curriculo')(req, res, (err) => {
+        if (!err) return next();
+        if (err.code === 'LIMIT_FILE_SIZE') {
+            return res.status(400).json({
+                success: false,
+                error: 'O currículo em PDF deve ter no máximo 5 MB.'
+            });
+        }
+        return res.status(400).json({
+            success: false,
+            error: err.message || 'Erro ao processar o arquivo PDF enviado.'
+        });
+    });
+};
+
+const pdfMagicBytesValidator = (req, res, next) => {
+    if (!req.file) return next();
+
+    const buffer = req.file.buffer;
+    if (!buffer || buffer.length < 5) {
+        return res.status(400).json({
+            success: false,
+            error: 'Arquivo PDF corrompido ou vazio.'
+        });
+    }
+
+    const signature = buffer.subarray(0, 5).toString('ascii');
+    if (signature !== '%PDF-') {
+        return res.status(415).json({
+            success: false,
+            error: 'Arquivo inválido. Envie um currículo em formato PDF válido.'
+        });
+    }
+
+    next();
+};
+
 exports.uploadProfilePhoto = upload;
 exports.uploadCrpDocument = upload;
 exports.magicBytesValidator = magicBytesValidator;
 exports.uploadPresentationVideo = uploadPresentationVideo;
 exports.videoMagicBytesValidator = videoMagicBytesValidator;
+exports.uploadResumePdf = uploadResumePdf;
+exports.handleResumePdfUpload = handleResumePdfUpload;
+exports.pdfMagicBytesValidator = pdfMagicBytesValidator;

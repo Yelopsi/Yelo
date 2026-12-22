@@ -4,12 +4,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import Svg, { Path } from 'react-native-svg';
+import * as DocumentPicker from 'expo-document-picker';
 import YeloScrollView from '../components/YeloScrollView';
 import PublicHeader from '../components/PublicHeader';
 import Footer from '../components/Footer';
 import PublicBottomNav from '../components/PublicBottomNav';
 import NativeSelectMenu from '../components/NativeSelectMenu';
-import api from '../services/api';
+import { getBaseUrl } from '../services/api';
+
+const MAX_RESUME_BYTES = 5 * 1024 * 1024;
 
 const { width } = Dimensions.get('window');
 
@@ -63,26 +66,72 @@ export default function BancoDeTalentosScreen() {
   const [area, setArea] = useState('');
   const [perfilUrl, setPerfilUrl] = useState('');
   const [resumo, setResumo] = useState('');
+  const [curriculo, setCurriculo] = useState<{ uri: string; name: string; size?: number } | null>(null);
   const [consent, setConsent] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState<{ type: '' | 'error' | 'success'; msg: string }>({ type: '', msg: '' });
 
+  const formatFileSize = (bytes?: number) => {
+    const n = Number(bytes) || 0;
+    if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+    if (n >= 1024) return `${Math.round(n / 1024)} KB`;
+    return n > 0 ? `${n} B` : 'PDF';
+  };
+
+  const handlePickResume = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: 'application/pdf',
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+
+      if (result.canceled || !result.assets || result.assets.length === 0) return;
+
+      const asset = result.assets[0];
+      const name = asset.name || 'curriculo.pdf';
+      const isPdf = (asset.mimeType || '').toLowerCase() === 'application/pdf' || name.toLowerCase().endsWith('.pdf');
+      if (!isPdf) {
+        setStatus({ type: 'error', msg: 'Selecione apenas um arquivo em formato PDF (.pdf).' });
+        return;
+      }
+      if (asset.size && asset.size > MAX_RESUME_BYTES) {
+        setStatus({ type: 'error', msg: 'O currículo em PDF deve ter no máximo 5 MB.' });
+        return;
+      }
+
+      setCurriculo({ uri: asset.uri, name, size: asset.size });
+      setStatus({ type: '', msg: '' });
+    } catch (_) {
+      setStatus({ type: 'error', msg: 'Não foi possível selecionar o arquivo PDF.' });
+    }
+  };
+
   const handleSubmit = async () => {
     const n = nome.trim();
     const em = email.trim().toLowerCase();
     const tel = telefone.trim();
+    const phoneDigits = tel.replace(/\D/g, '');
     const ar = area.trim();
     let url = perfilUrl.trim();
     const resText = resumo.trim();
 
-    if (!n || !em || !ar || !url || !consent) {
-      setStatus({ type: 'error', msg: 'Preencha todos os campos obrigatórios e aceite o termo de contato.' });
+    if (!n || !em || !tel || !ar || !url || !resText || !curriculo || !consent) {
+      setStatus({
+        type: 'error',
+        msg: 'Preencha todos os campos obrigatórios, anexe seu currículo em PDF e aceite o termo de contato.',
+      });
       return;
     }
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) {
       setStatus({ type: 'error', msg: 'Informe um e-mail válido.' });
+      return;
+    }
+
+    if (phoneDigits.length < 10) {
+      setStatus({ type: 'error', msg: 'Informe um WhatsApp válido com DDD.' });
       return;
     }
 
@@ -94,18 +143,28 @@ export default function BancoDeTalentosScreen() {
     setStatus({ type: '', msg: '' });
 
     try {
-      const response = await api.post('/api/public/banco-talentos', {
-        nome: n,
-        email: em,
-        telefone: tel,
-        area: ar,
-        perfilUrl: url,
-        resumo: resText,
-        consent: true,
-        source: 'app',
-      });
+      const formData = new FormData();
+      formData.append('nome', n);
+      formData.append('email', em);
+      formData.append('telefone', tel);
+      formData.append('area', ar);
+      formData.append('perfilUrl', url);
+      formData.append('resumo', resText);
+      formData.append('consent', 'true');
+      formData.append('source', 'app');
+      formData.append('curriculo', {
+        uri: curriculo.uri,
+        name: curriculo.name.toLowerCase().endsWith('.pdf') ? curriculo.name : `${curriculo.name}.pdf`,
+        type: 'application/pdf',
+      } as any);
 
-      if (response.data?.success) {
+      const res = await fetch(`${getBaseUrl()}/api/public/banco-talentos`, {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (res.ok && data?.success) {
         setStatus({
           type: 'success',
           msg: 'Perfil enviado com sucesso! Quando surgir uma oportunidade alinhada, entraremos em contato.',
@@ -116,17 +175,18 @@ export default function BancoDeTalentosScreen() {
         setArea('');
         setPerfilUrl('');
         setResumo('');
+        setCurriculo(null);
         setConsent(false);
       } else {
         setStatus({
           type: 'error',
-          msg: response.data?.error || 'Não foi possível enviar seu cadastro. Tente novamente.',
+          msg: data?.error || 'Não foi possível enviar seu cadastro. Tente novamente.',
         });
       }
-    } catch (err: any) {
+    } catch (_) {
       setStatus({
         type: 'error',
-        msg: err.response?.data?.error || 'Erro de conexão. Tente novamente em instantes.',
+        msg: 'Erro de conexão. Tente novamente em instantes.',
       });
     } finally {
       setLoading(false);
@@ -290,7 +350,7 @@ export default function BancoDeTalentosScreen() {
                 </View>
 
                 <View className="mb-4">
-                  <Text className="font-sans font-semibold text-[#333] text-[14px] mb-2">WhatsApp (opcional)</Text>
+                  <Text className="font-sans font-semibold text-[#333] text-[14px] mb-2">WhatsApp *</Text>
                   <TextInput
                     className="bg-white border border-[#ced4da] rounded-[50px] px-5 py-3.5 font-sans text-[15px] text-[#333]"
                     placeholder="(11) 99999-9999"
@@ -348,8 +408,8 @@ export default function BancoDeTalentosScreen() {
                   />
                 </View>
 
-                <View className="mb-5">
-                  <Text className="font-sans font-semibold text-[#333] text-[14px] mb-2">Conte brevemente sobre você (opcional)</Text>
+                <View className="mb-4">
+                  <Text className="font-sans font-semibold text-[#333] text-[14px] mb-2">Conte brevemente sobre você *</Text>
                   <TextInput
                     className="bg-white border border-[#ced4da] rounded-[24px] px-5 py-4 font-sans text-[15px] text-[#333] h-[110px]"
                     placeholder="Sua experiência, projetos que curte construir e por que gostaria de trabalhar com a Yelo..."
@@ -359,6 +419,41 @@ export default function BancoDeTalentosScreen() {
                     value={resumo}
                     onChangeText={setResumo}
                   />
+                </View>
+
+                <View className="mb-5">
+                  <Text className="font-sans font-semibold text-[#333] text-[14px] mb-2">Currículo em PDF *</Text>
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={handlePickResume}
+                    style={{
+                      borderWidth: 1.5,
+                      borderStyle: 'dashed',
+                      borderColor: curriculo ? '#1B4332' : '#94a3b8',
+                      backgroundColor: curriculo ? '#f0f7f4' : '#f9fafb',
+                      borderRadius: 16,
+                      paddingVertical: 16,
+                      paddingHorizontal: 14,
+                      alignItems: 'center',
+                      gap: 4,
+                    }}
+                  >
+                    <Feather name={curriculo ? 'file-text' : 'upload'} size={20} color="#1B4332" />
+                    <Text className="font-sans font-bold text-[#1B4332] text-[14px] text-center" numberOfLines={2}>
+                      {curriculo ? curriculo.name : 'Toque para anexar seu currículo em PDF'}
+                    </Text>
+                    <Text className="font-sans text-[#64748b] text-[12px] text-center">
+                      {curriculo ? `${formatFileSize(curriculo.size)} • Toque para trocar` : 'Apenas arquivo .pdf • Máximo 5 MB'}
+                    </Text>
+                  </TouchableOpacity>
+                  {curriculo && (
+                    <TouchableOpacity
+                      onPress={() => setCurriculo(null)}
+                      style={{ alignSelf: 'flex-end', marginTop: 6 }}
+                    >
+                      <Text className="font-sans font-semibold text-[#b91c1c] text-[12px]">Remover arquivo</Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
 
                 <TouchableOpacity
@@ -374,7 +469,7 @@ export default function BancoDeTalentosScreen() {
                     {consent && <Feather name="check" size={13} color="#ffffff" />}
                   </View>
                   <Text className="font-sans text-[#444] text-[13px] leading-[19px] flex-1">
-                    Autorizo a Yelo a armazenar e consultar meus dados do Banco de Talentos para futuras oportunidades de trabalho.
+                    Autorizo a Yelo a armazenar e consultar meus dados e currículo do Banco de Talentos para futuras oportunidades de trabalho.
                   </Text>
                 </TouchableOpacity>
 

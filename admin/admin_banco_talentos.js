@@ -97,6 +97,39 @@ window.initializePage = function () {
         areaSelect.value = Array.from(areaSelect.options).some((o) => o.value === current) ? current : 'all';
     };
 
+    const formatFileSize = (bytes) => {
+        const n = Number(bytes) || 0;
+        if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+        if (n >= 1024) return `${Math.round(n / 1024)} KB`;
+        return n > 0 ? `${n} B` : '';
+    };
+
+    const openResumePdf = async (entry) => {
+        try {
+            const res = await fetch(`${API_BASE_URL}/api/admin/banco-talentos/${entry.id}/curriculo`, {
+                headers: { 'Authorization': `Bearer ${getToken()}` }
+            });
+            if (!res.ok) {
+                const errData = await res.json().catch(() => ({}));
+                throw new Error(errData.error || 'Não foi possível abrir o currículo.');
+            }
+            const blob = await res.blob();
+            const pdfUrl = URL.createObjectURL(blob);
+            const win = window.open(pdfUrl, '_blank', 'noopener,noreferrer');
+            if (!win) {
+                const a = document.createElement('a');
+                a.href = pdfUrl;
+                a.download = entry.resumeFileName || `curriculo-${entry.id}.pdf`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+            }
+            setTimeout(() => URL.revokeObjectURL(pdfUrl), 60000);
+        } catch (err) {
+            notify(err.message || 'Erro ao abrir currículo PDF.', 'error');
+        }
+    };
+
     const updateEntry = async (id, payload, successMsg) => {
         try {
             const res = await fetch(`${API_BASE_URL}/api/admin/banco-talentos/${id}`, {
@@ -222,6 +255,17 @@ window.initializePage = function () {
             profileLink.rel = 'noopener noreferrer';
             profileLink.textContent = 'Abrir LinkedIn / Portfólio ↗';
             contacts.appendChild(profileLink);
+        }
+
+        if (entry.hasResume) {
+            const pdfBtn = document.createElement('button');
+            pdfBtn.type = 'button';
+            pdfBtn.className = 'bt-contact-link is-pdf';
+            const sizeLabel = formatFileSize(entry.resumeSize);
+            pdfBtn.textContent = sizeLabel ? `Ver currículo (PDF · ${sizeLabel})` : 'Ver currículo (PDF)';
+            if (entry.resumeFileName) pdfBtn.title = entry.resumeFileName;
+            pdfBtn.addEventListener('click', () => openResumePdf(entry));
+            contacts.appendChild(pdfBtn);
         }
 
         card.appendChild(contacts);
