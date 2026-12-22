@@ -8,6 +8,8 @@ const REMINDER_KEY = 'yelo_app_reminder_minutes_before';
 const NOTIF_PREFS_KEY = 'yelo_notification_preferences';
 const CHANNEL_ID = 'lembretes-sessoes';
 const FEEDBACK_CHANNEL_ID = 'feedback-contatos';
+const FORUM_CHANNEL_ID = 'respostas-forum';
+const FORUM_NOTIFIED_AVISOS_KEY = 'yelo_notified_forum_aviso_ids_v1';
 
 export interface AppNotificationPreferences {
   new_blog_post: boolean;
@@ -299,6 +301,133 @@ export async function syncWhatsappFeedbackNotifications(
   } catch (error) {
     console.warn('Erro ao sincronizar lembretes de feedback de WhatsApp:', error);
     return { pendingCount: 0, scheduled: false };
+  }
+}
+
+/**
+ * Sincroniza notificações locais para respostas e comentários não lidos no Fórum,
+ * respeitando as preferências `post_comment` e `comment_reply` já existentes.
+ */
+export async function syncForumReplyNotifications(): Promise<{ notifiedCount: number }> {
+  if (Platform.OS === 'web') {
+    return { notifiedCount: 0 };
+  }
+
+  const prefs = await getNotificationPreferences();
+  if (prefs.post_comment === false && prefs.comment_reply === false) {
+    return { notifiedCount: 0 };
+  }
+
+  const permission = await getNotificationPermissionStatus();
+  if (permission !== 'granted') {
+    return { notifiedCount: 0 };
+  }
+
+  try {
+    const res = await api.get(`/api/psychologists/me/announcements?t=${Date.now()}`);
+    const rawList = Array.isArray(res.data) ? res.data : [];
+
+    let alreadyNotified: number[] = [];
+    try {
+      const stored = await SecureStore.getItemAsync(FORUM_NOTIFIED_AVISOS_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) {
+          alreadyNotified = parsed.map((v) => Number(v)).filter((v) => Number.isFinite(v));
+        }
+      }
+    } catch {
+      alreadyNotified = [];
+    }
+    const notifiedSet = new Set(alreadyNotified);
+
+    const pendingForumAvisos = rawList.filter((a: any) => {
+      if (!a || a.read || !a.id) return false;
+      if (notifiedSet.has(Number(a.id))) return false;
+      const content = String(a.content || '');
+      const hasPostRef = /data-post-id="(\d+)"/.test(content) || /postId=(\d+)/.test(content);
+      if (!hasPostRef) return false;
+      const lowerTitle = String(a.title || '').toLowerCase();
+      const isDirectReply = lowerTitle.includes('seu comentário');
+      if (isDirectReply && prefs.comment_reply === false) return false;
+      if (!isDirectReply && prefs.post_comment === false) return false;
+      return true;
+    });
+
+    if (pendingForumAvisos.length === 0) {
+      return { notifiedCount: 0 };
+    }
+
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync(FORUM_CHANNEL_ID, {
+        name: 'Respostas no Fórum',
+        importance: Notifications.AndroidImportance.HIGH,
+        sound: 'default',
+        vibrationPattern: [0, 200, 150, 200],
+        lightColor: '#1B4332',
+      });
+    }
+
+    // Se houver vários avisos novos de uma vez, consolida para não gerar spam
+    const toNotify = pendingForumAvisos.slice(0, 3);
+    if (pendingForumAvisos.length === 1) {
+      const a = toNotify[0];
+      const content = String(a.content || '');
+      const postMatch = content.match(/data-post-id="(\d+)"/) || content.match(/postId=(\d+)/);
+      const commentMatch = content.match(/data-comment-id="(\d+)"/) || content.match(/commentId=(\d+)/);
+      const postId = postMatch ? Number(postMatch[1]) : undefined;
+      const commentId = commentMatch ? Number(commentMatch[1]) : undefined;
+      const plainBody = content
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 130);
+
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: String(a.title || '💬 Nova resposta no Fórum • Yelo'),
+          body: plainBody || 'Um colega respondeu no Fórum. Toque para continuar a troca.',
+          data: {
+            type: 'forum_reply',
+            postId,
+            commentId,
+          },
+          sound: true,
+        },
+        trigger: null,
+      });
+    } else {
+      const latest = pendingForumAvisos[0];
+      const content = String(latest.content || '');
+      const postMatch = content.match(/data-post-id="(\d+)"/) || content.match(/postId=(\d+)/);
+      const commentMatch = content.match(/data-comment-id="(\d+)"/) || content.match(/commentId=(\d+)/);
+      const postId = postMatch ? Number(postMatch[1]) : undefined;
+      const commentId = commentMatch ? Number(commentMatch[1]) : undefined;
+
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: `💬 ${pendingForumAvisos.length} novidades no Fórum • Yelo`,
+          body: 'Colegas comentaram nas suas discussões. Toque para continuar a conversa.',
+          data: {
+            type: 'forum_reply',
+            postId,
+            commentId,
+          },
+          sound: true,
+        },
+        trigger: null,
+      });
+    }
+
+    const updatedIds = Array.from(
+      new Set([...alreadyNotified, ...pendingForumAvisos.map((a: any) => Number(a.id))])
+    ).slice(-80);
+    await SecureStore.setItemAsync(FORUM_NOTIFIED_AVISOS_KEY, JSON.stringify(updatedIds)).catch(() => {});
+
+    return { notifiedCount: pendingForumAvisos.length };
+  } catch (error) {
+    console.warn('Erro ao sincronizar notificações do fórum:', error);
+    return { notifiedCount: 0 };
   }
 }
 

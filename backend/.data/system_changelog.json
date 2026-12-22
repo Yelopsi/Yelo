@@ -1,5 +1,33 @@
 [
   {
+    "id": "change-git-6898324a",
+    "date": "2026-12-22T15:37:50.000Z",
+    "commit": "6898324a",
+    "author": "Anderson",
+    "title": "Novo: Garantir jornada 100% completa para o perfil fundador pix@yelopsi.com.br (gamification)",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "garantir jornada 100% completa para o perfil fundador pix@yelopsi.com.br",
+    "description": "Commit registrado no repositório: \"feat(gamification): garantir jornada 100% completa para o perfil fundador pix@yelopsi.com.br\". Arquivos modificados: backend/.data/system_changelog.json, backend/controllers/psiDashboardController.js, backend/controllers/psychologistController.js, backend/data/system_changelog.json, backend/services/gamificationService.js (+1 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #6898324a"
+    },
+    "after": {
+      "nova_versao": "garantir jornada 100% completa para o perfil fundador pix@yelopsi.com.br"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/controllers/psiDashboardController.js",
+      "backend/controllers/psychologistController.js",
+      "backend/data/system_changelog.json",
+      "backend/services/gamificationService.js",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
     "id": "change-git-117e6fac",
     "date": "2026-12-22T15:30:47.000Z",
     "commit": "117e6fac",

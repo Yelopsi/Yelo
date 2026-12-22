@@ -415,6 +415,7 @@ async function fetchWeeklyForumDigestByPsi(ids, now = new Date()) {
                                 postId: post.id,
                                 postTitle: post.title,
                                 pendingCommentsCount: pendingAfterMe.length,
+                                latestCommentId: latestOther.id,
                                 latestCommenterName: getCommenterFirstName(latestOther),
                                 latestCommentSnippet: makeCommentSnippet(latestOther.content)
                             }
@@ -459,6 +460,7 @@ async function fetchWeeklyForumDigestByPsi(ids, now = new Date()) {
                                 postId: post.id,
                                 postTitle: post.title,
                                 newRepliesCount: peerRepliesAfter.length,
+                                latestCommentId: latestReply.id,
                                 latestCommenterName: getCommenterFirstName(latestReply),
                                 latestCommentSnippet: makeCommentSnippet(latestReply.content)
                             }
@@ -779,6 +781,7 @@ async function findForumPostsAwaitingAuthorReply(now = new Date(), { minHours = 
             postTitle: post.title,
             author: { id: author.id, nome: author.nome, email: author.email },
             commentsCount: colleagueComments.length,
+            latestCommentId: colleagueComments[colleagueComments.length - 1]?.id || null,
             commentsPreview
         });
     }

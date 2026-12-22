@@ -45,6 +45,8 @@ import {
   ForumComment,
   ThreadContext,
   ThreadContextValue,
+  hasAuthorRepliedInTree,
+  isModeratorOrSystemComment,
 } from '../../components/forum/ForumCommentThread';
 import MainComposer, { MainComposerHandle } from '../../components/forum/ForumMainComposer';
 import YeloToast from '../../components/YeloToast';
@@ -247,6 +249,9 @@ export default function ForumScreen() {
   const [commentsTotal, setCommentsTotal] = useState(0);
   const [hasMoreComments, setHasMoreComments] = useState(false);
   const [expandedMap, setExpandedMap] = useState<Record<number, boolean>>({});
+  const [highlightedCommentId, setHighlightedCommentId] = useState<number | null>(null);
+  const pendingCommentIdRef = useRef<number | null>(null);
+  const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Toast flutuante de feedback no estilo WhatsApp
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -690,11 +695,27 @@ export default function ForumScreen() {
     return { list, more, total };
   };
 
+  const findCommentInTree = (list: ForumComment[], targetId: number): boolean =>
+    list.some((c) => c.id === targetId || (Array.isArray(c.replies) && findCommentInTree(c.replies, targetId)));
+
+  const handleHighlightTargetRef = useCallback((commentId: number, ref: React.RefObject<any> | null) => {
+    if (!ref?.current || commentId !== highlightedCommentId) return;
+    setTimeout(() => {
+      ensureVisible(ref);
+    }, 180);
+  }, [highlightedCommentId, ensureVisible]);
+
   // Abrir Detalhes do Post & Carregar Respostas
-  const openPostDetails = async (post: any) => {
+  const openPostDetails = async (post: any, targetCommentId?: number | null) => {
+    if (highlightTimerRef.current) {
+      clearTimeout(highlightTimerRef.current);
+      highlightTimerRef.current = null;
+    }
     setActivePost(post);
     setComments([]);
     setExpandedMap({});
+    setHighlightedCommentId(null);
+    pendingCommentIdRef.current = targetCommentId && targetCommentId > 0 ? targetCommentId : null;
     setActiveReplyId(null);
     setReplyPrefill(null);
     setCommentPage(1);
@@ -711,10 +732,30 @@ export default function ForumScreen() {
       .catch(() => {});
 
     try {
-      const { list, more, total } = await fetchTopComments(post.id, 1);
+      let { list, more, total } = await fetchTopComments(post.id, 1);
+      let loadedPage = 1;
+      const wantedId = pendingCommentIdRef.current;
+      // Se veio de notificação/aviso com commentId específico, carrega até 4 páginas para encontrá-lo
+      while (wantedId && !findCommentInTree(list, wantedId) && more && loadedPage < 4) {
+        loadedPage += 1;
+        const nextRes = await fetchTopComments(post.id, loadedPage);
+        const seen = new Set(list.map((c) => c.id));
+        list = [...list, ...nextRes.list.filter((c) => !seen.has(c.id))];
+        more = nextRes.more;
+        if (nextRes.total) total = nextRes.total;
+      }
       setComments(list);
+      setCommentPage(loadedPage);
       setHasMoreComments(more);
       setCommentsTotal(total);
+
+      if (wantedId && findCommentInTree(list, wantedId)) {
+        pendingCommentIdRef.current = null;
+        setHighlightedCommentId(wantedId);
+        highlightTimerRef.current = setTimeout(() => {
+          setHighlightedCommentId((curr) => (curr === wantedId ? null : curr));
+        }, 4500);
+      }
     } catch (e) {
       console.error("Erro ao carregar respostas:", e);
     } finally {
@@ -722,10 +763,10 @@ export default function ForumScreen() {
     }
   };
 
-  const openPostById = async (postId: number) => {
+  const openPostById = async (postId: number, targetCommentId?: number | null) => {
     try {
       const res = await api.get(`/api/forum/posts/${postId}`);
-      if (res.data) openPostDetails(res.data);
+      if (res.data) openPostDetails(res.data, targetCommentId);
     } catch {
       Alert.alert('Aviso', 'Não foi possível abrir a discussão.');
     }
@@ -734,8 +775,9 @@ export default function ForumScreen() {
   useEffect(() => {
     if (paramPostId) {
       const numericId = Number(paramPostId);
+      const numericCommentId = paramCommentId ? Number(paramCommentId) : null;
       if (!isNaN(numericId) && numericId > 0) {
-        openPostById(numericId);
+        openPostById(numericId, numericCommentId && !isNaN(numericCommentId) ? numericCommentId : null);
       }
     }
   }, [paramPostId, paramCommentId, paramTrigger]);
@@ -1039,14 +1081,24 @@ export default function ForumScreen() {
     [comments, filterVisibleComments]
   );
 
+  const awaitingAuthorCount = useMemo(() => {
+    if (!activePost?.isMine || isDiscussionClosed) return 0;
+    return visibleComments.filter(
+      (c) => !c.isMine && !isModeratorOrSystemComment(c) && !hasAuthorRepliedInTree(c.replies)
+    ).length;
+  }, [activePost?.isMine, isDiscussionClosed, visibleComments]);
+
   const threadContext = useMemo<ThreadContextValue>(() => ({
     isAdmin: isUserAdmin,
+    isPostMine: Boolean(activePost?.isMine),
     closed: isDiscussionClosed,
     userPhoto: user?.fotoUrl || (user as any)?.photo || null,
     expanded: expandedMap,
     activeReplyId,
     replyPrefill,
     aiLoadingId,
+    highlightedCommentId,
+    onHighlightTargetRef: handleHighlightTargetRef,
     setExpanded,
     onToggleReply: handleToggleReply,
     onCancelReply: handleCancelReply,
@@ -1061,12 +1113,15 @@ export default function ForumScreen() {
     setActiveReplyRef: (r) => { activeReplyRef.current = r; },
   }), [
     isUserAdmin,
+    activePost?.isMine,
     isDiscussionClosed,
     user,
     expandedMap,
     activeReplyId,
     replyPrefill,
     aiLoadingId,
+    highlightedCommentId,
+    handleHighlightTargetRef,
     ensureVisible,
   ]);
 
@@ -1250,10 +1305,21 @@ export default function ForumScreen() {
                     ref={composerRef}
                     aiAllowed={isMainAiAllowed}
                     aiLoading={aiLoadingId === -1}
+                    isPostMine={Boolean(activePost?.isMine)}
                     onGenerateAi={() => handleGenerateAiComment()}
                     onSubmit={handleSubmitMainComment}
                     ensureVisible={ensureVisible}
                   />
+                )}
+
+                {awaitingAuthorCount > 0 && (
+                  <View style={styles.awaitingAuthorPill}>
+                    <Text style={styles.awaitingAuthorPillText}>
+                      {awaitingAuthorCount === 1
+                        ? '💬 1 colega aguardando sua resposta'
+                        : `💬 ${awaitingAuthorCount} colegas aguardando sua resposta`}
+                    </Text>
+                  </View>
                 )}
 
                 {/* THREAD DE COMENTÁRIOS */}
@@ -1922,6 +1988,12 @@ export default function ForumScreen() {
                   Publicar anonimamente (seu nome e foto não serão exibidos aos colegas)
                 </Text>
               </TouchableOpacity>
+
+              <View style={styles.createEngagementTipBox}>
+                <Text style={styles.createEngagementTipText}>
+                  💡 As melhores trocas acontecem quando você volta para responder aos colegas que comentarem no seu tópico.
+                </Text>
+              </View>
             </ScrollView>
 
             {/* Ações do Rodapé: FIXAS NA BASE DO MODAL EM LINHA ÚNICA (IGUAL AO BLOG) */}
@@ -2570,6 +2642,35 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#475569',
     lineHeight: 16,
+  },
+  createEngagementTipBox: {
+    backgroundColor: '#F4FBF7',
+    borderWidth: 1,
+    borderColor: '#C7E2D4',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    marginTop: 10,
+  },
+  createEngagementTipText: {
+    fontSize: 12,
+    color: '#1B4332',
+    lineHeight: 17,
+  },
+  awaitingAuthorPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    marginBottom: 12,
+  },
+  awaitingAuthorPillText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#1B4332',
   },
   modalFormFooter: {
     flexDirection: 'row',

@@ -708,6 +708,15 @@
             <!-- COLUNA LATERAL: WIDGETS DE SUPORTE CLÍNICO & BOAS PRÁTICAS -->
             <aside class="forum-feed-sidebar-col">
 
+                <!-- WIDGET 0: SEUS TÓPICOS COM NOVIDADES (exibido apenas se houver pendências) -->
+                <div class="forum-sidebar-card sidebar-awaiting-reply-box hidden">
+                    <div class="sidebar-card-header">
+                        <div class="sidebar-card-icon">💬</div>
+                        <h4 class="sidebar-card-title">Seus tópicos com novidades</h4>
+                    </div>
+                    <div class="sidebar-awaiting-reply-list"></div>
+                </div>
+
                 <!-- WIDGET 1: DICAS DE INTERVISÃO CLÍNICA -->
                 <div class="forum-sidebar-card">
                     <div class="sidebar-card-header">
@@ -859,6 +868,11 @@
                 <input type="checkbox" id="post-anonymous" name="isAnonymous" class="modal-checkbox">
                 <label for="post-anonymous" class="modal-checkbox-label">Publicar como Anônimo (oculta seu nome e foto nesta discussão)</label>
             </div>
+
+            <p class="forum-create-engagement-tip">
+                <span>💡</span>
+                <span>As melhores trocas acontecem quando você volta para responder aos colegas que comentarem no seu tópico.</span>
+            </p>
 
             <div class="form-actions modal-form-actions">
                 <button type="button" class="btn btn-secundario" id="cancel-forum-modal">Cancelar</button>
@@ -1094,6 +1108,9 @@
                     </div>
                 </form>
 
+                <!-- Pílula contextual para o autor do tópico -->
+                <div id="forum-awaiting-author-pill" class="forum-awaiting-author-pill hidden"></div>
+
                 <!-- Thread de Comentários -->
                 <div id="comment-thread" class="modern-comment-thread comment-thread"></div>
                 
@@ -1105,6 +1122,15 @@
 
         <!-- Sidebar Lateral: Destaques & Contexto Clínico -->
         <aside class="modern-sidebar-panel forum-sidebar-column">
+            <!-- WIDGET 0: SEUS TÓPICOS COM NOVIDADES (exibido apenas se houver pendências) -->
+            <div class="sidebar-box sidebar-awaiting-reply-box hidden">
+                <div class="sidebar-box-header">
+                    <span class="sidebar-box-icon">💬</span>
+                    <h4 class="sidebar-box-title">Seus tópicos com novidades</h4>
+                </div>
+                <div class="sidebar-awaiting-reply-list"></div>
+            </div>
+
             <!-- WIDGET 1: ESPAÇO SEGURO & CFP -->
             <div class="sidebar-box">
                 <div class="sidebar-box-header">

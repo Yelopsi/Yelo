@@ -6,6 +6,7 @@ const { protect, admin } = require('../middlewares/authMiddleware'); // Corrigid
 // Todas as rotas são protegidas
 router.use(protect);
 
+router.get('/my-awaiting-replies', forumController.getMyAwaitingReplies); // Tópicos do usuário com colegas aguardando resposta
 router.get('/posts', forumController.getAllPosts);
 router.post('/posts', forumController.createPost);
 router.get('/posts/search-similar', forumController.searchSimilarPosts); // Busca instantânea de duplicados

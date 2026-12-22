@@ -360,7 +360,7 @@ function emphasizeMediatorMessage(message, { action = '', targetPostTitle = '', 
         out = wrapTermInBoldIfUnbolded(out, cat, { withQuotes: true, allowShortCategory: true });
     }
 
-    return normalizeInlineBoldSpacing(out);
+    return normalizeInlineBoldSpacing(sanitizeModeratorCopy(out));
 }
 
 async function callGeminiMediator(prompt) {
@@ -412,7 +412,7 @@ function normalizeAiDecision(rawJsonText, post, candidateMap) {
     const confidence = Math.max(0, Math.min(1, Number(parsed?.confidence ?? 0.5)));
     let targetPostId = parsed?.targetPostId ? parseInt(parsed.targetPostId, 10) : null;
     let targetCategory = parsed?.targetCategory ? String(parsed.targetCategory).trim() : null;
-    const reasonSummary = String(parsed?.reasonSummary || '').trim().slice(0, 300);
+    const reasonSummary = sanitizeModeratorCopy(String(parsed?.reasonSummary || '').trim()).slice(0, 300);
     const commentMessage = String(parsed?.commentMessage || '').trim();
 
     if (targetPostId === post.id) {

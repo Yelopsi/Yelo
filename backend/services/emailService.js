@@ -1144,7 +1144,8 @@ exports.sendWeeklyPerformanceEmail = async (user, matchesCount, profileViewsCoun
         const safeCommenter = escapeHtml(forumDigest.latestCommenterName || 'Um(a) colega');
         const safeSnippet = escapeHtml(forumDigest.latestCommentSnippet || '');
         const pendingCount = Math.max(1, parseInt(forumDigest.pendingCommentsCount || 1, 10) || 1);
-        const postUrl = `${frontendUrl}/psi/psi_dashboard?page=psi_forum.html&postId=${encodeURIComponent(forumDigest.postId)}`;
+        const commentQuery = forumDigest.latestCommentId ? `&commentId=${encodeURIComponent(forumDigest.latestCommentId)}` : '';
+        const postUrl = `${frontendUrl}/psi/psi_dashboard?page=psi_forum.html&postId=${encodeURIComponent(forumDigest.postId)}${commentQuery}`;
 
         forumHtml = `
             <div style="background-color: #F8FAF7; border: 1px solid #C7E0D0; border-left: 4px solid #1B4332; border-radius: 14px; padding: 18px 20px; margin: 22px 0;">
@@ -1172,7 +1173,8 @@ exports.sendWeeklyPerformanceEmail = async (user, matchesCount, profileViewsCoun
         const safeCommenter = escapeHtml(forumDigest.latestCommenterName || 'Um(a) colega');
         const safeSnippet = escapeHtml(forumDigest.latestCommentSnippet || '');
         const newReplies = Math.max(1, parseInt(forumDigest.newRepliesCount || 1, 10) || 1);
-        const postUrl = `${frontendUrl}/psi/psi_dashboard?page=psi_forum.html&postId=${encodeURIComponent(forumDigest.postId)}`;
+        const commentQuery = forumDigest.latestCommentId ? `&commentId=${encodeURIComponent(forumDigest.latestCommentId)}` : '';
+        const postUrl = `${frontendUrl}/psi/psi_dashboard?page=psi_forum.html&postId=${encodeURIComponent(forumDigest.postId)}${commentQuery}`;
 
         forumHtml = `
             <div style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-left: 4px solid #0284C7; border-radius: 14px; padding: 18px 20px; margin: 22px 0;">
@@ -1306,16 +1308,29 @@ exports.sendQuestionAnsweredEmail = async (email, slug) => {
     }));
 };
 
-exports.sendForumReplyEmail = async (targetUser, senderName, commentContent, postId) => {
+exports.sendForumReplyEmail = async (targetUser, senderName, commentContent, postId, options = {}) => {
     const frontendUrl = process.env.FRONTEND_URL || 'https://www.yelopsi.com.br';
-    const postLink = `${frontendUrl}/psi/psi_dashboard?page=psi_forum.html&postId=${postId}`;
+    const { postTitle = '', commentId = null, isDirectReply = false } = options || {};
+    const commentQuery = commentId ? `&commentId=${encodeURIComponent(commentId)}` : '';
+    const postLink = `${frontendUrl}/psi/psi_dashboard?page=psi_forum.html&postId=${encodeURIComponent(postId)}${commentQuery}`;
     const title = 'Novo comentário na sua discussão ✨';
-    const snippet = commentContent && commentContent.length > 180 ? `${commentContent.substring(0, 180)}...` : (commentContent || '');
-    const psiName = getPsiFirstName(targetUser);
+    const rawSnippet = commentContent && commentContent.length > 180 ? `${commentContent.substring(0, 180)}...` : (commentContent || '');
+    const snippet = escapeHtml(rawSnippet);
+    const psiName = escapeHtml(getPsiFirstName(targetUser));
+    const safeSender = escapeHtml(senderName || 'Um(a) colega');
+    const safeTitle = escapeHtml(String(postTitle || '').trim());
+
+    const rawFirstSender = String(senderName || '').trim().split(/\s+/)[0] || '';
+    const isAnonSender = !rawFirstSender || /anônimo|anonimo|colega|um/i.test(rawFirstSender);
+    const ctaLabel = isAnonSender ? 'Responder no Fórum' : `Responder para ${rawFirstSender}`;
+
+    const introLine = safeTitle
+        ? `<strong>${safeSender}</strong> ${isDirectReply ? 'respondeu ao seu comentário no tópico' : 'respondeu ao seu tópico'} <strong>“${safeTitle}”</strong> no Fórum de Psicólogos da Yelo:`
+        : `<strong>${safeSender}</strong> respondeu a uma publicação sua no Fórum de Psicólogos da Yelo:`;
 
     const content = `
         <p>Olá, <strong>${psiName}</strong>!</p>
-        <p><strong>${senderName}</strong> respondeu a uma publicação sua no Fórum de Psicólogos da Yelo:</p>
+        <p>${introLine}</p>
         
         <div style="background-color: #F8FAF7; border: 1px solid #E2EADF; border-radius: 16px; padding: 20px 22px; margin: 24px 0;">
             <span style="font-size: 11px; font-weight: 700; color: #166534; text-transform: uppercase; letter-spacing: 0.5px;">💬 Resposta da Comunidade</span>
@@ -1324,21 +1339,22 @@ exports.sendForumReplyEmail = async (targetUser, senderName, commentContent, pos
             </p>
         </div>
 
-        <p>Para ler a resposta na íntegra e continuar a discussão com os colegas, acesse agora pelo seu painel:</p>
+        <p>Volte direto para este comentário e continue a conversa com os colegas:</p>
         
-        ${emailCtaBtn(postLink, 'Ver Discussão no Fórum')}
+        ${emailCtaBtn(postLink, ctaLabel)}
     `;
 
-    await sendEmail(targetUser.email, `💬 ${senderName} respondeu no Fórum da Yelo`, getBaseTemplate(title, content, {
+    await sendEmail(targetUser.email, `💬 ${senderName || 'Um(a) colega'} respondeu no Fórum da Yelo`, getBaseTemplate(title, content, {
         tagText: '● Fórum Yelo Psi',
         tagColor: '#F0FDF4',
         toEmail: targetUser.email
     }));
 };
 
-exports.sendForumAwaitingReplyReminderEmail = async (targetUser, { postId, postTitle, commentsCount, commentsPreview = [] } = {}) => {
+exports.sendForumAwaitingReplyReminderEmail = async (targetUser, { postId, postTitle, commentsCount, latestCommentId = null, commentsPreview = [] } = {}) => {
     const frontendUrl = process.env.FRONTEND_URL || 'https://www.yelopsi.com.br';
-    const postLink = `${frontendUrl}/psi/psi_dashboard?page=psi_forum.html&postId=${encodeURIComponent(postId || '')}`;
+    const commentQuery = latestCommentId ? `&commentId=${encodeURIComponent(latestCommentId)}` : '';
+    const postLink = `${frontendUrl}/psi/psi_dashboard?page=psi_forum.html&postId=${encodeURIComponent(postId || '')}${commentQuery}`;
     const title = 'Colegas aguardam seu retorno no Fórum 💬';
     const psiName = escapeHtml(getPsiFirstName(targetUser));
     const safeTitle = escapeHtml(postTitle || 'Seu tópico no Fórum');

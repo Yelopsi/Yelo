@@ -15,13 +15,14 @@ export interface MainComposerHandle {
 interface Props {
   aiAllowed: boolean;
   aiLoading: boolean;
+  isPostMine?: boolean;
   onGenerateAi: () => void;
   onSubmit: (text: string, anonymous: boolean) => Promise<boolean>;
   ensureVisible: (ref: React.RefObject<any>) => void;
 }
 
 const MainComposer = forwardRef<MainComposerHandle, Props>(function MainComposer(
-  { aiAllowed, aiLoading, onGenerateAi, onSubmit, ensureVisible },
+  { aiAllowed, aiLoading, isPostMine, onGenerateAi, onSubmit, ensureVisible },
   handle
 ) {
   const [text, setText] = useState('');
@@ -49,7 +50,7 @@ const MainComposer = forwardRef<MainComposerHandle, Props>(function MainComposer
         multiline
         value={text}
         onChangeText={setText}
-        placeholder="deixe seu comentário."
+        placeholder={isPostMine ? 'Responda aos colegas que comentaram no seu tópico...' : 'deixe seu comentário.'}
         placeholderTextColor="#94A3B8"
         autoCorrect={true}
         spellCheck={true}

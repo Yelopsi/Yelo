@@ -389,10 +389,14 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!token) {
             localStorage.removeItem('yelo_last_psi_page'); // Limpa resquícios da versão antiga
             sessionStorage.removeItem('yelo_last_psi_page');
-            // Salva intenção de post caso o usuário não esteja logado e tenha vindo do e-mail
+            // Salva intenção de post/comentário caso o usuário não esteja logado e tenha vindo do e-mail
             const urlParams = new URLSearchParams(window.location.search);
-            if (urlParams.has('postId')) {
-                localStorage.setItem('yelo_intent_post', urlParams.get('postId'));
+            const intentPostVal = urlParams.get('postId') || urlParams.get('post');
+            if (intentPostVal) {
+                localStorage.setItem('yelo_intent_post', intentPostVal);
+            }
+            if (urlParams.has('commentId')) {
+                localStorage.setItem('yelo_intent_comment', urlParams.get('commentId'));
             }
             const currentUrl = window.location.pathname + window.location.search;
             window.location.href = '/login?redirect=' + encodeURIComponent(currentUrl);
@@ -1689,6 +1693,7 @@ document.addEventListener('DOMContentLoaded', function () {
             });
             const urlParams = new URLSearchParams(window.location.search);
             const intentPost = localStorage.getItem('yelo_intent_post');
+            const intentComment = localStorage.getItem('yelo_intent_comment');
             localStorage.removeItem('yelo_promo_coupon');
 
             if (urlParams.has('status') || urlParams.get('bf') === '1') {
@@ -1699,10 +1704,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
             } else if (urlParams.has('postId') || urlParams.has('post') || intentPost) {
                 if (intentPost) localStorage.removeItem('yelo_intent_post');
+                if (intentComment) localStorage.removeItem('yelo_intent_comment');
 
                 window.yeloPostToOpen = urlParams.get('postId') || urlParams.get('post') || intentPost;
-                if (urlParams.has('commentId')) {
-                    window.yeloCommentToHighlight = urlParams.get('commentId');
+                const targetCommentId = urlParams.get('commentId') || intentComment;
+                if (targetCommentId) {
+                    window.yeloCommentToHighlight = targetCommentId;
                 }
 
                 window.history.replaceState({}, document.title, window.location.pathname);

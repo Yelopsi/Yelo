@@ -19,7 +19,11 @@ import { Feather } from '@expo/vector-icons';
 import MobileHeader from '../../components/MobileHeader';
 import * as Notifications from 'expo-notifications';
 import { APP_TAB_BAR_TRANSITION } from '../../utils/transitions';
-import { syncSessionNotifications, syncWhatsappFeedbackNotifications } from '../../services/sessionNotifications';
+import {
+  syncSessionNotifications,
+  syncWhatsappFeedbackNotifications,
+  syncForumReplyNotifications,
+} from '../../services/sessionNotifications';
 import WhatsappFeedbackModal from '../../components/WhatsappFeedbackModal';
 import { requestOpenWhatsappFeedbackModal } from '../../utils/whatsappFeedbackEvents';
 import { clearExplicitLogoutFlag, isExplicitLogoutInProgress, logoutToHome, navigateToRootHome } from '../../utils/navigation';
@@ -206,11 +210,13 @@ export default function TabLayout() {
     if (!user) return;
     syncSessionNotifications();
     syncWhatsappFeedbackNotifications();
+    syncForumReplyNotifications();
 
     const subAppState = AppState.addEventListener('change', (nextAppState) => {
       if (nextAppState === 'active') {
         syncSessionNotifications();
         syncWhatsappFeedbackNotifications();
+        syncForumReplyNotifications();
       }
     });
 
@@ -218,12 +224,22 @@ export default function TabLayout() {
     if (Platform.OS !== 'web') {
       subNotification = Notifications.addNotificationResponseReceivedListener((response) => {
         try {
-          const notifType = (response?.notification?.request?.content?.data as any)?.type;
+          const data = (response?.notification?.request?.content?.data as any) || {};
+          const notifType = data.type;
           if (notifType === 'whatsapp_feedback_reminder') {
             router.navigate('/(tabs)/historico_contatos' as any);
             setTimeout(() => {
               requestOpenWhatsappFeedbackModal({ force: true });
             }, 250);
+          } else if (notifType === 'forum_reply' && data.postId) {
+            router.navigate({
+              pathname: '/(tabs)/forum',
+              params: {
+                postId: String(data.postId),
+                ...(data.commentId ? { commentId: String(data.commentId) } : {}),
+                t: String(Date.now()),
+              },
+            } as any);
           } else {
             router.navigate('/(tabs)/pacientes');
           }

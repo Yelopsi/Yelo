@@ -715,6 +715,7 @@ async function checkForumAwaitingReplyReminders(now = new Date()) {
                     postId: item.postId,
                     postTitle: item.postTitle,
                     commentsCount: item.commentsCount,
+                    latestCommentId: item.latestCommentId,
                     commentsPreview: item.commentsPreview
                 });
                 if (res && res.skippedByQuota) {

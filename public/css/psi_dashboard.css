@@ -669,7 +669,7 @@ h1, h2, h3, h4 { font-family: var(--font-titulos); color: var(--verde-escuro); f
 }
 .yt-text.collapsed {
     display: -webkit-box;
-    -webkit-line-clamp: 4; /* Trunca magicamente após 4 linhas */
+    -webkit-line-clamp: 7; /* Exibe ~6-7 linhas antes do Ler mais */
     -webkit-box-orient: vertical;
     overflow: hidden;
 }

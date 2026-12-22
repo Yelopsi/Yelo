@@ -52,12 +52,15 @@ export interface ForumComment {
 
 export interface ThreadContextValue {
   isAdmin: boolean;
+  isPostMine: boolean;
   closed: boolean;
   userPhoto?: string | null;
   expanded: Record<number, boolean>;
   activeReplyId: number | null;
   replyPrefill: { id: number; text: string; nonce: number } | null;
   aiLoadingId: number | null;
+  highlightedCommentId: number | null;
+  onHighlightTargetRef?: (commentId: number, ref: React.RefObject<any> | null) => void;
   setExpanded: (id: number, value: boolean) => void;
   onToggleReply: (comment: ForumComment) => void;
   onCancelReply: () => void;
@@ -84,7 +87,24 @@ const countAll = (list?: ForumComment[]): number =>
   (list || []).reduce((acc, c) => acc + 1 + (c.totalRepliesCount ?? countAll(c.replies)), 0);
 
 const REPLY_BATCH_SIZE = 3;
-const READ_MORE_LINES = 4;
+const INITIAL_VISIBLE_REPLIES = 2;
+const READ_MORE_LINES = 7;
+
+export function isModeratorOrSystemComment(comment?: ForumComment | null): boolean {
+  if (!comment) return false;
+  const lower = String(comment.authorName || '').toLowerCase();
+  return Boolean(comment.isPinned && (lower.includes('yara') || lower.includes('moderadora') || lower.includes('equipe yelo')));
+}
+
+export function hasAuthorRepliedInTree(list?: ForumComment[]): boolean {
+  if (!Array.isArray(list) || list.length === 0) return false;
+  return list.some((r) => Boolean(r.isMine) || hasAuthorRepliedInTree(r.replies));
+}
+
+function containsCommentId(list: ForumComment[] | undefined, targetId: number | null): boolean {
+  if (!targetId || !Array.isArray(list) || list.length === 0) return false;
+  return list.some((r) => r.id === targetId || containsCommentId(r.replies, targetId));
+}
 
 // ---------------------------------------------------------------------------
 // Corpo do comentário com "Ler mais" (yt-read-more)
@@ -270,17 +290,24 @@ function ActionPill({
   children,
   compact,
   disabled,
+  highlight,
 }: {
   onPress: () => void;
   children: React.ReactNode;
   compact?: boolean;
   disabled?: boolean;
+  highlight?: boolean;
 }) {
   return (
     <TouchableOpacity
       onPress={onPress}
       activeOpacity={0.6}
-      style={[styles.pill, compact && styles.pillCompact, disabled && { opacity: 0.45 }]}
+      style={[
+        styles.pill,
+        compact && styles.pillCompact,
+        highlight && styles.pillAwaitingAuthor,
+        disabled && { opacity: 0.45 },
+      ]}
       hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
     >
       {children}
@@ -294,21 +321,41 @@ function ActionPill({
 
 export const CommentNode = React.memo(function CommentNode({ comment, depth }: { comment: ForumComment; depth: number }) {
   const ctx = useThread();
-  const [shown, setShown] = useState(REPLY_BATCH_SIZE);
+  const [shown, setShown] = useState(depth === 0 ? INITIAL_VISIBLE_REPLIES : REPLY_BATCH_SIZE);
   const [editing, setEditing] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
+  const nodeRef = useRef<any>(null);
 
   const isRoot = depth === 0;
   const avatarSize = isRoot ? 36 : 28;
   const replies = comment.replies || [];
   const hasReplies = replies.length > 0;
   const total = comment.totalRepliesCount ?? countAll(replies);
-  const isExpanded = !!ctx.expanded[comment.id];
+  const hasTargetChild = containsCommentId(replies, ctx.highlightedCommentId);
+  const isHighlighted = ctx.highlightedCommentId === comment.id;
+  const expandedState = ctx.expanded[comment.id];
+  // Raiz (depth === 0) abre automaticamente até 2 respostas quando estado === undefined;
+  // false recolhe manualmente; true expande todas (ou revela mais).
+  const isExpanded = hasTargetChild || (isRoot ? expandedState !== false : expandedState === true);
+  const isAwaitingAuthorReply =
+    isRoot &&
+    ctx.isPostMine &&
+    !ctx.closed &&
+    !comment.isMine &&
+    !isModeratorOrSystemComment(comment) &&
+    !hasAuthorRepliedInTree(replies);
+  const effectiveShown = hasTargetChild || expandedState === true ? Math.max(shown, replies.length) : shown;
   const isReplying = ctx.activeReplyId === comment.id;
   const authorName = comment.isAnonymous ? 'Anônimo' : comment.authorName || 'Colega';
   const liked = !!comment.likedByMe;
   const padTop = comment.isPinned ? 8 : isRoot ? 6 : 4;
   const prefill = ctx.replyPrefill && ctx.replyPrefill.id === comment.id ? ctx.replyPrefill : null;
+
+  useEffect(() => {
+    if (isHighlighted && ctx.onHighlightTargetRef) {
+      ctx.onHighlightTargetRef(comment.id, nodeRef);
+    }
+  }, [isHighlighted, comment.id, ctx.onHighlightTargetRef]);
 
   const handleReplyPress = () => {
     if (ctx.closed) {
@@ -320,10 +367,13 @@ export const CommentNode = React.memo(function CommentNode({ comment, depth }: {
 
   return (
     <View
+      ref={nodeRef}
+      collapsable={false}
       style={[
         styles.card,
         isRoot ? styles.rootCard : styles.replyCard,
         comment.isPinned && styles.pinnedCard,
+        isHighlighted && styles.highlightedCard,
       ]}
     >
       {/* Galho em curva (elbow) que conecta a linha do pai ao avatar do filho */}
@@ -387,9 +437,11 @@ export const CommentNode = React.memo(function CommentNode({ comment, depth }: {
             <Text style={[styles.pillCount, liked && { color: '#DC2626' }]}>{comment.likes || 0}</Text>
           </ActionPill>
 
-          <ActionPill onPress={handleReplyPress} disabled={ctx.closed}>
-            <BubbleIcon size={14} color={isReplying ? '#1B4332' : '#64748B'} />
-            <Text style={[styles.pillText, isReplying && { color: '#1B4332', fontWeight: '700' }]}>Responder</Text>
+          <ActionPill onPress={handleReplyPress} disabled={ctx.closed} highlight={isAwaitingAuthorReply}>
+            <BubbleIcon size={14} color={isReplying || isAwaitingAuthorReply ? '#1B4332' : '#64748B'} />
+            <Text style={[styles.pillText, (isReplying || isAwaitingAuthorReply) && { color: '#1B4332', fontWeight: '700' }]}>
+              Responder
+            </Text>
           </ActionPill>
 
           {ctx.isAdmin && (
@@ -489,14 +541,17 @@ export const CommentNode = React.memo(function CommentNode({ comment, depth }: {
       {/* Respostas aninhadas (recursivo) */}
       {hasReplies && isExpanded && (
         <View style={styles.branch}>
-          {replies.slice(0, shown).map((reply) => (
+          {replies.slice(0, effectiveShown).map((reply) => (
             <CommentNode key={reply.id} comment={reply} depth={depth + 1} />
           ))}
-          {shown < replies.length && (
+          {effectiveShown < replies.length && (
             <ThreadToggle
               elbow
-              label="Mostrar mais respostas"
-              onPress={() => setShown((s) => s + REPLY_BATCH_SIZE)}
+              label={`Ver mais ${replies.length - effectiveShown} ${replies.length - effectiveShown > 1 ? 'respostas' : 'resposta'}`}
+              onPress={() => {
+                setShown((s) => s + REPLY_BATCH_SIZE);
+                ctx.setExpanded(comment.id, true);
+              }}
               style={{ marginTop: 4, marginBottom: 6 }}
             />
           )}
@@ -535,6 +590,15 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingTop: 8,
+  },
+  highlightedCard: {
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1.5,
+    borderColor: '#10B981',
+    borderRadius: 14,
+    paddingHorizontal: 10,
+    paddingTop: 8,
+    paddingBottom: 10,
   },
   elbow: {
     position: 'absolute',
@@ -646,6 +710,14 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     minWidth: 26,
     justifyContent: 'center',
+  },
+  pillAwaitingAuthor: {
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
   },
   pillText: {
     fontSize: 12.5,

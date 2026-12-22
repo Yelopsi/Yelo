@@ -1397,6 +1397,14 @@
 
                 const mainCommentInput = postEl.querySelector('#comment-content');
                 if (mainCommentInput) {
+                    const placeholderText = post.isMine
+                        ? 'Responda aos colegas que comentaram no seu tópico...'
+                        : 'deixe seu comentário.';
+                    if (mainCommentInput.getAttribute('contenteditable') === 'true' || mainCommentInput.classList.contains('rich-mention-input')) {
+                        mainCommentInput.setAttribute('data-placeholder', placeholderText);
+                    } else {
+                        mainCommentInput.setAttribute('placeholder', placeholderText);
+                    }
                     const isRich = mainCommentInput.classList.contains('rich-mention-input') || 
                                    mainCommentInput.getAttribute('contenteditable') === 'true' || 
                                    mainCommentInput.isContentEditable;
@@ -1490,6 +1498,7 @@
                 fetchAndRenderComments(postId, 1, false);
                 loadRelatedPosts(postEl.querySelector('#related-posts-container'), postId);
                 loadSuggestedPosts(postEl.querySelector('#suggested-posts-container'), postId, post.category);
+                loadSidebarAwaitingReplies();
 
             } catch (err) {
                 postView.innerHTML = `
@@ -1546,8 +1555,9 @@
                 if ((!comments || comments.length === 0) && !append) {
                     commentThread.innerHTML = '<p style="color:#666; padding:20px; text-align:center; font-style:italic;">Seja o primeiro a comentar nesta discussão!</p>';
                 } else if (Array.isArray(comments)) {
-                    comments.forEach(comment => renderComment(comment, commentThread));
+                    comments.forEach(comment => renderComment(comment, commentThread, false, 0));
                 }
+                updateAwaitingAuthorPill();
 
                 const totalCount = parseInt(res.headers.get('X-Total-Count') || '0', 10);
                 const loadedCount = (page - 1) * COMMENTS_LIMIT + (Array.isArray(comments) ? comments.length : 0);
@@ -1686,7 +1696,84 @@
             } catch (err) { container.innerHTML = ''; }
         }
 
-        function renderComment(comment, container, prepend = false) {
+        const INITIAL_VISIBLE_REPLIES = 2;
+
+        function isModeratorOrSystemComment(comment) {
+            if (!comment) return false;
+            const lowerName = String(comment.authorName || '').toLowerCase();
+            return Boolean(comment.isPinned && (lowerName.includes('yara') || lowerName.includes('moderadora') || lowerName.includes('equipe yelo')));
+        }
+
+        function hasAuthorRepliedInTree(replies) {
+            if (!Array.isArray(replies) || replies.length === 0) return false;
+            return replies.some(r => Boolean(r.isMine) || hasAuthorRepliedInTree(r.replies));
+        }
+
+        function updateAwaitingAuthorPill() {
+            const pill = document.getElementById('forum-awaiting-author-pill');
+            if (!pill) return;
+            if (!currentPostData || !currentPostData.isMine || isCurrentDiscussionClosed()) {
+                pill.classList.add('hidden');
+                pill.textContent = '';
+                return;
+            }
+            const awaitingCount = document.querySelectorAll('#comment-thread > .comment-card .comment-reply-btn.awaiting-author-reply').length;
+            if (awaitingCount <= 0) {
+                pill.classList.add('hidden');
+                pill.textContent = '';
+                return;
+            }
+            pill.textContent = awaitingCount === 1
+                ? '💬 1 colega aguardando sua resposta'
+                : `💬 ${awaitingCount} colegas aguardando sua resposta`;
+            pill.classList.remove('hidden');
+        }
+
+        async function loadSidebarAwaitingReplies() {
+            const boxes = document.querySelectorAll('.sidebar-awaiting-reply-box');
+            if (!boxes.length) return;
+            try {
+                const res = await apiFetch(`${API_BASE_URL}/api/forum/my-awaiting-replies?t=${Date.now()}`);
+                if (!res.ok) throw new Error('Falha ao carregar tópicos com novidades');
+                const items = await res.json();
+                const list = Array.isArray(items) ? items : [];
+                boxes.forEach(box => {
+                    const container = box.querySelector('.sidebar-awaiting-reply-list');
+                    if (!container) return;
+                    if (list.length === 0) {
+                        container.innerHTML = '';
+                        box.classList.add('hidden');
+                        return;
+                    }
+                    container.innerHTML = '';
+                    list.forEach(item => {
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = 'sidebar-awaiting-reply-item';
+                        const badgeText = item.pendingCount === 1 ? '1 novo' : `${item.pendingCount} novos`;
+                        btn.innerHTML = `
+                            <span class="sidebar-awaiting-reply-title">${sanitizeHTML(item.title || 'Tópico no Fórum')}</span>
+                            <span class="sidebar-awaiting-reply-meta">
+                                <span>por ${sanitizeHTML(item.latestCommenterName || 'Colega')}</span>
+                                <span class="sidebar-awaiting-reply-badge">${badgeText}</span>
+                            </span>
+                        `;
+                        btn.onclick = () => {
+                            if (item.latestCommentId) {
+                                window.yeloCommentToHighlight = String(item.latestCommentId);
+                            }
+                            loadFullPost(item.id);
+                        };
+                        container.appendChild(btn);
+                    });
+                    box.classList.remove('hidden');
+                });
+            } catch (_) {
+                boxes.forEach(box => box.classList.add('hidden'));
+            }
+        }
+
+        function renderComment(comment, container, prepend = false, depth = 0) {
             const commentEl = commentTemplate.content.cloneNode(true).firstElementChild;
             commentEl.dataset.commentId = comment.id; 
             const authorName = comment.isAnonymous ? 'Anônimo' : comment.authorName;
@@ -1740,6 +1827,20 @@
                 };
             } else {
                 replyBtn.onclick = () => showReplyForm(comment.id, commentEl, authorName);
+                // Destaca o botão "Responder" em verde Yelo quando o autor do tópico ainda não respondeu este colega
+                if (
+                    depth === 0 &&
+                    currentPostData &&
+                    currentPostData.isMine &&
+                    !comment.isMine &&
+                    !isModeratorOrSystemComment(comment) &&
+                    !hasAuthorRepliedInTree(comment.replies)
+                ) {
+                    replyBtn.classList.add('awaiting-author-reply');
+                    replyBtn.setAttribute('title', 'Este colega comentou no seu tópico e aguarda seu retorno');
+                } else {
+                    replyBtn.classList.remove('awaiting-author-reply');
+                }
             }
 
             const aiReplyBtn = commentEl.querySelector('.comment-ai-reply-btn');
@@ -1942,11 +2043,13 @@
                 repliesWrapper.style.display = 'none';
                 repliesWrapper.classList.add('hidden');
 
-                const renderNextBatch = () => {
-                    const nextBatch = allReplies.slice(shownCount, shownCount + BATCH_SIZE);
-                    nextBatch.forEach(reply => renderComment(reply, repliesContainer, false));
+                const renderNextBatch = (batchSize = BATCH_SIZE) => {
+                    const nextBatch = allReplies.slice(shownCount, shownCount + batchSize);
+                    nextBatch.forEach(reply => renderComment(reply, repliesContainer, false, depth + 1));
                     shownCount += nextBatch.length;
                     if (shownCount < allReplies.length) {
+                        const restCount = allReplies.length - shownCount;
+                        loadMoreBtn.innerHTML = `${REDDIT_EXPAND_ICON_SVG} <span>Ver mais ${restCount} ${restCount > 1 ? 'respostas' : 'resposta'}</span>`;
                         repliesContainer.appendChild(loadMoreBtn);
                         loadMoreBtn.style.display = 'flex';
                     } else {
@@ -1955,7 +2058,7 @@
                     repliesContainer.appendChild(toggleBtn);
                 };
 
-                const expandThread = () => {
+                const expandThread = (initialBatch = BATCH_SIZE) => {
                     const currentTotal = parseInt(toggleBtn.dataset.totalReplies, 10) || totalCount || 1;
                     commentEl.classList.add('has-expanded-replies');
                     threadlineStrip.style.display = 'block';
@@ -1965,7 +2068,7 @@
                     repliesContainer.classList.remove('hidden');
                     toggleBtn.innerHTML = `${REDDIT_COLLAPSE_ICON_SVG} <span>Ocultar ${currentTotal === 1 ? 'resposta' : 'respostas'}</span>`;
                     if (shownCount === 0) {
-                        renderNextBatch();
+                        renderNextBatch(initialBatch);
                     } else {
                         repliesContainer.appendChild(toggleBtn);
                     }
@@ -1985,17 +2088,22 @@
 
                 toggleBtn.onclick = () => {
                     const isCurrentlyHidden = repliesContainer.style.display === 'none' || repliesContainer.classList.contains('hidden');
-                    if (isCurrentlyHidden) expandThread();
+                    if (isCurrentlyHidden) expandThread(BATCH_SIZE);
                     else collapseThread();
                 };
 
                 threadlineStrip.onclick = () => {
                     const isCurrentlyHidden = repliesContainer.style.display === 'none' || repliesContainer.classList.contains('hidden');
-                    if (isCurrentlyHidden) expandThread();
+                    if (isCurrentlyHidden) expandThread(BATCH_SIZE);
                     else collapseThread();
                 };
 
-                loadMoreBtn.onclick = (e) => { e.stopPropagation(); renderNextBatch(); };
+                loadMoreBtn.onclick = (e) => { e.stopPropagation(); renderNextBatch(BATCH_SIZE); };
+
+                // Expande automaticamente até 2 sub-respostas nos comentários raiz (depth === 0)
+                if (depth === 0) {
+                    expandThread(INITIAL_VISIBLE_REPLIES);
+                }
 
                 // Expande automaticamente se a resposta alvo (notificação) estiver nesta thread (direta ou aninhada)
                 const hasDescendantReply = (list, targetId) => {
@@ -2004,12 +2112,13 @@
                 };
                 const hasTargetReply = window.yeloCommentToHighlight && hasDescendantReply(allReplies, window.yeloCommentToHighlight);
                 if (hasTargetReply) {
-                    toggleBtn.click();
+                    const isHidden = repliesContainer.style.display === 'none' || repliesContainer.classList.contains('hidden');
+                    if (isHidden) expandThread(BATCH_SIZE);
                     while (shownCount < allReplies.length) {
                         const found = repliesContainer.querySelector(`.comment-card[data-comment-id="${window.yeloCommentToHighlight}"]`);
                         if (found) break;
                         const prevShown = shownCount;
-                        renderNextBatch();
+                        renderNextBatch(BATCH_SIZE);
                         if (shownCount <= prevShown) break;
                     }
                 }
@@ -2023,7 +2132,7 @@
             if (textContainer && readMoreBtn) {
                 // Requisita o frame de animação para garantir que o elemento já está renderizado para ler o .scrollHeight
                 requestAnimationFrame(() => {
-                    if (textContainer.scrollHeight > 85) {
+                    if (textContainer.scrollHeight > 165) {
                         textContainer.classList.add('collapsed');
                         readMoreBtn.classList.remove('hidden');
                         readMoreBtn.onclick = () => {
@@ -2355,6 +2464,7 @@
             }
 
             const form = e.target;
+            if (form.dataset.submitting === '1') return;
             const editor = form.querySelector('.rich-mention-input') || form.querySelector('textarea');
             if (editor && typeof editor.transformLinks === 'function') {
                 try { editor.transformLinks(); } catch (tfErr) {}
@@ -2364,6 +2474,7 @@
             const content = extractCommentText(editor);
             if (!content) return;
 
+            form.dataset.submitting = '1';
             const originalBtnHtml = btn ? btn.innerHTML : '';
             if (btn) {
                 btn.disabled = true;
@@ -2385,6 +2496,7 @@
                             btn.disabled = false;
                             btn.innerHTML = originalBtnHtml;
                         }
+                        delete form.dataset.submitting;
                         return;
                     }
                 }
@@ -2429,8 +2541,19 @@
                         repliesWrapper.classList.remove('hidden');
                     }
 
-                    // Insere o comentário na thread
-                    renderComment(newComment, repliesContainer, false);
+                    // Insere o comentário na thread (evita duplicar visualmente se backend deduplicou)
+                    if (!document.querySelector(`.comment-card[data-comment-id="${newComment.id}"]`)) {
+                        renderComment(newComment, repliesContainer, false, 1);
+                    }
+
+                    // Se o autor respondeu, remove o destaque "aguardando sua resposta" do comentário raiz desta thread
+                    const rootCard = parentCard.closest('#comment-thread > .comment-card');
+                    if (rootCard && currentPostData && currentPostData.isMine) {
+                        const rootReplyBtn = rootCard.querySelector(':scope > .yt-comment-content-wrapper .comment-reply-btn');
+                        if (rootReplyBtn) rootReplyBtn.classList.remove('awaiting-author-reply');
+                        updateAwaitingAuthorPill();
+                        loadSidebarAwaitingReplies();
+                    }
 
                     // Atualiza ou cria o botão de toggle no parentCard e incrementa todos os ancestrais
                     let currCard = parentCard;
@@ -2488,7 +2611,9 @@
                     if (emptyMsg && emptyMsg.textContent.includes('Seja o primeiro')) {
                         emptyMsg.remove();
                     }
-                    renderComment(newComment, threadContainer, true);
+                    if (!document.querySelector(`.comment-card[data-comment-id="${newComment.id}"]`)) {
+                        renderComment(newComment, threadContainer, true, 0);
+                    }
                 }
 
                 if (editor) {
@@ -2544,6 +2669,7 @@
                 console.error('Erro ao enviar comentário:', err);
                 showToast(err.message || 'Erro ao enviar comentário.', 'error');
             } finally {
+                delete form.dataset.submitting;
                 if (btn) {
                     btn.disabled = false;
                     btn.innerHTML = originalBtnHtml;
@@ -3241,6 +3367,7 @@
         if (loadMoreBtn) loadMoreBtn.onclick = () => fetchAndRenderPosts(++currentPage, true);
 
         fetchAndRenderPosts(1, false);
+        loadSidebarAwaitingReplies();
 
         if (window.yeloPostToOpen) {
             setTimeout(() => {

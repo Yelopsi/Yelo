@@ -24,6 +24,21 @@ function computePostClosed(post) {
         status === 'deleted'
     );
 }
+
+function stripTravessao(text) {
+    let out = String(text || '');
+    if (!out) return '';
+    // Remove travessões (em-dash, en-dash ou hífen isolado com espaços), preservando hífens lexicais (bem-vindo, off-topic, on-line).
+    out = out
+        .replace(/\s*([,;:.!?])\s*(?:[\u2014\u2013]+|-)\s+/g, '$1 ')
+        .replace(/\s*(?:[\u2014\u2013]+)\s*([,;:.!?])/g, '$1')
+        .replace(/\s+-\s+([,;:.!?])/g, '$1')
+        .replace(/\s*[\u2014\u2013]+\s*/g, ', ')
+        .replace(/\s+-\s+/g, ', ')
+        .replace(/,\s*,+/g, ',')
+        .replace(/([.!?:;])\s*,/g, '$1');
+    return out.replace(/\s{2,}/g, ' ').trim();
+}
 exports.getAllPosts = async (req, res) => {
     try {
         const psychologistId = req.user.id;
@@ -424,6 +439,7 @@ DIRETRIZES ADICIONAIS DO CÓDIGO DE ÉTICA (CFP):
 REGRA DE BOM SENSO E LINKS DO FÓRUM:
 - Links para outros tópicos ou discussões do próprio fórum da Yelo (ex: contendo 'postId', 'post=', 'psi_forum', 'psi_dashboard', 'yelopsi.com.br', 'localhost', IPs locais ou '#123') e menções/citações entre colegas NÃO SÃO SPAM NEM DIVULGAÇÃO DE CONCORRENTES. ELES DEVEM SER TOTALMENTE PERMITIDOS ("isProhibited": false).
 - Comentários curtos, textos de teste, mensagens breves com links de discussão (ex: 'la la', 'veja esse post', 'olha isso', etc.), debates técnicos, discordâncias respeitosas de opiniões teóricas ou relatos devidamente anonimizados NÃO SÃO SPAM ("isProhibited": false). SPAM_AUTOPROMOCAO refere-se estritamente à venda comercial de cursos externos, produtos de terceiros ou links maliciosos fora da Yelo.
+- PROIBIDO TRAVESSÃO: NUNCA use travessão (—, – ou hífen isolado com espaços " - ") em "reason" ou "suggestion". Use apenas vírgula ou ponto final.
 
 Responda ESTRITAMENTE em formato JSON puro, sem crases ou markdown:
 {
@@ -450,6 +466,9 @@ Responda ESTRITAMENTE em formato JSON puro, sem crases ou markdown:
                     return { isProhibited: false };
                 }
             }
+
+            if (parsed.reason) parsed.reason = stripTravessao(parsed.reason);
+            if (parsed.suggestion) parsed.suggestion = stripTravessao(parsed.suggestion);
 
             if (parsed.isProhibited) {
                 console.warn('[ETHICS CHECK BLOCKED]', { category: parsed.category, reason: parsed.reason });
@@ -745,11 +764,41 @@ exports.createComment = async (req, res) => {
         if (!content || !content.trim()) {
             return res.status(400).json({ error: 'O comentário não pode ser vazio.' });
         }
+        const trimmedContent = content.trim();
+        const normalizedParentId = parentId ? Number(parentId) : null;
+
+        // Lock de deduplicação (15s): evita comentário duplicado por clique duplo / retry 4G
+        const dedupSince = new Date(Date.now() - 15000);
+        const recentDuplicate = await ForumComment.findOne({
+            where: {
+                ForumPostId: req.params.id,
+                PsychologistId: req.user.id,
+                parentId: normalizedParentId,
+                content: trimmedContent,
+                createdAt: { [Op.gte]: dedupSince }
+            },
+            order: [['createdAt', 'DESC']]
+        });
+
+        if (recentDuplicate) {
+            const dupUser = await Psychologist.findByPk(req.user.id);
+            return res.status(200).json({
+                id: recentDuplicate.id,
+                content: recentDuplicate.content,
+                createdAt: recentDuplicate.createdAt,
+                isAnonymous: recentDuplicate.isAnonymous,
+                authorName: recentDuplicate.isAnonymous ? 'Anônimo' : (dupUser ? dupUser.nome : 'Você'),
+                authorPhoto: recentDuplicate.isAnonymous ? null : (dupUser ? dupUser.fotoUrl : null),
+                likes: recentDuplicate.likes || 0,
+                isMine: true,
+                deduplicated: true
+            });
+        }
 
         const comment = await ForumComment.create({
-            content, isAnonymous,
+            content: trimmedContent, isAnonymous,
             ForumPostId: req.params.id,
-            parentId: parentId || null, // Salva o ID do comentário pai, se houver
+            parentId: normalizedParentId, // Salva o ID do comentário pai, se houver
             PsychologistId: req.user.id
         });
         
@@ -771,17 +820,17 @@ exports.createComment = async (req, res) => {
                 let targetId = null;
                 let notifTitle = '';
                 let notifContent = '';
-                let postTitle = 'Tópico';
+                let postTitle = post.title || 'Tópico';
 
                 // 2. Descobre o alvo
-                if (parentId) {
-                    console.log(`[NOTIF DEBUG] Buscando dono do comentário pai ID: ${parentId}`);
-                    const parentComment = await db.ForumComment.findByPk(parentId);
+                if (normalizedParentId) {
+                    console.log(`[NOTIF DEBUG] Buscando dono do comentário pai ID: ${normalizedParentId}`);
+                    const parentComment = await db.ForumComment.findByPk(normalizedParentId);
                     
                     if (parentComment) {
                         targetId = parentComment.PsychologistId || parentComment.psychologistId;
                         notifTitle = 'Nova resposta ao seu comentário!';
-                        notifContent = `<strong>${senderName}</strong> respondeu ao seu comentário no fórum da Yelo:<br><br><em>"${content.substring(0, 100)}..."</em><br><br><a href="#" class="aviso-link-direto" data-post-id="${req.params.id}" data-comment-id="${comment.id}" onclick="window.loadPage('psi_forum.html?postId=${req.params.id}&commentId=${comment.id}'); return false;" style="color: #1B4332; font-weight: bold; text-decoration: underline;">Clique aqui para acessar o fórum</a>.`;
+                        notifContent = `<strong>${senderName}</strong> respondeu ao seu comentário no tópico "<strong>${postTitle}</strong>":<br><br><em>"${trimmedContent.substring(0, 100)}..."</em><br><br><a href="#" class="aviso-link-direto" data-post-id="${req.params.id}" data-comment-id="${comment.id}" onclick="window.loadPage('psi_forum.html?postId=${req.params.id}&commentId=${comment.id}'); return false;" style="color: #1B4332; font-weight: bold; text-decoration: underline;">Clique aqui para acessar o fórum</a>.`;
                     }
                 } else {
                     console.log(`[NOTIF DEBUG] Buscando post original ID: ${req.params.id}`);
@@ -789,9 +838,9 @@ exports.createComment = async (req, res) => {
                     
                     if (postInfo) {
                         targetId = postInfo.PsychologistId || postInfo.psychologistId;
-                        postTitle = postInfo.title || postInfo.titulo || 'Tópico';
+                        postTitle = postInfo.title || postInfo.titulo || postTitle;
                         notifTitle = 'Nova resposta na sua discussão!';
-                        notifContent = `<strong>${senderName}</strong> respondeu ao seu tópico "<strong>${postTitle}</strong>":<br><br><em>"${content.substring(0, 100)}..."</em><br><br><a href="#" class="aviso-link-direto" data-post-id="${req.params.id}" data-comment-id="${comment.id}" onclick="window.loadPage('psi_forum.html?postId=${req.params.id}&commentId=${comment.id}'); return false;" style="color: #1B4332; font-weight: bold; text-decoration: underline;">Clique aqui para acessar a discussão</a>.`;
+                        notifContent = `<strong>${senderName}</strong> respondeu ao seu tópico "<strong>${postTitle}</strong>":<br><br><em>"${trimmedContent.substring(0, 100)}..."</em><br><br><a href="#" class="aviso-link-direto" data-post-id="${req.params.id}" data-comment-id="${comment.id}" onclick="window.loadPage('psi_forum.html?postId=${req.params.id}&commentId=${comment.id}'); return false;" style="color: #1B4332; font-weight: bold; text-decoration: underline;">Clique aqui para acessar a discussão</a>.`;
                     }
                 }
 
@@ -814,12 +863,22 @@ exports.createComment = async (req, res) => {
 
                     // 4. E-mail imediato apenas para réplicas diretas a um comentário (parentId).
                     // Comentários de nível superior no post são consolidados no lembrete único de 48h (sem spam).
-                    if (parentId) {
+                    if (normalizedParentId) {
                         const targetUser = await db.Psychologist.findByPk(targetId);
 
                         if (targetUser && targetUser.email) {
                             if (emailService && emailService.sendForumReplyEmail) {
-                                await emailService.sendForumReplyEmail(targetUser, senderName, content, req.params.id).catch(e => console.error("Erro ao enviar email:", e));
+                                await emailService.sendForumReplyEmail(
+                                    targetUser,
+                                    senderName,
+                                    trimmedContent,
+                                    req.params.id,
+                                    {
+                                        postTitle,
+                                        commentId: comment.id,
+                                        isDirectReply: true
+                                    }
+                                ).catch(e => console.error("Erro ao enviar email:", e));
                                 console.log(`[NOTIF DEBUG] E-mail de resposta direta enviado para: ${targetUser.email}`);
                             }
                         }
@@ -1226,6 +1285,7 @@ REGRAS OBRIGATÓRIAS (ANTI-CLICHÊ, CONCISÃO E NATURALIDADE):
 3. CONCISÃO E IMPACTO: Escreva um texto curto de 3 a 5 frases no máximo (entre 45 e 85 palavras). Sem prolixidade.
 4. ÉTICA CLÍNICA (CFP): Não dê diagnósticos nem rotule a pessoa. Acolha com sensibilidade e sinalize o valor da psicoterapia como espaço de cuidado contínuo.
 5. Sem despedidas burocráticas ("Atenciosamente", "Grande abraço", "Espero ter ajudado").
+6. PROIBIDO TRAVESSÃO: NUNCA use travessão (—, – ou hífen isolado com espaços " - "). Use apenas vírgula ou ponto final.
 
 Retorne SOMENTE a resposta, sem aspas e sem enrolação.`;
 
@@ -1268,6 +1328,7 @@ REGRAS OBRIGATÓRIAS (ANTI-CLICHÊ, CONCISÃO E NATURALIDADE):
 3. CONCISÃO: Escreva entre 2 e 3 frases curtas (máximo 50 palavras). Sem palestrinha, sem didatismo e sem tentar ensinar ninguém.
 4. ${primeiroNome ? `Pode usar o nome ${primeiroNome} de forma leve e natural.` : 'Não use saudações formais.'}
 5. Sem despedidas ("Abraço", "Colega", "Espero ter colaborado").
+6. PROIBIDO TRAVESSÃO: NUNCA use travessão (—, – ou hífen isolado com espaços " - "). Use apenas vírgula ou ponto final.
 
 Retorne SOMENTE a resposta, sem aspas e sem enrolação.`;
             } else {
@@ -1295,13 +1356,14 @@ REGRAS OBRIGATÓRIAS (ANTI-CLICHÊ, CONCISÃO E NATURALIDADE):
 3. CONCISÃO MÁXIMA: 2 a 3 frases bem formuladas (entre 25 e 60 palavras). Curto e assertivo.
 4. Sem didatismo, sem postura professoral e sem enrolação.
 5. Sem saudações formais nem despedidas protocolares.
+6. PROIBIDO TRAVESSÃO: NUNCA use travessão (—, – ou hífen isolado com espaços " - "). Use apenas vírgula ou ponto final.
 
 Retorne SOMENTE a resposta, sem aspas e sem enrolação.`;
             }
         }
 
         const result = await model.generateContent(prompt);
-        const responseText = result.response.text();
+        const responseText = stripTravessao(result.response.text());
 
         res.status(200).json({ generatedText: responseText.trim() });
     } catch (error) {
@@ -1838,6 +1900,7 @@ CRITÉRIO DE AVALIAÇÃO:
 - "isDuplicate": true se a dúvida central, dilema ético, caso ou questão burocrática for essencialmente o mesmo de algum dos tópicos listados.
 - Se for um tema correlato com foco ou nuances claramente diferentes, responda "isDuplicate": false.
 - A explicação deve ser amigável, gentil e acolhedora em português (1 frase curta).
+- PROIBIDO TRAVESSÃO: NUNCA use travessão (—, – ou hífen isolado com espaços " - ") em "explanation". Use apenas vírgula ou ponto final.
 
 Responda ESTRITAMENTE em formato JSON puro, sem blocos de código markdown ou texto extra:
 {
@@ -1869,11 +1932,105 @@ Responda ESTRITAMENTE em formato JSON puro, sem blocos de código markdown ou te
             matchedPost: matchedPost,
             matchedPostId: parsed.matchedPostId || null,
             matchedPostTitle: parsed.matchedPostTitle || null,
-            explanation: parsed.explanation || null
+            explanation: parsed.explanation ? stripTravessao(parsed.explanation) : null
         });
     } catch (error) {
         console.error('Erro em checkDuplicateAi:', error);
         res.json({ isDuplicate: false, isProhibited: false });
+    }
+};
+
+exports.getMyAwaitingReplies = async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const myPosts = await ForumPost.findAll({
+            where: {
+                PsychologistId: userId,
+                redirectPostId: null,
+                [Op.or]: [
+                    { status: null },
+                    { status: { [Op.notIn]: ['archived', 'closed', 'encerrada', 'hidden_by_admin', 'deleted'] } }
+                ]
+            },
+            attributes: ['id', 'title', 'category', 'status', 'redirectPostId', 'updatedAt', 'createdAt'],
+            order: [['updatedAt', 'DESC']],
+            limit: 30
+        });
+
+        const openPosts = myPosts.filter(p => !computePostClosed(p));
+        if (openPosts.length === 0) {
+            return res.json([]);
+        }
+
+        const postIds = openPosts.map(p => p.id);
+        const comments = await ForumComment.findAll({
+            where: {
+                ForumPostId: { [Op.in]: postIds }
+            },
+            include: [{
+                model: Psychologist,
+                attributes: ['id', 'nome', 'isAdmin'],
+                required: false
+            }],
+            order: [['createdAt', 'ASC']]
+        });
+
+        const commentsByPost = new Map();
+        for (const c of comments) {
+            const pid = Number(c.ForumPostId);
+            if (!commentsByPost.has(pid)) commentsByPost.set(pid, []);
+            commentsByPost.get(pid).push(c);
+        }
+
+        const pendingItems = [];
+        for (const post of openPosts) {
+            const postComments = commentsByPost.get(Number(post.id)) || [];
+            if (!postComments.length) continue;
+
+            let myLastAt = 0;
+            for (const c of postComments) {
+                if (Number(c.PsychologistId) === Number(userId)) {
+                    const t = new Date(c.createdAt).getTime();
+                    if (t > myLastAt) myLastAt = t;
+                }
+            }
+
+            const colleagueCommentsAfter = postComments.filter(c => {
+                if (Number(c.PsychologistId) === Number(userId)) return false;
+                const author = c.Psychologist;
+                const authorName = String(author?.nome || '').toLowerCase();
+                if (c.isPinned && (author?.isAdmin || authorName.includes('yara') || authorName.includes('moderadora'))) {
+                    return false;
+                }
+                if (author?.isAdmin && (authorName.includes('yara') || authorName.includes('moderadora'))) {
+                    return false;
+                }
+                return new Date(c.createdAt).getTime() > myLastAt;
+            });
+
+            if (colleagueCommentsAfter.length === 0) continue;
+
+            const latest = colleagueCommentsAfter[colleagueCommentsAfter.length - 1];
+            const latestAuthorName = latest.isAnonymous
+                ? 'Um(a) colega'
+                : (String(latest.Psychologist?.nome || '').trim().split(/\s+/)[0] || 'Um(a) colega');
+
+            pendingItems.push({
+                id: post.id,
+                title: post.title,
+                category: post.category,
+                pendingCount: colleagueCommentsAfter.length,
+                latestCommentId: latest.id,
+                latestCommenterName: latestAuthorName,
+                latestCommentAt: latest.createdAt
+            });
+        }
+
+        pendingItems.sort((a, b) => new Date(b.latestCommentAt).getTime() - new Date(a.latestCommentAt).getTime());
+        return res.json(pendingItems.slice(0, 3));
+    } catch (error) {
+        console.error('Erro em getMyAwaitingReplies:', error);
+        return res.status(500).json({ error: 'Erro ao buscar tópicos aguardando resposta.' });
     }
 };
 
