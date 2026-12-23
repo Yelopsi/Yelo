@@ -40,6 +40,9 @@ export type UserData = {
   isAdmin?: boolean;
   slug?: string;
   fotoUrl?: string;
+  xp?: number;
+  authority_level?: string;
+  badges?: Record<string, any>;
 };
 
 export type SavedAccount = {
@@ -261,6 +264,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
               fotoUrl: p.fotoUrl || prev.fotoUrl,
               type: 'psychologist',
               isAdmin: isAdminFlag,
+              xp: typeof p.xp === 'number' ? p.xp : prev.xp,
+              authority_level: p.authority_level || prev.authority_level,
+              badges: (p.badges && typeof p.badges === 'object') ? p.badges : prev.badges,
             }
             : {
               id: p.id,
@@ -270,6 +276,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
               fotoUrl: p.fotoUrl,
               type: 'psychologist',
               isAdmin: isAdminFlag,
+              xp: typeof p.xp === 'number' ? p.xp : undefined,
+              authority_level: p.authority_level || undefined,
+              badges: (p.badges && typeof p.badges === 'object') ? p.badges : undefined,
             };
           updatedUser = merged;
           SecureStore.setItemAsync('Yelo_user', JSON.stringify(merged)).catch(() => { });

@@ -510,15 +510,32 @@ document.addEventListener('DOMContentLoaded', function () {
             mobileImgEl.onerror = function () { this.src = 'https://placehold.co/120x120/1B4332/FFFFFF?text=Psi'; };
         }
 
-        // --- NOVO: Atualiza o Nível Globalmente na Sidebar ---
-        let level = psychologistData.authority_level || 'nivel_iniciante';
-        // Força "Mentor" se a XP máxima já foi atingida
-        if (psychologistData.xp && psychologistData.xp >= 15000) level = 'nivel_mentor';
+        // --- NOVO: Atualiza o Nível Globalmente na Sidebar e no Header Mobile ---
+        const xpVal = Number(psychologistData.xp || 0);
+        let level = String(psychologistData.authority_level || 'nivel_iniciante').trim();
+        if (level === 'nivel_mentor' || xpVal >= 15000) level = 'nivel_mentor';
+        else if (level === 'nivel_especialista' || xpVal >= 5000) level = 'nivel_especialista';
+        else if (level === 'nivel_ativo' || xpVal >= 1500) level = 'nivel_ativo';
+        else if (level === 'nivel_verificado' || xpVal >= 500) level = 'nivel_verificado';
 
         const levelMap = { 'nivel_iniciante': 'Iniciante', 'nivel_verificado': 'Verificado', 'nivel_ativo': 'Ativo', 'nivel_especialista': 'Especialista', 'nivel_mentor': 'Mentor' };
+        const isMentor = level === 'nivel_mentor';
+        const levelHtml = `${isMentor ? '👑' : '🔥'} Nível: <strong>${levelMap[level] || 'Iniciante'}</strong>`;
         const levelDisplaySidebar = document.getElementById('psi-sidebar-level');
         if (levelDisplaySidebar) {
-            levelDisplaySidebar.innerHTML = `🔥 Nível: <strong>${levelMap[level] || 'Iniciante'}</strong>`;
+            levelDisplaySidebar.innerHTML = levelHtml;
+            if (isMentor) {
+                levelDisplaySidebar.style.background = '#FFF8DB';
+                levelDisplaySidebar.style.borderColor = '#FDE68A';
+            }
+        }
+        const levelDisplayMobile = document.getElementById('psi-mobile-level');
+        if (levelDisplayMobile) {
+            levelDisplayMobile.innerHTML = levelHtml;
+            if (isMentor) {
+                levelDisplayMobile.style.background = '#FFF8DB';
+                levelDisplayMobile.style.border = '1px solid #FDE68A';
+            }
         }
 
         // --- NOVO: Renderiza as badges ---

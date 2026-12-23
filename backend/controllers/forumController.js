@@ -103,7 +103,7 @@ exports.getAllPosts = async (req, res) => {
             include: [
                 {
                     model: Psychologist, // Adiciona badges e nível para exibição
-                    attributes: ['nome', 'fotoUrl', 'badges', 'authority_level', 'slug', 'status', 'planExpiresAt', 'is_exempt'],
+                    attributes: ['nome', 'email', 'xp', 'fotoUrl', 'badges', 'authority_level', 'slug', 'status', 'planExpiresAt', 'is_exempt'],
                     required: false // Garante LEFT JOIN
                 },
                 {
@@ -133,6 +133,10 @@ exports.getAllPosts = async (req, res) => {
                 if (!isActive) authorSlug = null;
             }
 
+            const resolvedAuthor = (!post.isAnonymous && post.Psychologist)
+                ? gamificationService.applyFounderFullJourneyOverrides(post.Psychologist)
+                : null;
+
             return {
                 id: post.id,
                 title: post.title,
@@ -146,8 +150,8 @@ exports.getAllPosts = async (req, res) => {
                 redirectPostId: post.redirectPostId || null,
                 isClosed: computePostClosed(post),
                 votes: post.votes,
-                authorBadges: post.isAnonymous ? {} : post.Psychologist?.badges, // Passa as badges para o front
-                authorLevel: post.isAnonymous ? null : post.Psychologist?.authority_level, // Passa o nível
+                authorBadges: resolvedAuthor ? resolvedAuthor.badges : {}, // Passa as badges para o front
+                authorLevel: resolvedAuthor ? resolvedAuthor.authority_level : null, // Passa o nível
                 authorName: post.isAnonymous ? 'Anônimo' : post.Psychologist?.nome,
                 authorPhoto: post.isAnonymous ? null : post.Psychologist?.fotoUrl,
                 authorSlug: authorSlug,
@@ -571,7 +575,7 @@ exports.createPost = async (req, res) => {
 exports.getPostDetails = async (req, res) => {
     try {
         const post = await ForumPost.findByPk(req.params.id, {
-            include: [{ model: Psychologist, attributes: ['nome', 'fotoUrl', 'badges', 'authority_level', 'slug', 'status', 'planExpiresAt', 'is_exempt'] }]
+            include: [{ model: Psychologist, attributes: ['nome', 'email', 'xp', 'fotoUrl', 'badges', 'authority_level', 'slug', 'status', 'planExpiresAt', 'is_exempt'] }]
         });
         
         if (!post) return res.status(404).json({ error: 'Post não encontrado' });
@@ -613,6 +617,10 @@ exports.getPostDetails = async (req, res) => {
             }
         }
 
+        const resolvedPostAuthor = (!post.isAnonymous && post.Psychologist)
+            ? gamificationService.applyFounderFullJourneyOverrides(post.Psychologist)
+            : null;
+
         res.json({
             id: post.id,
             title: post.title,
@@ -629,8 +637,8 @@ exports.getPostDetails = async (req, res) => {
             isClosed: computePostClosed(post),
             authorName: post.isAnonymous ? 'Anônimo' : (post.Psychologist ? post.Psychologist.nome : 'Usuário'),
             authorPhoto: post.isAnonymous ? null : (post.Psychologist ? post.Psychologist.fotoUrl : null),
-            authorBadges: post.isAnonymous ? {} : (post.Psychologist ? post.Psychologist.badges : {}),
-            authorLevel: post.isAnonymous ? null : (post.Psychologist ? post.Psychologist.authority_level : null),
+            authorBadges: resolvedPostAuthor ? resolvedPostAuthor.badges : {},
+            authorLevel: resolvedPostAuthor ? resolvedPostAuthor.authority_level : null,
             authorSlug: authorSlug,
             supportedByMe: !!supported,
             isMine: post.PsychologistId === req.user.id
@@ -655,7 +663,7 @@ exports.getComments = async (req, res) => {
                 parentId: null 
             },
             include: [
-                { model: Psychologist, attributes: ['nome', 'fotoUrl', 'badges', 'authority_level', 'slug', 'status', 'planExpiresAt', 'is_exempt'], required: false }
+                { model: Psychologist, attributes: ['nome', 'email', 'xp', 'fotoUrl', 'badges', 'authority_level', 'slug', 'status', 'planExpiresAt', 'is_exempt'], required: false }
             ],
             order: [
                 [db.Sequelize.literal('COALESCE("ForumComment"."isPinned", false)'), 'DESC'],
@@ -680,7 +688,7 @@ exports.getComments = async (req, res) => {
                     parentId: { [Op.ne]: null }
                 },
                 include: [
-                    { model: Psychologist, attributes: ['nome', 'fotoUrl', 'badges', 'authority_level', 'slug', 'status', 'planExpiresAt', 'is_exempt'], required: false }
+                    { model: Psychologist, attributes: ['nome', 'email', 'xp', 'fotoUrl', 'badges', 'authority_level', 'slug', 'status', 'planExpiresAt', 'is_exempt'], required: false }
                 ]
             });
         }
@@ -705,8 +713,11 @@ exports.getComments = async (req, res) => {
         const processComment = (commentObj) => {
             const authorName = commentObj.isAnonymous ? 'Anônimo' : (commentObj.Psychologist ? commentObj.Psychologist.nome : 'Usuário Desconhecido');
             const authorPhoto = commentObj.isAnonymous ? null : (commentObj.Psychologist ? commentObj.Psychologist.fotoUrl : null);
-            const authorBadges = commentObj.isAnonymous ? {} : commentObj.Psychologist?.badges;
-            const authorLevel = commentObj.isAnonymous ? null : commentObj.Psychologist?.authority_level;
+            const resolvedCommentAuthor = (!commentObj.isAnonymous && commentObj.Psychologist)
+                ? gamificationService.applyFounderFullJourneyOverrides(commentObj.Psychologist)
+                : null;
+            const authorBadges = resolvedCommentAuthor ? resolvedCommentAuthor.badges : {};
+            const authorLevel = resolvedCommentAuthor ? resolvedCommentAuthor.authority_level : null;
             
             let authorSlug = commentObj.isAnonymous ? null : commentObj.Psychologist?.slug;
             if (commentObj.Psychologist && !commentObj.isAnonymous) {

@@ -1,5 +1,33 @@
 [
   {
+    "id": "change-git-ff508bde",
+    "date": "2026-12-23T15:11:48.000Z",
+    "commit": "ff508bde",
+    "author": "Anderson",
+    "title": "Novo: Ler thread completa e cadeia pai ao gerar comentarios e respostas no forum (Web e App) (forum-ai)",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "ler thread completa e cadeia pai ao gerar comentarios e respostas no forum (Web e App)",
+    "description": "Commit registrado no repositório: \"feat(forum-ai): ler thread completa e cadeia pai ao gerar comentarios e respostas no forum (Web e App)\". Arquivos modificados: backend/.data/system_changelog.json, backend/controllers/forumController.js, backend/data/system_changelog.json, mobile/src/app/(tabs)/forum.tsx, public/psi/psi_forum.js (+1 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #ff508bde"
+    },
+    "after": {
+      "nova_versao": "ler thread completa e cadeia pai ao gerar comentarios e respostas no forum (Web e App)"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/controllers/forumController.js",
+      "backend/data/system_changelog.json",
+      "mobile/src/app/(tabs)/forum.tsx",
+      "public/psi/psi_forum.js",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
     "id": "change-git-0e635cac",
     "date": "2026-12-23T14:56:21.000Z",
     "commit": "0e635cac",

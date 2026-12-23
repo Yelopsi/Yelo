@@ -2,18 +2,45 @@
  * Arquivo: psi_dashboard_gamification.js
  * Responsabilidade: Renderizar as badges e barras de XP (Gamificação).
  */
+function resolveYeloAuthorityLevel(user) {
+    const xp = Number(user?.xp || 0);
+    const raw = String(user?.authority_level || '').trim();
+    if (raw === 'nivel_mentor' || xp >= 15000) return 'nivel_mentor';
+    if (raw === 'nivel_especialista' || xp >= 5000) return 'nivel_especialista';
+    if (raw === 'nivel_ativo' || xp >= 1500) return 'nivel_ativo';
+    if (raw === 'nivel_verificado' || xp >= 500) return 'nivel_verificado';
+    return 'nivel_iniciante';
+}
+
+function formatYeloLevelBadgeHtml(level) {
+    const levelMap = {
+        nivel_iniciante: 'Iniciante',
+        nivel_verificado: 'Verificado',
+        nivel_ativo: 'Ativo',
+        nivel_especialista: 'Especialista',
+        nivel_mentor: 'Mentor'
+    };
+    const isMax = level === 'nivel_mentor';
+    const icon = isMax ? '👑' : '🔥';
+    return `${icon} Nível: <strong>${levelMap[level] || 'Iniciante'}</strong>`;
+}
+
 window.renderSidebarBadges = function(user) {
     const container = document.getElementById('sidebar-badges-container');
-    if (!container || !user) return;
+    const mobileContainer = document.getElementById('mobile-badges-container');
+    if ((!container && !mobileContainer) || !user) return;
 
-    let badgesData = user.badges || {};
-    const isMaxLevel = (user.authority_level === 'nivel_mentor' || (user.xp && user.xp >= 15000));
+    let badgesData = (user.badges && typeof user.badges === 'object') ? { ...user.badges } : {};
+    const resolvedLevel = resolveYeloAuthorityLevel(user);
+    const isMaxLevel = resolvedLevel === 'nivel_mentor';
 
     if (isMaxLevel) {
         badgesData = {
+            ...badgesData,
             autentico: true,
             semeador: 'ouro',
             voz_ativa: 'ouro',
+            conselheiro: 'ouro',
             pioneiro: true
         };
     }
@@ -22,11 +49,12 @@ window.renderSidebarBadges = function(user) {
     const badgeInfo = {
         autentico: { emoji: '<svg width="1.2em" height="1.2em" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="vertical-align: middle;"><path d="M22.5 12.5c0-1.58-.875-2.95-2.148-3.6.154-.435.238-.905.238-1.4 0-2.21-1.71-3.998-3.918-3.998-.47 0-.92.084-1.336.25C14.818 2.415 13.51 1.5 12 1.5s-2.816.917-3.337 2.25c-.416-.165-.866-.25-1.336-.25-2.21 0-3.918 1.79-3.918 4 0 .495.084.965.238 1.4-1.273.65-2.148 2.02-2.148 3.6 0 1.46.758 2.746 1.9 3.42-.047.19-.074.385-.074.58 0 2.21 1.71 4.002 3.918 4.002.47 0 .92-.086 1.336-.25.52 1.335 1.828 2.25 3.337 2.25s2.816-.915 3.337-2.25c.416.164.866.25 1.336.25 2.21 0 3.918-1.792 3.918-4 0-.195-.027-.39-.074-.58 1.14-.675 1.9-1.96 1.9-3.42z" fill="#1B4332"/><path d="M16.97 8.47a1.5 1.5 0 0 1 0 2.12l-6.5 6.5a1.5 1.5 0 0 1-2.12 0l-3.5-3.5a1.5 1.5 0 1 1 2.12-2.12l2.44 2.44 5.44-5.44a1.5 1.5 0 0 1 2.12 0z" fill="white"/></svg>', title: 'Autêntico: Perfil 100% completo e verificado.' },
         semeador: { emoji: '🌱', title: 'Semeador: Produz conteúdo e educa a audiência.' },
-        voz_ativa: { emoji: '💬', title: 'Voz Ativa: Acolhe e responde dúvidas na Comunidade.' },
+        voz_ativa: { emoji: '💬', title: 'Voz Ativa: Acolhe e responde dúvidas no Fórum.' },
+        conselheiro: { emoji: '💡', title: 'Conselheiro: Responde perguntas na Comunidade.' },
         pioneiro: { emoji: '🏅', title: 'Pioneiro: Um dos primeiros membros da Yelo.' }
     };
 
-    const badgeOrder = ['autentico', 'semeador', 'voz_ativa', 'pioneiro'];
+    const badgeOrder = ['autentico', 'semeador', 'voz_ativa', 'conselheiro', 'pioneiro'];
 
     badgeOrder.forEach(key => {
         const badgeValue = badgesData[key];
@@ -50,18 +78,33 @@ window.renderSidebarBadges = function(user) {
         }
     });
 
-    container.innerHTML = html;
+    if (container) container.innerHTML = html;
+    if (mobileContainer) mobileContainer.innerHTML = html;
 };
 
 window.updateGamificationWidgets = function(user, isOverview = false) {
     if (!user) return;
 
-    const level = user.authority_level || 'nivel_iniciante';
-    
-    const levelMap = { 'nivel_iniciante': 'Iniciante', 'nivel_verificado': 'Verificado', 'nivel_ativo': 'Ativo', 'nivel_especialista': 'Especialista', 'nivel_mentor': 'Mentor' };
+    const level = resolveYeloAuthorityLevel(user);
+    const badgeHtml = formatYeloLevelBadgeHtml(level);
+    const isMentor = level === 'nivel_mentor';
+
     const levelDisplaySidebar = document.getElementById('psi-sidebar-level');
-    if(levelDisplaySidebar) {
-        levelDisplaySidebar.innerHTML = `🔥 Nível: <strong>${levelMap[level] || 'Iniciante'}</strong>`;
+    if (levelDisplaySidebar) {
+        levelDisplaySidebar.innerHTML = badgeHtml;
+        if (isMentor) {
+            levelDisplaySidebar.style.background = '#FFF8DB';
+            levelDisplaySidebar.style.borderColor = '#FDE68A';
+        }
+    }
+
+    const levelDisplayMobile = document.getElementById('psi-mobile-level');
+    if (levelDisplayMobile) {
+        levelDisplayMobile.innerHTML = badgeHtml;
+        if (isMentor) {
+            levelDisplayMobile.style.background = '#FFF8DB';
+            levelDisplayMobile.style.border = '1px solid #FDE68A';
+        }
     }
 
     const badges = user.badges || {};

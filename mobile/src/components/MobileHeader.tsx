@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { View, Text, Image, TouchableOpacity, Platform, AppState } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -14,6 +14,24 @@ import {
   subscribeUnreadAnnouncements,
 } from '../utils/announcementsBadge';
 
+const LEVEL_META: Record<string, { label: string; icon: string; isMax?: boolean }> = {
+  nivel_iniciante: { label: 'Iniciante', icon: '🔥' },
+  nivel_verificado: { label: 'Verificado', icon: '🔥' },
+  nivel_ativo: { label: 'Ativo', icon: '🔥' },
+  nivel_especialista: { label: 'Especialista', icon: '🔥' },
+  nivel_mentor: { label: 'Mentor', icon: '👑', isMax: true },
+};
+
+function resolveAuthorityLevel(user: any): string {
+  const xp = Number(user?.xp || 0);
+  const raw = String(user?.authority_level || '').trim();
+  if (raw === 'nivel_mentor' || xp >= 15000) return 'nivel_mentor';
+  if (raw === 'nivel_especialista' || xp >= 5000) return 'nivel_especialista';
+  if (raw === 'nivel_ativo' || xp >= 1500) return 'nivel_ativo';
+  if (raw === 'nivel_verificado' || xp >= 500) return 'nivel_verificado';
+  return 'nivel_iniciante';
+}
+
 export default function MobileHeader() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -22,16 +40,44 @@ export default function MobileHeader() {
   const [switcherVisible, setSwitcherVisible] = useState(false);
   const fotoUri = resolvePhotoUrl(user?.fotoUrl);
 
+  const levelSlug = useMemo(() => resolveAuthorityLevel(user), [user?.authority_level, user?.xp]);
+  const levelInfo = LEVEL_META[levelSlug] || LEVEL_META.nivel_iniciante;
+  const isMaxLevel = Boolean(levelInfo.isMax);
+
+  const activeBadges = useMemo(() => {
+    if (isMaxLevel) {
+      return {
+        autentico: true,
+        semeador: true,
+        voz_ativa: true,
+        conselheiro: true,
+        pioneiro: true,
+      };
+    }
+    const raw = user?.badges && typeof user.badges === 'object' ? user.badges : {};
+    return {
+      autentico: Boolean(raw.autentico),
+      semeador: Boolean(raw.semeador),
+      voz_ativa: Boolean(raw.voz_ativa),
+      conselheiro: Boolean(raw.conselheiro),
+      pioneiro: Boolean(raw.pioneiro),
+    };
+  }, [isMaxLevel, user?.badges]);
+
   useEffect(() => {
     const unsubscribe = subscribeUnreadAnnouncements(setUnreadCount);
     return unsubscribe;
   }, []);
 
   useEffect(() => {
-    if (user && user.type === 'psychologist' && !user.fotoUrl) {
+    if (
+      user &&
+      user.type === 'psychologist' &&
+      (!user.fotoUrl || !user.authority_level || user.xp === undefined || !user.badges)
+    ) {
       refreshUser();
     }
-  }, [user?.type, user?.fotoUrl, refreshUser]);
+  }, [user?.type, user?.fotoUrl, user?.authority_level, user?.xp, user?.badges, refreshUser]);
 
   useEffect(() => {
     if (!user || user.type === 'patient') {
@@ -47,6 +93,9 @@ export default function MobileHeader() {
     const appStateSub = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
         refreshUnreadAnnouncementsCount();
+        if (user.type === 'psychologist') {
+          refreshUser();
+        }
       }
     });
 
@@ -54,7 +103,7 @@ export default function MobileHeader() {
       clearInterval(interval);
       appStateSub.remove();
     };
-  }, [user?.id, user?.type]);
+  }, [user?.id, user?.type, refreshUser]);
 
   return (
     <>
@@ -81,28 +130,38 @@ export default function MobileHeader() {
           flex: 1,
           flexDirection: 'row',
           alignItems: 'center',
-          marginLeft: 6,
+          marginLeft: 4,
           marginRight: 4,
-          gap: 12,
+          gap: 8,
         }}
       >
-        {/* Badge de Nível Ativo */}
-        <View className="bg-[#e8f5e9] px-[8px] py-[4px] rounded-[20px] justify-center items-center">
+        {/* Badge de Nível Dinâmico (clicável para abrir Jornada) */}
+        <TouchableOpacity
+          activeOpacity={0.75}
+          onPress={() => router.navigate('/(tabs)/jornada')}
+          style={{
+            backgroundColor: isMaxLevel ? '#FFF8DB' : '#e8f5e9',
+            borderColor: isMaxLevel ? '#FDE68A' : 'transparent',
+            borderWidth: isMaxLevel ? 1 : 0,
+            paddingHorizontal: 8,
+            paddingVertical: 4,
+            borderRadius: 20,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
           <Text className="font-sans text-[12px] text-[#1B4332]" numberOfLines={1}>
-            🔥 Nível: <Text className="font-bold">Ativo</Text>
+            {levelInfo.icon} Nível: <Text className="font-bold">{levelInfo.label}</Text>
           </Text>
-        </View>
+        </TouchableOpacity>
 
-        {/* Container de Conquistas */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          {/* Autêntico */}
-          <VerifiedBadgeIcon size={18} />
-          {/* Semeador */}
-          <Text style={{ fontSize: 15, lineHeight: 19 }}>🌱</Text>
-          {/* Voz Ativa */}
-          <Text style={{ fontSize: 15, lineHeight: 19 }}>💬</Text>
-          {/* Pioneiro */}
-          <Text style={{ fontSize: 15, lineHeight: 19 }}>🏅</Text>
+        {/* Container de Conquistas Dinâmicas */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+          {activeBadges.autentico && <VerifiedBadgeIcon size={17} />}
+          {activeBadges.semeador && <Text style={{ fontSize: 14, lineHeight: 18 }}>🌱</Text>}
+          {activeBadges.voz_ativa && <Text style={{ fontSize: 14, lineHeight: 18 }}>💬</Text>}
+          {activeBadges.conselheiro && <Text style={{ fontSize: 14, lineHeight: 18 }}>💡</Text>}
+          {activeBadges.pioneiro && <Text style={{ fontSize: 14, lineHeight: 18 }}>🏅</Text>}
         </View>
       </View>
 

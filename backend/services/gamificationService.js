@@ -412,6 +412,46 @@ async function rollbackAction(psychologistId, actionType, itemId = null) {
     }
 }
 
+async function ensureFounderMaxJourneyPersisted() {
+    try {
+        const founder = await db.Psychologist.findOne({
+            where: { email: FOUNDER_FULL_JOURNEY_EMAIL }
+        });
+        if (!founder) return;
+
+        const currentBadges = (founder.badges && typeof founder.badges === 'object') ? founder.badges : {};
+        const desiredXp = Math.max(FOUNDER_MAX_XP, Number(founder.xp || 0));
+        const needsUpdate =
+            Number(founder.xp || 0) < FOUNDER_MAX_XP ||
+            founder.authority_level !== 'nivel_mentor' ||
+            currentBadges.semeador !== 'ouro' ||
+            currentBadges.voz_ativa !== 'ouro' ||
+            currentBadges.conselheiro !== 'ouro' ||
+            currentBadges.autentico !== true ||
+            currentBadges.pioneiro !== true;
+
+        if (!needsUpdate) return;
+
+        await founder.update({
+            xp: desiredXp,
+            authority_level: 'nivel_mentor',
+            badges: {
+                ...currentBadges,
+                semeador: 'ouro',
+                voz_ativa: 'ouro',
+                conselheiro: 'ouro',
+                autentico: true,
+                pioneiro: true
+            }
+        });
+    } catch (error) {
+        console.warn('[Gamification] Aviso ao garantir jornada máxima do fundador:', error?.message || error);
+    }
+}
+
+// Sincronização silenciosa ao carregar o módulo
+ensureFounderMaxJourneyPersisted().catch(() => {});
+
 module.exports = {
     assignPioneerBadge,
     processAction,
@@ -422,6 +462,7 @@ module.exports = {
     calculateProfileCompletionScore,
     isFounderFullJourneyProfile,
     applyFounderFullJourneyOverrides,
+    ensureFounderMaxJourneyPersisted,
     REQUIRED_PROFILE_ATTRIBUTES,
     getStartOfDayBRT,
     SCORING_RULES, // Exportados para uso externo (ex: Admin Panel)

@@ -1014,7 +1014,7 @@
 
             // --- LÓGICA DE SINCRONIZAÇÃO DO CABEÇALHO MOBILE ---
             // Espelha a foto, nível e badges gerados pelo JS na sidebar para o header mobile
-            const syncMobileHeader = new MutationObserver(() => {
+            const syncMobileHeaderNow = () => {
                 const sidebarPhoto = document.getElementById('psi-sidebar-photo');
                 const mobilePhoto = document.getElementById('psi-mobile-photo');
                 if(sidebarPhoto && mobilePhoto && mobilePhoto.src !== sidebarPhoto.src) mobilePhoto.src = sidebarPhoto.src;
@@ -1026,11 +1026,13 @@
                 const sidebarBadges = document.getElementById('sidebar-badges-container');
                 const mobileBadges = document.getElementById('mobile-badges-container');
                 if(sidebarBadges && mobileBadges && mobileBadges.innerHTML !== sidebarBadges.innerHTML) mobileBadges.innerHTML = sidebarBadges.innerHTML;
-            });
+            };
+            const syncMobileHeader = new MutationObserver(syncMobileHeaderNow);
             
             const sidebarProfile = document.querySelector('.sidebar-profile-modern');
             if(sidebarProfile) {
                 syncMobileHeader.observe(sidebarProfile, { childList: true, subtree: true, attributes: true, characterData: true });
+                syncMobileHeaderNow();
             }
 
             // --- LÓGICA DO MENU DE CONTA (BOTTOM SHEET) ---
