@@ -1,5 +1,42 @@
 [
   {
+    "id": "change-git-7eeacec8",
+    "date": "2026-12-22T20:45:27.000Z",
+    "commit": "7eeacec8",
+    "author": "Anderson",
+    "title": "Novo: Exigir todos os campos e curriculo em PDF com validacao Magic Bytes e visualizacao no Admin Web e App (talentos,admin)",
+    "category": "CRM & Mensageria",
+    "badgeColor": "#8b5cf6",
+    "status": "Em Produção",
+    "summary": "exigir todos os campos e curriculo em PDF com validacao Magic Bytes e visualizacao no Admin Web e App",
+    "description": "Commit registrado no repositório: \"feat(talentos,admin): exigir todos os campos e curriculo em PDF com validacao Magic Bytes e visualizacao no Admin Web e App\". Arquivos modificados: admin/admin_banco_talentos.html, admin/admin_banco_talentos.js, backend/.data/system_changelog.json, backend/controllers/talentPoolController.js, backend/data/system_changelog.json (+10 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #7eeacec8"
+    },
+    "after": {
+      "nova_versao": "exigir todos os campos e curriculo em PDF com validacao Magic Bytes e visualizacao no Admin Web e App"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "admin/admin_banco_talentos.html",
+      "admin/admin_banco_talentos.js",
+      "backend/.data/system_changelog.json",
+      "backend/controllers/talentPoolController.js",
+      "backend/data/system_changelog.json",
+      "backend/middlewares/upload.js",
+      "backend/models/TalentPoolEntry.js",
+      "backend/routes/adminRoutes.js",
+      "backend/routes/publicRoutes.js",
+      "mobile/package-lock.json",
+      "mobile/package.json",
+      "mobile/src/app/(admin)/crm-modulo/banco-talentos.tsx",
+      "mobile/src/app/banco_de_talentos.tsx",
+      "security/reports/gate_report.json",
+      "views/banco_talentos.ejs"
+    ]
+  },
+  {
     "id": "change-git-88131a83",
     "date": "2026-12-22T20:30:06.000Z",
     "commit": "88131a83",
