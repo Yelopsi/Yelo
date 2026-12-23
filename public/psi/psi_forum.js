@@ -1451,7 +1451,13 @@
                         try {
                             const res = await apiFetch(`${API_BASE_URL}/api/forum/ai/generate-comment`, {
                                 method: 'POST',
-                                body: JSON.stringify({ postTitle, postContent, comments: commentsContext, authorName: post.authorName })
+                                body: JSON.stringify({
+                                    postId: post.id || currentPostId,
+                                    postTitle,
+                                    postContent,
+                                    comments: commentsContext,
+                                    authorName: post.authorName
+                                })
                             });
                             if (res.ok) {
                                 const data = await res.json().catch(() => ({}));
@@ -1880,7 +1886,14 @@
                     try {
                         const res = await apiFetch(`${API_BASE_URL}/api/forum/ai/generate-comment`, {
                             method: 'POST',
-                            body: JSON.stringify({ postTitle, postContent, targetComment, authorName: comment.authorName })
+                            body: JSON.stringify({
+                                postId: comment.ForumPostId || currentPostId,
+                                targetCommentId: comment.id,
+                                postTitle,
+                                postContent,
+                                targetComment,
+                                authorName: comment.authorName
+                            })
                         });
                         if (res.ok) {
                             const data = await res.json().catch(() => ({}));

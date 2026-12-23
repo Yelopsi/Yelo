@@ -905,15 +905,20 @@ export default function ForumScreen() {
     if (!activePost || aiLoadingId !== null) return;
     try {
       setAiLoadingId(targetComment ? targetComment.id : -1);
-      const commentsContext = comments.slice(0, 3).map(c => `- ${c.content}`).join('\n');
+      const commentsContext = comments
+        .slice(0, 10)
+        .map(c => `- [${c.authorName || 'Colega'}]: ${c.content || '[comentário em áudio]'}`)
+        .join('\n');
 
       const payload: any = {
+        postId: activePost.id,
         postTitle: activePost.title,
         postContent: activePost.content,
         comments: commentsContext,
         authorName: activePost.authorName,
       };
       if (targetComment) {
+        payload.targetCommentId = targetComment.id;
         payload.targetComment = targetComment.content;
         payload.authorName = targetComment.authorName;
       }

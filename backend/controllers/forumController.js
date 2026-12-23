@@ -1247,9 +1247,18 @@ exports.generateAiComment = async (req, res) => {
             return res.status(403).json({ error: 'Acesso negado. Recurso exclusivo da conta principal do fundador.' });
         }
 
-        const { postTitle, postContent, comments, targetComment, authorName, context } = req.body;
+        const {
+            postId,
+            targetCommentId,
+            postTitle,
+            postContent,
+            comments,
+            targetComment,
+            authorName,
+            context
+        } = req.body;
 
-        if (!postTitle && !postContent && !targetComment) {
+        if (!postTitle && !postContent && !targetComment && !postId) {
             return res.status(400).json({ error: 'Conteúdo do post ou comentário é obrigatório.' });
         }
 
@@ -1357,36 +1366,183 @@ EXEMPLOS REAIS DE COMO VOCÊ ESCREVE (IMITE O RITMO, A SIMPLICIDADE E O TOM, SEM
             ];
             const chosenStyleForum = stylesForum[Math.floor(Math.random() * stylesForum.length)];
 
-            const nameRule = primeiroNome
-                ? `Abra usando o primeiro nome ${primeiroNome} de forma natural e variada (ex: "Oi ${primeiroNome}.", "Olá, ${primeiroNome}.", "Ei, ${primeiroNome}.", "${primeiroNome}, eu..." ou reação curta + nome como "Muito, ${primeiroNome}!").`
+            let resolvedPostTitle = postTitle || '';
+            let resolvedPostContent = postContent || '';
+            let resolvedPostAuthor = authorName || '';
+            let resolvedTargetComment = targetComment || '';
+            let resolvedTargetAuthor = authorName || '';
+            let threadContext = comments || '';
+            let parentChainText = '';
+            let userAlreadyCommented = false;
+
+            const numericPostId = Number(postId);
+            const numericTargetCommentId = Number(targetCommentId);
+
+            if (Number.isInteger(numericPostId) && numericPostId > 0) {
+                try {
+                    const dbPost = await ForumPost.findByPk(numericPostId, {
+                        include: [{ model: Psychologist, attributes: ['id', 'nome', 'email'], required: false }]
+                    });
+
+                    if (dbPost) {
+                        resolvedPostTitle = dbPost.title || resolvedPostTitle;
+                        resolvedPostContent = dbPost.content || resolvedPostContent;
+                        if (dbPost.PsychologistId === psychologistId) {
+                            resolvedPostAuthor = 'Você (Anderson)';
+                        } else if (dbPost.isAnonymous) {
+                            resolvedPostAuthor = 'Colega anônimo';
+                        } else if (dbPost.Psychologist && dbPost.Psychologist.nome) {
+                            resolvedPostAuthor = dbPost.Psychologist.nome;
+                        }
+                    }
+
+                    const dbComments = await ForumComment.findAll({
+                        where: { ForumPostId: numericPostId },
+                        include: [{ model: Psychologist, attributes: ['id', 'nome', 'email'], required: false }],
+                        order: [['createdAt', 'ASC']]
+                    });
+
+                    if (Array.isArray(dbComments) && dbComments.length > 0) {
+                        const truncateText = (txt, max = 450) => {
+                            const clean = String(txt || '').replace(/\s+/g, ' ').trim();
+                            if (!clean) return '[comentário em áudio]';
+                            return clean.length > max ? clean.slice(0, max - 3) + '...' : clean;
+                        };
+
+                        const getCommentAuthorLabel = (c) => {
+                            if (c.PsychologistId === psychologistId) return 'Você (Anderson)';
+                            if (c.isAnonymous) return 'Colega anônimo';
+                            const mail = String(c.Psychologist?.email || '').toLowerCase();
+                            const nome = String(c.Psychologist?.nome || '').trim();
+                            if (mail.includes('yara') || /^yara\b/i.test(nome)) return 'Yara (Moderação)';
+                            return nome || 'Colega';
+                        };
+
+                        const byId = new Map();
+                        dbComments.forEach(c => byId.set(c.id, c));
+
+                        userAlreadyCommented = dbComments.some(c => c.PsychologistId === psychologistId);
+
+                        // Resolve comentário alvo e cadeia pai diretamente do banco
+                        const includedIds = new Set();
+                        if (Number.isInteger(numericTargetCommentId) && byId.has(numericTargetCommentId)) {
+                            const targetRow = byId.get(numericTargetCommentId);
+                            resolvedTargetComment = truncateText(targetRow.content, 800);
+                            resolvedTargetAuthor = getCommentAuthorLabel(targetRow);
+                            includedIds.add(targetRow.id);
+
+                            const chain = [];
+                            let curParentId = targetRow.parentId;
+                            let safety = 0;
+                            while (curParentId && byId.has(curParentId) && safety < 5) {
+                                const pRow = byId.get(curParentId);
+                                chain.unshift(pRow);
+                                includedIds.add(pRow.id);
+                                curParentId = pRow.parentId;
+                                safety += 1;
+                            }
+
+                            if (chain.length > 0) {
+                                parentChainText = chain
+                                    .map(pRow => `- [${getCommentAuthorLabel(pRow)}]: "${truncateText(pRow.content, 400)}"`)
+                                    .join('\n');
+                            }
+                        }
+
+                        // Prioriza até 20 comentários mantendo sempre o alvo e sua cadeia pai
+                        const MAX_COMMENTS = 20;
+                        const recentSlice = dbComments.slice(-MAX_COMMENTS);
+                        recentSlice.forEach(c => includedIds.add(c.id));
+
+                        // Garante que pais diretos de respostas incluídas também apareçam
+                        Array.from(includedIds).forEach(cid => {
+                            const row = byId.get(cid);
+                            if (row && row.parentId && byId.has(row.parentId)) {
+                                includedIds.add(row.parentId);
+                            }
+                        });
+
+                        const selected = dbComments.filter(c => includedIds.has(c.id));
+                        const topSelected = selected.filter(c => !c.parentId || !includedIds.has(c.parentId));
+                        const childrenByParent = new Map();
+                        selected.forEach(c => {
+                            if (c.parentId && includedIds.has(c.parentId)) {
+                                if (!childrenByParent.has(c.parentId)) childrenByParent.set(c.parentId, []);
+                                childrenByParent.get(c.parentId).push(c);
+                            }
+                        });
+
+                        const lines = [];
+                        const appendNode = (node, depth = 0) => {
+                            const indent = depth > 0 ? '  '.repeat(Math.min(depth, 3)) + '↳ ' : '- ';
+                            const suffix = node.id === numericTargetCommentId ? ' (COMENTÁRIO QUE VOCÊ ESTÁ RESPONDENDO)' : '';
+                            const role = depth > 0 ? ' respondeu' : '';
+                            lines.push(`${indent}[${getCommentAuthorLabel(node)}]${role}${suffix}: "${truncateText(node.content)}"`);
+                            const kids = childrenByParent.get(node.id) || [];
+                            kids.forEach(k => appendNode(k, depth + 1));
+                        };
+                        topSelected.forEach(t => appendNode(t, 0));
+
+                        if (dbComments.length > selected.length) {
+                            lines.unshift(`(Mostrando ${selected.length} de ${dbComments.length} comentários da discussão, priorizando os mais recentes e o contexto da resposta.)`);
+                        }
+
+                        threadContext = lines.join('\n');
+                    } else {
+                        threadContext = 'Nenhum comentário ainda.';
+                    }
+                } catch (ctxErr) {
+                    console.warn('[ForumAI] Não foi possível carregar contexto completo da thread:', ctxErr?.message || ctxErr);
+                }
+            }
+
+            const isTargetReply = Boolean(resolvedTargetComment);
+            const rawNameForGreeting = isTargetReply ? resolvedTargetAuthor : resolvedPostAuthor;
+            const isAnonOrSystem = !rawNameForGreeting
+                || rawNameForGreeting === 'Anônimo'
+                || rawNameForGreeting === 'Você (Anderson)'
+                || rawNameForGreeting.toLowerCase().includes('anônimo')
+                || rawNameForGreeting.toLowerCase().includes('yara')
+                || rawNameForGreeting.toLowerCase() === 'colega';
+            const forumPrimeiroNome = isAnonOrSystem ? null : rawNameForGreeting.split(' ')[0];
+
+            const nameRule = forumPrimeiroNome
+                ? `Abra usando o primeiro nome ${forumPrimeiroNome} de forma natural e variada (ex: "Oi ${forumPrimeiroNome}.", "Olá, ${forumPrimeiroNome}.", "Ei, ${forumPrimeiroNome}.", "${forumPrimeiroNome}, eu..." ou reação curta + nome como "Muito, ${forumPrimeiroNome}!").`
                 : 'Comece direto na ideia, sem saudações formais.';
 
-            if (targetComment) {
+            const antiRepeatSelfNote = userAlreadyCommented
+                ? '\n- IMPORTANTE: Há comentários marcados como [Você (Anderson)] na conversa acima. NÃO repita o que você mesmo já disse antes; avance ou complemente a conversa naturalmente.'
+                : '';
+
+            if (isTargetReply) {
                 prompt = `${FOUNDER_PERSONA_CONTEXT}
 
-Você está respondendo ao comentário de um colega no fórum da Yelo. Você NÃO é orientador, supervisor, mentor, professor nem terapeuta do colega.
+Você está respondendo diretamente ao comentário de um colega no fórum da Yelo. Você NÃO é orientador, supervisor, mentor, professor nem terapeuta do colega.
 
-COLEGA COM QUEM ESTÁ FALANDO: ${primeiroNome || 'colega'}
-COMENTÁRIO DO COLEGA:
-"${targetComment}"
+AUTOR DO TÓPICO: ${resolvedPostAuthor || 'Colega'}
+TÍTULO DO TÓPICO: "${resolvedPostTitle || 'Sem título'}"
+CONTEÚDO DO TÓPICO: "${resolvedPostContent || ''}"
 
-CONTEXTO DO TÓPICO:
-Título: "${postTitle || 'Sem título'}"
-Conteúdo: "${postContent || ''}"
+${parentChainText ? `COMENTÁRIO(S) ANTERIOR(ES) AOS QUAIS ESSE COLEGA ESTAVA RESPONDENDO:\n${parentChainText}\n\n` : ''}COMENTÁRIO ALVO (${forumPrimeiroNome || resolvedTargetAuthor || 'colega'}):
+"${resolvedTargetComment}"
+
+CONVERSA COMPLETA DA THREAD (para você ler o contexto todo como um usuário real):
+${threadContext || 'Nenhum outro comentário.'}
 
 DIRETRIZ:
 ${chosenStyleForum}
 
 REGRAS OBRIGATÓRIAS:
 1. ${nameRule}
-2. TAMANHO: entre 2 e 4 frases (~30 a 75 palavras). Mais curto em papos leves; um pouco mais desenvolvido (até 4 frases claras) em temas clínicos ou de assistência social.
-3. FECHAMENTO E EMOJIS: alterne naturalmente entre terminar com uma pergunta curta curiosa ou encerrar o pensamento sem forçar pergunta. Na maioria das vezes não use emoji; quando o clima for leve, pode usar no máximo 1 bem sutil (como "=)", "🌿" ou "😅").
-4. PROIBIDO TERAPIA/SUPERVISÃO:
+2. AJA COMO UM USUÁRIO REAL QUE LEU O POST E A CONVERSA ACIMA: responda diretamente ao que ${forumPrimeiroNome || 'esse colega'} trouxe, levando em conta o post e o que já foi debatido na thread (sem ignorar o resto da discussão nem repetir ideias já faladas).${antiRepeatSelfNote}
+3. TAMANHO: entre 2 e 4 frases (~30 a 75 palavras). Mais curto em papos leves; um pouco mais desenvolvido (até 4 frases claras) em temas clínicos ou de assistência social.
+4. FECHAMENTO E EMOJIS: alterne naturalmente entre terminar com uma pergunta curta curiosa ou encerrar o pensamento sem forçar pergunta. Na maioria das vezes não use emoji; quando o clima for leve, pode usar no máximo 1 bem sutil (como "=)", "🌿" ou "😅").
+5. PROIBIDO TERAPIA/SUPERVISÃO:
    - NUNCA mande nem sugira que o colega leve a questão para a própria terapia ou análise.
    - NUNCA use elogios artificiais de abertura ("Que tema necessário!", "Excelente reflexão!", "Adorei seu post!", "Ótimo ponto!").
    - NUNCA use tom de professor, orientador ou coach ("você deveria", "o ideal é", "vale a pena investigar", "convido você a pensar", "é fundamental lembrar", "isso é sobre se reconectar").
    - Sem despedidas burocráticas ("Abraço", "Colega", "Espero ter ajudado").
-5. PROIBIDO TRAVESSÃO: NUNCA use travessão (—, – ou hífen isolado com espaços " - "). Use apenas vírgula ou ponto final.
+6. PROIBIDO TRAVESSÃO: NUNCA use travessão (—, – ou hífen isolado com espaços " - "). Use apenas vírgula ou ponto final.
 
 Retorne SOMENTE a resposta, sem aspas externas e sem enrolação.`;
             } else {
@@ -1394,26 +1550,27 @@ Retorne SOMENTE a resposta, sem aspas externas e sem enrolação.`;
 
 Você está comentando em um tópico de um colega no fórum da Yelo. Você NÃO é orientador, supervisor, mentor, professor nem terapeuta de quem postou.
 
-AUTOR DO TÓPICO: ${primeiroNome || 'colega'}
-TÍTULO: "${postTitle || 'Sem título'}"
-CONTEÚDO: "${postContent || ''}"
+AUTOR DO TÓPICO: ${forumPrimeiroNome || resolvedPostAuthor || 'colega'}
+TÍTULO: "${resolvedPostTitle || 'Sem título'}"
+CONTEÚDO: "${resolvedPostContent || ''}"
 
-COMENTÁRIOS JÁ FEITOS NA THREAD (apenas para contexto, evite repetir o que já foi dito):
-${comments || 'Nenhum comentário ainda.'}
+COMENTÁRIOS JÁ FEITOS NA THREAD (com autores e sub-respostas):
+${threadContext || 'Nenhum comentário ainda.'}
 
 DIRETRIZ:
 ${chosenStyleForum}
 
 REGRAS OBRIGATÓRIAS:
 1. ${nameRule}
-2. TAMANHO: entre 2 e 4 frases (~30 a 75 palavras). Mais curto em papos leves; um pouco mais desenvolvido (até 4 frases claras) em temas clínicos ou de assistência social.
-3. FECHAMENTO E EMOJIS: alterne naturalmente entre terminar com uma pergunta curta curiosa ou encerrar o pensamento sem forçar pergunta. Na maioria das vezes não use emoji; quando o clima for leve, pode usar no máximo 1 bem sutil (como "=)", "🌿" ou "😅").
-4. PROIBIDO TERAPIA/SUPERVISÃO:
+2. AJA COMO UM USUÁRIO REAL QUE LEU O POST E A CONVERSA ACIMA: considere o que os colegas já disseram para entrar na conversa de forma natural, conectada e sem repetir o que já foi falado.${antiRepeatSelfNote}
+3. TAMANHO: entre 2 e 4 frases (~30 a 75 palavras). Mais curto em papos leves; um pouco mais desenvolvido (até 4 frases claras) em temas clínicos ou de assistência social.
+4. FECHAMENTO E EMOJIS: alterne naturalmente entre terminar com uma pergunta curta curiosa ou encerrar o pensamento sem forçar pergunta. Na maioria das vezes não use emoji; quando o clima for leve, pode usar no máximo 1 bem sutil (como "=)", "🌿" ou "😅").
+5. PROIBIDO TERAPIA/SUPERVISÃO:
    - NUNCA mande nem sugira que o colega leve a questão para a própria terapia ou análise.
    - NUNCA use elogios artificiais de abertura ("Que tema necessário!", "Excelente reflexão!", "Adorei seu post!", "Ótimo ponto!").
    - NUNCA use tom de professor, orientador ou coach ("você deveria", "o ideal é", "vale a pena investigar", "convido você a pensar", "é fundamental lembrar", "isso é sobre se reconectar").
    - Sem despedidas burocráticas ("Abraço", "Colega", "Espero ter ajudado").
-5. PROIBIDO TRAVESSÃO: NUNCA use travessão (—, – ou hífen isolado com espaços " - "). Use apenas vírgula ou ponto final.
+6. PROIBIDO TRAVESSÃO: NUNCA use travessão (—, – ou hífen isolado com espaços " - "). Use apenas vírgula ou ponto final.
 
 Retorne SOMENTE a resposta, sem aspas externas e sem enrolação.`;
             }

@@ -1,5 +1,31 @@
 [
   {
+    "id": "change-git-0e635cac",
+    "date": "2026-12-23T14:56:21.000Z",
+    "commit": "0e635cac",
+    "author": "Anderson",
+    "title": "Novo: Calibrar voz real do fundador com few-shot e anti-repeticao no forum (forum-ai)",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "calibrar voz real do fundador com few-shot e anti-repeticao no forum",
+    "description": "Commit registrado no repositório: \"feat(forum-ai): calibrar voz real do fundador com few-shot e anti-repeticao no forum\". Arquivos modificados: backend/.data/system_changelog.json, backend/controllers/forumController.js, backend/data/system_changelog.json, security/reports/gate_report.json.",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #0e635cac"
+    },
+    "after": {
+      "nova_versao": "calibrar voz real do fundador com few-shot e anti-repeticao no forum"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/controllers/forumController.js",
+      "backend/data/system_changelog.json",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
     "id": "change-git-7eeacec8",
     "date": "2026-12-22T20:45:27.000Z",
     "commit": "7eeacec8",
