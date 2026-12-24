@@ -1030,7 +1030,42 @@ export default function AdminCRMPsicologosScreen() {
       // Copia para área de transferência para segurança
       await Clipboard.setStringAsync(formattedMsg);
 
-      // Dispara envio do WhatsApp se tiver telefone
+      // 1. Registra a baixa no banco ANTES de abrir o WhatsApp para evitar suspensão/perda da request
+      const actionPayload: any = {
+        actionType,
+        messageContent: formattedMsg,
+      };
+      if (item.performanceSegment || metrics.performanceSegment) {
+        actionPayload.performanceSegment = item.performanceSegment || metrics.performanceSegment;
+      }
+      if (item.followUpId || metrics.followUpId) {
+        actionPayload.followUpId = item.followUpId || metrics.followUpId;
+      }
+
+      let patchRes: any;
+      try {
+        patchRes = await api.patch(`/api/admin/psychologists/${id}/action-sent`, actionPayload);
+      } catch (patchErr: any) {
+        Alert.alert(
+          'Erro ao registrar follow-up',
+          patchErr?.response?.data?.error ||
+            'Não foi possível dar baixa nesta ação no sistema. Tente novamente antes de enviar no WhatsApp.'
+        );
+        return;
+      }
+
+      // Remove imediatamente da lista local antes de alternar para o WhatsApp
+      const sentFollowUpId = item.followUpId || metrics.followUpId;
+      setPendingActions((prev) =>
+        prev.filter((a) => {
+          const samePsi = String(a.id) === String(id);
+          const sameType = a.actionType === actionType;
+          const sameFu = sentFollowUpId ? String(a.followUpId || '') === String(sentFollowUpId) : true;
+          return !(samePsi && sameType && sameFu);
+        })
+      );
+
+      // 2. Dispara envio do WhatsApp após confirmação no backend
       let cleanPhone = (phone || '').toString().replace(/\D/g, '');
       if (cleanPhone) {
         if (cleanPhone.length === 10 || cleanPhone.length === 11) {
@@ -1048,39 +1083,23 @@ export default function AdminCRMPsicologosScreen() {
       } else {
         Alert.alert(
           'Profissional Sem Telefone',
-          'A mensagem foi gerada e copiada para a área de transferência com sucesso!',
+          'A mensagem foi gerada, registrada e copiada para a área de transferência com sucesso!',
           [{ text: 'OK' }]
         );
       }
 
-      // Registra no banco via action-sent
-      const actionPayload: any = {
-        actionType,
-        messageContent: formattedMsg,
-      };
-      if (item.performanceSegment || metrics.performanceSegment) {
-        actionPayload.performanceSegment = item.performanceSegment || metrics.performanceSegment;
+      if (patchRes?.data?.scheduledNextEvaluation?.dueAt) {
+        const nextDateBr = new Date(patchRes.data.scheduledNextEvaluation.dueAt).toLocaleDateString('pt-BR', {
+          timeZone: 'America/Sao_Paulo',
+        });
+        Alert.alert(
+          'Avaliação Pós-Ajuste Agendada',
+          `Check-in registrado! Uma nova avaliação de desempenho foi agendada automaticamente para ${nextDateBr}.`
+        );
       }
-      if (item.followUpId || metrics.followUpId) {
-        actionPayload.followUpId = item.followUpId || metrics.followUpId;
+      if (activeFilter.includes('pending') || activeFilter === 'low_performance') {
+        fetchData(currentPage);
       }
-      api
-        .patch(`/api/admin/psychologists/${id}/action-sent`, actionPayload)
-        .then((patchRes) => {
-          if (patchRes?.data?.scheduledNextEvaluation?.dueAt) {
-            const nextDateBr = new Date(patchRes.data.scheduledNextEvaluation.dueAt).toLocaleDateString('pt-BR', {
-              timeZone: 'America/Sao_Paulo',
-            });
-            Alert.alert(
-              'Avaliação Pós-Ajuste Agendada',
-              `Check-in registrado! Uma nova avaliação de desempenho foi agendada automaticamente para ${nextDateBr}.`
-            );
-          }
-          if (activeFilter.includes('pending') || activeFilter === 'low_performance') {
-            fetchData(currentPage);
-          }
-        })
-        .catch(() => { });
     } catch (err: any) {
       Alert.alert('Erro', err.message || 'Erro ao processar mensagem.');
     } finally {

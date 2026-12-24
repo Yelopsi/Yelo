@@ -98,6 +98,7 @@ export default function BlogScreen() {
           style={{ flex: 1, backgroundColor: '#ffffff' }}
           onScroll={(e) => setIsScrolled(e.nativeEvent.contentOffset.y > 20)}
           scrollEventThrottle={16}
+          onRefreshAction={fetchPosts}
         >
           <View className="pt-[60px] pb-[80px] px-5">
             {/* HERO SECTION */}

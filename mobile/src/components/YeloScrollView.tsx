@@ -33,8 +33,8 @@ export default function YeloScrollView({
         console.error('Erro ao recarregar:', error);
       }
     } else {
-      // Caso não passe função de Refresh, fazemos um timeout falso elegante
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      // Caso não passe função de Refresh, fazemos um timeout curto elegante
+      await new Promise(resolve => setTimeout(resolve, 600));
     }
     
     setRefreshing(false);

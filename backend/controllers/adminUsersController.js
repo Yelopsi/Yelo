@@ -1704,6 +1704,7 @@ exports.getPendingActions = async (req, res) => {
             return dateA - dateB;
         });
 
+        res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
         res.status(200).json(pendingList);
     } catch (error) {
         console.error('Erro em getPendingActions:', error);
@@ -1741,7 +1742,7 @@ exports.markActionSent = async (req, res) => {
             if (db.WhatsAppClickLog) {
                 await db.WhatsAppClickLog.update(
                     { adminWppReminderSentAt: now, adminWppReminderCount: 1 }, 
-                    { where: { psychologistId: id, feedbackGiven: false, adminWppReminderSentAt: null } }
+                    { where: { psychologistId: id, feedbackGiven: { [Op.not]: true }, adminWppReminderSentAt: null } }
                 );
             }
         } else if (actionType === 'expiring_trial') {

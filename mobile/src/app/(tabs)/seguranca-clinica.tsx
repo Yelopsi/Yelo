@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -6,10 +6,12 @@ import {
   ScrollView,
   Linking,
   Alert,
+  RefreshControl,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
+import { useAuth } from '../../contexts/AuthContext';
 
 const CopyPillButton = ({ text }: { text: string }) => {
   const [copied, setCopied] = useState(false);
@@ -68,6 +70,16 @@ const SCRIPT_ENCERRAMENTO = `Este número é um canal estritamente profissional 
 
 export default function SegurancaClinicaScreen() {
   const router = useRouter();
+  const { refreshUser } = useAuth();
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([refreshUser(), new Promise(r => setTimeout(r, 300))]);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refreshUser]);
   const [activeTab, setActiveTab] = useState<'agir' | 'prevencao' | 'sigilo' | 'clausulas'>('agir');
   const [showTransparency, setShowTransparency] = useState(false);
   const [openAccordion, setOpenAccordion] = useState<string>('regra-ouro');
@@ -90,6 +102,8 @@ export default function SegurancaClinicaScreen() {
         className="flex-1"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 130 }}
+        alwaysBounceVertical
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#1B4332']} tintColor="#1B4332" />}
       >
         {/* 1. HERO MINIMALISTA (ESTILO NUBANK CENTRAL DE PROTEÇÃO) */}
         <View

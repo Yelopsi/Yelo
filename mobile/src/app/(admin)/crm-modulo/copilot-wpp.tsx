@@ -12,6 +12,7 @@ import {
   Platform,
   Image,
   Switch,
+  RefreshControl,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
@@ -123,6 +124,7 @@ export default function AdminCopilotWppScreen() {
   // Histórico
   const [historyItems, setHistoryItems] = useState<any[]>([]);
   const [isHistoryLoading, setIsHistoryLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   // Follow-up Copilot -> CRM
   const [showFollowUpCard, setShowFollowUpCard] = useState(false);
@@ -156,6 +158,15 @@ export default function AdminCopilotWppScreen() {
 
   useEffect(() => {
     loadHistory();
+  }, [loadHistory]);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await loadHistory();
+    } finally {
+      setRefreshing(false);
+    }
   }, [loadHistory]);
 
   const abortOngoingGeneration = useCallback(() => {
@@ -725,6 +736,8 @@ export default function AdminCopilotWppScreen() {
         }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
+        alwaysBounceVertical
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#1B4332']} tintColor="#1B4332" />}
       >
         {/* ========================================================= */}
         {/* TOP BAR: BOTÃO VOLTAR CRM HUB + BADGE COPILOT AI          */}

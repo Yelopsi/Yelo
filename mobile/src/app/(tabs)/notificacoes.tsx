@@ -326,6 +326,7 @@ export default function NotificacoesScreen() {
           className="flex-1"
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingBottom: BOTTOM_NAV_CLEARANCE + 30 }}
+          onRefreshAction={loadSettings}
         >
           {/* HERO BANNER YELO */}
           <View

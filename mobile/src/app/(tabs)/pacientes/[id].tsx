@@ -327,6 +327,7 @@ export default function PacienteDetailScreen() {
         className="flex-1"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: BOTTOM_NAV_CLEARANCE }}
+        onRefreshAction={loadPatientAndSessions}
       >
         {/* HEADER VERDE PADRÃO YELO */}
         <View className="mx-4 mt-4 mb-4 bg-[#1B4332] p-[22px] rounded-[16px] shadow-sm flex-row items-center">

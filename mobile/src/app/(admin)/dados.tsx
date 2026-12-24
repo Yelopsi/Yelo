@@ -1,15 +1,28 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
+import React, { useState, useCallback } from 'react';
+import { View, Text, TouchableOpacity, ScrollView, RefreshControl } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { useAuth } from '../../contexts/AuthContext';
 
 export default function AdminDadosHubScreen() {
   const router = useRouter();
+  const { refreshUser } = useAuth();
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([refreshUser(), new Promise(r => setTimeout(r, 300))]);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refreshUser]);
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: '#f8fafc' }}
       contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 130 }}
       showsVerticalScrollIndicator={false}
+      alwaysBounceVertical
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#1B4332']} tintColor="#1B4332" />}
     >
       {/* Cabeçalho do Hub Yelo */}
       <View

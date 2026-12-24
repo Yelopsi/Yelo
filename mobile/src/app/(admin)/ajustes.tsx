@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, Alert } from 'react-native';
+import React, { useState, useCallback } from 'react';
+import { View, Text, TouchableOpacity, ScrollView, Alert, RefreshControl } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useRootNavigation, useRouter } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
@@ -9,8 +9,17 @@ import { logoutToHome } from '../../utils/navigation';
 export default function AdminAjustesHubScreen() {
   const router = useRouter();
   const rootNavigation = useRootNavigation();
-  const { signOut } = useAuth();
+  const { signOut, refreshUser } = useAuth();
   const [switcherVisible, setSwitcherVisible] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([refreshUser(), new Promise(r => setTimeout(r, 300))]);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refreshUser]);
 
   const handleLogout = () => {
     Alert.alert(
@@ -34,6 +43,8 @@ export default function AdminAjustesHubScreen() {
       style={{ flex: 1, backgroundColor: '#f8fafc' }}
       contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 130 }}
       showsVerticalScrollIndicator={false}
+      alwaysBounceVertical
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#1B4332']} tintColor="#1B4332" />}
     >
       {/* Cabeçalho do Hub Yelo */}
       <View

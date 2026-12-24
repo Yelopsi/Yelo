@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { 
   View, 
   Text, 
@@ -103,7 +103,7 @@ export default function ResultadosScreen() {
     }
   };
 
-  useEffect(() => {
+  const fetchMatches = useCallback(async () => {
     let currentAnswers: any = {};
     if (answers) {
       try {
@@ -114,47 +114,47 @@ export default function ResultadosScreen() {
       }
     }
 
-    const fetchMatches = async () => {
-      try {
-        let fetchedResults: any[] = [];
-        const hasAnswers = currentAnswers && typeof currentAnswers === 'object' && Object.keys(currentAnswers).length > 0 && currentAnswers.faixa_valor;
+    try {
+      let fetchedResults: any[] = [];
+      const hasAnswers = currentAnswers && typeof currentAnswers === 'object' && Object.keys(currentAnswers).length > 0 && currentAnswers.faixa_valor;
 
-        if (hasAnswers) {
-          const response = await api.post('/api/psychologists/match', currentAnswers);
-          fetchedResults = response.data?.results || [];
-        } else if (user?.type === 'patient' && token) {
-          const response = await api.get('/api/psychologists/matches');
-          fetchedResults = response.data?.results || [];
-        }
-
-        setResults(fetchedResults);
-
-        const initialFavs: Record<number, boolean> = {};
-        fetchedResults.forEach((p: any) => {
-          if (p.isFavorited) initialFavs[Number(p.id)] = true;
-        });
-
-        if (user?.type === 'patient' && token) {
-          try {
-            const favRes = await api.get('/api/patients/favorites');
-            if (Array.isArray(favRes.data)) {
-              favRes.data.forEach((f: any) => {
-                initialFavs[Number(f.id)] = true;
-              });
-            }
-          } catch {}
-        }
-        setFavorites(initialFavs);
-      } catch (error) {
-        console.error("Erro ao buscar matches:", error);
-        Alert.alert("Aviso", "Não foi possível carregar os resultados ideais no momento.");
-      } finally {
-        setIsLoading(false);
+      if (hasAnswers) {
+        const response = await api.post('/api/psychologists/match', currentAnswers);
+        fetchedResults = response.data?.results || [];
+      } else if (user?.type === 'patient' && token) {
+        const response = await api.get('/api/psychologists/matches');
+        fetchedResults = response.data?.results || [];
       }
-    };
 
-    fetchMatches();
+      setResults(fetchedResults);
+
+      const initialFavs: Record<number, boolean> = {};
+      fetchedResults.forEach((p: any) => {
+        if (p.isFavorited) initialFavs[Number(p.id)] = true;
+      });
+
+      if (user?.type === 'patient' && token) {
+        try {
+          const favRes = await api.get('/api/patients/favorites');
+          if (Array.isArray(favRes.data)) {
+            favRes.data.forEach((f: any) => {
+              initialFavs[Number(f.id)] = true;
+            });
+          }
+        } catch {}
+      }
+      setFavorites(initialFavs);
+    } catch (error) {
+      console.error("Erro ao buscar matches:", error);
+      Alert.alert("Aviso", "Não foi possível carregar os resultados ideais no momento.");
+    } finally {
+      setIsLoading(false);
+    }
   }, [answers, user?.type, token]);
+
+  useEffect(() => {
+    fetchMatches();
+  }, [fetchMatches]);
 
   const handleLoadMore = async () => {
     if (isLoadingMore || hasLoadedMore) return;
@@ -272,6 +272,7 @@ export default function ResultadosScreen() {
           contentContainerStyle={{ flexGrow: 1, backgroundColor: '#f9fafb' }}
           onScroll={(e) => setIsScrolled(e.nativeEvent.contentOffset.y > 20)}
           scrollEventThrottle={16}
+          onRefreshAction={fetchMatches}
         >
           {/* HERO SECTION */}
           <View className="bg-[#1B4332] pt-[30px] px-[20px] pb-[120px] items-center z-0">

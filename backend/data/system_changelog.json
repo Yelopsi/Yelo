@@ -1,5 +1,37 @@
 [
   {
+    "id": "change-git-afaf7b81",
+    "date": "2026-12-23T18:47:27.000Z",
+    "commit": "afaf7b81",
+    "author": "Anderson",
+    "title": "Correção: Exibir nivel Mentor e badges reais no header do App, Web Desktop, Mobile Web e Forum (gamification,mobile,web)",
+    "category": "Segurança & Infra",
+    "badgeColor": "#64748b",
+    "status": "Em Produção",
+    "summary": "exibir nivel Mentor e badges reais no header do App, Web Desktop, Mobile Web e Forum",
+    "description": "Commit registrado no repositório: \"fix(gamification,mobile,web): exibir nivel Mentor e badges reais no header do App, Web Desktop, Mobile Web e Forum\". Arquivos modificados: backend/.data/system_changelog.json, backend/controllers/forumController.js, backend/data/system_changelog.json, backend/services/gamificationService.js, mobile/src/components/MobileHeader.tsx (+5 arquivos).",
+    "rationale": "Atualização contínua implementada na branch principal para evolução e estabilidade da plataforma.",
+    "before": {
+      "estado_anterior": "Versão anterior ao commit #afaf7b81"
+    },
+    "after": {
+      "nova_versao": "exibir nivel Mentor e badges reais no header do App, Web Desktop, Mobile Web e Forum"
+    },
+    "metricsToCompare": [],
+    "filesChanged": [
+      "backend/.data/system_changelog.json",
+      "backend/controllers/forumController.js",
+      "backend/data/system_changelog.json",
+      "backend/services/gamificationService.js",
+      "mobile/src/components/MobileHeader.tsx",
+      "mobile/src/contexts/AuthContext.tsx",
+      "public/psi/psi_dashboard.html",
+      "public/psi/psi_dashboard.js",
+      "public/psi/psi_dashboard_gamification.js",
+      "security/reports/gate_report.json"
+    ]
+  },
+  {
     "id": "change-git-ff508bde",
     "date": "2026-12-23T15:11:48.000Z",
     "commit": "ff508bde",

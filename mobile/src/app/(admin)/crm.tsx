@@ -1,8 +1,9 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
+import React, { useState, useCallback } from 'react';
+import { View, Text, TouchableOpacity, ScrollView, RefreshControl } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
+import { useAuth } from '../../contexts/AuthContext';
 
 interface CrmCardProps {
   title: string;
@@ -82,6 +83,16 @@ function CrmCard({
 
 export default function AdminCRMHubScreen() {
   const router = useRouter();
+  const { refreshUser } = useAuth();
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([refreshUser(), new Promise(r => setTimeout(r, 300))]);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refreshUser]);
 
   const handleNavigate = (path: any) => {
     try {
@@ -96,6 +107,8 @@ export default function AdminCRMHubScreen() {
       className="flex-1 bg-[#f8f9fa] px-4 pt-4" 
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{ paddingBottom: 130 }}
+      alwaysBounceVertical
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#1B4332']} tintColor="#1B4332" />}
     >
       {/* 1. CABEÇALHO DO HUB — Gradiente Verde Floresta idêntico à Web */}
       <LinearGradient

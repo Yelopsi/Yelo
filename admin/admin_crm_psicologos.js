@@ -2,6 +2,76 @@ window.initializePage = function () {
     const API_BASE_URL = window.API_BASE_URL || '';
     const token = localStorage.getItem('Yelo_token');
 
+    function getAdminAuthToken() {
+        const adminTok = localStorage.getItem('Yelo_token_admin');
+        if (adminTok && adminTok !== 'cookie_auth_active' && adminTok !== 'null' && adminTok !== 'undefined') return adminTok;
+        const mainTok = localStorage.getItem('Yelo_token');
+        if (mainTok && mainTok !== 'cookie_auth_active' && mainTok !== 'null' && mainTok !== 'undefined') return mainTok;
+        return adminTok || mainTok || '';
+    }
+
+    function buildAdminHeaders(extra = {}) {
+        const headers = { ...extra };
+        const resolved = getAdminAuthToken();
+        if (resolved && resolved !== 'cookie_auth_active') {
+            headers['Authorization'] = `Bearer ${resolved}`;
+        }
+        return headers;
+    }
+
+    const SENT_ACTION_TTL_MS = 30000;
+    window.__sendingPendingActionKeys = window.__sendingPendingActionKeys || new Set();
+    window.__sentPendingActionKeys = window.__sentPendingActionKeys || new Map();
+
+    function cleanupExpiredSentActionKeys() {
+        const nowTs = Date.now();
+        if (!window.__sentPendingActionKeys) return;
+        for (const [k, ts] of window.__sentPendingActionKeys.entries()) {
+            if (nowTs - ts > SENT_ACTION_TTL_MS) {
+                window.__sentPendingActionKeys.delete(k);
+            }
+        }
+    }
+
+    function removePendingActionRow(actionKey) {
+        if (window.__pendingActionsMap) {
+            window.__pendingActionsMap.delete(actionKey);
+        }
+        if (Array.isArray(window.__pendingActionsList)) {
+            window.__pendingActionsList = window.__pendingActionsList.filter(a => {
+                const k = a.followUpId ? `${a.id}_${a.actionType}_${a.followUpId}` : `${a.id}_${a.actionType}`;
+                return k !== actionKey;
+            });
+        }
+        if (tableBody) {
+            const escapedKey = (typeof CSS !== 'undefined' && CSS.escape)
+                ? CSS.escape(actionKey)
+                : actionKey.replace(/"/g, '\\"');
+            const rowEl = tableBody.querySelector(`tr[data-action-key="${escapedKey}"]`);
+            if (rowEl) rowEl.remove();
+
+            const remaining = tableBody.querySelectorAll('tr[data-action-key]').length;
+            const infoEl = document.getElementById('pagination-info');
+            if (infoEl) infoEl.textContent = `Mostrando ${remaining} ações`;
+            if (remaining === 0 && tableBody.querySelectorAll('tr').length === 0) {
+                tableBody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding: 40px; color: var(--cinza-texto);">Nenhuma ação pendente! 🎉</td></tr>`;
+            }
+        }
+    }
+
+    if (window.__crmPendingVisHandler) {
+        document.removeEventListener('visibilitychange', window.__crmPendingVisHandler);
+    }
+    window.__crmPendingVisHandler = function () {
+        if (document.hidden || !window.__crmNeedsPendingSync) return;
+        const statusEl = document.getElementById('crm-status-psi');
+        if (statusEl && (statusEl.value === 'pending_actions' || statusEl.value === 'low_performance' || statusEl.value.startsWith('pending_'))) {
+            window.__crmNeedsPendingSync = false;
+            fetchAndRenderPsis(window.currentCrmPage || 1);
+        }
+    };
+    document.addEventListener('visibilitychange', window.__crmPendingVisHandler);
+
     const tableBody = document.getElementById('crm-psis-body');
     const tableHead = document.getElementById('crm-table-head') || document.querySelector('.tabela-gerenciamento thead');
     const searchInput = document.getElementById('crm-search-psi');
@@ -369,8 +439,10 @@ window.initializePage = function () {
         // NOVO LÓGICA PARA FOLLOW-UPS
         if (status === 'pending_actions' || status === 'pending_paid_churn' || status === 'pending_expiring_trial' || status === 'pending_incomplete') {
             try {
-                const response = await fetch(`${API_BASE_URL}/api/admin/pending-actions`, {
-                    headers: { 'Authorization': `Bearer ${token}` }
+                const response = await fetch(`${API_BASE_URL}/api/admin/pending-actions?_t=${Date.now()}`, {
+                    headers: buildAdminHeaders(),
+                    credentials: 'include',
+                    cache: 'no-store'
                 });
                 if (!response.ok) throw new Error('Falha ao buscar pendências.');
                 const pendingData = await response.json();
@@ -386,8 +458,9 @@ window.initializePage = function () {
 
                 renderPendingActionsTable(actionsArray);
 
+                const renderedCount = tableBody.querySelectorAll('tr[data-action-key]').length;
                 const infoEl = document.getElementById('pagination-info');
-                if (infoEl) infoEl.textContent = `Mostrando ${actionsArray.length} ações`;
+                if (infoEl) infoEl.textContent = `Mostrando ${renderedCount} ações`;
                 return;
             } catch (error) {
                 tableBody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding: 40px; color: var(--coral-quente);">Erro ao carregar ações pendentes.</td></tr>`;
@@ -397,8 +470,10 @@ window.initializePage = function () {
 
         if (status === 'low_performance') {
             try {
-                const response = await fetch(`${API_BASE_URL}/api/admin/psychologists/low-performance`, {
-                    headers: { 'Authorization': `Bearer ${token}` }
+                const response = await fetch(`${API_BASE_URL}/api/admin/psychologists/low-performance?_t=${Date.now()}`, {
+                    headers: buildAdminHeaders(),
+                    credentials: 'include',
+                    cache: 'no-store'
                 });
                 if (!response.ok) throw new Error('Falha ao buscar performance.');
                 const data = await response.json();
@@ -619,15 +694,23 @@ window.initializePage = function () {
     function renderPendingActionsTable(data) {
         updateTableHeaders('pending_actions');
         tableBody.innerHTML = '';
-        if (data.length === 0) {
+        cleanupExpiredSentActionKeys();
+        const filteredData = (Array.isArray(data) ? data : []).filter(item => {
+            const k = item.followUpId
+                ? `${item.id}_${item.actionType}_${item.followUpId}`
+                : `${item.id}_${item.actionType}`;
+            return !window.__sentPendingActionKeys.has(k);
+        });
+        if (filteredData.length === 0) {
             tableBody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding: 40px; color: var(--cinza-texto);">Nenhuma ação pendente! 🎉</td></tr>`;
             return;
         }
 
         window.__pendingActionsMap = window.__pendingActionsMap || new Map();
-        window.__pendingActionsList = Array.isArray(data) ? data : [];
+        window.__pendingActionsMap.clear();
+        window.__pendingActionsList = filteredData;
 
-        data.forEach(item => {
+        filteredData.forEach(item => {
             const actionKey = item.followUpId
                 ? `${item.id}_${item.actionType}_${item.followUpId}`
                 : `${item.id}_${item.actionType}`;
@@ -748,6 +831,7 @@ window.initializePage = function () {
                    </div>`
                 : `<span class="motivo-contato-texto">${escapeHtml(rawReason)}</span>`;
             const row = document.createElement('tr');
+            row.dataset.actionKey = actionKey;
             row.innerHTML = `
                 <td data-label="Profissional">
                     <div style="display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0;">
@@ -848,13 +932,15 @@ window.initializePage = function () {
             }
             const res = await fetch(`${API_BASE_URL}/api/admin/psychologists/${id}/action-sent`, {
                 method: 'PATCH',
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Content-Type': 'application/json'
-                },
+                headers: buildAdminHeaders({ 'Content-Type': 'application/json' }),
+                credentials: 'include',
+                cache: 'no-store',
                 body: JSON.stringify(payload)
             });
             if (res.ok) {
+                window.__sentPendingActionKeys.set(actionKey, Date.now());
+                removePendingActionRow(actionKey);
+                window.__crmNeedsPendingSync = true;
                 if (window.showToast) window.showToast('Ação descartada com sucesso!', 'success');
                 const statusInput = document.getElementById('crm-status-psi');
                 if (statusInput && (statusInput.value === 'pending_actions' || statusInput.value === 'low_performance' || statusInput.value.startsWith('pending_'))) {
@@ -983,6 +1069,24 @@ window.initializePage = function () {
 
     window.sendWhatsAppAction = async function (id, phone, name, actionType, patientName = '', feedbackToken = '', metricsStr = '{}', btnElement = null) {
         if (btnElement && btnElement.disabled) return;
+
+        let preMetrics = {};
+        try {
+            preMetrics = metricsStr && metricsStr !== '{}' ? JSON.parse(decodeURIComponent(metricsStr)) : {};
+        } catch (_) {
+            preMetrics = {};
+        }
+        const actionKey = preMetrics.followUpId
+            ? `${id}_${actionType}_${preMetrics.followUpId}`
+            : `${id}_${actionType}`;
+
+        cleanupExpiredSentActionKeys();
+        if (window.__sendingPendingActionKeys.has(actionKey) || window.__sentPendingActionKeys.has(actionKey)) {
+            if (window.showToast) window.showToast('Este follow-up já foi enviado ou está sendo registrado.', 'info');
+            return;
+        }
+        window.__sendingPendingActionKeys.add(actionKey);
+        let actionRegistered = false;
 
         let originalHtml = '';
         if (btnElement) {
@@ -1332,11 +1436,75 @@ window.initializePage = function () {
             const webWhatsAppUrl = `https://api.whatsapp.com/send?phone=${fullPhone}&text=${encodeURIComponent(msg)}`;
             const nativeWhatsAppUrl = `whatsapp://send?phone=${fullPhone}&text=${encodeURIComponent(msg)}`;
 
-            // 1. Abre o WhatsApp IMEDIATAMENTE (sem esperar o roundtrip do PATCH de action-sent)
+            // 1. Registra o envio no banco ANTES de abrir o WhatsApp (com timeout de 5s + 1 retry em erro de rede)
+            const actionPayload = {
+                actionType,
+                messageContent: msg
+            };
+            if (metrics.performanceSegment) {
+                actionPayload.performanceSegment = metrics.performanceSegment;
+            }
+            if (metrics.followUpId) {
+                actionPayload.followUpId = metrics.followUpId;
+            }
+
+            const sendActionSentWithRetry = async () => {
+                let lastErr = null;
+                for (let attempt = 0; attempt < 2; attempt++) {
+                    const controller = new AbortController();
+                    const timerId = setTimeout(() => controller.abort(), 5000);
+                    try {
+                        const r = await fetch(`${API_BASE_URL}/api/admin/psychologists/${id}/action-sent`, {
+                            method: 'PATCH',
+                            headers: buildAdminHeaders({ 'Content-Type': 'application/json' }),
+                            credentials: 'include',
+                            cache: 'no-store',
+                            keepalive: true,
+                            signal: controller.signal,
+                            body: JSON.stringify(actionPayload)
+                        });
+                        clearTimeout(timerId);
+                        return r;
+                    } catch (err) {
+                        clearTimeout(timerId);
+                        lastErr = err;
+                    }
+                }
+                throw lastErr || new Error('Falha de rede ao registrar ação.');
+            };
+
+            let patchRes;
+            try {
+                patchRes = await sendActionSentWithRetry();
+            } catch (err) {
+                console.error('Erro de rede ao marcar ação como enviada:', err);
+                if (popupWindow && !popupWindow.closed) popupWindow.close();
+                if (window.showToast) window.showToast('Não foi possível registrar o follow-up no sistema. Tente novamente.', 'error');
+                return;
+            }
+
+            if (!patchRes || !patchRes.ok) {
+                console.error('Resposta não OK ao marcar ação como enviada:', patchRes && patchRes.status);
+                if (popupWindow && !popupWindow.closed) popupWindow.close();
+                if (window.showToast) window.showToast('Não foi possível registrar o follow-up no sistema. Tente novamente.', 'error');
+                return;
+            }
+
+            const respData = await patchRes.json().catch(() => ({}));
+            window.__sentPendingActionKeys.set(actionKey, Date.now());
+            window.__crmNeedsPendingSync = true;
+            actionRegistered = true;
+            removePendingActionRow(actionKey);
+
+            if (respData?.scheduledNextEvaluation?.dueAt) {
+                const nextDateBr = new Date(respData.scheduledNextEvaluation.dueAt).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+                if (window.showToast) window.showToast(`Ação registrada! Nova avaliação pós-ajuste agendada para ${nextDateBr}.`, 'success');
+            } else if (window.showToast) {
+                window.showToast('Ação registrada com sucesso!', 'success');
+            }
+
+            // 2. Abre o WhatsApp somente após confirmação da baixa no banco
             if (isMobile) {
-                // No mobile (iOS e Android), o schema nativo whatsapp:// abre diretamente o app (WhatsApp ou WA Business)
-                // sem navegar o Safari para a landing page api.whatsapp.com.
-                // O navegador permanece na tela de Follow-ups do CRM, pronto para a próxima mensagem!
                 const tempLink = document.createElement('a');
                 tempLink.href = nativeWhatsAppUrl;
                 tempLink.style.display = 'none';
@@ -1351,53 +1519,13 @@ window.initializePage = function () {
                     window.location.href = webWhatsAppUrl;
                 }
             }
-
-            // 2. Registra o envio no banco em segundo plano via keepalive (não bloqueia nem atrasa a abertura)
-            try {
-                const tokenAdmin = localStorage.getItem('Yelo_token_admin') === 'cookie_auth_active' ? (localStorage.getItem('Yelo_token') || 'cookie_auth_active') : (localStorage.getItem('Yelo_token') || localStorage.getItem('Yelo_token_admin') || '');
-                const actionPayload = {
-                    actionType,
-                    messageContent: msg
-                };
-                if (metrics.performanceSegment) {
-                    actionPayload.performanceSegment = metrics.performanceSegment;
-                }
-                if (metrics.followUpId) {
-                    actionPayload.followUpId = metrics.followUpId;
-                }
-                fetch(`${API_BASE_URL}/api/admin/psychologists/${id}/action-sent`, {
-                    method: 'PATCH',
-                    headers: {
-                        'Authorization': `Bearer ${tokenAdmin}`,
-                        'Content-Type': 'application/json'
-                    },
-                    credentials: 'include',
-                    keepalive: true,
-                    body: JSON.stringify(actionPayload)
-                }).then(async (res) => {
-                    if (res.ok) {
-                        const respData = await res.json().catch(() => ({}));
-                        if (respData?.scheduledNextEvaluation?.dueAt) {
-                            const nextDateBr = new Date(respData.scheduledNextEvaluation.dueAt).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
-                            if (window.showToast) window.showToast(`Ação registrada! Nova avaliação pós-ajuste agendada para ${nextDateBr}.`, 'success');
-                        } else if (window.showToast) {
-                            window.showToast('Ação registrada com sucesso!', 'success');
-                        }
-                        const statusInput = document.getElementById('crm-status-psi');
-                        if (statusInput && (statusInput.value === 'pending_actions' || statusInput.value === 'low_performance' || statusInput.value.startsWith('pending_'))) {
-                            setTimeout(() => fetchAndRenderPsis(window.currentCrmPage || 1), 300);
-                        }
-                    }
-                }).catch(e => console.error('Erro ao marcar ação como enviada:', e));
-            } catch (e) {
-                console.error('Erro ao disparar action-sent:', e);
-            }
         } catch (err) {
             console.error('Erro em sendWhatsAppAction:', err);
-            if (popupWindow) popupWindow.close();
+            if (popupWindow && !popupWindow.closed) popupWindow.close();
             if (window.showToast) window.showToast('Erro ao processar mensagem: ' + (err.message || err), 'error');
         } finally {
-            if (btnElement) {
+            window.__sendingPendingActionKeys.delete(actionKey);
+            if (btnElement && !actionRegistered) {
                 btnElement.disabled = false;
                 btnElement.innerHTML = originalHtml;
             }

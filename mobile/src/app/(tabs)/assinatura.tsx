@@ -13,10 +13,12 @@ import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import api from '../../services/api';
 import { isMobileNewPricingActive } from '../../utils/pricingLaunch';
+import { useAuth } from '../../contexts/AuthContext';
 
 export default function AssinaturaScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { refreshUser } = useAuth();
 
   const [isLoading, setIsLoading] = useState(true);
   const [psiData, setPsiData] = useState<any>(null);
@@ -173,6 +175,9 @@ export default function AssinaturaScreen() {
         className="flex-1"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 110 }}
+        onRefreshAction={async () => {
+          await Promise.all([fetchStatus(), refreshUser()]);
+        }}
       >
         {/* HEADER */}
         <View className="mx-4 mt-4 mb-4 bg-white py-5 px-4 rounded-[22px] items-center shadow-sm border border-[#f0f0f0]">

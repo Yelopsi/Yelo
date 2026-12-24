@@ -190,6 +190,7 @@ export default function PerguntasScreen() {
           contentContainerStyle={styles.scrollContent}
           onScroll={(e) => setIsScrolled(e.nativeEvent.contentOffset.y > 20)}
           scrollEventThrottle={16}
+          onRefreshAction={fetchQuestions}
         >
           {/* HERO VERDE YELO */}
           <LinearGradient

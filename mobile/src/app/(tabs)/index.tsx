@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator, Image, Share, Platform, Modal, ScrollView } from 'react-native';
 import YeloScrollView from '../../components/YeloScrollView';
 import { Feather } from '@expo/vector-icons';
@@ -15,7 +15,7 @@ import ComunidadeLockedCard from '../../components/ComunidadeLockedCard';
 import YeloMetricTipModal, { MetricTipData, YeloMetricTipButton } from '../../components/YeloMetricTipModal';
 
 export default function HomeScreen() {
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, refreshUser } = useAuth();
   const [stats, setStats] = useState<any>(null);
   const [hojeSessoes, setHojeSessoes] = useState<any[]>([]);
   const [faturamento, setFaturamento] = useState<number>(0);
@@ -104,16 +104,15 @@ export default function HomeScreen() {
     }
   };
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [statsRes, apptsRes, finRes, meRes, aiRes] = await Promise.all([
-          api.get('/api/psychologists/me/stats?period=all_time').catch(() => ({ data: null })),
-          api.get('/api/appointments').catch(() => ({ data: [] })),
-          api.get('/api/financials/dashboard?period=current').catch(() => ({ data: { appointments: [] } })),
-          api.get('/api/psychologists/me').catch(() => ({ data: null })),
-          api.post('/api/psychologists/me/ai-insights', {}).catch(() => ({ data: null })),
-        ]);
+  const fetchData = useCallback(async () => {
+    try {
+      const [statsRes, apptsRes, finRes, meRes, aiRes] = await Promise.all([
+        api.get('/api/psychologists/me/stats?period=all_time').catch(() => ({ data: null })),
+        api.get('/api/appointments').catch(() => ({ data: [] })),
+        api.get('/api/financials/dashboard?period=current').catch(() => ({ data: { appointments: [] } })),
+        api.get('/api/psychologists/me').catch(() => ({ data: null })),
+        api.post('/api/psychologists/me/ai-insights', {}).catch(() => ({ data: null })),
+      ]);
 
         if (meRes.data) {
           setPsiData(meRes.data);
@@ -187,9 +186,11 @@ export default function HomeScreen() {
       } finally {
         setIsLoading(false);
       }
-    };
+    }, [user?.fotoUrl, updateUser]);
+
+  useEffect(() => {
     fetchData();
-  }, []);
+  }, [fetchData]);
 
   if (isLoading) {
     return (
@@ -495,6 +496,9 @@ export default function HomeScreen() {
         className="flex-1 px-5 pt-6"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 130 }}
+        onRefreshAction={async () => {
+          await Promise.all([fetchData(), refreshUser()]);
+        }}
       >
         {/* HERO CARD — "Seu impacto na Yelo" (espelho exato da web) */}
         <LinearGradient

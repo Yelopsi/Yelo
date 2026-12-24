@@ -26,7 +26,7 @@ import { logoutToHome } from '../../utils/navigation';
 export default function AjustesHubScreen() {
   const router = useRouter();
   const rootNavigation = useRootNavigation();
-  const { user, signOut, updateUser } = useAuth();
+  const { user, signOut, updateUser, refreshUser } = useAuth();
   const { showToast } = useToast();
 
   const [switcherVisible, setSwitcherVisible] = useState(false);
@@ -183,6 +183,9 @@ export default function AjustesHubScreen() {
         className="flex-1"
         contentContainerStyle={{ paddingBottom: 130 }}
         showsVerticalScrollIndicator={false}
+        onRefreshAction={async () => {
+          await refreshUser();
+        }}
       >
         {/* HEADER DA PÁGINA (Padrão Psi Dashboard) */}
         <View className="mx-5 mt-5 mb-5 bg-[#1B4332] p-[22px] rounded-[20px] shadow-sm">

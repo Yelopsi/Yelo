@@ -18,7 +18,7 @@ import {
 } from '../../services/biometrics';
 
 export default function AjustesScreen() {
-  const { user, token, signOut, canAccessAdmin } = useAuth();
+  const { user, token, signOut, canAccessAdmin, refreshUser } = useAuth();
   const router = useRouter();
   const rootNavigation = useRootNavigation();
   const navigation = useNavigation<any>();
@@ -199,7 +199,7 @@ export default function AjustesScreen() {
     <View className="flex-1 bg-[#f9fafb]">
       <StatusBar style="dark" />
       <View className="flex-1">
-        <YeloScrollView className="flex-1" showsVerticalScrollIndicator={false}>
+        <YeloScrollView className="flex-1" showsVerticalScrollIndicator={false} onRefreshAction={async () => { await refreshUser(); }}>
           
           {/* HEADER DA PÁGINA */}
           <View className="mx-6 mt-6 mb-6 bg-[#1B4332] p-[22px] rounded-[16px] shadow-[0_4px_20px_rgba(0,0,0,0.03)] justify-between">

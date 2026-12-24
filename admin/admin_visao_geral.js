@@ -140,8 +140,8 @@ window.initializePage = function() {
 
     function updateScheduledAlerts() {
         updateScheduledAlert({
-            targetIso: '2026-12-23T00:00:00-03:00',
-            shortDate: '23/12',
+            targetIso: '2027-01-07T00:00:00-03:00',
+            shortDate: '07/01',
             cardId: 'card-alert-traffic-review',
             daysId: 'traffic-review-days',
             titleId: 'traffic-review-title',
@@ -152,8 +152,8 @@ window.initializePage = function() {
             defaultBg: '#eff6ff',
             tomorrowAction: 'Preparar análise no CMO',
             dueAction: 'Reavaliar agora no CMO',
-            todayHtml: '<strong>🚨 Hoje é o dia da Reavaliação Estratégica (23/12)!</strong> Avalie Especialidades Match (TARGET_CPA R$ 22), Busca SP R$ 90/dia, qualidade match_card vs perfil, Meta Ads e Retenção/Churn.',
-            overdueHtml: (daysAgo) => `<strong>⚠️ Reavaliação Estratégica Pendente (${daysAgo} dia${daysAgo > 1 ? 's' : ''} atrás):</strong> A janela encerrou em 23/12.`
+            todayHtml: '<strong>🚨 Hoje é o dia da Reavaliação Estratégica (07/01)!</strong> Avalie retomada pós-festas: Especialidades Match (LGBTQIAPN+ vs TDAH/Ansiedade), Busca SP R$ 90/dia, conversão dos 7 trials Meta Ads, criativo Dor exposição, Retenção/Churn e impacto dos Novos Planos Jan/2027.',
+            overdueHtml: (daysAgo) => `<strong>⚠️ Reavaliação Estratégica Pendente (${daysAgo} dia${daysAgo > 1 ? 's' : ''} atrás):</strong> A janela encerrou em 07/01.`
         });
 
         updateScheduledAlert({

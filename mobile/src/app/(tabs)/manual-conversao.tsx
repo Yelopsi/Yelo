@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -11,12 +11,14 @@ import {
   ScrollView,
   Platform,
   Keyboard,
+  RefreshControl,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Clipboard from 'expo-clipboard';
 import api from '../../services/api';
+import { useAuth } from '../../contexts/AuthContext';
 
 // Dados completos dos Cenários e Templates do Playbook de Conversão
 interface TemplateCopy {
@@ -212,6 +214,16 @@ const CopyButton = ({ text, label = 'Copiar Mensagem' }: { text: string; label?:
 
 export default function ManualConversaoScreen() {
   const router = useRouter();
+  const { refreshUser } = useAuth();
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([refreshUser(), new Promise(r => setTimeout(r, 300))]);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refreshUser]);
 
   // Estados de navegação interna
   const [activeTab, setActiveTab] = useState<'mindset' | 'templates' | 'copilot'>('mindset');
@@ -299,6 +311,8 @@ export default function ManualConversaoScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
+        alwaysBounceVertical
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#1B4332']} tintColor="#1B4332" />}
         contentContainerStyle={{
           paddingBottom: keyboardHeight > 0 ? keyboardHeight + 20 : 140,
         }}

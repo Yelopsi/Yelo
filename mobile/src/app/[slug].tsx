@@ -13,6 +13,7 @@ import {
   TextInput,
   Alert,
   KeyboardAvoidingView,
+  RefreshControl,
 } from 'react-native';
 import { Feather, FontAwesome, FontAwesome5, Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -211,6 +212,7 @@ export default function PerfilPublicoScreen() {
   const insets = useSafeAreaInsets();
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const { user } = useAuth();
+  const [refreshing, setRefreshing] = useState(false);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   const [isLoading, setIsLoading] = useState(true);
@@ -1325,6 +1327,22 @@ export default function PerfilPublicoScreen() {
         className="flex-1"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 175 + bottomBannerExtra }}
+        alwaysBounceVertical
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={async () => {
+              setRefreshing(true);
+              try {
+                await loadProfileData(false);
+              } finally {
+                setRefreshing(false);
+              }
+            }}
+            colors={['#1B4332']}
+            tintColor="#1B4332"
+          />
+        }
       >
         {/* CARD 1: HERO + MOBILE QUICK INFO + SOBRE MIM + ESPECIALIDADES */}
         <View className="mx-2.5 mt-3.5 bg-white rounded-[20px] px-4 py-5 mb-5 border border-[#f0f0f0] shadow-sm">

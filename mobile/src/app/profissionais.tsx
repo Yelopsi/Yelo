@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, Image, Dimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -127,45 +127,42 @@ export default function ProfissionaisScreen() {
     depoimentosPsi: DEFAULT_DEPOIMENTOS_PSI,
   });
 
-  useEffect(() => {
-    let active = true;
-    fetchPublicNewPricingStatus()
-      .then((val) => {
-        if (active) setIsNewPricing(val);
-      })
-      .catch(() => {});
-
-    api
-      .get('/api/public/profissionais-stats')
-      .then((res) => {
-        if (!active || !res?.data) return;
+  const loadProfissionaisData = useCallback(async () => {
+    try {
+      const [pricingVal, statsRes] = await Promise.all([
+        fetchPublicNewPricingStatus().catch(() => null),
+        api.get('/api/public/profissionais-stats').catch(() => null),
+      ]);
+      if (pricingVal !== null) setIsNewPricing(pricingVal);
+      if (statsRes?.data) {
         setHeroStats((prev) => ({
           pacientesImpactados:
-            Number(res.data.pacientesImpactados) > 0
-              ? Number(res.data.pacientesImpactados)
+            Number(statsRes.data.pacientesImpactados) > 0
+              ? Number(statsRes.data.pacientesImpactados)
               : prev.pacientesImpactados,
           totalPsisCadastrados:
-            Number(res.data.totalPsisCadastrados) > 0
-              ? Number(res.data.totalPsisCadastrados)
+            Number(statsRes.data.totalPsisCadastrados) > 0
+              ? Number(statsRes.data.totalPsisCadastrados)
               : prev.totalPsisCadastrados,
           taxaConversao:
-            Number(res.data.taxaConversao) > 0
-              ? Number(res.data.taxaConversao)
+            Number(statsRes.data.taxaConversao) > 0
+              ? Number(statsRes.data.taxaConversao)
               : prev.taxaConversao,
-          mediaAvaliacao: res.data.mediaAvaliacao || prev.mediaAvaliacao,
+          mediaAvaliacao: statsRes.data.mediaAvaliacao || prev.mediaAvaliacao,
           totalAvaliacoesPlataforma:
-            res.data.totalAvaliacoesPlataforma ?? prev.totalAvaliacoesPlataforma,
+            statsRes.data.totalAvaliacoesPlataforma ?? prev.totalAvaliacoesPlataforma,
           depoimentosPsi:
-            Array.isArray(res.data.depoimentosPsi) && res.data.depoimentosPsi.length > 0
-              ? res.data.depoimentosPsi
+            Array.isArray(statsRes.data.depoimentosPsi) && statsRes.data.depoimentosPsi.length > 0
+              ? statsRes.data.depoimentosPsi
               : prev.depoimentosPsi,
         }));
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
+      }
+    } catch (_) {}
   }, []);
+
+  useEffect(() => {
+    loadProfissionaisData();
+  }, [loadProfissionaisData]);
 
   const sortedDepoimentos = heroStats.depoimentosPsi.slice().sort((a, b) => {
     const hasTextA = a.comment && a.comment.trim() !== '' ? 1 : 0;
@@ -189,6 +186,7 @@ export default function ProfissionaisScreen() {
           contentContainerStyle={{ flexGrow: 1, backgroundColor: '#fdfaf6' }}
           onScroll={(e) => setIsScrolled(e.nativeEvent.contentOffset.y > 20)}
           scrollEventThrottle={16}
+          onRefreshAction={loadProfissionaisData}
         >
           {/* ================= 1. HERO SECTION (1:1 com views/profissionais.ejs) ================= */}
           <View className="bg-[#1B4332] pt-[46px] px-[20px] pb-[72px] items-center relative overflow-hidden">
