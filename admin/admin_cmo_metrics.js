@@ -562,6 +562,24 @@ function renderCMOMetrics(data) {
     setKpiValueAndTrend('cmo-meta-conversions-metric', metaCurr.conversions, metaPrev.conversions, false, 'number', prevPeriodHint);
     setKpiValueAndTrend('cmo-meta-cpc-metric', metaCpc, prevMetaCpc, true, 'currency', prevPeriodHint);
     setKpiValueAndTrend('cmo-meta-cpa-metric', metaCpa, prevMetaCpa, true, 'currency', prevPeriodHint);
+
+    const metaFreq = Number(data.ads?.meta?.frequency || data.strategicReview?.metaAudienceHealth?.frequency || 0);
+    const metaReach = Number(data.ads?.meta?.reach || data.strategicReview?.metaAudienceHealth?.reach || 0);
+    const metaCpm = Number(data.ads?.meta?.cpm || data.strategicReview?.metaAudienceHealth?.cpm || 0);
+    const metaCtr = Number(data.ads?.meta?.ctr || data.strategicReview?.metaAudienceHealth?.ctr || 0);
+    const prevMetaFreq = Number(data.prevAds?.meta?.frequency || data.strategicReview?.metaAudienceHealth?.prevFrequency || 0);
+    const prevMetaCpm = Number(data.prevAds?.meta?.cpm || data.strategicReview?.metaAudienceHealth?.prevCpm || 0);
+
+    const freqEl = document.getElementById('cmo-meta-frequency-metric');
+    if (freqEl) freqEl.textContent = metaFreq > 0 ? metaFreq.toFixed(2).replace('.', ',') : '0,00';
+    const reachSubEl = document.getElementById('cmo-meta-reach-sub');
+    if (reachSubEl) reachSubEl.textContent = metaReach.toLocaleString('pt-BR');
+    setKpiValueAndTrend('cmo-meta-cpm-metric', metaCpm, prevMetaCpm, true, 'currency', prevPeriodHint);
+    const ctrSubEl = document.getElementById('cmo-meta-ctr-sub');
+    if (ctrSubEl) ctrSubEl.textContent = `${metaCtr.toFixed(2).replace('.', ',')}%`;
+    if (freqEl && prevMetaFreq > 0) {
+        freqEl.title = `Período anterior: ${prevMetaFreq.toFixed(2).replace('.', ',')}`;
+    }
     const isMetaActiveItem = (item) => {
         if (!item) return false;
         const raw = String(item.effective_status || item.status || '').toUpperCase();
@@ -594,6 +612,69 @@ function renderCMOMetrics(data) {
     setKpiValueAndTrend('cmo-google-cpc-metric', googleCpc, prevGoogleCpc, true, 'currency', prevPeriodHint);
     setKpiValueAndTrend('cmo-google-cpa-metric', googleCpa, prevGoogleCpa, true, 'currency', prevPeriodHint);
     renderCampaignBreakdownSection('cmo-google-campaigns-breakdown', 'Campanhas Google Ads no período', googleCurr.campaigns, data.adBreakdown?.google, data.googleAdsStatus);
+
+    // Renderizar Auditoria do Ciclo Estratégico
+    const srPanel = document.getElementById('cmo-strategic-review-panel');
+    if (srPanel && data.strategicReview) {
+        const sr = data.strategicReview;
+        const mc = sr.clickSourceQuality?.match_card || {};
+        const pf = sr.clickSourceQuality?.profile_click_funnel || {};
+        const sh = sr.v61Shield || {};
+        const zc = sr.zeroClickPaying || {};
+        const tg = sr.targets || {};
+        const nextRevBr = sr.nextReviewDate ? sr.nextReviewDate.split('-').reverse().join('/') : '07/01/2027';
+        const shieldOk = Number(sh.payingSharePct ?? 100) >= 95;
+
+        srPanel.innerHTML = `
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 16px; padding: 18px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
+                    <div>
+                        <h3 style="margin:0; font-size:1.1rem; font-weight:800; color:#0f172a;">🎯 Auditoria do Ciclo Estratégico</h3>
+                        <p style="margin:3px 0 0 0; font-size:0.8rem; color:#64748b;">
+                            Metas: Busca SP <strong>R$ ${tg.buscaSpDailyBudget || 90}/dia</strong> · Especialidades <strong>TARGET_CPA R$ ${tg.especialidadesTargetCpa || 22}</strong> · CPC ≤ <strong>R$ ${tg.googleCpcCeiling || 5}</strong> · Meta <strong>R$ ${tg.metaDailyBudget || 24}/dia</strong>
+                        </p>
+                    </div>
+                    <span style="background:#dbeafe; color:#1e40af; padding:5px 12px; border-radius:999px; font-size:0.78rem; font-weight:700;">
+                        Próxima revisão: ${escapeCmoHtml(nextRevBr)}
+                    </span>
+                </div>
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:12px;">
+                    <div style="background:#fff; border:1px solid #e2e8f0; border-top:3px solid #2563eb; border-radius:12px; padding:14px;">
+                        <div style="font-size:0.72rem; font-weight:700; color:#64748b; text-transform:uppercase; margin-bottom:8px;">Funil B2C: match_card vs Perfil</div>
+                        <div style="display:flex; justify-content:space-between; font-size:0.86rem; color:#1e293b; margin-bottom:6px;">
+                            <span><strong>/resultados</strong> (${mc.totalClicks || 0} cliques)</span>
+                            <span style="font-weight:700; color:#15803d;">${mc.dealsClosed || 0} fech. (${Number(mc.closeRateOnReceived || 0).toFixed(1).replace('.', ',')}% rec.)</span>
+                        </div>
+                        <div style="display:flex; justify-content:space-between; font-size:0.86rem; color:#475569;">
+                            <span><strong>Perfil</strong> (${pf.totalClicks || 0} cliques)</span>
+                            <span style="font-weight:700; color:#334155;">${pf.dealsClosed || 0} fech. (${Number(pf.closeRateOnReceived || 0).toFixed(1).replace('.', ',')}% rec.)</span>
+                        </div>
+                        <div style="font-size:0.72rem; color:#94a3b8; margin-top:8px;">Contatos recebidos: ${mc.contactReceived || 0} (card) · ${pf.contactReceived || 0} (perfil)</div>
+                    </div>
+
+                    <div style="background:#fff; border:1px solid #e2e8f0; border-top:3px solid ${shieldOk ? '#10b981' : '#f59e0b'}; border-radius:12px; padding:14px;">
+                        <div style="font-size:0.72rem; font-weight:700; color:#64748b; text-transform:uppercase; margin-bottom:8px;">Blindagem Motor V6.1 (Tráfego Pago)</div>
+                        <div style="font-size:1.55rem; font-weight:800; color:${shieldOk ? '#166534' : '#b45309'};">
+                            ${Number(sh.payingSharePct ?? 100).toFixed(1).replace('.', ',')}% pagantes
+                        </div>
+                        <div style="font-size:0.8rem; color:#475569; margin-top:4px;">
+                            ${sh.paying || 0} de ${sh.totalPaidClicks || 0} cliques pagos · Trials: <strong>${sh.trial || 0}</strong> · VIP: ${sh.vip || 0}
+                        </div>
+                    </div>
+
+                    <div style="background:#fff; border:1px solid #e2e8f0; border-top:3px solid ${(zc.zeroClicks30d || 0) > 2 ? '#ef4444' : '#1B4332'}; border-radius:12px; padding:14px;">
+                        <div style="font-size:0.72rem; font-weight:700; color:#64748b; text-transform:uppercase; margin-bottom:8px;">Saúde da Base Pagante (0 cliques)</div>
+                        <div style="font-size:1.55rem; font-weight:800; color:#0f172a;">
+                            ${zc.zeroClicks30d || 0} <span style="font-size:0.85rem; font-weight:600; color:#64748b;">em 30d</span>
+                        </div>
+                        <div style="font-size:0.8rem; color:#475569; margin-top:4px;">
+                            ${zc.zeroClicks14d || 0} sem clique nos últimos 14d · Base ativa: <strong>${zc.totalPayingActive || 0}</strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
 
     if (typeof initGrowthSimulator === 'function') {
         initGrowthSimulator(data);
@@ -2457,25 +2538,44 @@ function buildFounderDecisionModel(simResult, p, activePaidAccessBase, data) {
     const prevCacObj = data.prevAds?.meta?.cac;
     const prevCac = (typeof prevCacObj === 'object' ? prevCacObj.value : prevCacObj) || 0;
 
-    let audienceStatus = 'MANTER';
-    let audienceAction = 'Continue no Lookalike 1% como público principal.';
+    const metaFreqSignal = Number(data.ads?.meta?.frequency || data.strategicReview?.metaAudienceHealth?.frequency || 0);
+    const metaReachSignal = Number(data.ads?.meta?.reach || data.strategicReview?.metaAudienceHealth?.reach || 0);
+    const metaCpmSignal = Number(data.ads?.meta?.cpm || data.strategicReview?.metaAudienceHealth?.cpm || 0);
+    const metaCtrSignal = Number(data.ads?.meta?.ctr || data.strategicReview?.metaAudienceHealth?.ctr || 0);
+    const prevMetaCpmSignal = Number(data.prevAds?.meta?.cpm || data.strategicReview?.metaAudienceHealth?.prevCpm || 0);
+    const prevMetaCtrSignal = Number(data.prevAds?.meta?.ctr || data.strategicReview?.metaAudienceHealth?.prevCtr || 0);
+
+    let audienceStatus = 'SAUDÁVEL (MANTER 1%)';
+    let audienceAction = 'Continue no Lookalike 1% como público principal, mantendo exclusão de cadastrados e semente atualizada.';
     let audienceReason = 'Os indicadores ainda não mostram saturação suficiente para justificar expansão.';
 
     const cacDeteriorated = (currentCac > prevCac * 1.25) && (prevCac > 0);
-    const scaleElevated = extrapolationMultiple > 3;
+    const hasDeliverySignals = metaFreqSignal > 0;
+    const cpmIncreased = prevMetaCpmSignal > 0 && metaCpmSignal > prevMetaCpmSignal * 1.2;
+    const ctrDropped = prevMetaCtrSignal > 0 && metaCtrSignal < prevMetaCtrSignal * 0.8;
 
-    if (scaleElevated && cacDeteriorated) {
-        audienceStatus = 'SATURANDO';
-        audienceAction = 'Abra um teste com Lookalike 2–3% mantendo o 1% como controle.';
-        audienceReason = `CAC aumentou >25% (R$ ${formatBRL(prevCac)} → R$ ${formatBRL(currentCac)}) e a necessidade de escala está elevada (${extrapolationMultiple.toFixed(1)}x).`;
-    } else if (scaleElevated) {
-        audienceStatus = 'TESTAR EXPANSÃO';
-        audienceAction = 'Abra um teste com Lookalike 2–3%.';
-        audienceReason = `A recomendação do motor implica escala elevada (${extrapolationMultiple.toFixed(1)}x). Antecipe a saturação validando uma audiência mais ampla.`;
+    if (hasDeliverySignals) {
+        if (metaFreqSignal >= 3.5 || (metaFreqSignal >= 3.0 && (cpmIncreased || ctrDropped)) || (cacDeteriorated && metaFreqSignal >= 2.5)) {
+            audienceStatus = 'SATURANDO';
+            audienceAction = 'Abra um teste paralelo com Lookalike 2–3% mantendo o 1% como controle e renove criativos.';
+            audienceReason = `Sinais reais de fadiga: frequência em ${metaFreqSignal.toFixed(2).replace('.', ',')}${cpmIncreased ? ', CPM em alta (>20%)' : ''}${ctrDropped ? ', CTR em queda (>20%)' : ''}${cacDeteriorated ? ' e CAC >25%' : ''}.`;
+        } else if (metaFreqSignal >= 2.2) {
+            audienceStatus = 'ATENÇÃO (MONITORAR)';
+            audienceAction = 'Mantenha o Lookalike 1%, reforce novos criativos e monitore a frequência antes de abrir 2–3%.';
+            audienceReason = `Frequência em ${metaFreqSignal.toFixed(2).replace('.', ',')} (faixa intermediária). Ainda não há saturação severa para abrir 2–3%.`;
+        } else if (cacDeteriorated) {
+            audienceStatus = 'SEM SATURAÇÃO DE PÚBLICO (MANTER 1%)';
+            audienceAction = 'Continue no Lookalike 1%. O aumento de CAC não vem de saturação (frequência baixa); revise conversão de trials, sazonalidade e criativos.';
+            audienceReason = `CAC subiu (${formatBRL(prevCac)} → ${formatBRL(currentCac)}), mas a frequência segue baixa (${metaFreqSignal.toFixed(2).replace('.', ',')}).`;
+        } else {
+            audienceStatus = 'SAUDÁVEL (MANTER 1%)';
+            audienceAction = 'Continue no Lookalike 1% como público principal, mantendo exclusão de cadastrados e semente atualizada.';
+            audienceReason = `Frequência controlada em ${metaFreqSignal.toFixed(2).replace('.', ',')} com alcance de ${metaReachSignal.toLocaleString('pt-BR')} pessoas no período.`;
+        }
     } else if (cacDeteriorated) {
-        audienceStatus = 'SATURANDO';
-        audienceAction = 'Abra um teste com Lookalike 2–3% mantendo o 1% como controle.';
-        audienceReason = `CAC aumentou >25% (R$ ${formatBRL(prevCac)} → R$ ${formatBRL(currentCac)}). Valide novas audiências para contornar a fadiga do 1%.`;
+        audienceStatus = 'MONITORAR (SEM SINAL DE FREQUÊNCIA)';
+        audienceAction = 'Acompanhe frequência/CPM no Meta antes de expandir o Lookalike de 1% para 2–3%.';
+        audienceReason = `CAC aumentou >25% (${formatBRL(prevCac)} → ${formatBRL(currentCac)}), mas não há sinal de frequência disponível no período.`;
     }
 
     let audienceHtml = `
@@ -2484,10 +2584,16 @@ function buildFounderDecisionModel(simResult, p, activePaidAccessBase, data) {
             <div style="display: grid; grid-template-columns: 1fr; gap: 8px; font-size: 0.9rem; color: #4a044e;">
                 <div><strong>Lookalike atual:</strong> 1%</div>
                 <div><strong>Status:</strong> <span style="font-weight: 700;">${audienceStatus}</span></div>
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap:8px; margin-top:2px;">
+                    <div style="background:#fff; border:1px solid #f5d0fe; border-radius:6px; padding:8px;"><strong>Frequência:</strong><br>${hasDeliverySignals ? metaFreqSignal.toFixed(2).replace('.', ',') : 'N/A'}</div>
+                    <div style="background:#fff; border:1px solid #f5d0fe; border-radius:6px; padding:8px;"><strong>Alcance:</strong><br>${metaReachSignal > 0 ? metaReachSignal.toLocaleString('pt-BR') : 'N/A'}</div>
+                    <div style="background:#fff; border:1px solid #f5d0fe; border-radius:6px; padding:8px;"><strong>CPM:</strong><br>${metaCpmSignal > 0 ? formatBRL(metaCpmSignal) : 'N/A'}</div>
+                    <div style="background:#fff; border:1px solid #f5d0fe; border-radius:6px; padding:8px;"><strong>CTR:</strong><br>${metaCtrSignal > 0 ? metaCtrSignal.toFixed(2).replace('.', ',') + '%' : 'N/A'}</div>
+                </div>
                 <div style="background: #fff; border: 1px solid #e879f9; padding: 15px; border-radius: 6px; margin-top: 5px;">
                     <strong>Ação:</strong> ${audienceAction}<br><br>
                     <strong>Motivo:</strong> ${audienceReason}<br><br>
-                    <em><small style="color: #94a3b8;">Sinais baseados em: CAC histórico vs atual e Necessidade de Escala. (Métricas como CTR e Frequency não disponíveis no payload)</small></em>
+                    <em><small style="color: #64748b;">Sinais reais da Meta API: Frequência, Alcance, CPM, CTR e CAC comparado ao período anterior.</small></em>
                 </div>
             </div>
         </div>
@@ -2516,23 +2622,23 @@ function buildFounderDecisionModel(simResult, p, activePaidAccessBase, data) {
     let googleReason = '';
 
     if (cplDeteriorated) {
-        // Regra de ouro da gestão de tráfego: se CPL subiu >15-20%, JAMAIS aumentar o teto em leilão inflacionado
-        if (googleConfiguredDailyBudget > 95) {
+        // Regra de ouro da gestão de tráfego: se CPL subiu >15%, JAMAIS aumentar o teto em leilão inflacionado
+        if (googleConfiguredDailyBudget > 125) {
             googleActionRecommendation = 'REDUZIR';
-            googleReason = `CPL subiu ${( ((currentCpl / prevCpl) - 1) * 100 ).toFixed(1)}% (de ${formatBRL(prevCpl)} para ${formatBRL(currentCpl)}). Sob leilão inflacionado, reduza o teto diário para R$ 90,00/dia. Com o Motor V6.1 ativo, 100% dos cliques pagos vão exclusivamente para assinantes pagantes, garantindo proteção da base sem queimar caixa.`;
+            googleReason = `CPL subiu ${( ((currentCpl / prevCpl) - 1) * 100 ).toFixed(1)}% (de ${formatBRL(prevCpl)} para ${formatBRL(currentCpl)}). Alinhe ao teto combinado disciplinado de R$ 120,00/dia (Busca SP R$ 90/dia + Especialidades Match sob TARGET_CPA R$ 22).`;
         } else {
             googleActionRecommendation = 'MANTER / OTIMIZAR';
-            googleReason = `CPL subiu ${( ((currentCpl / prevCpl) - 1) * 100 ).toFixed(1)}% (de ${formatBRL(prevCpl)} para ${formatBRL(currentCpl)}). Mantenha o teto disciplinado em R$ 90,00/dia. O Motor V6.1 já canaliza 100% dos cliques apenas para psicólogos pagantes. Foque em negativar termos e aumentar taxa de conversão em vez de aumentar verba.`;
+            googleReason = `CPL subiu ${( ((currentCpl / prevCpl) - 1) * 100 ).toFixed(1)}% (de ${formatBRL(prevCpl)} para ${formatBRL(currentCpl)}). Mantenha Busca SP em R$ 90/dia e Especialidades em TARGET_CPA R$ 22, focando em negativar termos e nos grupos vencedores.`;
         }
     } else if (googleRecentDailySpend < googleConfiguredDailyBudget * 0.75 && googleConfiguredDailyBudget > 0) {
         googleActionRecommendation = 'MANTER';
         googleReason = `O ritmo recente de gasto (${formatBRL(googleRecentDailySpend)}/dia) está abaixo do teto configurado (${formatBRL(googleConfiguredDailyBudget)}/dia). Não aumente o teto; otimize os lances e termos de busca.`;
-    } else if (googleConfiguredDailyBudget > 95) {
+    } else if (googleConfiguredDailyBudget > 125) {
         googleActionRecommendation = 'REDUZIR';
-        googleReason = `Alinhe o teto diário ao limite estratégico de R$ 90,00/dia para manter disciplina de capital sob o Motor V6.1.`;
-    } else if (googleConfiguredDailyBudget >= 85 && googleConfiguredDailyBudget <= 95) {
+        googleReason = `Alinhe o teto diário combinado ao limite estratégico de R$ 120,00/dia (Busca SP R$ 90/dia + Especialidades Match em TARGET_CPA R$ 22) sob o Motor V6.1.`;
+    } else if (googleConfiguredDailyBudget >= 85 && googleConfiguredDailyBudget <= 125) {
         googleActionRecommendation = 'MANTER';
-        googleReason = `Teto disciplinado de R$ 90,00/dia ativo e adequado à manutenção dos psicólogos pagantes pelo Motor V6.1.`;
+        googleReason = `Teto combinado disciplinado ativo (${formatBRL(googleConfiguredDailyBudget)}/dia: Busca SP R$ 90/dia + Especialidades Match em TARGET_CPA R$ 22), sob Motor V6.1.`;
     } else if (googleRecommendedTotalMonthly < googleCurrentMonthlyContext * 0.9) {
         googleActionRecommendation = 'REDUZIR';
         googleReason = `A demanda de manutenção da base pagante atual (${formatBRL(googleRecommendedTotalMonthly)}/mês) permite reduzir o orçamento diário para evitar desperdício.`;

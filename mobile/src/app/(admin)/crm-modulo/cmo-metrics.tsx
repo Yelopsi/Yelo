@@ -487,6 +487,12 @@ export default function AdminCmoMetricsScreen() {
   const prevMetaCpc = prevMetaClicks > 0 ? prevMetaSpend / prevMetaClicks : 0;
   const metaCpa = metaConversions > 0 ? metaSpend / metaConversions : 0;
   const prevMetaCpa = prevMetaConversions > 0 ? prevMetaSpend / prevMetaConversions : 0;
+  const metaFrequency = Number(dashboardData?.ads?.meta?.frequency || dashboardData?.strategicReview?.metaAudienceHealth?.frequency || 0);
+  const metaReach = Number(dashboardData?.ads?.meta?.reach || dashboardData?.strategicReview?.metaAudienceHealth?.reach || 0);
+  const metaCpm = Number(dashboardData?.ads?.meta?.cpm || dashboardData?.strategicReview?.metaAudienceHealth?.cpm || 0);
+  const metaCtr = Number(dashboardData?.ads?.meta?.ctr || dashboardData?.strategicReview?.metaAudienceHealth?.ctr || 0);
+  const prevMetaCpm = Number(dashboardData?.prevAds?.meta?.cpm || dashboardData?.strategicReview?.metaAudienceHealth?.prevCpm || 0);
+  const strategicReview = dashboardData?.strategicReview || null;
 
   const isMetaActiveItem = (item: any) => {
     if (!item) return false;
@@ -1765,6 +1771,29 @@ export default function AdminCmoMetricsScreen() {
             <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 18, color: '#1e293b' }}>{formatBRL(metaCpa)}</Text>
             <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 10, color: '#94a3b8', marginTop: 2 }}>Anterior: {formatBRL(prevMetaCpa)}</Text>
           </View>
+
+          {/* Frequência / Alcance Meta */}
+          <View style={{ width: '48.5%', backgroundColor: '#ffffff', borderRadius: 16, borderWidth: 1, borderColor: '#e2e8f0', padding: 12 }}>
+            <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 10, color: '#64748b', textTransform: 'uppercase', marginBottom: 4 }}>Frequência Meta</Text>
+            <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 18, color: '#1e293b' }}>
+              {metaFrequency > 0 ? metaFrequency.toFixed(2).replace('.', ',') : '0,00'}
+            </Text>
+            <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 10, color: '#64748b', marginTop: 2 }}>
+              Alcance: {formatNumber(metaReach)}
+            </Text>
+          </View>
+
+          {/* CPM / CTR Meta */}
+          <View style={{ width: '48.5%', backgroundColor: '#ffffff', borderRadius: 16, borderWidth: 1, borderColor: '#e2e8f0', padding: 12 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+              <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 10, color: '#64748b', textTransform: 'uppercase' }}>CPM Meta</Text>
+              {renderTrendBadge(metaCpm, prevMetaCpm, true)}
+            </View>
+            <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 18, color: '#1e293b' }}>{formatBRL(metaCpm)}</Text>
+            <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 10, color: '#64748b', marginTop: 2 }}>
+              CTR: {metaCtr.toFixed(2).replace('.', ',')}%
+            </Text>
+          </View>
         </View>
         {renderCampaignBreakdownCard(
           'meta',
@@ -1885,6 +1914,81 @@ export default function AdminCmoMetricsScreen() {
           </View>
         </View>
         {renderCampaignBreakdownCard('google', 'Campanhas Google Ads no período', googleAgg.campaigns, dashboardData?.adBreakdown?.google, dashboardData?.googleAdsStatus, dashboardData?.campaigns?.google)}
+
+        {/* ========================================================= */}
+        {/* AUDITORIA DO CICLO ESTRATÉGICO (07/01)                    */}
+        {/* ========================================================= */}
+        {strategicReview ? (() => {
+          const mc = strategicReview.clickSourceQuality?.match_card || {};
+          const pf = strategicReview.clickSourceQuality?.profile_click_funnel || {};
+          const sh = strategicReview.v61Shield || {};
+          const zc = strategicReview.zeroClickPaying || {};
+          const nextRevBr = strategicReview.nextReviewDate
+            ? String(strategicReview.nextReviewDate).split('-').reverse().join('/')
+            : '07/01/2027';
+          const shieldOk = Number(sh.payingSharePct ?? 100) >= 95;
+          return (
+            <View style={{ backgroundColor: '#f8fafc', borderRadius: 18, borderWidth: 1, borderColor: '#e2e8f0', padding: 14, marginTop: 8, marginBottom: 18 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 8 }}>
+                <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 15.5, color: '#0f172a', flex: 1 }}>
+                  🎯 Auditoria do Ciclo Estratégico
+                </Text>
+                <View style={{ backgroundColor: '#dbeafe', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
+                  <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 10, color: '#1e40af' }}>
+                    Rev. {nextRevBr}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={{ backgroundColor: '#ffffff', borderRadius: 12, borderWidth: 1, borderColor: '#e2e8f0', borderTopWidth: 3, borderTopColor: '#2563eb', padding: 12, marginBottom: 8 }}>
+                <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 10, color: '#64748b', textTransform: 'uppercase', marginBottom: 6 }}>
+                  Funil B2C: match_card vs Perfil
+                </Text>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+                  <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 12, color: '#1e293b' }}>
+                    /resultados ({mc.totalClicks || 0} cliques)
+                  </Text>
+                  <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 12, color: '#15803d' }}>
+                    {mc.dealsClosed || 0} fech. ({Number(mc.closeRateOnReceived || 0).toFixed(1).replace('.', ',')}% rec.)
+                  </Text>
+                </View>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                  <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 12, color: '#475569' }}>
+                    Perfil ({pf.totalClicks || 0} cliques)
+                  </Text>
+                  <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 12, color: '#334155' }}>
+                    {pf.dealsClosed || 0} fech. ({Number(pf.closeRateOnReceived || 0).toFixed(1).replace('.', ',')}% rec.)
+                  </Text>
+                </View>
+              </View>
+
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View style={{ flex: 1, backgroundColor: '#ffffff', borderRadius: 12, borderWidth: 1, borderColor: '#e2e8f0', borderTopWidth: 3, borderTopColor: shieldOk ? '#10b981' : '#f59e0b', padding: 12 }}>
+                  <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 9.5, color: '#64748b', textTransform: 'uppercase', marginBottom: 4 }}>
+                    Blindagem V6.1
+                  </Text>
+                  <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 17, color: shieldOk ? '#166534' : '#b45309' }}>
+                    {Number(sh.payingSharePct ?? 100).toFixed(1).replace('.', ',')}%
+                  </Text>
+                  <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 10.5, color: '#64748b', marginTop: 2 }}>
+                    {sh.paying || 0}/{sh.totalPaidClicks || 0} pag. · Trial: {sh.trial || 0}
+                  </Text>
+                </View>
+                <View style={{ flex: 1, backgroundColor: '#ffffff', borderRadius: 12, borderWidth: 1, borderColor: '#e2e8f0', borderTopWidth: 3, borderTopColor: (zc.zeroClicks30d || 0) > 2 ? '#ef4444' : '#1B4332', padding: 12 }}>
+                  <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 9.5, color: '#64748b', textTransform: 'uppercase', marginBottom: 4 }}>
+                    Pagantes 0 cliques
+                  </Text>
+                  <Text style={{ fontFamily: 'Fraunces_700Bold', fontSize: 17, color: '#0f172a' }}>
+                    {zc.zeroClicks30d || 0} <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 11, color: '#64748b' }}>em 30d</Text>
+                  </Text>
+                  <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 10.5, color: '#64748b', marginTop: 2 }}>
+                    14d: {zc.zeroClicks14d || 0} · Base: {zc.totalPayingActive || 0}
+                  </Text>
+                </View>
+              </View>
+            </View>
+          );
+        })() : null}
 
         {/* ========================================================= */}
         {/* EFICIÊNCIA COMERCIAL B2C (CONVERSÃO DE PACIENTES)         */}

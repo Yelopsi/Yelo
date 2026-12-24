@@ -38,7 +38,7 @@ class MetaAdsService {
                 params: {
                     access_token: this.accessToken,
                     time_range: JSON.stringify({ since: dateStart, until: dateEnd }),
-                    fields: 'spend,impressions,clicks,cpc,cpm'
+                    fields: 'spend,impressions,clicks,cpc,cpm,ctr,reach,frequency'
                 }
             });
 
@@ -46,19 +46,24 @@ class MetaAdsService {
                 const data = response.data.data[0];
                 const result = {
                     spend: parseFloat(data.spend) || 0,
-                    impressions: parseInt(data.impressions) || 0,
-                    clicks: parseInt(data.clicks) || 0,
-                    cpc: parseFloat(data.cpc) || 0
+                    impressions: parseInt(data.impressions, 10) || 0,
+                    clicks: parseInt(data.clicks, 10) || 0,
+                    cpc: parseFloat(data.cpc) || 0,
+                    cpm: parseFloat(data.cpm) || 0,
+                    ctr: parseFloat(data.ctr) || 0,
+                    reach: parseInt(data.reach, 10) || 0,
+                    frequency: parseFloat(data.frequency) || 0
                 };
                 this._setCache(cacheKey, result);
                 return result;
             }
-            this._setCache(cacheKey, { spend: 0, impressions: 0, clicks: 0, cpc: 0 });
-            return { spend: 0, impressions: 0, clicks: 0, cpc: 0 };
+            const emptySpend = { spend: 0, impressions: 0, clicks: 0, cpc: 0, cpm: 0, ctr: 0, reach: 0, frequency: 0 };
+            this._setCache(cacheKey, emptySpend);
+            return emptySpend;
         } catch (error) {
             const errorMsg = error.response?.data?.error?.message || error.message;
             console.error('[MetaAdsService] Erro ao buscar gastos:', errorMsg);
-            return { spend: 0, impressions: 0, clicks: 0, cpc: 0, error: errorMsg };
+            return { spend: 0, impressions: 0, clicks: 0, cpc: 0, cpm: 0, ctr: 0, reach: 0, frequency: 0, error: errorMsg };
         }
     }
 
@@ -84,7 +89,7 @@ class MetaAdsService {
                         access_token: this.accessToken,
                         level: 'campaign',
                         time_range: JSON.stringify({ since: dateStart, until: dateEnd }),
-                        fields: 'campaign_name,campaign_id,spend,impressions,clicks,cpc,actions'
+                        fields: 'campaign_name,campaign_id,spend,impressions,clicks,cpc,cpm,ctr,reach,frequency,actions'
                     }
                 }),
                 axios.get(`${this.graphApiUrl}/act_${this.adAccountId}/campaigns`, {
@@ -122,6 +127,10 @@ class MetaAdsService {
                     impressions: parseInt(c.impressions, 10) || 0,
                     clicks: parseInt(c.clicks, 10) || 0,
                     cpc: parseFloat(c.cpc) || 0,
+                    cpm: parseFloat(c.cpm) || 0,
+                    ctr: parseFloat(c.ctr) || 0,
+                    reach: parseInt(c.reach, 10) || 0,
+                    frequency: parseFloat(c.frequency) || 0,
                     conversions
                 });
             }
@@ -138,6 +147,10 @@ class MetaAdsService {
                         impressions: 0,
                         clicks: 0,
                         cpc: 0,
+                        cpm: 0,
+                        ctr: 0,
+                        reach: 0,
+                        frequency: 0,
                         conversions: 0
                     });
                 }

@@ -75,7 +75,7 @@ router.get('/dashboard', protect, admin, async (req, res) => {
         // 2. Fetch de Ads Services (Atual, Anterior e Histórico agregando todas as campanhas ativas/reportadas)
         const aggregateMetaCampaignMetrics = (campaigns, budgets = []) => {
             if (!Array.isArray(campaigns) || campaigns.length === 0) {
-                return { spend: 0, configuredDailyBudget: 0, impressions: 0, clicks: 0, conversions: 0, campaignCount: 0, activeCampaignCount: 0 };
+                return { spend: 0, configuredDailyBudget: 0, impressions: 0, clicks: 0, conversions: 0, reach: 0, frequency: 0, cpm: 0, ctr: 0, campaignCount: 0, activeCampaignCount: 0 };
             }
             const validCampaigns = campaigns.filter(c =>
                 c && c.id !== 'ERRO_API' && c.id !== 'ERRO' && c.id !== 'ERRO_CONFIG'
@@ -89,6 +89,10 @@ router.get('/dashboard', protect, admin, async (req, res) => {
             const impressions = targetCampaigns.reduce((sum, c) => sum + (Number(c.impressions) || 0), 0);
             const clicks = targetCampaigns.reduce((sum, c) => sum + (Number(c.clicks) || 0), 0);
             const conversions = targetCampaigns.reduce((sum, c) => sum + (Number(c.conversions) || 0), 0);
+            const reach = targetCampaigns.reduce((sum, c) => sum + (Number(c.reach) || 0), 0);
+            const frequency = reach > 0 ? Number((impressions / reach).toFixed(2)) : 0;
+            const cpm = impressions > 0 ? Number(((spend / impressions) * 1000).toFixed(2)) : 0;
+            const ctr = impressions > 0 ? Number(((clicks / impressions) * 100).toFixed(2)) : 0;
 
             const targetIds = new Set(targetCampaigns.map(c => String(c.campaign_id || c.id || '')));
             const validBudgets = Array.isArray(budgets) ? budgets.filter(b => {
@@ -103,7 +107,7 @@ router.get('/dashboard', protect, admin, async (req, res) => {
                     .reduce((sum, c) => sum + (Number(c.daily_budget) || 0), 0);
 
             const activeCampaignCount = targetCampaigns.filter(c => !c.status || String(c.status).toUpperCase() === 'ACTIVE').length;
-            return { spend, configuredDailyBudget, impressions, clicks, conversions, campaignCount: targetCampaigns.length, activeCampaignCount };
+            return { spend, configuredDailyBudget, impressions, clicks, conversions, reach, frequency, cpm, ctr, campaignCount: targetCampaigns.length, activeCampaignCount };
         };
 
         const aggregateGoogleCampaignMetrics = (campaignsRes) => {
@@ -1357,8 +1361,134 @@ router.get('/dashboard', protect, admin, async (req, res) => {
         const pastBaseRes = await sequelize.query(pastBaseQuery, { type: sequelize.QueryTypes.SELECT }).catch(() => []);
         const pastBaseHistory = pastBaseRes.map(r => parseInt(r.active_count || 0));
 
+        // Auditoria do Ciclo Estratégico (qualidade match_card vs perfil, blindagem V6.1, pagantes com 0 cliques)
+        const [sourceQualityRows, v61ShieldRows, zeroClickRows] = await Promise.all([
+            sequelize.query(`
+                SELECT
+                    COALESCE(source, 'other') AS source,
+                    COUNT(*)::int AS total_clicks,
+                    COUNT(*) FILTER (WHERE "feedbackGiven" = true)::int AS feedbacks,
+                    COUNT(*) FILTER (WHERE "contactReceived" = true)::int AS contact_received,
+                    COUNT(*) FILTER (WHERE "dealClosed" IN ('yes', 'started'))::int AS deals_closed,
+                    COUNT(*) FILTER (WHERE "dealClosed" = 'talking')::int AS talking
+                FROM "WhatsAppClickLogs"
+                WHERE "createdAt" >= ((:dateStart)::date AT TIME ZONE 'America/Sao_Paulo')
+                  AND "createdAt" < ((:nextDayStr)::date AT TIME ZONE 'America/Sao_Paulo')
+                GROUP BY 1
+            `, { replacements: { dateStart, nextDayStr }, type: sequelize.QueryTypes.SELECT }).catch(() => []),
+            sequelize.query(`
+                SELECT
+                    CASE
+                        WHEN COALESCE(p.is_exempt, false) = true THEN 'vip'
+                        WHEN (p."subscriptionId" IS NOT NULL OR COALESCE(p.subscription_payments_count, 0) > 0) THEN 'paying'
+                        ELSE 'trial'
+                    END AS psi_type,
+                    COUNT(*)::int AS clicks
+                FROM "WhatsAppClickLogs" w
+                JOIN "Psychologists" p ON p.id = w."psychologistId"
+                WHERE w."createdAt" >= ((:dateStart)::date AT TIME ZONE 'America/Sao_Paulo')
+                  AND w."createdAt" < ((:nextDayStr)::date AT TIME ZONE 'America/Sao_Paulo')
+                  AND (
+                      LOWER(COALESCE(w."utmSource", '')) LIKE '%google%'
+                      OR LOWER(COALESCE(w."utmSource", '')) LIKE '%cpc%'
+                      OR LOWER(COALESCE(w."utmSource", '')) LIKE '%ads%'
+                  )
+                GROUP BY 1
+            `, { replacements: { dateStart, nextDayStr }, type: sequelize.QueryTypes.SELECT }).catch(() => []),
+            sequelize.query(`
+                SELECT
+                    COUNT(*)::int AS total_paying_active,
+                    COUNT(*) FILTER (WHERE COALESCE(w14.cnt, 0) = 0)::int AS zero_clicks_14d,
+                    COUNT(*) FILTER (WHERE COALESCE(w30.cnt, 0) = 0)::int AS zero_clicks_30d
+                FROM "Psychologists" p
+                LEFT JOIN (
+                    SELECT "psychologistId", COUNT(*)::int AS cnt
+                    FROM "WhatsAppClickLogs"
+                    WHERE "createdAt" >= NOW() - INTERVAL '14 days'
+                    GROUP BY 1
+                ) w14 ON w14."psychologistId" = p.id
+                LEFT JOIN (
+                    SELECT "psychologistId", COUNT(*)::int AS cnt
+                    FROM "WhatsAppClickLogs"
+                    WHERE "createdAt" >= NOW() - INTERVAL '30 days'
+                    GROUP BY 1
+                ) w30 ON w30."psychologistId" = p.id
+                WHERE p.status = 'active'
+                  AND p."deletedAt" IS NULL
+                  AND COALESCE(p.is_exempt, false) = false
+                  AND (p."subscriptionId" IS NOT NULL OR COALESCE(p.subscription_payments_count, 0) > 0)
+                  AND p."planExpiresAt" > NOW()
+            `, { type: sequelize.QueryTypes.SELECT }).catch(() => [])
+        ]);
+
+        const buildSourceBucket = (key) => {
+            const row = (sourceQualityRows || []).find(r => r.source === key) || {};
+            const totalClicks = parseInt(row.total_clicks || 0, 10);
+            const feedbacks = parseInt(row.feedbacks || 0, 10);
+            const contactReceived = parseInt(row.contact_received || 0, 10);
+            const dealsClosed = parseInt(row.deals_closed || 0, 10);
+            const talking = parseInt(row.talking || 0, 10);
+            return {
+                totalClicks,
+                feedbacks,
+                contactReceived,
+                dealsClosed,
+                talking,
+                closeRateOnReceived: contactReceived > 0 ? Number(((dealsClosed / contactReceived) * 100).toFixed(1)) : 0
+            };
+        };
+        const clickSourceQuality = {
+            match_card: buildSourceBucket('match_card'),
+            profile_click_funnel: buildSourceBucket('profile_click_funnel'),
+            direct_view: buildSourceBucket('direct_view')
+        };
+
+        const shieldPaying = parseInt((v61ShieldRows || []).find(r => r.psi_type === 'paying')?.clicks || 0, 10);
+        const shieldTrial = parseInt((v61ShieldRows || []).find(r => r.psi_type === 'trial')?.clicks || 0, 10);
+        const shieldVip = parseInt((v61ShieldRows || []).find(r => r.psi_type === 'vip')?.clicks || 0, 10);
+        const shieldTotal = shieldPaying + shieldTrial + shieldVip;
+        const v61Shield = {
+            paying: shieldPaying,
+            trial: shieldTrial,
+            vip: shieldVip,
+            totalPaidClicks: shieldTotal,
+            payingSharePct: shieldTotal > 0 ? Number(((shieldPaying / shieldTotal) * 100).toFixed(1)) : 100
+        };
+
+        const zRow = (zeroClickRows && zeroClickRows[0]) || {};
+        const zeroClickPaying = {
+            totalPayingActive: parseInt(zRow.total_paying_active || 0, 10),
+            zeroClicks14d: parseInt(zRow.zero_clicks_14d || 0, 10),
+            zeroClicks30d: parseInt(zRow.zero_clicks_30d || 0, 10)
+        };
+
+        const strategicReview = {
+            nextReviewDate: '2027-01-07',
+            targets: {
+                buscaSpDailyBudget: 90,
+                especialidadesTargetCpa: 22,
+                googleCpcCeiling: 5,
+                googleCombinedDailyCap: 120,
+                metaDailyBudget: 24
+            },
+            clickSourceQuality,
+            v61Shield,
+            zeroClickPaying,
+            metaAudienceHealth: {
+                reach: metaSpend.reach || 0,
+                frequency: metaSpend.frequency || 0,
+                cpm: metaSpend.cpm || 0,
+                ctr: metaSpend.ctr || 0,
+                prevReach: prevMetaSpend.reach || 0,
+                prevFrequency: prevMetaSpend.frequency || 0,
+                prevCpm: prevMetaSpend.cpm || 0,
+                prevCtr: prevMetaSpend.ctr || 0
+            }
+        };
+
         res.json({
             success: true,
+            strategicReview,
             efficiency: {
                 globalEffort,
                 adsEffort,
